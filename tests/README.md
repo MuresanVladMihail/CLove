@@ -49,6 +49,7 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_keyboard_isdown` | `love_keyboard_isDown()` answers false for key names the engine doesn't know instead of reading past the end of the key-name table |
 | `test_fh_std_namespaces` | FH's `math.`/`string.`/`io.tar.`/`os.`/`json.` spellings are the same functions as the flat names and work next to the `love_*` API |
 | `test_fh_gc_frames` | FH keeps collecting while a game allocates every frame: 60 frames of temporaries leave the live heap small (an earlier collector stopped after its first automatic run) |
+| `test_audio_ogg_stream` | an Ogg Vorbis file opens as a `"stream"` source (an uninitialised error code rejected every stream), plays, stops and reports its duration |
 | `xfail_setpixel_argcount` | `setPixel` with missing channels must error |
 | `xfail_getpixel_argcount` | `getPixel` without coords must error |
 | `xfail_setviewport_argcount` | `setViewport` with a missing component must error |

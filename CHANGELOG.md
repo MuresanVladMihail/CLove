@@ -1,5 +1,12 @@
 version 0.8.0 not yet released
 ========================
+* fixed: streaming an Ogg Vorbis file (love_audio_newSource(path, "stream"))
+	failed with "file does not exist" for a file that was there.
+	stb_vorbis writes its error code only when opening fails, and
+	audio_vorbis_loadStream() returned that variable uninitialised after a
+	successful open, so the stream was rejected whenever the stack slot was
+	not zero -- in a release build, every time. Both FH and Lua stream
+	through it. tests/fh/test_audio_ogg_stream.fh streams a short Ogg.
 * changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
 	PR #22). Still unpatched, so it stays a plain copy -- see CLAUDE.md.
 	The garbage collector now keeps collecting under sustained allocation.
