@@ -226,6 +226,16 @@ set(SDL_LIBRARIES SDL3-static)
 include_directories(src/3rdparty/SDL3/include)
 # mojoAL includes its own "al.h" / "alc.h" unqualified.
 include_directories(src/3rdparty/mojoAL/AL)
+# mojoAL tags its NEON functions SDL_TARGETING("neon"), that is
+# __attribute__((target("neon"))). Clang takes that on ARM; GCC does not
+# ("pragma or attribute 'target("neon")' is not valid"), so a GCC build for ARM
+# Linux, a Raspberry Pi for one, stopped at mojoal.c. With SDL_DISABLE_NEON
+# mojoAL mixes with the scalar code it keeps for CPUs without NEON. mojoal.c
+# itself stays as upstream ships it.
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm)")
+    set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
+        COMPILE_DEFINITIONS SDL_DISABLE_NEON)
+endif()
 
 if(USE_LUA)
     add_subdirectory(src/3rdparty/lua)

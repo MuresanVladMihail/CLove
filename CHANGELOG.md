@@ -1,5 +1,12 @@
 version 0.8.0 not yet released
 ========================
+* fixed: CLove did not build with GCC on ARM Linux (a Raspberry Pi, an
+	ARM server). mojoAL tags its NEON functions
+	__attribute__((target("neon"))), which Clang accepts on ARM and GCC
+	rejects. mojoal.c is now compiled with SDL_DISABLE_NEON when GCC targets
+	ARM, so mojoAL mixes with the scalar code it keeps for CPUs without NEON;
+	mojoal.c itself is unchanged. CI builds and runs the suite on Linux arm64
+	with GCC 14.
 * changed: CLove now needs macOS 10.15 or later (it was 10.13).
 	Box2D's core.c allocates with aligned_alloc(), which macOS only has
 	from 10.15, so on 10.13 and 10.14 the first Box2D allocation called a
