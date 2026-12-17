@@ -8,6 +8,18 @@ version 0.8.0 not yet released
 	bitmap) is now kept alive until another one is set. setFont(size) also
 	leaked a FreeType face and its glyph textures on every call; the old
 	built-in font is now freed first. tests/fh/test_font_current_retained.fh.
+* changed: licence notices brought in line with the code that ships.
+	src/math/randomgenerator.c and src/include/randomgenerator.h are a C
+	port of LOVE's RandomGenerator but carried only CLove's MIT header; they
+	now keep LOVE's zlib notice and say they are an altered version, as that
+	licence requires, and licenses/LOVE has the text. licenses/SDL2 is now
+	licenses/SDL3 with SDL3's licence (SDL3 is what is vendored), and
+	licenses/ gained the libraries that were missing: box2d, Chipmunk2D,
+	lua, slre, zlib and stb.
+* changed: CMath (src/3rdparty/CMath) is MIT, as its source headers
+	always said. The LICENSE file next to it held the GNU GPL v3 text, which
+	contradicted the headers and would have put the whole engine under GPL v3;
+	its author settled it as MIT. licenses/CMath has the text.
 * fixed: CLove did not build with MinGW-w64. The Windows branch of
 	CMakeLists.txt passed MSVC flags (/W1 /Ox /MD, /EHsc /GR ...) to gcc,
 	which took them for file names; they now apply to MSVC only. mojoAL's
