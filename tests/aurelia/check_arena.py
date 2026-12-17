@@ -12,6 +12,28 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from profile_aurelia import stage
 
+# Exercise the real listener setter. Fail before any game source can play
+# if startup or a mode change bypasses the requested silence.
+VERIFY_MUTE = """
+fn love_load() {
+    let setGain = love.audio.setGlobalVolume;
+    let newSource = love.audio.newSource;
+    let muted = false;
+    love.audio.setGlobalVolume = fn(gain) {
+        assert(gain == 0, "Aurelia must remain muted");
+        setGain(gain);
+        muted = true;
+    };
+    love.audio.newSource = fn(path, kind) {
+        assert(muted, "Mute the listener before creating game audio");
+        return newSource(path, kind);
+    };
+    let state = aurelia_load();
+    assert(muted, "Missing listener mute");
+    return state;
+}
+"""
+
 POSES = (
     "spawn",
     "riveter",
@@ -65,7 +87,8 @@ def check(binary, output, poses):
         stage(folder, profile=False)
         main = folder / "main.fh"
         source = main.read_text().replace("fn love_update(", "fn island_update(")
-        main.write_text(source + "\n" + Path(__file__).with_name("duel_route.fh").read_text())
+        source = source.replace("fn love_load(", "fn aurelia_load(")
+        main.write_text(source + VERIFY_MUTE + Path(__file__).with_name("duel_route.fh").read_text())
         for pose in poses:
             render(binary, folder, pose, output)
 

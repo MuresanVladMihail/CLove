@@ -8,6 +8,7 @@ The architecture owner resolves contract changes before implementation.
 
 ## Current gates
 
+- Keep all Aurelia audio muted until Vlad explicitly asks to restore it. Set the game listener gain before opening sources, keep the WAVs and gameplay events, and use SDL_AUDIODRIVER=dummy for local test runs.
 - Wave 1 is playable. Vlad accepted the three-object restart test for Wave 0. Wave 2 waits for his ten-minute F9 playtest.
 - No new combat before the file-backed scene and in-game editor. Keep the current demo playable. Preserve English in the demo. Capture a real frame for every meaningful 3D change, including primitive rendering.
 - Preserve the island, F7 comparisons and F9 gallery. Their earlier art approval applies to Waves 0 and 1. Vlad confirmed Blender is installed. The [single-view study](docs/coast/README.md) is ready for his review. Keep it isolated in art/coast and preserve the original playable art until review. See [the industrial low-poly direction](BRIEF_AURELIA_V3.md#direcția-artistică).

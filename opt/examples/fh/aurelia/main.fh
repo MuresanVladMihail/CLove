@@ -24,6 +24,9 @@ fn controls() {
 }
 
 fn love_load() {
+    # Keep the entire game silent until Vlad asks to restore audio.
+    # Listener gain covers effects, music and streams without changing simulation.
+    love.audio.setGlobalVolume(0);
     love.window.setVsync(false);
     let g = game;
     # Finder runs from signed Resources. Edits live outside the bundle.
