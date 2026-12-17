@@ -3,6 +3,8 @@
 #include "../3rdparty/FH/src/value.h"
 #include "../include/graphics.h"
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 
 enum { STATIC, PLAYER, CARGO, ROVER, PATROL, MAX_BODIES = 384 };
 enum { PHYSICS_HZ = 60, SUBSTEPS = 4, MAX_FRAME_HZ = 120, ALL_KINDS = (1 << (PATROL + 1)) - 1 };
@@ -223,6 +225,58 @@ FN(begin) {
     view_begin(V(0), NUM(3), NUM(4), NUM(5));
     return 0;
 }
+static bool sky_color(struct fh_value *value, float *out) {
+    enum { hex_length = 7, byte_max = 255, radix = 16 };
+    if (!fh_is_string(value))
+        return false;
+    const char *text = fh_get_string(value);
+    if (text[0] != '#' || strlen(text) != hex_length ||
+        strspn(text + 1, "0123456789ABCDEFabcdef") != hex_length - 1)
+        return false;
+    for (int i = 0; i < RGB_CHANNELS; ++i) {
+        char hex[] = {text[1 + 2 * i], text[2 + 2 * i], 0};
+        out[i] = (float)strtoul(hex, NULL, radix) / byte_max;
+    }
+    return true;
+}
+
+static bool sky_palette(struct fh_value *value, SceneLighting *light) {
+    if (!fh_is_array(value) || fh_get_array_len(value) != SKY_COUNT)
+        return false;
+    for (int i = 0; i < SKY_COUNT; ++i) {
+        if (!sky_color(fh_get_array_item(value, i), light->color[i]))
+            return false;
+    }
+    return true;
+}
+
+FN(lighting) {
+    enum { blend = 2, azimuth, elevation, radius, eclipse, argument_count };
+    if (!scene.drawing || n != argument_count)
+        FAIL("scene.lighting expects two palettes, blend and sun parameters in an open pass");
+    SceneLighting a, b;
+    if (!sky_palette(args, &a) || !sky_palette(args + 1, &b))
+        FAIL("Each palette must contain top, horizon, light and shadow as #RRGGBB");
+    for (int i = blend; i < n; ++i) {
+        if (!fh_is_number(args + i) || !isfinite(NUM(i)))
+            FAIL("Invalid lighting parameter %d", i + 1);
+    }
+    if (NUM(blend) < 0 || NUM(blend) > 1 || NUM(eclipse) < 0 || NUM(eclipse) > 1 ||
+        NUM(radius) < 0 || NUM(radius) > 1)
+        FAIL("Blend, sun radius and eclipse must be within [0,1]");
+    for (int i = 0; i < SKY_COUNT; ++i)
+        for (int c = 0; c < RGB_CHANNELS; ++c)
+            a.color[i][c] += (b.color[i][c] - a.color[i][c]) * NUM(blend);
+    float horizontal = cosf(NUM(elevation));
+    a.sun = (b3Vec3){sinf(NUM(azimuth)) * horizontal, sinf(NUM(elevation)),
+                     -cosf(NUM(azimuth)) * horizontal};
+    a.radius = NUM(radius);
+    a.eclipse = NUM(eclipse);
+    view_lighting(&a);
+    *ret = fh_new_null();
+    return 0;
+}
+
 FN(draw) {
     CHECK("snnnnnnn");
     if (NUM(7) < 0 || NUM(7) > 3 || floorf(NUM(7)) != NUM(7) || NUM(6) <= 0)
@@ -255,8 +309,9 @@ FN(finish) {
 #define API(name) {"love_scene_" #name, name}
 void scene_register(struct fh_program *prog) {
     static const struct fh_named_c_func api[] = {
-        API(load),    API(body),  API(step),  API(move), API(position), API(place), API(trace),
-        API(capture), API(mouse), API(begin), API(draw), API(drawBody), API(finish)};
+        API(load),     API(body),  API(step),     API(move),  API(position),
+        API(place),    API(trace), API(capture),  API(mouse), API(begin),
+        API(lighting), API(draw),  API(drawBody), API(finish)};
     fh_add_c_funcs(prog, api, sizeof api / sizeof api[0]);
     model_register(prog);
 }

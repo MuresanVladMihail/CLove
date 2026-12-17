@@ -4886,6 +4886,17 @@
       "details": "src/fhapi/../scene3d/scene.c"
     },
     {
+      "trigger": "love_scene_lighting",
+      "contents": "love_scene_lighting($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
       "trigger": "love_scene_load",
       "contents": "love_scene_load($0)",
       "annotation": "scene",
@@ -8651,6 +8662,11 @@
     {
       "trigger": "love.scene.finish",
       "contents": "love.scene.finish($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.lighting",
+      "contents": "love.scene.lighting($0)",
       "annotation": "CLove"
     },
     {

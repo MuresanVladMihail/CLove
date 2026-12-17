@@ -15,8 +15,22 @@ fn love_load() {
     return {"body":body, "island":island, "rover":rover, "beacon":beacon};
 }
 
+fn testLighting() {
+    let a = ["#4C8DD6","#BFE6EC","#FFF3D6","#4A6FA5"];
+    let b = ["#17153A","#8E5BA6","#A58BD6","#1F4A5C"];
+    let light = love.scene.lighting;
+    assert(!pcall(light,a,b,-1,0,0,0,0).ok);
+    assert(!pcall(light,a,[],0,0,0,0,0).ok);
+    assert(!pcall(light,a,b,0,0,0,0,2).ok);
+    assert(!pcall(light,a,b,0,0,0,0).ok);
+    light(a,b,0.5,0,0,0.05,0);
+    b[0] = "#zzz123";
+    assert(!pcall(light,a,b,0,0,0,0,0).ok);
+}
+
 fn love_draw(game) {
     love.scene.begin(0, 2, 6, 0, 0, 0);
+    testLighting();
     love.scene.draw("sky", 0, 2, 6, 0, 0, 1, 1);
     love.scene.draw("ocean", 0, 0, 0, 0, 0, 1, 2);
     game.island:draw();
@@ -24,6 +38,7 @@ fn love_draw(game) {
     love.graphics.drawModel(game.rover);
     love_model_draw(game.beacon);
     love.scene.finish();
+    assert(!pcall(love.scene.lighting).ok);
     love.scene.load("harbor.glb");
     let replacement = love.scene.body(0, 0, 0, 0, 1, 1, 1, 0);
     assert(replacement != game.body);

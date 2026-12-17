@@ -37,7 +37,7 @@ static struct {
     GLint program, buffer, array, active, tex, depthFunc;
     GLboolean depth, mask;
     bool drawing;
-    GLint offset, rotation, size, tint, layer;
+    GLint offset, rotation, size, tint, layer, lit, sky, sun, eclipse;
 } v;
 
 // Layers: 0 world, 1 sky, 2 moving water, 3 first-person view model.
@@ -46,21 +46,42 @@ static const char *vs =
     "layout(location=0) in vec3 p; layout(location=1) in vec2 uv; layout(location=2) in vec4 rgb;"
     "uniform vec3 eye, offset; uniform mat3 basis; uniform vec2 lens; uniform vec4 rotation;"
     "uniform float size, clockTime; uniform int layer;"
-    "out vec2 st; out vec4 paint; out float mist;"
+    "out vec2 st; out vec4 paint; out float mist; out vec3 ray;"
     "void main(){"
     " vec3 a=p*size; vec3 b=rotation.xyz;"
     " vec3 world=offset+a+2.*cross(b,cross(b,a)+rotation.w*a);"
     " vec3 q=layer==3 ? vec3(world.xy,-world.z) : basis*(world-eye);"
     " gl_Position=vec4(q.xy*lens,q.z*1.0004-0.080016,q.z);"
     " st=uv; if(layer==2) st+=clockTime*vec2(.014,.028);"
+    " ray=world-eye;"
     " paint=rgb; mist=layer==1 ? 0. : smoothstep(18.,115.,length(q))*.87;"
     "}";
 static const char *fs =
     "#version 330 core\n"
     "in vec2 st; in vec4 paint; in float mist; uniform sampler2D atlas; uniform vec4 tint;"
-    "out vec4 color;"
-    "void main(){vec4 c=texture(atlas,st)*paint*tint; if(c.a<.08) discard;"
-    " color=vec4(mix(c.rgb,vec3(.69,.84,.93),mist),c.a);}";
+    "uniform bool lit; uniform int layer; uniform vec3 sky[4]; uniform vec4 sun;"
+    "uniform float eclipse; in vec3 ray; out vec4 color;"
+    "vec3 skyColor(){"
+    " vec3 d=normalize(ray);"
+    " vec3 base=mix(sky[1],sky[0],smoothstep(0.,.36,d.y));"
+    " float r=distance(d,sun.xyz);"
+    " if(r>=sun.w) return base;"
+    " vec3 right=normalize(vec3(-sun.z,0.,sun.x));"
+    " float cover=distance(d,sun.xyz+right*sun.w*2.*(1.-eclipse));"
+    " if(cover<sun.w*.91) return mix(sky[0],sky[3],.22);"
+    " return mix(sky[2],vec3(1.),.38);"
+    "}"
+    "void main(){"
+    " if(lit && layer==1){ color=vec4(skyColor(),1.); return; }"
+    " vec4 c=texture(atlas,st)*paint*tint; if(c.a<.08) discard;"
+    " vec3 haze=vec3(.69,.84,.93);"
+    " if(lit){"
+    "   float exposure=smoothstep(.15,.93,paint.g);"
+    "   vec3 shade=mix(sky[3],sky[2],.27+.73*exposure);"
+    "   c.rgb=c.rgb*shade + sky[3]*(.13-.09*exposure);"
+    "   haze=sky[1];"
+    " }"
+    " color=vec4(mix(c.rgb,haze,mist),c.a);}";
 
 static GLuint compile(GLenum type, const char *source) {
     GLuint id = glCreateShader(type);
@@ -105,6 +126,14 @@ static bool setup(void) {
     v.size = U(size);
     v.layer = U(layer);
     v.tint = U(tint);
+    v.lit = U(lit);
+    v.sky = U(sky);
+    v.sun = U(sun);
+    v.eclipse = U(eclipse);
+    GLint samples = 0;
+    glGetIntegerv(GL_SAMPLES, &samples);
+    if (SDL_getenv("CLOVE_SCREENSHOT"))
+        printf("OpenGL framebuffer samples %d\n", samples);
     return true;
 }
 
@@ -127,6 +156,20 @@ static void library_free(Library *lib) {
     if (lib->vao) glDeleteVertexArrays(1, &lib->vao);
     SDL_free(lib->path);
     free(lib);
+}
+
+// The exporter shares one sampler per image. Keep the existing linear
+// defaults for assets that do not explicitly request crisp magnification.
+static void apply_pixel_filters(const cgltf_data *data, Library *lib) {
+    for (size_t i = 0; i < data->textures_count; ++i) {
+        const cgltf_texture *t = &data->textures[i];
+        if (!t->image || !t->sampler || t->sampler->mag_filter != cgltf_filter_type_nearest)
+            continue;
+        glBindTexture(GL_TEXTURE_2D, lib->textures[1 + cgltf_image_index(data, t->image)]);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        if (t->sampler->min_filter == cgltf_filter_type_nearest_mipmap_linear)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+    }
 }
 
 static bool upload(cgltf_data *d, Library *lib) {
@@ -163,6 +206,7 @@ static bool upload(cgltf_data *d, Library *lib) {
         upload_texture(lib->textures[i], w, h, pixels);
         stbi_image_free(pixels);
     }
+    apply_pixel_filters(d, lib);
     Vertex *vertices = calloc(n, sizeof(Vertex));
     if (!vertices) return false;
     int k = 0, part = 0;
@@ -296,8 +340,16 @@ void view_begin(b3Vec3 eye, float yaw, float pitch, float time) {
     float basis[] = {c, -s * t, s * u, 0, u, t, s, c * t, -c * u};
     glUniformMatrix3fv(U(basis), 1, GL_FALSE, basis);
     glUniform3f(U(eye), eye.x, eye.y, eye.z);
+    glUniform1i(v.lit, GL_FALSE);
     glUniform1f(U(clockTime), time);
     glUniform2f(U(lens), 1.6f * graphics_getHeight() / fmaxf(1, graphics_getWidth()), 1.6f);
+}
+
+void view_lighting(const SceneLighting *light) {
+    glUniform1i(v.lit, GL_TRUE);
+    glUniform3fv(v.sky, SKY_COUNT, &light->color[0][0]);
+    glUniform4f(v.sun, light->sun.x, light->sun.y, light->sun.z, light->radius);
+    glUniform1f(v.eclipse, light->eclipse);
 }
 
 bool view_draw(const char *name, b3Vec3 pos, b3Quat q, float scale, int layer) {

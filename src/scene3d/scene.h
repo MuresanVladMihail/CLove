@@ -15,6 +15,14 @@ uint64_t scene_revision(void);
 bool scene_load(const char *path);
 bool view_load(const char *file);
 void view_free(void);
+enum { SKY_TOP, SKY_HORIZON, SKY_LIGHT, SKY_SHADOW, SKY_COUNT, RGB_CHANNELS = 3 };
+typedef struct {
+    float color[SKY_COUNT][RGB_CHANNELS];
+    b3Vec3 sun;
+    float radius, eclipse;
+} SceneLighting;
+
+void view_lighting(const SceneLighting *light);
 void view_begin(b3Vec3 eye, float yaw, float pitch, float time);
 bool view_draw(const char *name, b3Vec3 position, b3Quat rotation, float scale, int layer);
 void view_end(void);
