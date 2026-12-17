@@ -1820,7 +1820,9 @@ static int cjson_to_fh_value(struct fh_program *prog, cJSON *json, struct fh_val
     }
     if (cJSON_IsNumber(json)) {
         double num = cJSON_GetNumberValue(json);
-        if (num == (int64_t)num) {
+        // INT64_MAX rounds up to 2^63 as a double. Check the exclusive
+        // upper bound before narrowing a potentially untrusted JSON number.
+        if (num >= (double)INT64_MIN && num < -(double)INT64_MIN && num == (int64_t)num) {
             *val = fh_new_integer((int64_t)num);
         } else {
             *val = fh_new_float(num);
@@ -1951,7 +1953,10 @@ static int fn_json_parse(struct fh_program *prog, struct fh_value *ret, struct f
         return fh_set_error(prog, "json_parse() expects a string argument");
 
     const char *json_str = GET_OBJ_STRING_DATA(args[0].data.obj);
-    cJSON *json = cJSON_Parse(json_str);
+    const struct fh_string *input = (const struct fh_string *)args[0].data.obj;
+    if (strlen(json_str) + 1 != input->size)
+        return fh_set_error(prog, "json_parse() unexpected NUL in document");
+    cJSON *json = cJSON_ParseWithOpts(json_str, NULL, 1);
 
     if (!json) {
         const char *error_ptr = cJSON_GetErrorPtr();

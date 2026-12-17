@@ -22,7 +22,7 @@ static int fn_love_filesystem_read(struct fh_program *prog,
     const char *filename = fh_get_string(&args[0]);
     char *data = NULL;
     int len = filesystem_read(filename, &data);
-    if (len < -1) {
+    if (len < 0) {
         return fh_set_error(prog, "Could not open file %s\n", filename);
     }
 
