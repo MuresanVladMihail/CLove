@@ -16,7 +16,14 @@ fn fireRiveter(a) {
     a.key.fire = false;
     assert(a.state.hits>=2 && a.state.ammo==32,"Riveter should land through the middle lane");
 }
-fn fireArc(g,a) {
+fn firstShot(a,aiming) {
+    approach(a);
+    a.key.aim = aiming;
+    a.key.fire = true;
+    runSteps(a,1);
+}
+
+fn fireArc(g,a,frames=3) {
     arenaKey(g,"q");
     a.key.forward = 1;
     runSteps(a,103);
@@ -25,7 +32,7 @@ fn fireArc(g,a) {
     a.key.forward = 0;
     a.key.fire = false;
     a.pitch = -0.058;
-    runSteps(a,3);
+    runSteps(a,frames);
     assert(a.state.arc && a.state.heat==a.balance.arc.fullCost,"Charged release");
 }
 fn reachRoof(g,a) {
@@ -130,8 +137,44 @@ fn checkRadar(a) {
     a.fx.scan = 0;
 }
 
+fn checkBarrel(g,a) {
+    let d = a.duel;
+    let tick = a.state.tick;
+    let step = love.arena.step;
+    assert(!pcall(step,d,0,1,0,1,0,0,false,false,false,false,false,false,false,1).ok);
+    assert(!pcall(step,d,0,1,0,1,0,0,false,false,false,false,false,false,false,1,1,-1).ok);
+    assert(!pcall(step,d,0,1,0,1,0,0,false,false,false,false,false,false,false,"x",1,1).ok);
+    assert(love.arena.state(d).tick==tick);
+    assert(step(d,0,1,0,1,0,0,false,false,false,false,false,false,false)==tick+1);
+    arenaReset(a);
+    a.key.fire = true;
+    a.key.crouch = true;
+    a.yaw = math_pi()/2;
+    runSteps(a,1);
+    let s = a.state.events[0];
+    assert(s.kind=="shot" && s.source==a.state.id);
+    let dims = a.view.gun;
+    let tip = a.view.riveterTip;
+    assert(math_abs(s.x-a.p[0]-(tip.depthM-dims.z))<0.001);
+    assert(math_abs(s.z-a.p[2]-dims.x)<0.001);
+    assert(math_abs(s.y-a.eye-(dims.y+tip.heightM))<0.001);
+    assert(a.state.shots[0].age==1 && a.state.shots[0].x>s.x);
+    arenaReset(a);
+    a.key.fire = true;
+    a.key.aim = true;
+    runSteps(a,1);
+    assert(math_abs(a.state.events[0].x-a.p[0]-dims.aimX)<0.001);
+    arenaReset(a);
+    fireArc(g,a,1);
+    let arc = a.state.events[0];
+    assert(arc.arc && arc.x>a.p[0] && arc.x<a.p[0]+dims.x);
+    assert(arc.y<a.eye && arc.z<a.p[2] && a.state.shots[0].age==1);
+    arenaReset(a);
+}
+
 fn arenaCheck(g,a) {
     checkRadar(a);
+    checkBarrel(g,a);
     let old = a.state.id;
     arenaUpdate(a,1.0/g.rules.hz);
     assert(a.state.tick==1);
@@ -196,6 +239,9 @@ fn love_update(dt,g) {
     else { love_keypressed(["f9",0,false]); }
     let a = g.arena;
     if (mode=="riveter") { fireRiveter(a); }
+    elif (mode=="muzzle") { firstShot(a,false); }
+    elif (mode=="sights") { firstShot(a,true); }
+    elif (mode=="release") { fireArc(g,a,1); }
     elif (mode=="porter") { approach(a); arenaKey(g,"f1"); }
     elif (mode=="arc") { fireArc(g,a); }
     elif (mode=="terrace") { reachRoof(g,a); }

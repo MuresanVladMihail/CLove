@@ -31,8 +31,8 @@ by `python3 -B art/sculta/build.py` from the repository root. The rover
 prefab adds 0.51 m to the saved vertical anchor for its new collision centre.
 The old terrain libraries stay in place. Both maps use `palette.json` at 16
 texels per metre and `sky.json` for rain and lighting. The archive uses
-`terrace_palette.json` and `terrace_sky.json`. Run `python3 -B arena_audio.py`
-from the game directory to rebuild the mono WAV effects. Both asset sets ship prebuilt.
+`terrace_palette.json` and `terrace_sky.json`. Run `python3 -B art/aurelia/arena_audio.py`
+from the repository root to rebuild the mono WAV effects. Both asset sets ship prebuilt.
 
 [combat.json](combat.json) contains health, damage multipliers, perception,
 rates and timers. [duel_view.json](duel_view.json) holds first-person offsets,

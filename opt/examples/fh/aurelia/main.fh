@@ -1,14 +1,15 @@
 include "packages/orbit/orbit.fh"
-include "tuning.fh"
-include "level.fh"
-include "motion.fh"
-include "actions.fh"
-include "display.fh"
-include "hud.fh"
-include "editor.fh"
-include "terrace.fh"
-include "arena.fh"
-include "checks.fh"
+include "game/tuning.fh"
+include "game/world/level.fh"
+include "game/world/motion.fh"
+include "game/world/actions.fh"
+include "game/world/display.fh"
+include "game/ui/hud.fh"
+include "packages/editor/history.fh"
+include "game/editor/editor.fh"
+include "game/world/terrace.fh"
+include "game/arena/arena.fh"
+include "game/checks.fh"
 
 # FH event callbacks do not receive the game state. Keep the reference here
 # and pass the state explicitly into simulation and presentation functions.
@@ -29,6 +30,9 @@ fn love_load() {
     love.audio.setGlobalVolume(0);
     love.window.setVsync(false);
     let g = game;
+    g.windowTitle = love.window.getTitle()+"     •     ";
+    g.lastFps = 0;
+    love.window.setTitle(g.windowTitle+"-- FPS");
     # Finder runs from signed Resources. Edits live outside the bundle.
     let fs = love.filesystem;
     if (string_find(fs.getWorkingDirectory(), ".app/Contents/Resources") >= 0) {
@@ -42,8 +46,8 @@ fn love_load() {
     g.input = controls();
     buildLevel(g);
     loadHud(g);
-    g.scan = love.audio.newSource("scan.wav", "static");
-    g.link = love.audio.newSource("link.wav", "static");
+    g.scan = love.audio.newSource("audio/scan.wav", "static");
+    g.link = love.audio.newSource("audio/link.wav", "static");
     g.test = os_getenv("AURELIA_TEST");
     g.tested = false;
     reset(g);
@@ -84,7 +88,17 @@ fn love_update(dt, g) {
     g.timer.update(dt, g.simulate);
 }
 
+# The engine publishes a measured rate once a second. Only touch the
+# native window title when that reading changes, including in paused views.
+fn updateFrameTitle(g) {
+    let fps = tointeger(love.timer.getFPS());
+    if (fps<=0 || fps==g.lastFps) { return; }
+    g.lastFps = fps;
+    love.window.setTitle(g.windowTitle+fps+" FPS");
+}
+
 fn love_draw(g) {
+    updateFrameTitle(g);
     if (g.arena!=null) { drawArena(g.arena); return; }
     if (g.terrace != null) { drawTerrace(g); return; }
     if (g.edit.active) { drawEditor(g); return; }

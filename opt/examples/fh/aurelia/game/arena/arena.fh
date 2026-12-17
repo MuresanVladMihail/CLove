@@ -1,4 +1,5 @@
 include "arena_effects.fh"
+include "weapon.fh"
 include "arena_view.fh"
 include "arena_hud.fh"
 
@@ -44,6 +45,7 @@ fn arenaReset(a) {
     a.clock = 0;
     a.jumpUntil = -1;
     a.fx = arenaEffects();
+    a.weapon = {};
     a.key = {"fire":false,"swap":false,"reload":false,"scan":false,"aim":false,
              "crouch":false,"sprint":false,"forward":0,"side":0,"tap":false};
     a.done = false;
@@ -89,20 +91,29 @@ fn arenaOpen(g) {
     let a = {"rules":g.rules,"input":g.input,"art":g.art,"ui":g.ui,"driving":false,
              "scene":arenaData("scenes/arena"),"balance":arenaData("combat"),
              "view":arenaData("duel_view"),"sky":readSky(),"phase":0,"debug":false};
+    for (let i=0;i<2;i++) {
+        let name = ["riveterTip","arcTip"][i];
+        let limit = a.balance.effects.range;
+        let smallest = sceneLimits().minExtentM;
+        checkTuningField("data/duel_view.json."+name,a.view[name],{
+            "heightM":[-limit,limit],"depthM":[smallest,limit],
+            "tracerLengthM":[smallest,limit],"trailScale":[smallest,1]
+        });
+    }
     a.duel = love.arena.new(love.filesystem.read("data/combat.json"),
                             love.filesystem.read("data/scenes/arena.json"),
                             love.filesystem.read("scripts/porter.fh"));
     a.saved = arenaSaveWorld(g);
     g.terraceArt = null;
-    love.scene.load("arena.glb");
-    a.loader = love.model.new("maintenance.glb","porter");
-    a.tracks = love.model.new("maintenance.glb","undercarriage");
+    love.scene.load("models/arena.glb");
+    a.loader = love.model.new("models/maintenance.glb","porter");
+    a.tracks = love.model.new("models/maintenance.glb","undercarriage");
     a.lenses = {};
     let states = ["rubber","reef","flame","gold","petals"];
     for(let i=0;i<len(states);i++) {
-        a.lenses[states[i]] = love.model.new("maintenance.glb","lens_"+states[i]);
+        a.lenses[states[i]] = love.model.new("models/maintenance.glb","lens_"+states[i]);
     }
-    a.yardWear = love.model.new("maintenance.glb","yard");
+    a.yardWear = love.model.new("models/maintenance.glb","yard");
     let kinds = bodyKinds();
     for (let i=0;i<len(a.scene.boxes);i++) {
         let box = a.scene.boxes[i];
@@ -163,8 +174,10 @@ fn arenaTick(a,dt) {
     a.eye = a.p[1]+a.balance.player.eye;
     if (k.crouch) { a.eye = a.eye-a.balance.player.crouchDrop; }
     let moving = k.forward!=0 || k.side!=0;
+    let tip = arenaMuzzle(a);
     love.arena.step(a.duel,a.p[0],a.p[1],a.p[2],a.eye,a.yaw,a.pitch,
-                    k.fire || k.tap,k.sprint,k.crouch,k.reload,k.swap,moving,k.scan);
+                    k.fire || k.tap,k.sprint,k.crouch,k.reload,k.swap,moving,k.scan,
+                    tip.rightM,tip.upM,tip.forwardM);
     k.tap = false;
     k.reload = false;
     k.swap = false;

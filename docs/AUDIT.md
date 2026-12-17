@@ -35,7 +35,7 @@ Căile FH de mai jos sunt relative la [opt/examples/fh/aurelia](../opt/examples/
 | Sistem | Implementare actuală | Ce se păstrează |
 |---|---|---|
 | Pornire și evenimente | `src/main.c`, `src/fh_mainactivity.c`, `src/keyboard.c`, `src/mouse.c` | Intrarea SDL, starea din love_load protejată la GC, callbackurile opționale. Evenimentele SDL sunt acum citite după prezentare. |
-| API FH | `src/fhapi/namespace.c`, `src/fhapi/*.c`, `src/scene3d/{scene,model}.c` | 575 funcții în buildul cu 3D, inclusiv 13 operații scene și șase nume pentru modele și desen. [Catalogul de apeluri](../SKILLS.md) și [exemplul minim](../opt/examples/fh/aurelia/minimal.fh). |
+| API FH | `src/fhapi/namespace.c`, `src/fhapi/*.c`, `src/scene3d/{scene,model}.c` | 575 funcții în buildul cu 3D, inclusiv 13 operații scene și șase nume pentru modele și desen. [Catalogul de apeluri](../SKILLS.md) și [exemplul minim](../opt/examples/fh/aurelia/examples/minimal.fh). |
 | VM | `src/3rdparty/FH/src/{vm,gc,value,program,parser}.c` | Colectare repetată, rădăcini temporare C, capturi relocate, valori reținute de resurse și tabele de metode. gc_info exclude buffere separate, pool și resurse externe. |
 | Randare | `src/scene3d/render.c`, `display.fh`, `generate.py`, `export.py` | Biblioteci GLB cu mesh-uri denumite, instanțe cu transformări proprii, texturi incluse, patru straturi, stare GL restaurată la ieșire. Ierarhiile glTF, animațiile scheletale și texturile externe lipsesc. |
 | Fizică | `src/scene3d/scene.c`, `level.fh`, `motion.fh`, `actions.fh` | Box3D C17 direct, pas 60 Hz cu patru subpași, maximum 384 corpuri. Scena curentă folosește 41 volume statice de teren, jucător, rover, trei balize, nouă lăzi și trei patrule. |

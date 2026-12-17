@@ -46,6 +46,12 @@ void charge_shield(Duel *d) {
     if (t->shield >= r->shield)
         emit(d, (Event){.kind = RESTORED, .target = t->id});
 }
+static void report_shot(Duel *d, Entity id, Weapon gun, Point origin) {
+    if (id == d->player.id)
+        d->fired++;
+    emit(d, (Event){.kind = SHOT, .source = id, .p = origin, .gun = gun});
+}
+
 void launch(Duel *d, Entity id, Weapon gun, Point origin, Point direction, float damage) {
     for (int i = 0; i < MAX_SHOTS; i++) {
         Shot *s = &d->shots[i];
@@ -57,9 +63,7 @@ void launch(Duel *d, Entity id, Weapon gun, Point origin, Point direction, float
                     .damage = damage,
                     .remaining = d->rules.range,
                     .gun = gun};
-        if (id == d->player.id)
-            d->fired++;
-        emit(d, (Event){.kind = SHOT, .source = id, .p = origin, .gun = gun});
+        report_shot(d, id, gun, origin);
         return;
     }
     d->overflow = true;
@@ -105,11 +109,42 @@ static void impact(Duel *d, Shot shot, Target *t, Point hit) {
     }
     emit(d, event);
 }
+// Aim at the first visible surface. Only the projectile's own swept path
+// can deal damage. Cover between the eye and the barrel stops even a shot
+// whose nominal starting position would be on the far side of the cover.
+void player_shot(Duel *d, Input in, Weapon gun, float damage) {
+    Entity id = d->player.id;
+    if (dot(in.muzzleOffset, in.muzzleOffset) == 0) {
+        launch(d, id, gun, in.eye, in.aim, damage);
+        return;
+    }
+    Shot probe = {.source = id, .gun = gun, .damage = damage, .p = in.eye};
+    float fraction;
+    Target *contact = nearest(d, probe, in.muzzleOffset, &fraction);
+    Point muzzle = add(in.eye, in.muzzleOffset);
+    if (fraction <= 1) {
+        Point stop = add(in.eye, scale(in.muzzleOffset, fraction));
+        report_shot(d, id, gun, stop);
+        impact(d, probe, contact, stop);
+        return;
+    }
+
+    Point sight = scale(unit(in.aim), d->rules.range);
+    nearest(d, probe, sight, &fraction);
+    Point focus = scale(sight, fminf(1, fraction));
+    Point direction = sub(focus, in.muzzleOffset);
+    // A close edge alongside the weapon must never cause a backwards shot.
+    if (dot(direction, in.aim) <= 0)
+        direction = in.aim;
+    launch(d, id, gun, muzzle, direction, damage);
+}
+
 void projectiles(Duel *d) {
     for (int i = 0; i < MAX_SHOTS; i++) {
         Shot *s = &d->shots[i];
         if (!s->source)
             continue;
+        s->age++;
         Point delta = scale(s->velocity, 1.f / HZ);
         float travelled = length3(delta);
         if (travelled > s->remaining)

@@ -1,7 +1,7 @@
 fn arenaSounds(names,scan) {
     let sounds = {"scan":scan};
     for (let i=0;i<len(names);i++) {
-        sounds[names[i]] = love.audio.newSource("duel_"+names[i]+".wav","static");
+        sounds[names[i]] = love.audio.newSource("audio/duel_"+names[i]+".wav","static");
     }
     return sounds;
 }

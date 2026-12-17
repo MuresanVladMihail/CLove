@@ -2,7 +2,9 @@
 
 Read [AGENTS.md](AGENTS.md) first for project rules and approval gates. [SKILLS.md](SKILLS.md) covers the FH namespaces and Orbit. [PROGRES.md](docs/PROGRES.md) describes the current Station 07 milestone. Use `tools/check.sh` for the complete verification run.
 
-Guidance for Claude Code (and humans) working in the CLove repository.
+Read the [shared 3D skill](.agents/skills/clove-3d/SKILL.md) for camera math,
+aspect ratio, physics, FH and replay tests. Its two reference files travel with
+the skill. Station 07 is paused at Wave 1. Keep audio muted.
 
 ## Project overview
 

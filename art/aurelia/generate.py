@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 from random import Random
 import struct, wave
 
-root = Path(__file__).resolve().parents[4] / "build/legacy-island"
+root = Path(__file__).resolve().parents[2] / "build/legacy-island"
 root.mkdir(parents=True, exist_ok=True)
 rng = Random(107)
 rnd = rng.uniform

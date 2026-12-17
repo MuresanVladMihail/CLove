@@ -37,11 +37,11 @@ fn spawnEntity(g, entity, kinds) {
 }
 
 fn buildLevel(g) {
-    love.scene.load(g.layout.document.terrain);
-    g.tracks = love.model.new("maintenance.glb","undercarriage");
-    g.stationWear = love.model.new("maintenance.glb","station");
-    g.hauler = love.model.new("maintenance.glb","hauler");
-    g.wheel = love.model.new("maintenance.glb","wheel");
+    love.scene.load("models/"+g.layout.document.terrain);
+    g.tracks = love.model.new("models/maintenance.glb","undercarriage");
+    g.stationWear = love.model.new("models/maintenance.glb","station");
+    g.hauler = love.model.new("models/maintenance.glb","hauler");
+    g.wheel = love.model.new("models/maintenance.glb","wheel");
     let kinds = bodyKinds();
     g.skipPlayer = 1 << kinds.player;
     g.skipRiders = g.skipPlayer | (1 << kinds.rover);

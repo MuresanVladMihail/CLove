@@ -176,7 +176,7 @@ def check(game):
     for name in ("aurelia.glb", "arena.glb", "terrace.glb", "maintenance.glb"):
         profile = "terrace_palette.json" if name == "terrace.glb" else "palette.json"
         palette = document((game / "data" / profile).read_text())
-        glb, binary = read_glb(game / name)
+        glb, binary = read_glb(game / "models" / name)
         materials, triangles = inspect(glb, binary, palette)
         print(f"{name}: {materials} materials, {triangles} triangles at {TEXELS_PER_METRE} texels/m")
 

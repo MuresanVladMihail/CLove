@@ -7,6 +7,21 @@ Mac/Linux/Windows/Web, made in C with OpenGL. Games are scripted in
 [FH](https://github.com/MuresanVladMihail/FH) — a fast scripting language built for CLove —
 or in Lua.
 
+## Aurelia · Station 07
+
+[![A Riveter firing at a tracked Porter on the quay below Aurelia’s parent planet](opt/data/station-07.jpg)](opt/examples/fh/aurelia/README.md)
+
+*Captured in CLove on an Apple M4, in the F9 combat yard.* Follow the forklifts
+as they deliver parts, drive the six-wheel hauler into the station or edit a
+robot’s route and watch it run. FH scripts control the mission and editor.
+The optional desktop renderer loads GLB models and the C engine runs Box3D.
+
+[Run Station 07 and see controls](opt/examples/fh/aurelia/README.md) ·
+[Follow a repair in pictures](docs/shift/README.md) ·
+[3D development guide](.agents/skills/clove-3d/SKILL.md)
+
+## 2D examples and scripting
+
 The bundled FH interpreter (vendored under `src/3rdparty/FH`) ships with a
 register-based VM, separate integer/float types, fused loop opcodes, an
 adaptive garbage collector and a small-object allocator — on the bundled
@@ -18,9 +33,7 @@ call the same function.
 There is a level editor, a particle system, Box2D 3 physics, tweening, SVG
 that stays sharp as you scale it, image loading on worker threads, and a
 `pcall` that lets a game survive a bad level file instead of closing on the
-player. Everything below is a screenshot of something in
-[`opt/examples/fh`](opt/examples/fh) — run any of them yourself in two
-commands.
+player. The three examples below are included in [`opt/examples/fh`](opt/examples/fh).
 
 <p align="center">
   <a href="#complete-programs"><img src="opt/data/example_sunset.png?raw=true" width="32%" alt="A sunset drawn from shapes"></a>
@@ -36,16 +49,6 @@ fixed steps and 3D models into one FH package. The [offline guide](opt/packages/
 pairs each runnable example with a screenshot and a short code sample.
 The [scripting guide](SKILLS.md) covers flat calls, `love.*` and native methods.
 Run `tools/check.sh` for the interpreter, rendering and game integration tests.
-
-### Optional desktop 3D demo
-
-[Aurelia · Station 07](opt/examples/fh/aurelia/README.md) is a first-person FH
-sandbox with native Box3D physics, an explorable station, a driveable rover and
-a GLB mesh library. Configure with `-DCLOVE_3D=ON` (CMake 3.22+). The default
-build stays 2D. See [the demo](opt/examples/fh/aurelia) for build, test and
-macOS packaging instructions.
-
-![Aurelia running in CLove on Apple Silicon](opt/data/example_aurelia.png)
 
 How to build
 ============
@@ -523,6 +526,10 @@ CLove on the web build, on Linux and on OS X:
 ![Web](opt/data/1.png?raw=true "Web")
 ![Linux](opt/data/2.png?raw=true "Linux")
 ![Os X](opt/data/3.png?raw=true "Os X")
+
+### Proposed navigation API
+
+[Native A* for 2D and 3D](docs/astar/README.md) covers the proposed FH interface, search budgets, pursuit limits and a reproducible standalone benchmark. This feature is still in design.
 
 Contributors
 ------------

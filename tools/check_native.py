@@ -11,7 +11,7 @@ BASE = os.environ.get("CLOVE_CHECK_BASE", "19bc98b3df51f2fc5019ce903418773b54f17
 # Only the original 3D demo predates the audit. Everything else, including
 # FH and new files on master, is reviewed against the actual target tree.
 PROTOTYPE = ("src/main.c", "src/scene3d")
-INTEGRATED = "822946cd31b7cfbdbdd49bacfd199fd250b0a33c"
+INTEGRATED = "8ef021f07ac5b97e7c00199c919f6badc3b8daa0"
 UPSTREAM = os.environ.get("CLOVE_CHECK_BASE") or os.environ.get("CLOVE_PR_BASE") or INTEGRATED
 ROOTS = ("src", "native", "tests")
 HUNK = re.compile(r"^@@ [^ ]+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)

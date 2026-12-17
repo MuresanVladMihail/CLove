@@ -8,9 +8,9 @@ import unittest
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from check_art import GAME, inspect, read_glb
+from check_art import inspect, read_glb
 
-sys.path.insert(0, str(GAME))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "art/aurelia"))
 from export import export
 
 ROCK = ["#AA8866", "#BB9977", "#CCAA88", "#DDCC99"]

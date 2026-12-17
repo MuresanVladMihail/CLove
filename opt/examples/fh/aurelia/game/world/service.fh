@@ -7,7 +7,7 @@ fn buildService(g,kinds) {
     let names = ["surveyor","carriage","pallet","cartridge","cabinet","dock","powered",
                  "fault","service_head","grapple","nailer","lens_reef","lens_rubber","weld"];
     for (let i=0;i<len(names);i++) {
-        g.workModels[names[i]] = love.model.new("maintenance.glb",names[i]);
+        g.workModels[names[i]] = love.model.new("models/maintenance.glb",names[i]);
     }
     let w = g.rules.service;
     g.skids = {};

@@ -25,7 +25,7 @@ def check(binary, folder, output=None):
     prepare(folder)
     scene = folder / "data/scenes/nivel_01.json"
     before = json.loads(scene.read_text())
-    with (folder / "checks.fh").open("a") as out:
+    with (folder / "game/checks.fh").open("a") as out:
         out.write("\n" + Path(__file__).with_name("paths.fh").read_text())
     if output:
         output.mkdir(parents=True, exist_ok=True)

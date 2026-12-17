@@ -34,7 +34,7 @@ def write(name, duration, start, end, noise, peak):
         signal = (1 - noise) * voice + noise * rng.uniform(-1, 1)
         gain = min(1, i / 32) * (1 - t) ** 2 * peak
         data.extend(struct.pack("<h", round(signal * gain * 32767)))
-    with wave.open(str(Path(__file__).with_name(f"duel_{name}.wav")), "wb") as file:
+    with wave.open(str(Path(__file__).resolve().parents[2] / "opt/examples/fh/aurelia/audio" / f"duel_{name}.wav"), "wb") as file:
         file.setparams((1, 2, SAMPLE_RATE, 0, "NONE", "NONE"))
         file.writeframes(data)
 

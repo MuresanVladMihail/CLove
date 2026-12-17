@@ -4,7 +4,6 @@ import argparse
 import math
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 
@@ -35,11 +34,7 @@ SHOTS = {
 
 
 def prepare(folder):
-    for pattern in ("*.fh", "*.glb", "*.wav", "icon.png"):
-        for path in GAME.glob(pattern):
-            shutil.copyfile(path, folder / path.name)
-    for name in ("data", "scripts", "packages"):
-        shutil.copytree(GAME / name, folder / name)
+    subprocess.run(["sh", ROOT / "tools/stage_aurelia.sh", GAME, folder], check=True)
     main = folder / "main.fh"
     source = main.read_text()
     hook = "check_scene(g, g.test);"
@@ -51,7 +46,7 @@ def capture(binary, output, folder, name):
     frame, (x, z, tx, ty, tz) = SHOTS[name]
     yaw = math.atan2(tx - x, z - tz)
     pitch = math.atan2(ty - 1.68, math.hypot(tx - x, tz - z))
-    (folder / "checks.fh").write_text((GAME / "checks.fh").read_text() + f"""
+    (folder / "game/checks.fh").write_text((GAME / "game/checks.fh").read_text() + f"""
 fn observeShift(g) {{
     advance(g,{frame},0,0);
     love.scene.place(g.player,{x},0.9,{z},0,1);

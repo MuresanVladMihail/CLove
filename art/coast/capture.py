@@ -151,7 +151,7 @@ def compare_images(output):
 
 def install(folder, study):
     validate_study(study)
-    shutil.copyfile(study / "coast.glb", folder / "arena.glb")
+    shutil.copyfile(study / "coast.glb", folder / "models/arena.glb")
     profile = json.loads((study / "data/sky.json").read_text())
     profile["rain"] = {"fps": 8, "frames": 4}
     (folder / "data/sky.json").write_text(json.dumps(profile))
@@ -166,10 +166,16 @@ def capture(binary, output, samples, reference_only, storm, playable=False):
             render(binary, folder, output / "playable.png", samples)
             return
         # Replay the archived Wave 1 yard, even after the playable art changes.
-        for name in ("arena.glb", "arena_view.fh", "arena_hud.fh"):
-            shutil.copyfile(HERE / "reference" / name, folder / name)
-        for name in ("sky.json", "duel_view.json"):
-            shutil.copyfile(HERE / "reference" / name, folder / "data" / name)
+        reference = HERE / "reference"
+        shutil.copyfile(reference / "arena.glb", folder / "models/arena.glb")
+        for name in ("arena_view.fh", "arena_hud.fh"):
+            shutil.copyfile(reference / name, folder / "game/arena" / name)
+        shutil.copyfile(reference / "sky.json", folder / "data/sky.json")
+        # Keep the current controller's socket data alongside the archived HUD.
+        view = folder / "data/duel_view.json"
+        current = json.loads(view.read_text())
+        current.update(json.loads((reference / "duel_view.json").read_text()))
+        view.write_text(json.dumps(current))
         # The archive has no rain meshes. Its camera never submits weather.
         weather = folder / "data/sky.json"
         weather.write_text(
@@ -185,7 +191,7 @@ def capture(binary, output, samples, reference_only, storm, playable=False):
             standard = render(binary, folder, output / "standard.png", 0)
             if standard != before:
                 raise SystemExit("Scene transforms changed before the visor pass")
-            shutil.copyfile(HERE / "storm/visor.fh", folder / "arena_hud.fh")
+            shutil.copyfile(HERE / "storm/visor.fh", folder / "game/arena/arena_hud.fh")
         after = render(binary, folder, output / "after.png", samples)
         if before != after:
             raise SystemExit("The camera or gameplay changed between takes")

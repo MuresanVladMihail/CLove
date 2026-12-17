@@ -12,7 +12,7 @@ The [second study](../storm/README.md) and its slim visor were approved for both
 |---|---|---|
 | [![Arc](arc.png)](arc.png) | [![Scanner](scan.png)](scan.png) | [![Upper deck](terrace.png)](terrace.png) |
 
-The [shared visor](../../opt/examples/fh/aurelia/visor.fh) presents scanner charge on foot, speed in the rover and combat feedback in the yard. The [yard HUD](../../opt/examples/fh/aurelia/arena_hud.fh) responds to damage, heat, reloads, hits and the lift. The radar still uses the original detection rules.
+The [shared visor](../../opt/examples/fh/aurelia/game/ui/visor.fh) presents scanner charge on foot, speed in the rover and combat feedback in the yard. The [yard HUD](../../opt/examples/fh/aurelia/game/arena/arena_hud.fh) responds to damage, heat, reloads, hits and the lift. The radar still uses the original detection rules.
 
 | Armoured cab | Freight shuttle | Grapple and driver |
 |---|---|---|

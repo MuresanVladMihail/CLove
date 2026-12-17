@@ -1,5 +1,7 @@
 # AURELIA / STAȚIA 07: brief de producție pentru Codex
 
+> Dezvoltarea este în pauză la Valul 1. [Starea la predare](docs/PROGRES.md) și [instrucțiunile de pornire](opt/examples/fh/aurelia/README.md) descriu versiunea jucabilă. Planul de mai jos rămâne pentru o eventuală reluare.
+
 FPS sci-fi single-player construit pe CLove + FH + Box3D. Ia acțiunea deschisă din Halo 1, felul de a povesti din Half-Life 1 și fizica și tensiunea din Half-Life 2, cu lume, personaje, nume și design originale.
 
 **Ținta:** demonstratorul actual devine un vertical slice: meniu principal, Nivelul 1 complet (16-20 minute), roboți și creaturi infectate, 3 arme, rover, salvare și final.

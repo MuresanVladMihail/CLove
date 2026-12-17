@@ -10,7 +10,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 GAME = ROOT / "opt/examples/fh/aurelia"
-sys.path[:0] = [str(GAME), str(ROOT / "tools")]
+sys.path[:0] = [str(ROOT / "art/aurelia"), str(ROOT / "tools")]
 from check_art import inspect, read_glb
 from export import export
 from terrace_mesh import textures
@@ -58,7 +58,7 @@ def build(which, blender, output):
         glb = staging / filename
         count, triangles = inspect(*read_glb(glb), palette)
         print(filename, len(meshes), "models,", count, "materials,", triangles, "triangles")
-        glb.replace(GAME / filename)
+        glb.replace(GAME / "models" / filename)
         (staging / "Station.blend").replace(output / (which + ".blend"))
 
 

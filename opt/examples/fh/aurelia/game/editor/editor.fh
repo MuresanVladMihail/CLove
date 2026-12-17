@@ -1,4 +1,3 @@
-include "packages/editor/history.fh"
 include "editor_view.fh"
 include "editor_move.fh"
 include "editor_paths.fh"

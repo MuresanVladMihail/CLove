@@ -2,7 +2,6 @@
 
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -107,8 +106,7 @@ def main():
     binary = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory() as tmp:
         game = Path(tmp) / "game"
-        shutil.copytree(GAME, game, ignore=shutil.ignore_patterns("packages"))
-        (game / "packages").symlink_to((GAME / "packages").resolve(), target_is_directory=True)
+        subprocess.run(["sh", GAME.parents[3] / "tools/stage_aurelia.sh", GAME, game], check=True)
         source = game / "main.fh"
         text = source.read_text().replace("fn love_update(", "fn normal_update(")
         source.write_text(text + CHECKS)

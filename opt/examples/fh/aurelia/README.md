@@ -1,5 +1,33 @@
 # Aurelia · Station 07
 
+**Playable prototype · development paused after Wave 1.** The game starts muted.
+The window title shows FPS after the first timer sample. Press **F9** to try
+the combat yard, **F8** to edit the island or **Esc** to quit.
+
+| F7 · Terrace | Island · Cartridge delivery | F8 · Route editor |
+|---|---|---|
+| [![Station terrace at twilight](../../../../docs/expedition/after-0.png)](../../../../docs/expedition/README.md) | [![Technician receives a cartridge](../../../../docs/shift/07-cartridge.jpg)](../../../../docs/shift/README.md) | [![Editing waypoints in the yard](../../../../docs/shift/route-edit.jpg)](../../../../docs/shift/README.md#draw-a-service-route) |
+
+## Build from the CLove root
+
+Use CMake 3.22 or later, a C17 compiler and desktop OpenGL 3.3 core. The 3D module is optional and available in the FH executable. The default build stays 2D.
+
+```sh
+cmake -S . -B build -DCLOVE_3D=ON -DUSE_FH=ON -DSTATIC_LIB=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target clove -j 6
+(cd opt/examples/fh/aurelia && ../../../../build/clove)
+```
+
+For a standalone macOS app, run `sh tools/package_aurelia.sh` from the repository root. Then double-click `build/Aurelia.app` in Finder. The local bundle is ad-hoc signed. The packaged game mounts the Aurelia folder under Application Support above the signed resources. You can place an edited copy of `data/tuning.json` there and press F5. The CLI uses the project files directly.
+
+To start directly in combat, run the following from the CLove root.
+
+```sh
+(cd opt/examples/fh/aurelia && AURELIA_ARENA=1 ../../../../build/clove)
+```
+
+## Explore the island
+
 Find the three orange beacons on the shore, inside the hangar and by the tower. Stand within 16 metres, point the scanner at a beacon and click. Connected beacons turn cyan. You can keep exploring once Station 07 comes online.
 
 | Control | Action |
@@ -47,11 +75,10 @@ resume at rest. The arena uses its own authored layout. See the [12 screenshots]
 | Inspect AI, reload AI | F1 displays perception, state, attack token and current target. F5 reloads [porter.fh](scripts/porter.fh). |
 | Pause, replay, quit | P pauses. Enter restarts after victory or defeat. Esc quits the game. |
 
-To start directly in the yard, run `AURELIA_ARENA=1 ../../../../build/clove`
-from this directory. The macOS application accepts the same environment variable.
-The yard uses [arena.fh](arena.fh) for controls, [arena_effects.fh](arena_effects.fh)
-for hit feedback and sound, [arena_view.fh](arena_view.fh) for rendering and
-[arena_hud.fh](arena_hud.fh) for combat readouts. [visor.fh](visor.fh)
+The macOS application also accepts `AURELIA_ARENA=1`.
+The yard uses [arena.fh](game/arena/arena.fh) for controls, [arena_effects.fh](game/arena/arena_effects.fh)
+for hit feedback and sound, [weapon.fh](game/arena/weapon.fh) for the pose and muzzle, [arena_view.fh](game/arena/arena_view.fh) for rendering and
+[arena_hud.fh](game/arena/arena_hud.fh) for combat readouts. [visor.fh](game/ui/visor.fh)
 shares the visor across combat, exploration and the rover.
 
 ### Service vehicles
@@ -116,27 +143,14 @@ Check the full trip with a loaded skid. The editor checks static corridors
 and the driver brakes for people, crates and vehicles. A parked obstruction
 can hold up a delivery. See the [route captures](../../../../docs/shift/README.md#draw-a-service-route).
 
-## Build from the CLove root
-
-Use CMake 3.22 or later, a C17 compiler and desktop OpenGL 3.3 core. The 3D module is optional and available in the FH executable. The default build stays 2D.
-
-```sh
-cmake -S . -B build -DCLOVE_3D=ON -DUSE_FH=ON -DSTATIC_LIB=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target clove -j 6
-(cd opt/examples/fh/aurelia && ../../../../build/clove)
-tools/package_aurelia.sh
-```
-
-On macOS, double-click `build/Aurelia.app` in Finder. The local bundle is ad-hoc signed. The packaged game mounts the Aurelia folder under Application Support above the signed resources. You can place an edited copy of `data/tuning.json` there and press F5. The CLI uses the project files directly.
-
 ## A minimal 3D scene in FH
 
-[Read the complete example](minimal.fh). To run it without replacing the game, use a separate directory from the CLove root.
+[Read the complete example](examples/minimal.fh). To run it without replacing the game, use a separate directory from the CLove root.
 
 ```sh
 mkdir -p build/aurelia-mini
-cp opt/examples/fh/aurelia/minimal.fh build/aurelia-mini/main.fh
-cp opt/examples/fh/aurelia/{config.fh,icon.png,aurelia.glb} build/aurelia-mini/
+cp opt/examples/fh/aurelia/examples/minimal.fh build/aurelia-mini/main.fh
+(cd opt/examples/fh/aurelia && cp config.fh icon.png models/aurelia.glb ../../../../build/aurelia-mini/)
 (cd build/aurelia-mini && ../clove)
 ```
 
@@ -172,7 +186,8 @@ mesh name. After loading a library, a bare mesh name selects the primary GLB.
 Load another scene to release every library, body and model in the old scene.
 
 ```fh
-let rover = love.model.new("aurelia.glb", "rover");
+love.scene.load("models/aurelia.glb");
+let rover = love.model.new("models/maintenance.glb", "hauler");
 rover:setPosition(0, 0.84, 0);
 rover:setRotation(0, 0.9, 0);
 rover:setScale(1.5);
@@ -185,10 +200,11 @@ love.scene.finish();
 Rotation is pitch, yaw, roll in radians. A native resource uses a colon.
 The same call can be written as `love.model.draw(rover)` or
 `love_graphics_drawModel(rover)`. [Orbit](../../../packages/orbit/README.md)
-uses bound closures, so its equivalent is `OrbitModel("rover").setScale(1.5)`.
+uses bound closures. For a mesh in the primary library, use `OrbitModel("station").setScale(1.5)`.
 Open [the offline guide](../../../packages/orbit/index.html) for two full examples.
 The package link in this directory resolves to the shared source. On filesystems
-without symlinks, copy the four runtime FH files into `packages/orbit/`.
+without symlinks, copy the four FH files from `opt/packages/orbit/` to
+`packages/orbit/` and `opt/packages/editor/history.fh` to `packages/editor/`.
 
 ## Tests and screenshots
 
@@ -200,14 +216,29 @@ AURELIA_TEST=all CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=4 CLOVE_SCREENSH
 
 The tests position the player at the start of each scenario. They cover jumping, landing, wall collisions, visibility, driving, crate impulses, single beacon activations and restart. They do not measure input latency.
 
+## Project layout
+
+| Location | Contents |
+|---|---|
+| [game/world](game/world) and [game/ui](game/ui) | Island simulation, service vehicles, terrace preview, visor and radar |
+| [game/arena](game/arena) and [scripts](scripts) | Combat controls, rendering and the reloadable Porter controller |
+| [game/editor](game/editor) and [data](data/README.md) | Scene editing, routes, authored JSON and live settings |
+| [models](models) and [audio](audio) | Ready-to-load GLB libraries and WAV files |
+| [Shared packages](../../../packages) | Orbit and the editor’s undo history |
+| [Art tools](../../../../art/aurelia) and [Sculta](../../../../art/sculta/README.md) | Asset generation outside the playable folder |
+
+[The staging script](../../../../tools/stage_aurelia.sh) assembles the same runtime files
+for packaging, profiling and tests. The [handoff notes](../../../../docs/PROGRES.md)
+record the last playable state and work deferred until development resumes.
+
 ## Assets and limitations
 
-- [main.fh](main.fh) owns callbacks, [motion.fh](motion.fh) owns the fixed step and [actions.fh](actions.fh) handles the rover and scanner.
-- [tuning.fh](tuning.fh) validates live settings. [level.fh](level.fh) builds bodies from the [scene and prefabs](data/README.md).
-- [display.fh](display.fh) draws the scene and [hud.fh](hud.fh) draws the overlay. [checks.fh](checks.fh) replays the mission tests.
+- [main.fh](main.fh) owns callbacks, [motion.fh](game/world/motion.fh) owns the fixed step and [actions.fh](game/world/actions.fh) handles the rover and scanner.
+- [tuning.fh](game/tuning.fh) validates live settings. [level.fh](game/world/level.fh) builds bodies from the [scene and prefabs](data/README.md).
+- [display.fh](game/world/display.fh) draws the scene and [hud.fh](game/ui/hud.fh) draws the overlay. [checks.fh](game/checks.fh) replays the mission tests.
 - From the repository root, `tools/check.sh` exercises both runtimes. After building the release executable, run `python3 tools/profile_aurelia.py` for a 1080p sample without changing your game files.
 - Use the [Sculta workflow](../../../../art/sculta/README.md) for new models and standalone previews. It runs without Blender.
-- To reproduce the archived source geometry, `python3 -B art/expedition/build.py` at the repository root builds both original playable GLBs with Blender and Pillow. Use `--only arena` or `--only aurelia` to rebuild one map. Each validated library replaces its GLB. The editable scenes go to `build/expedition`. The legacy `generate.py` and `arena.py` write to `build/legacy-island` and `build/legacy-arena`. The game runs without Blender or Python.
+- To reproduce the archived source geometry, `python3 -B art/expedition/build.py` at the repository root builds both original playable GLBs with Blender and Pillow. Use `--only arena` or `--only aurelia` to rebuild one map. Each validated library replaces its GLB. The editable scenes go to `build/expedition`. The legacy `art/aurelia/generate.py` and `art/aurelia/arena.py` write to `build/legacy-island` and `build/legacy-arena`. The game runs without Blender or Python.
 - `aurelia.glb` stores local-space meshes. In Blender, select one object and press Numpad / to isolate it. Moving parts share an origin until FH positions them. Keep mesh names and apply transforms on export. The renderer reads triangles, positions, UVs, vertex colours and embedded base-colour textures. It ignores glTF scene hierarchies and skeletal animations. External textures are unsupported.
 - `src/scene3d/render.c` uploads geometry to the GPU. The scene module calls Box3D directly in C. FH receives scene IDs and never handles native pointers.
 - The playable surface is flat. Walls, large rocks and the rover have simplified colliders. Plants, distant rocks and the ocean are scenery. The rover has a single rigid body with controlled rotation and no per-wheel suspension. Robots patrol with procedural animation. Lighting is baked into vertex colours.

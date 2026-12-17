@@ -6,15 +6,18 @@ the active milestone. Treat [the production brief](BRIEF_AURELIA_V3.md) and
 [CONTRACTS.md](docs/CONTRACTS.md) as the scope and technical agreement for Station 07.
 The architecture owner resolves contract changes before implementation.
 
+For real-time 3D work, use the [shared 3D skill](.agents/skills/clove-3d/SKILL.md).
+It covers C and FH in this engine and includes a portable C# example for other projects.
+
 ## Current gates
 
 - Keep all Aurelia audio muted until Vlad explicitly asks to restore it. Set the game listener gain before opening sources, keep the WAVs and gameplay events, and use SDL_AUDIODRIVER=dummy for local test runs.
-- Wave 1 is playable. Vlad accepted the three-object restart test for Wave 0. Wave 2 waits for his ten-minute F9 playtest.
-- No new combat before the file-backed scene and in-game editor. Keep the current demo playable. Preserve English in the demo. Capture a real frame for every meaningful 3D change, including primitive rendering.
+- Station 07 development is paused at Vlad's request. Resume feature work only when he requests it. Wave 1 is playable. The three-object restart test for Wave 0 was accepted. Wave 2 still awaits his ten-minute F9 playtest.
+- Keep the current demo playable. Preserve English in the demo. Capture a real frame for every meaningful 3D change, including primitive rendering.
 - Vlad approved [the storm and slim visor](docs/storm/README.md) across the playable game. Use [the current captures and performance report](docs/expedition/README.md). Preserve saturated twilight, the planetary shadow, worn industrial machinery and the unsettling stillness of a settlement abandoned during a shift. Keep the historical studies in art/coast and the V0-07 view on F7 → Tab. Report frame times with their FPS equivalents and include outliers. See [the industrial low-poly direction](BRIEF_AURELIA_V3.md#direcția-artistică).
 - Use [Sculta](art/sculta/README.md) for all new modelling. Keep the .sculta source, inspect GLB/PNG/SVG with strict evaluation and capture the resulting model in CLove. Build the 6×6 hauler, tracked forklift, Porter, and derelict site details with `python3 -B art/sculta/build.py`. Keep existing Blender sources as archives. Do not start Blender unless Vlad requests it.
 - [Ilinca](BRIEF_AURELIA_V3.md#ilinca-în-cască) is the local helmet AI and Sava's only live conversation partner. Sava is silent. The player responds through gaze and action. Preserve the warehouse silence across checkpoint reloads. All in-game text and dialogue is in English.
-- After Vlad edits the layout, keep existing placements unchanged unless asked. Protect all local work. No reset, clean or stash deletion. Push or merge only as explicitly authorised. The current two review branches belong to the requested PRs. Keep the reference tag local.
+- After Vlad edits the layout, keep existing placements unchanged unless asked. Protect all local work. No reset, clean or stash deletion. Push or merge only as explicitly authorised. The handoff is on `codex/aurelia-wrap-up`. Keep the reference tag local.
 - Use the existing stack. CLove and Box3D use C. FH owns orchestration. Orbit is the shared package. Keep the 2D editor working. Review [the reuse plan](docs/EDITOR.md) before touching editor code.
 
 ## Engineering rules for engine, VM, packages and games
@@ -39,7 +42,7 @@ When an API changes, run `python3 -B tools/Sublime/CLove/update_api.py`, check g
 diffs and test the aliases with `python3 -B tests/check_api.py build/clove`.
 Use Python 3.9+ with Pillow, clang-format and clang-tidy 18. The check script
 runs negative probes, validates game data, and checks changed native lines
-against the PR target (integrated master 822946c locally). The original
+against the PR target (integrated master 8ef021f locally). The original
 3D prototype in src/main.c and src/scene3d keeps its pre-migration baseline
 19bc98b. Keep vendored FH identical to master. Generate CLove support in
 tools/ only. After a squash merge, supply the reviewed base via

@@ -12,18 +12,7 @@ fi
 resources="$out/Contents/Resources"
 mkdir -p "$resources/licenses" "$out/Contents/MacOS"
 cp "$bin" "$out/Contents/MacOS/Aurelia"
-mkdir -p "$resources/packages/orbit" "$resources/packages/editor"
-cp opt/packages/editor/history.fh "$resources/packages/editor/"
-cp opt/packages/orbit/*.fh "$resources/packages/orbit/"
-cp "$game"/*.fh "$resources/"
-mkdir -p "$resources/data"
-cp -R "$game/data/." "$resources/data/"
-mkdir -p "$resources/scripts"
-cp "$game"/scripts/porter.fh "$resources/scripts/"
-cp "$game"/duel_*.wav "$resources/"
-for f in scan.wav link.wav icon.png aurelia.glb terrace.glb arena.glb maintenance.glb; do
-    cp "$game/$f" "$resources/"
-done
+sh tools/stage_aurelia.sh "$game" "$resources"
 cp -R licenses/ "$resources/licenses/"
 cp LICENSE.md "$resources/licenses/CLove"
 for name in FH box2d box3d cgltf; do

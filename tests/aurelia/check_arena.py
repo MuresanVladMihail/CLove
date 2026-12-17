@@ -38,6 +38,9 @@ fn love_load() {
 POSES = (
     "spawn",
     "riveter",
+    "muzzle",
+    "sights",
+    "release",
     "arc",
     "porter",
     "terrace",

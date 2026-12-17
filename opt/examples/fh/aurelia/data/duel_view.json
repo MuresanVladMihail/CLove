@@ -2,6 +2,8 @@
   "version": 1,
   "gun": {"x":0.233,"y":-0.263,"z":-0.035,"aimX":0.036,"aimY":-0.203,"kick":0.055,
           "pitch":0.034,"lower":0.21,"cells":4,"bob":0.012,"scannerInset":0.111,"scannerLift":0.082},
+  "riveterTip": {"heightM":0.013,"depthM":0.946,"tracerLengthM":0.48,"trailScale":0.48},
+  "arcTip": {"heightM":0.045,"depthM":0.494,"tracerLengthM":0.58,"trailScale":0.26},
   "robot":{"fallY":0.4,"flinchRad":0.23,"labelHeight":1.58},
   "hud":{"pad":30,"panel":228,"margin":14,"row":24,"line":4,"cells":10,
          "gap":3,"arm":8,"spread":6,"range":40,"labelWidth":220,

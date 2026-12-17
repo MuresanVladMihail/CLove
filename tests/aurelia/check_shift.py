@@ -11,7 +11,7 @@ from capture_shift import prepare
 
 def check(binary, folder):
     prepare(folder)
-    with (folder / "checks.fh").open("a") as out:
+    with (folder / "game/checks.fh").open("a") as out:
         out.write("\n" + Path(__file__).with_name("shift.fh").read_text())
     env = dict(os.environ, SDL_AUDIODRIVER="dummy", AURELIA_TEST="shift",
                CLOVE_NO_ERROR_SCREEN="1", CLOVE_SCREENSHOT_FRAME="4",

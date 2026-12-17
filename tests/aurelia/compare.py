@@ -4,7 +4,6 @@ import json
 import math
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -59,13 +58,8 @@ def reference_route():
 
 def route(binary, folder):
     # Instrument a scratch copy. Never add a test path to the shipping loop.
-    for pattern in ("*.fh", "*.glb", "*.wav", "icon.png"):
-        for path in GAME.glob(pattern):
-            shutil.copy(path, folder)
-    (folder / "packages").symlink_to((GAME / "packages").resolve(), target_is_directory=True)
-    # PhysFS intentionally refuses symlinked data directories.
-    shutil.copytree(GAME / "data", folder / "data")
-    with (folder / "checks.fh").open("a") as out:
+    subprocess.run(["sh", HERE.parents[1] / "tools/stage_aurelia.sh", GAME, folder], check=True)
+    with (folder / "game/checks.fh").open("a") as out:
         out.write("\n" + (HERE / "route.fh").read_text())
     main = folder / "main.fh"
     original = main.read_text()

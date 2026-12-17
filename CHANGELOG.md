@@ -1,5 +1,31 @@
 version 0.8.0 not yet released
 ========================
+* added: love_window_getSafeArea() -> [x, y, w, h], the part of the window
+	no system UI covers (a phone's notch / Dynamic Island and home
+	indicator), as LOVE's love.window.getSafeArea. On desktop it is the whole
+	window. It lands ahead of the iOS port, which fills in the phone case,
+	so that games written for both can already call it.
+	tests/fh/test_window_safearea.fh.
+* changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
+	PR #27), still a plain copy. io_read() no longer fails on a file with
+	CRLF line endings read through a text-mode handle on Windows, so the
+	Windows CI job runs test_editor_tiles and test_scene_package again
+	instead of skipping them. On Windows, io_remove() can delete a directory
+	and os_time() is precise to the microsecond (it moved once per ~15.6 ms
+	scheduler tick, so os_difftime() of two close calls came out 0).
+* fixed: CLove did not build with GCC on ARM Linux (a Raspberry Pi, an
+	ARM server). mojoAL tags its NEON functions
+	__attribute__((target("neon"))), which Clang accepts on ARM and GCC
+	rejects. mojoal.c is now compiled with SDL_DISABLE_NEON when GCC targets
+	ARM, so mojoAL mixes with the scalar code it keeps for CPUs without NEON;
+	mojoal.c itself is unchanged. CI builds and runs the suite on Linux arm64
+	with GCC 14.
+* changed: CLove now needs macOS 10.15 or later (it was 10.13).
+	Box2D's core.c allocates with aligned_alloc(), which macOS only has
+	from 10.15, so on 10.13 and 10.14 the first Box2D allocation called a
+	function the OS does not have. CMakeLists.txt builds with
+	-mmacosx-version-min=10.15 and tools/make_app_bundle.sh writes 10.15 as
+	LSMinimumSystemVersion.
 * fixed: love_graphics_setFont() kept only a C pointer to the font, so a
 	script that set a font without holding its own reference
 	(setFont(newFont(...))) had it garbage-collected while it was still the

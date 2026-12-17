@@ -61,19 +61,30 @@ jobs:
   # with Mesa's software OpenGL. GCC 14 rather than the image's default 13
   # because 14 is the first to refuse implicit declarations and int/pointer
   # mix-ups by default, everywhere -- vendored code too -- as distributions
-  # with a current GCC (Fedora, Arch, ...) build it.
+  # with a current GCC (Fedora, Arch, ...) build it. arm64 with GCC too, as a
+  # Raspberry Pi or an ARM server builds it: GCC on ARM refuses things Clang
+  # (and so macOS, iOS and Android) lets through, mojoAL's target("neon") for
+  # one.
   desktop:
-    name: desktop (linux, ${{ matrix.cc }})
-    runs-on: ubuntu-24.04
+    name: desktop (${{ matrix.platform }}, ${{ matrix.cc }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - cc: gcc-14
+          - platform: linux
+            os: ubuntu-24.04
+            cc: gcc-14
             cxx: g++-14
-          - cc: clang
+          - platform: linux
+            os: ubuntu-24.04
+            cc: clang
             cxx: clang++
+          - platform: linux arm64
+            os: ubuntu-24.04-arm
+            cc: gcc-14
+            cxx: g++-14
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
@@ -86,6 +97,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
+      - name: Install ${{ matrix.cc }} if the image lacks it
+        run: command -v "$CC" || sudo apt-get install -y --no-install-recommends "$CC" "$CXX"
       - run: $CC --version
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh --2d
 
@@ -137,18 +150,6 @@ jobs:
           mkdir -p build/check
           cp "$MINGW_PREFIX/bin/opengl32.dll" build/check/
       - name: Build and test
-        # Two tests are skipped here, and only here, for one FH bug. Each
-        # writes a multi-line file with io_open(path, "w") -- the editor its
-        # level, test_scene_package a pretty-printed scene -- and on Windows a
-        # text-mode handle writes every \n as CRLF. FH's io_read() sizes the
-        # file with ftell() and then reads it through the "r" (text-mode)
-        # handle, which turns CRLF back into LF, so fread() returns fewer
-        # bytes than the size and io_read() fails with "couldn't read the
-        # file" (at packages/editor/doc.fh:723 and packages/scene/scene.fh:52
-        # respectively). The fix belongs in FH upstream (src/3rdparty/FH stays
-        # an unpatched copy); drop both skips once a re-sync brings it in.
-        env:
-          CLOVE_TEST_SKIP: test_editor_tiles test_scene_package
         run: tools/check.sh --2d
 
   # Cross-built from Linux with the MinGW-w64 toolchain file, as a Linux

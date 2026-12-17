@@ -24,13 +24,21 @@ Modificările trec prin Arhitect.
 independentă și întoarce un obiect opac. Colectorul FH eliberează obiectul
 și interpretorul separat al deciziilor. Fiecare apel `step` avansează un pas
 de 1/60 s. `state` copiază valorile și evenimentele acelui pas.
+După `scan`, `love.arena.step` acceptă opțional trei valori finite în metri,
+`rightM, upM, forwardM`, măsurate din ochi în axele camerei. Se transmit
+împreună. Adâncimea este pozitivă și distanța se încadrează în raza armei.
+Fără ele se păstrează tragerea din ochi. În F9, [poziția armei](../opt/examples/fh/aurelia/game/arena/weapon.fh)
+determină originea proiectilului, iar vizorul stabilește ținta. Acoperirea
+dintre ochi și țeavă poate opri lovitura. Evenimentul `shot` conține poziția
+de lansare, iar `state.shots[i].age` numără pașii de simulare ai proiectilului.
+
 Consumă evenimentele o dată pe pas. Un eveniment conține `tick`, `seq`,
 `kind`, `source`, `target`, `x`, `y`, `z`, `arc` și `shield`.
 ID-urile sunt locale instanței. `restart` schimbă generația tuturor
 sloturilor. `reload` păstrează programul anterior dacă verificarea
 candidatului eșuează. O excepție în luptă este înregistrată cu linia
 și ID-ul robotului, iar roboții se pun la adăpost până la următorul F5.
-Vezi [controlerul FH](../opt/examples/fh/aurelia/arena.fh) și
+Vezi [controlerul FH](../opt/examples/fh/aurelia/game/arena/arena.fh) și
 [testele fără fereastră](../tests/aurelia/duel.c).
 
 ## 2. Identitate și durată de viață

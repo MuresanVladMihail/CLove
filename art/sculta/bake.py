@@ -11,7 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT / "opt/examples/fh/aurelia"
-sys.path[:0] = [str(ROOT / "tools"), str(GAME)]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "art/aurelia")]
 from check_art import attribute, inspect, read_glb, view_bytes
 from export import export
 from terrace_mesh import textures

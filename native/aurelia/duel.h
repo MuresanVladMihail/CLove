@@ -78,6 +78,7 @@ typedef struct {
     Entity source;
     Weapon gun;
     float damage, remaining;
+    int age;
 } Shot;
 typedef struct {
     int tick, sequence;
@@ -88,7 +89,7 @@ typedef struct {
     bool shield;
 } Event;
 typedef struct {
-    Point player, eye, aim;
+    Point player, eye, aim, muzzleOffset;
     bool fire, sprint, crouch, reload, swap, moving, scan;
 } Input;
 typedef struct {
@@ -133,5 +134,6 @@ EventKind hurt(Target *target, Gun weapon, float base, int recovery);
 void charge_shield(Duel *d);
 void update_gun(Duel *d, Input in);
 void launch(Duel *d, Entity id, Weapon gun, Point origin, Point direction, float damage);
+void player_shot(Duel *d, Input in, Weapon gun, float damage);
 void projectiles(Duel *d);
 void think(Duel *d, Input in);

@@ -1,14 +1,22 @@
 # Stația 07 · punct de reluare
 
-**Valul 1 este jucabil pe F9. Urmează proba lui Vlad de zece minute înainte de Valul 2.** Referință jucabilă `d924586`, tag local `aurelia-phase0-reference`.
+**Dezvoltarea s-a oprit la cererea lui Vlad. Valul 1 rămâne jucabil.** Reluăm doar la cererea lui. Versiunea de predare se află pe `codex/aurelia-wrap-up`. Referința inițială este `d924586`, tag local `aurelia-phase0-reference`.
+
+## Predare · 18 decembrie 2026
+
+- [Pornire, comenzi și structură](../opt/examples/fh/aurelia/README.md). Pe Mac deschide `Aurelia.app`. F7 deschide terasa, F8 editorul, F9 arena, Esc închide jocul. Sunetul rămâne oprit. Titlul arată FPS-ul după prima măsurătoare.
+- [Cadrul din arenă](../opt/data/station-07.jpg) și [tura roboților](shift/README.md) arată jocul în CLove. Vizorul stabilește ținta, proiectilul pleacă din țeavă, iar un obstacol apropiat îl poate opri.
+- Fișierele FH ale jocului sunt în `game/`. Modelele și sunetele se află în `models/` și `audio/`. [Același script](../tools/stage_aurelia.sh) pregătește fișierele pentru pachet, teste și măsurători. Uneltele de generare rămân în `art/`.
+- [Ghidul 3D reutilizabil](../.agents/skills/clove-3d/SKILL.md) acoperă motorul C și FH, proiecția, testarea și un exemplu de calcul pentru C#.
+
 [AUDIT](AUDIT.md) · [CONTRACTS](CONTRACTS.md) · [EDITOR](EDITOR.md) ·
 [brief și tichete](../BRIEF_AURELIA_V3.md) · [reguli de lucru](../AGENTS.md).
 
-## Tura de mentenanță și pașii următori
+## Tura de mentenanță și planul pentru o eventuală reluare
 
 - [Secvența din joc](shift/README.md) acoperă două livrări, transferul cartușelor, repararea circuitelor și returul paleților. `service.fh` ține starea, `service_routes.fh` formează comenzile din [plan](../opt/examples/fh/aurelia/data/scenes/service.json) și `service_view.fh` animă piesele. O tură are resurse finite. R o reia. F9 păstrează progresul.
 - [Trasee în editor](EDITOR.md#trasee-de-lucru) pe F8 → P, Tab alege robotul, click adaugă, F6 salvează, F8 pornește tura. Testul din `tests/aurelia/check_paths.py` trece printr-o repornire și verifică ambele sensuri și inspecția. [Capturi înainte și după](shift/README.md#draw-a-service-route).
-- Roboții se opresc la obstacole și reiau lucrul după eliberarea culoarului. [Propunerea de navigație în motor](https://github.com/MuresanVladMihail/CLove/pull/39) se dezvoltă separat.
+- Roboții se opresc la obstacole și reiau lucrul după eliberarea culoarului. [Proiectul A*](astar/README.md) a intrat ca documentație prin [#39](https://github.com/MuresanVladMihail/CLove/pull/39). Roboții folosesc traseele desenate în editor. Implementarea A* rămâne separată.
 - **Înainte de Valul 2** rămâne proba F9 de zece minute a lui Vlad. Urmărim dacă se citește atacul, dacă alternarea armelor și retragerea după acoperire merită și dacă reluarea te invită să încerci iar. Reglăm duelul dacă este cazul. Proba automată acoperă corectitudinea.
 - **Valul 2** începe după acceptarea luptei. Scriem întâi tichetele cu criterii de acceptare, testăm navigația și lucrăm la roluri, jetoane de atac, confuzie, arsenal și HUD. Păstrăm sunetul oprit până la cererea lui Vlad.
 - **Valul 3** leagă coborârea și Ilinca de insulă, turmă, munca roboților și decizia jucătorului de a reporni panoul principal. Circuitele locale reparate azi nu pot porni lupta în locul jucătorului. Urmează Depozitul și eclipsa, apoi fuga, finalul și stabilizarea.
@@ -28,17 +36,18 @@ Aceste decizii sunt consemnate pentru campanie. Buildul jucabil rămâne cel din
 
 ## Starea proiectului
 
-- În master au intrat [#27](https://github.com/MuresanVladMihail/CLove/pull/27) pentru FH, input și 2D și [#29](https://github.com/MuresanVladMihail/CLove/pull/29) pentru biblioteca standard FH. [#28](https://github.com/MuresanVladMihail/CLove/pull/28) păstrează aceste actualizări și adaugă scene, Orbit, Aurelia și auditul. Comanda `python3 -B tools/Sublime/CLove/update_api.py` generează exclusiv resursele CLove și Orbit în `tools/Sublime`, `tools/VSCode/clove` și `tools/vim/after/syntax`. Copia FH este identică celei din master după #35, cu FH #25 și #26 incluse.
+- [#28](https://github.com/MuresanVladMihail/CLove/pull/28) rămâne la versiunea cu trasee `dbc0dba`. Predarea include și actualizările din `origin/master` până la `8ef021f`. Copia FH este identică celei din acel commit.
+- Comanda `python3 -B tools/Sublime/CLove/update_api.py` generează resursele CLove și Orbit în `tools/Sublime`, `tools/VSCode/clove` și `tools/vim/after/syntax`.
 - Au trecut verificările locale descrise în audit. Folosește `tools/check.sh` pentru repetare. Buildul de test are un injectător SDL separat. Pentru joc, urmează [README-ul Aurelia](../opt/examples/fh/aurelia/README.md).
 - Jocul și editorul F8 folosesc aceeași [scenă](../opt/examples/fh/aurelia/data/README.md). Istoricul editărilor este comun cu editorul 2D. Auditul descrie starea de la începutul proiectului.
 
-| Pachet | Punct de pornire în tree |
+| Pachet | Punct de pornire în repo sau în directorul jocului |
 |---|---|
 | Arhitect | CMakeLists.txt, src/fh_mainactivity.c, docs/ |
 | Punte și Atelier | src/scene3d/scene.h, opt/packages/editor/, opt/examples/fh/aurelia/data/ |
-| Lume și Minte | opt/examples/fh/aurelia/scripts/, level.fh, motion.fh |
-| Luptă | opt/examples/fh/aurelia/actions.fh, motion.fh |
-| Interfață, Imagine și Sunet | hud.fh, display.fh, src/scene3d/render.c, src/fhapi/audio.c |
+| Lume și Minte | game/world/, scripts/porter.fh |
+| Luptă | game/arena/, native/aurelia/, src/scene3d/arena.c |
+| Interfață, Imagine și Sunet | game/ui/, game/world/display.fh, src/scene3d/render.c, src/fhapi/audio.c |
 | Verificare și Revizor | tests/, tools/check.sh, tools/profile_aurelia.py, docs/AUDIT.md |
 
 ## Implementare și verificări automate

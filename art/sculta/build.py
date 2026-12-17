@@ -90,7 +90,7 @@ if __name__ == "__main__":
     args.add_argument(
         "--check", action="store_true", help="Compare without rewriting the game"
     )
-    live = GAME / "maintenance.glb"
+    live = GAME / "models/maintenance.glb"
     if args.parse_args().check:
         rebuilt = OUTPUT / "rebuilt.glb"
         build(rebuilt)

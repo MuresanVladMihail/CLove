@@ -40,6 +40,7 @@ def is_technical(file, prefix):
     declaration = DECLARATION.search(prefix)
     if not declaration:
         return False
+    file = Path(file).name
     name = declaration.group(1)
     if file in ("scene_data.fh", "tuning.fh", "editor.fh") and name.startswith(("min", "max")):
         return True
@@ -89,7 +90,7 @@ def document(source):
 def errors(game):
     for path in sorted(game.rglob("*.fh")):
         name = path.relative_to(game).as_posix()
-        if name in ("checks.fh", "config.fh", "minimal.fh") or name.startswith("packages/"):
+        if name in ("game/checks.fh", "config.fh", "examples/minimal.fh") or name.startswith("packages/"):
             continue
         for line, reason in script_errors(name, path.read_text()):
             yield f"{name}:{line}: {reason}"

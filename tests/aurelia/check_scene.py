@@ -109,7 +109,7 @@ def main():
     binary = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        for file in ("scene_data.fh", "scene_text.fh", "icon.png", "config.fh"):
+        for file in ("game/world/scene_data.fh", "game/world/scene_text.fh", "icon.png", "config.fh"):
             shutil.copy(GAME / file, folder)
         shutil.copytree(GAME / "data", folder / "data")
         (folder / "main.fh").write_text(TEST)

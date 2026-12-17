@@ -9,8 +9,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-GAME = ROOT / "opt/examples/fh/aurelia"
-sys.path.insert(0, str(GAME))
+sys.path.insert(0, str(ROOT / "art/aurelia"))
 from export import export
 from terrace_mesh import textures
 

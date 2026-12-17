@@ -30,7 +30,7 @@ static void shoot(Duel *d, Input in, bool charged) {
     Loadout *w = &d->gear;
     Rules *r = &d->rules;
     Gun gun = r->guns[w->current];
-    launch(d, d->player.id, w->current, in.eye, in.aim, charged ? r->charged : gun.damage);
+    player_shot(d, in, w->current, charged ? r->charged : gun.damage);
     w->cooldown = ticks(1 / gun.rate);
     if (w->current == RIVETER) {
         w->ammo--;

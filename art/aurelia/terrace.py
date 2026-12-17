@@ -12,7 +12,7 @@ from terrace_mesh import Mesh, textures
 from terrace_props import deck, rover
 from terrace_life import garden, life, shore
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2] / "opt/examples/fh/aurelia"
 LANDSCAPE = json.loads((ROOT / "data/terrace_landscape.json").read_text())
 SEA_M = -0.58
 GRID_M = 0.5
@@ -197,7 +197,7 @@ def generate():
             mesh = Mesh(images, palette["texelsPerMeter"])
             builder(mesh, frame)
             meshes[f"{builder.__name__}{frame}"] = mesh.batches
-    export(ROOT, meshes, images, filename="terrace.glb", pixel_art=True)
+    export(ROOT / "models", meshes, images, filename="terrace.glb", pixel_art=True)
 
 
 if __name__ == "__main__":

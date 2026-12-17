@@ -5,6 +5,15 @@ The source of truth is the registration table of each file in `src/fhapi/` and
 the optional desktop modules in `src/scene3d/`. Most examples below use the original
 flat spelling. Both forms call the same C function.
 
+## Reusing the 3D guide
+
+Start with [clove-3d](.agents/skills/clove-3d/SKILL.md) for camera, collision,
+editor and frame pacing problems. Read the [CLove and FH notes](.agents/skills/clove-3d/references/clove-fh.md)
+for this repository. The [portable notes](.agents/skills/clove-3d/references/portable-3d.md)
+cover aspect ratios, HiDPI picking and a C# example using System.Numerics.
+To reuse it in another assistant, copy the whole `clove-3d` directory or
+supply `SKILL.md` together with the two reference files as Markdown.
+
 ## FH namespaces, native resources and Orbit
 
 ```fh
@@ -25,10 +34,10 @@ use the dot syntax and capture the receiver.
 ```fh
 include "packages/orbit/orbit.fh"
 fn love_load() {
-    love.scene.load("aurelia.glb");
+    love.scene.load("models/aurelia.glb");
     let group = OrbitGroup();
     group.add(OrbitModel("station"));
-    group.add(OrbitModel("rover").setPosition(0, 0.84, 0));
+    group.add(OrbitModel("island"));
     return group;
 }
 fn love_draw(group) {
@@ -39,13 +48,14 @@ fn love_draw(group) {
 fn main() {}
 ```
 
+This example uses the Aurelia game root and its shared Orbit package.
 Build with `-DUSE_FH=ON -DCLOVE_3D=ON` for the desktop example. See the
 [3D API](opt/examples/fh/aurelia/README.md) for units, transforms and constraints.
 Between `love.scene.begin` and the first draw call, optionally set
 `love.scene.lighting(a, b, blend, azimuth, elevation, radius, eclipse[, twilight])`.
 The optional array holds the parent planet’s azimuth, elevation and angular radius in radians, then grain strength. Omitting it keeps the original lighting.
 Each palette contains four `#RRGGBB` strings in sky, horizon, light and
-shadow order. See [the terrace pass](opt/examples/fh/aurelia/terrace.fh)
+shadow order. See [the terrace pass](opt/examples/fh/aurelia/game/world/terrace.fh)
 for interpolation and the archived GLB on F7 → Tab. Use layer 4 for a
 camera-centred painted sky at the far plane. Layer 1 keeps the procedural
 sky. Layer 0 world meshes are culled conservatively using local bounding
@@ -54,7 +64,7 @@ spheres. The [playable maps](docs/expedition/README.md) share the common
 For new 3D assets, start in [Sculta](art/sculta/README.md). Use strict
 evaluation and the CLove inspection fixture. Preserve the raw GLB and
 bake a separate library with game palette UVs before shipping. The active
-vehicles and robot assemblies live in `maintenance.glb`. Run `python3 -B
+vehicles and robot assemblies live in `models/maintenance.glb`. Run `python3 -B
 art/sculta/build.py --check` to compare them with the Sculta sources.
 Use [the visual guide](opt/packages/orbit/index.html) for 2D and 3D examples.
 Run `tools/check.sh` after code changes. Regenerate editor catalogues using
@@ -62,7 +72,7 @@ Run `tools/check.sh` after code changes. Regenerate editor catalogues using
 
 ## F9 duel bindings
 
-The 3D build exposes five functions in `love.arena`. The [controller](opt/examples/fh/aurelia/arena.fh)
+The 3D build exposes five functions in `love.arena`. The [controller](opt/examples/fh/aurelia/game/arena/arena.fh)
 uses one native handle per yard and a fresh snapshot after each 60 Hz step.
 Read [the event contract](docs/CONTRACTS.md#arena-f9) before extending it.
 
@@ -76,6 +86,14 @@ love.arena.restart(duel);
 
 Coordinates are metres, angles radians and controls booleans. Reload, swap and
 scan are single-tick requests. Fire is held for automatic fire or charging.
+
+The short call above fires along the eye line. Station 07 appends three arguments
+after `scan` to fire from the barrel. Pass all of `rightM, upM, forwardM` in
+camera metres from [the animated tool pose](opt/examples/fh/aurelia/game/arena/weapon.fh).
+Depth must be positive and the offset must fit within weapon range. Yaw and
+pitch rotate the offset into world space. Read the `shot` event for the launch
+position and `state.shots[i].age` for the number of simulation steps travelled.
+
 Use `python3 tools/profile_aurelia.py --arena --samples 1200` for frame times
 and their FPS equivalents. Keep the 60 Hz simulation independent of presentation.
 
@@ -272,6 +290,9 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
 - **Particle systems** (`graphics_particlesystem.c`) — see below.
 - **Window** (`graphics_window.c`): `love_window_getWidth` / `getHeight` /
   `getDimensions`, `setTitle`, `setVsync`, `setIcon`, `getDisplayCount`, ...
+  `love_window_getSafeArea()` -> `[x, y, w, h]`: the part of the window no
+  system UI covers (a phone's notch / Dynamic Island and home indicator); the
+  whole window on desktop.
 
 All of the above need the GL context (i.e. a window) and so only run inside a
 real game, not headless.

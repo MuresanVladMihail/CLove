@@ -3,7 +3,6 @@
 import argparse
 import os
 from pathlib import Path
-import shutil
 import statistics
 import subprocess
 import tempfile
@@ -88,14 +87,7 @@ fn love_draw(state) {
 
 
 def stage(folder, profile=True):
-    for pattern in ("*.fh", "*.wav", "*.glb", "icon.png"):
-        for path in DEMO.glob(pattern):
-            shutil.copy(path, folder)
-    shutil.copytree(DEMO / "data", folder / "data")
-    shutil.copytree(DEMO / "scripts", folder / "scripts")
-    shutil.copytree(ROOT / "opt/packages/orbit", folder / "packages/orbit")
-    (folder / "packages/editor").mkdir()
-    shutil.copy(ROOT / "opt/packages/editor/history.fh", folder / "packages/editor")
+    subprocess.run(["sh", ROOT / "tools/stage_aurelia.sh", DEMO, folder], check=True)
     config = folder / "config.fh"
     config.write_text(config.read_text().replace("1280", "1920").replace("720", "1080"))
     if not profile:

@@ -70,15 +70,27 @@ enum TickArgument {
     swap,
     moving,
     scan,
+    rightM,
+    upM,
+    forwardM,
     arity
 };
+
+// Use the same right, up and forward axes as view_begin. An older client
+// can omit all three local offsets and keep its centre-line behaviour.
+static Point barrel_offset(Value *args, Point aim) {
+    float c = cosf(NUM(yaw)), s = sinf(NUM(yaw)), t = sinf(NUM(pitch));
+    Point right = {c, 0, s}, up = {-s * t, cosf(NUM(pitch)), c * t};
+    Point plane = add(scale(right, NUM(rightM)), scale(up, NUM(upM)));
+    return add(plane, scale(aim, NUM(forwardM)));
+}
 BIND(tick_duel) {
-    HANDLE(arity);
+    HANDLE(n == rightM ? rightM : arity);
     for (int i = x; i <= pitch; i++) {
         if (!fh_is_number(args + i) || !isfinite(NUM(i)))
             return fh_set_error(prog, "Invalid coordinate %d", i);
     }
-    for (int i = fire; i < arity; i++)
+    for (int i = fire; i < rightM; i++)
         if (!fh_is_bool(args + i))
             return fh_set_error(prog, "Invalid control %d", i);
     float c = cosf(NUM(pitch));
@@ -92,6 +104,14 @@ BIND(tick_duel) {
                 .swap = FLAG(swap),
                 .moving = FLAG(moving),
                 .scan = FLAG(scan)};
+    if (n == arity) {
+        for (int i = rightM; i < arity; i++)
+            if (!fh_is_number(args + i) || !isfinite(NUM(i)))
+                return fh_set_error(prog, "Invalid muzzle coordinate %d", i);
+        in.muzzleOffset = barrel_offset(args, in.aim);
+        if (NUM(forwardM) <= 0 || !(length3(in.muzzleOffset) <= d->rules.range))
+            return fh_set_error(prog, "Invalid muzzle depth or reach");
+    }
     advance(d, in);
     if (d->overflow)
         return fh_set_error(prog, "Arena event or shot limit reached");
@@ -134,6 +154,7 @@ static bool bot(VM *vm, Value *out, const Porter *p) {
 }
 static bool shot(VM *vm, Value *out, const Shot *s) {
     I("source", s->source);
+    I("age", s->age);
     B("arc", s->gun == ARC);
     F("yaw", atan2f(s->velocity.x, -s->velocity.z));
     F("pitch", atan2f(s->velocity.y, hypotf(s->velocity.x, s->velocity.z)));

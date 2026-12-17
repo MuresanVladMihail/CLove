@@ -123,6 +123,40 @@ static void wall(Duel *d) {
     assert(d->eventCount == 2 && d->events[1].kind == WALL && !d->hits);
     d->rules = saved;
 }
+static void muzzle(Duel *d) {
+    const float tolerance = .001f, depth = 1, right = .25f, drop = .2f;
+    const float distance = 10, thin = .01f, gap = .5f;
+    Rules saved = d->rules;
+    d->rules.count = 1;
+    d->rules.homes[0] = (Point){0, 0, -distance};
+    d->rules.boxCount = 0;
+    restart(d, 1);
+    Input press = {.fire = true, .aim = {0, 0, -1}, .muzzleOffset = {right, -drop, -depth}};
+    update_gun(d, press);
+    assert(d->events[0].kind == SHOT && d->shots[0].source == d->player.id);
+    assert(length3(sub(d->events[0].p, press.muzzleOffset)) < tolerance);
+    assert(length3(sub(d->shots[0].p, press.muzzleOffset)) < tolerance);
+    const Point front = {0, 0, -distance + d->rules.porter.half.z};
+    Point expected = unit(sub(front, press.muzzleOffset));
+    assert(length3(sub(expected, unit(d->shots[0].velocity))) < tolerance);
+    for (int tick = 0; tick < HZ && !d->hits; ++tick)
+        projectiles(d);
+    assert(d->hits == 1);
+
+    // Low cover can occlude the barrel even when the reticle sees the target.
+    for (int i = 1; i <= 2; i++) {
+        restart(d, 1);
+        d->rules.boxCount = 1;
+        d->rules.boxes[0] = (Box){{0, -drop, -gap * i}, {1, drop - thin, thin}};
+        assert(isinf(obstruction(&d->rules, press.eye, front)));
+        update_gun(d, press);
+        assert(d->eventCount == 2 && d->events[1].kind == WALL);
+        assert(!d->shots[0].source && d->hits == 0 && d->fired == 1);
+    }
+    d->rules = saved;
+    restart(d, 1);
+}
+
 static void mind(Duel *d) {
     restart(d, 1);
     Porter *p = d->porters;
@@ -231,6 +265,7 @@ int main(void) {
     cadence(&d);
     shield(&d);
     wall(&d);
+    muzzle(&d);
     mind(&d);
     memory(&d);
     puts("seed,seconds,shots,hits,accuracy_pct,death_cause");

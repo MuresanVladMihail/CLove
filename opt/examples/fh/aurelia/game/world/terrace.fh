@@ -50,7 +50,7 @@ fn readTerrace() {
 }
 
 fn terraceModels(view) {
-    let path = "terrace.glb";
+    let path = "models/terrace.glb";
     let art = {"land":love.model.new(path,"terrace"), "rover":love.model.new(path,"rover"),
                "frames":[]};
     for (let i=0; i<len(view.lifeGroups); i++) {

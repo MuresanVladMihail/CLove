@@ -6283,6 +6283,17 @@
       "details": "src/fhapi/graphics_window.c"
     },
     {
+      "trigger": "love_window_getSafeArea",
+      "contents": "love_window_getSafeArea($0)",
+      "annotation": "window",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/graphics_window.c"
+    },
+    {
       "trigger": "love_window_getTitle",
       "contents": "love_window_getTitle($0)",
       "annotation": "window",
@@ -9352,6 +9363,11 @@
     {
       "trigger": "love.window.getIcon",
       "contents": "love.window.getIcon($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.getSafeArea",
+      "contents": "love.window.getSafeArea($0)",
       "annotation": "CLove"
     },
     {

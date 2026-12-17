@@ -28,11 +28,14 @@ fn love_load() {
     check(love_image_getWidth(good.value) == 64, "and hands back the image itself");
 
     # --- an engine error raised from inside a script function ---
+    # A job that was never queued is an error every time. A freshly queued one
+    # is not: a worker can finish it first. Taking a job that is still pending
+    # is xfail_async_take_pending.fh's case.
     let inner = pcall(fn() {
-        let job = love_asset_loadImage("assets/async_a.png");
-        return love_asset_take(job);          # still pending: an error
+        let job = -1;
+        return love_asset_take(job);
     });
-    check(inner.ok == false, "taking a pending job is caught");
+    check(inner.ok == false, "taking a job that does not exist is caught");
     check(inner.line > 0, "and carries the line it happened on");
     check(len(inner.traceback) > 0, "and a traceback");
 

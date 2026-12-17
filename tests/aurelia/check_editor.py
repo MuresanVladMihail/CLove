@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -163,8 +162,7 @@ def main():
     binary = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        shutil.copytree(GAME, folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns("packages"))
-        (folder / "packages").symlink_to((GAME / "packages").resolve(), target_is_directory=True)
+        subprocess.run(["sh", GAME.parents[3] / "tools/stage_aurelia.sh", GAME, folder], check=True)
         main_file = folder / "main.fh"
         main_file.write_text(
             main_file.read_text().replace("fn love_update(", "fn normal_update(") + CHECKS
