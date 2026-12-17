@@ -2418,7 +2418,7 @@ static int fn_gc_info(struct fh_program *prog, struct fh_value *ret, struct fh_v
     UNUSED(args);
     if (check_n_args(prog, "gc_info()", 0, n_args))
         return fh_set_error(prog, "Expected 0 arguments");
-    *ret = fh_new_float(0);
+    *ret = fh_new_float((double) prog->gc_live_bytes);
     return 0;
 }
 
