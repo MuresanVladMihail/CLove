@@ -219,6 +219,12 @@ fn cursor_update(app, inside) {
 		return 0;
 	}
 
+	if (app.tool == "nav") {
+		app.cursor_kind = "cross";
+		app.cursor_label = nav_cursor_label(app);
+		return 0;
+	}
+
 	if (app.tool != "select") {
 		app.cursor_kind = "cross";
 		app.cursor_label = "place " + app.tool;

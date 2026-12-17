@@ -25,6 +25,10 @@
 #      "tilemap": { "tile_w": 32, "tile_h": 32,
 #                   "layers": [ { "id": 1, "name": "Ground", "visible": true,
 #                                 "solid": true, "cells": { "3,-1": [1, 4, 2] } } ] },
+#      # blocked cells and routes on the map's grid, see nav.fh
+#      "nav": { "diagonal": false, "solid": true, "blocked": { "4,2": true },
+#               "routes": [ { "id": 1, "name": "Patrol", "loop": false,
+#                             "points": [[1, 1], [8, 1]] } ] },
 #      "joints": [ { "id": 5, "type": "distance", "a": 2, "b": 3,
 #                    "anchor": [300, 200], "collide": false } ],
 #      "entities": [
@@ -126,6 +130,10 @@ fn doc_empty(app) {
 		# nothing downstream has to ask whether the fields are there.
 		"tilesets": [],
 		"tilemap": tilemap_empty(),
+		# What a walker may not enter and the routes it follows, on the tile
+		# map's grid. Only what was authored: paths are worked out, never
+		# saved. See nav.fh.
+		"nav": nav_empty(),
 		# Joints reference entities by id and live at the top level rather than
 		# on either entity: a joint belongs to neither of the two things it
 		# holds together, and hanging it off one of them would make deleting
@@ -701,6 +709,10 @@ fn doc_migrate(app, parsed) {
 		}
 		parsed.next_id = highest + 1;
 	}
+
+	# and the navigation fields, the same way: a level from before them has
+	# none, and reads back as no blocked cells and no routes
+	nav_migrate(parsed);
 
 	# It is this editor's document now, whatever it was on disk: saving it
 	# would write the fields filled in above, and a file that claims version 1

@@ -631,6 +631,133 @@ fn Scene(source) {
 		return best;
 	};
 
+	# --- navigation -----------------------------------------------------
+	#
+	#  What the editor's Navigation tool authored: cells a walker may not
+	#  enter, and routes -- ordered waypoints -- on the tile map's grid. Only
+	#  that is saved; the paths between waypoints are for the game to search
+	#  with love.nav, on the map as it is when it runs:
+	#
+	#      let area = scene.nav_area();            # [x0, y0, x1, y1] in cells
+	#      let grid = love_nav_newGrid(area[2] - area[0] + 1,
+	#                                  area[3] - area[1] + 1, scene.nav_diagonal());
+	#      let blocked = scene.nav_blocked_cells();
+	#      for (let i = 0; i < len(blocked); i++) {
+	#          grid:setBlocked(blocked[i][0] - area[0], blocked[i][1] - area[1], true);
+	#      }
+	#      let patrol = scene.nav_route("Patrol").points;   # [[x, y], ...]
+	#      let q = grid:request(patrol[0][0] - area[0], patrol[0][1] - area[1],
+	#                           patrol[1][0] - area[0], patrol[1][1] - area[1]);
+	#
+	#  That is exactly the grid the editor previews paths on: the same area
+	#  and the same blocked cells (test_editor_nav holds the two together).
+
+	scene.nav = fn() {
+		let out = { "diagonal": false, "solid": true, "blocked": {}, "routes": [] };
+		if (!contains_key(doc, "nav") || type(doc.nav) != "map") { return out; }
+		let k = next_key(out, null);
+		while (k != null) {
+			if (contains_key(doc.nav, k)) { out[k] = doc.nav[k]; }
+			k = next_key(out, k);
+		}
+		return out;
+	};
+
+	scene.nav_diagonal = fn() { return scene.nav().diagonal; };
+	scene.nav_routes = fn() { return scene.nav().routes; };
+
+	scene.nav_route = fn(name) {
+		let routes = scene.nav_routes();
+		for (let i = 0; i < len(routes); i++) {
+			if (routes[i].name == name) { return routes[i]; }
+		}
+		return null;
+	};
+
+	let nav_cell = fn(key) {
+		let parts = string_split(key, ",");
+		if (len(parts) != 2) { return null; }
+		return [tointeger(tonumber(parts[0])), tointeger(tonumber(parts[1]))];
+	};
+
+	# Every blocked cell once, as [x, y]: the ones marked, and -- while the
+	# level's "solid" switch is on -- every cell that collides when Play runs,
+	# except sensors, which let a walker through.
+	scene.nav_blocked_cells = fn() {
+		let nav = scene.nav();
+		let seen = {};
+		let out = [];
+		let k = next_key(nav.blocked, null);
+		while (k != null) {
+			let c = nav_cell(k);
+			if (c != null) {
+				seen["" + c[0] + "," + c[1]] = true;
+				append(out, c);
+			}
+			k = next_key(nav.blocked, k);
+		}
+		if (!nav.solid) { return out; }
+		let layers = scene.tile_layers();
+		for (let i = 0; i < len(layers); i++) {
+			let cells = scene.tile_cells(layers[i]);
+			for (let j = 0; j < len(cells); j++) {
+				let cell = cells[j];
+				let key = "" + cell[0] + "," + cell[1];
+				if (contains_key(seen, key)) { continue; }
+				if (scene.tile_cell_is_solid(layers[i], cell) && !scene.tile_physics(cell).sensor) {
+					seen[key] = true;
+					append(out, [tointeger(cell[0]), tointeger(cell[1])]);
+				}
+			}
+		}
+		return out;
+	};
+
+	scene.nav_is_blocked = fn(cx, cy) {
+		let cells = scene.nav_blocked_cells();
+		for (let i = 0; i < len(cells); i++) {
+			if (cells[i][0] == cx && cells[i][1] == cy) { return true; }
+		}
+		return false;
+	};
+
+	# [x0, y0, x1, y1] in cells, inclusive: every painted tile, marked cell
+	# and waypoint, and two cells around them -- or null for an empty map.
+	scene.nav_area = fn() {
+		let box = null;
+		let take = fn(cx, cy) {
+			if (box == null) { box = [cx, cy, cx, cy]; return 0; }
+			if (cx < box[0]) { box[0] = cx; }
+			if (cy < box[1]) { box[1] = cy; }
+			if (cx > box[2]) { box[2] = cx; }
+			if (cy > box[3]) { box[3] = cy; }
+			return 0;
+		};
+		let layers = scene.tile_layers();
+		for (let i = 0; i < len(layers); i++) {
+			let cells = scene.tile_cells(layers[i]);
+			for (let j = 0; j < len(cells); j++) {
+				take(tointeger(cells[j][0]), tointeger(cells[j][1]));
+			}
+		}
+		let nav = scene.nav();
+		let k = next_key(nav.blocked, null);
+		while (k != null) {
+			let c = nav_cell(k);
+			if (c != null) { take(c[0], c[1]); }
+			k = next_key(nav.blocked, k);
+		}
+		for (let r = 0; r < len(nav.routes); r++) {
+			let points = nav.routes[r].points;
+			for (let p = 0; p < len(points); p++) { take(points[p][0], points[p][1]); }
+		}
+		if (box == null) { return null; }
+		# the editor's nav_margin() (packages/editor/nav.fh), so a game
+		# searches the grid the editor previewed
+		let margin = 2;
+		return [box[0] - margin, box[1] - margin, box[2] + margin, box[3] + margin];
+	};
+
 	# [min_x, min_y, max_x, max_y] over the whole scene, or null when empty.
 	scene.bounds = fn() {
 		if (len(doc.entities) == 0) { return null; }

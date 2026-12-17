@@ -54,6 +54,7 @@
 #      camera.fh      pan, zoom, world <-> screen
 #      sprites.fh     the image cache
 #      tiles.fh       spritesheets, the tile map, and the palette
+#      nav.fh         blocked cells, routes, and the A* path between waypoints
 #      poly.fh        cutting a drawn outline into convex pieces for Box2D
 #      trace.fh       collision traced from vector art
 #      world.fh       Edit and Play, the Box2D side
@@ -73,6 +74,7 @@ include "properties.fh"
 include "camera.fh"
 include "sprites.fh"
 include "tiles.fh"
+include "nav.fh"
 include "poly.fh"
 include "trace.fh"
 include "world.fh"
@@ -559,6 +561,9 @@ fn viewport_input(app, dt) {
 	    app.delete_scene == null && !app.quitting) {
 		if (app.tool == "polygon") {
 			polygon_click(app, pwx, pwy);
+		} else if (app.tool == "nav") {
+			# Shift from the press, for the reason the tile branch gives
+			nav_press(app, pwx, pwy, add);
 		} else if (app.tool == "tile") {
 			# Shift is read from the press, not from what is held now: by the
 			# time the event is handled a frame later it may already be up,
@@ -650,6 +655,14 @@ fn viewport_input(app, dt) {
 		app.paint_from = [app.wx, app.wy];
 	}
 
+	# A navigation stroke or a waypoint being dragged follows the pointer the
+	# same way, over the scene only; it ends when the button comes up.
+	if (app.nav_gesture && down && inside) {
+		nav_drag(app, app.wx, app.wy);
+	} else if (app.nav_gesture && !down) {
+		nav_release(app);
+	}
+
 	if (app.vertex >= 0 && down) {
 		let e = doc_selected(app);
 		if (e != null) { polygon_move_vertex(app, e, app.vertex, app.wx, app.wy); }
@@ -671,6 +684,7 @@ fn viewport_input(app, dt) {
 		}
 
 		if (app.marquee != null) { marquee_finish(app); }
+		nav_release(app);
 
 		# the box follows the points once a vertex has been let go, so the
 		# entity's position still means its top-left corner
@@ -834,6 +848,10 @@ fn editor_new(opts) {
 	app.tile_batch_rev = -1;  # the revision they were built from
 	app.solid_rev  = -1;      # the revision that was worked out at
 
+	# Navigation: which mode a click is in, the current route, what is drawn
+	# and the A* preview. Session state, like the tile side's; see nav.fh.
+	nav_init(app);
+
 	prefs_defaults(app);      # grid, snap, what is drawn, and the dock sizes
 	editor_layout(app);
 	app.show_style = false;
@@ -960,6 +978,9 @@ fn editor_update(app, dt) {
 		app.last_brush = brush_key;
 	}
 
+	# the route's name box the same way, and the A* preview a frame's work on
+	nav_update(app);
+
 	if (app.selected_id != app.last_selected) {
 		# hand the text boxes back to microui so they re-seed from the new entity
 		love_ui_clear_textbox(NAME_BOX);
@@ -1025,6 +1046,7 @@ fn editor_set_active(app, on) {
 		app.dragging = false;
 		app.gizmo = null;
 		app.paint = null;
+		nav_release(app);
 	}
 	return 0;
 }

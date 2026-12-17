@@ -1,0 +1,32 @@
+# ============================================================================
+#  nav/overlay_area.fh -- NavAreaOverlay: how far the search grid reaches
+# ----------------------------------------------------------------------------
+#  Everything authored on the map and nav_margin() cells around it. Outside this
+#  rectangle there is no grid, so no path can go there -- which is worth being
+#  able to see when a path takes a detour you did not expect.
+# ============================================================================
+
+fn NavAreaOverlay() {
+	let overlay = NavOverlay({
+		"id": "area",
+		"label": "area",
+		"tip": "The rectangle the search grid covers: every tile, marked cell " +
+			"and waypoint, and " + nav_margin() + " cells around them."
+	});
+
+	overlay.draw = fn(app, preview) {
+		let level = preview.level();
+		if (level == null || level.area() == null) { return 0; }
+		let a = level.area();
+		let m = tiles_map(app);
+		love_graphics_setColor(110, 150, 210, 160);
+		overlay.with_width(app, 1, fn() {
+			love_geometry_rectangle("line", a[0] * m.tile_w, a[1] * m.tile_h,
+				(a[2] - a[0] + 1) * m.tile_w, (a[3] - a[1] + 1) * m.tile_h);
+		});
+		love_graphics_setColor(255, 255, 255, 255);
+		return 0;
+	};
+
+	return overlay;
+}

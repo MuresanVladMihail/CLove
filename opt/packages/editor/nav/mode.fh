@@ -1,0 +1,51 @@
+# ============================================================================
+#  nav/mode.fh -- NavMode, the parent of every navigation edit mode
+# ----------------------------------------------------------------------------
+#  A mode is what a click in the viewport does while the Navigation tool is
+#  up: Block paints cells a walker may not enter, Route lays down a route's
+#  waypoints. Each is a constructor in nav/mode_*.fh that starts from this one
+#  and overrides what it does differently; nav.fh hands it the press, the drag
+#  and the release, and asks it what the cursor should say.
+#
+#  Cells are [column, row] of the tile map, the same grid the Tiles tool paints
+#  on, so a wall of tiles and the cells around it line up.
+#
+#      mode.id / mode.label / mode.tip
+#      mode.press(app, cell, shift)    the button went down over `cell`
+#      mode.drag(app, cell)            it is still down, now over `cell`
+#      mode.release(app)               it came up
+#      mode.describe(app, cell, shift) the cursor's label for this cell
+#      mode.draw_hover(app, cell, shift)  the cell outline under the pointer,
+#                                         drawn in world units
+# ============================================================================
+
+fn NavMode(spec) {
+	let mode = {};
+	mode.id = spec.id;
+	mode.label = spec.label;
+	mode.tip = spec.tip;
+
+	mode.press = fn(app, cell, shift) { return 0; };
+	mode.drag = fn(app, cell) { return 0; };
+	mode.release = fn(app) { return 0; };
+
+	mode.describe = fn(app, cell, shift) { return mode.label; };
+
+	# The colour a mode outlines the hovered cell in; erasing is always red,
+	# the way it is for tiles.
+	mode.hover_colour = fn(app, cell, shift) {
+		if (shift) { return [255, 120, 120]; }
+		return [120, 220, 255];
+	};
+
+	mode.draw_hover = fn(app, cell, shift) {
+		let r = tiles_cell_rect(app, cell[0], cell[1]);
+		let c = mode.hover_colour(app, cell, shift);
+		love_graphics_setColor(c[0], c[1], c[2], 230);
+		love_geometry_rectangle("line", r[0], r[1], r[2], r[3]);
+		love_graphics_setColor(255, 255, 255, 255);
+		return 0;
+	};
+
+	return mode;
+}
