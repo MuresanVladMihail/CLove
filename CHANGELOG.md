@@ -8,6 +8,10 @@ version 0.8.0 not yet released
 	licenses/SDL3 with SDL3's licence (SDL3 is what is vendored), and
 	licenses/ gained the libraries that were missing: box2d, Chipmunk2D,
 	lua, slre, zlib and stb.
+* changed: CMath (src/3rdparty/CMath) is MIT, as its source headers
+	always said. The LICENSE file next to it held the GNU GPL v3 text, which
+	contradicted the headers and would have put the whole engine under GPL v3;
+	its author settled it as MIT. licenses/CMath has the text.
 * fixed: CLove did not build with MinGW-w64. The Windows branch of
 	CMakeLists.txt passed MSVC flags (/W1 /Ox /MD, /EHsc /GR ...) to gcc,
 	which took them for file names; they now apply to MSVC only. mojoAL's
