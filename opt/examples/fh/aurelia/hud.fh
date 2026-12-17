@@ -9,7 +9,10 @@ fn loadHud(g) {
     love.graphics.setFont(g.font);
 }
 
-fn ink(color) { love.graphics.setColor(color[0], color[1], color[2], color[3]); }
+fn ink(color) {
+    let alphaIndex = 3;
+    love.graphics.setColor(color[0], color[1], color[2], color[alphaIndex]);
+}
 
 fn rect(x, y, width, height, color) {
     ink(color);

@@ -43,7 +43,10 @@ fn sceneVector(v, low, high, path) {
 
 # These bounds mirror the scene.body API in src/scene3d/scene.c.
 fn sceneLimits() {
-    return {"limitM":1000000, "minExtentM":0.01, "bodies":384};
+    let maxPositionM = 1000000;
+    let minExtentM = 0.01;
+    let maxBodies = 384;
+    return {"limitM":maxPositionM, "minExtentM":minExtentM, "bodies":maxBodies};
 }
 
 fn sceneProperty(spec, value, path) {

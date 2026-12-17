@@ -391,7 +391,7 @@ static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_filesystem_write),
     DEF_FN(love_filesystem_append),
     DEF_FN(love_filesystem_getSaveDirectory),
-	DEF_FN(love_filesystem_getInfo),
+    DEF_FN(love_filesystem_getInfo),
     DEF_FN(love_filesystem_exists),
     DEF_FN(love_filesystem_setSource),
     DEF_FN(love_filesystem_getSource),
@@ -407,7 +407,7 @@ static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_filesystem_list),
     DEF_FN(love_filesystem_getHomeDirectory),
     DEF_FN(love_filesystem_getWorkingDirectory),
-	DEF_FN(love_filesystem_getCurrentDirectory),
+    DEF_FN(love_filesystem_getCurrentDirectory),
 };
 
 void fh_filesystem_register(struct fh_program *prog) {

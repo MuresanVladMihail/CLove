@@ -314,7 +314,6 @@ int filesystem_read(char const* filename, char** output) {
     (*output)[count] = '\0';
     return (int)count;
 
-
 #else
     FILE* infile = fopen(filename, "r");
     if(!infile) {
