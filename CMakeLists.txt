@@ -285,6 +285,8 @@ if(CLOVE_3D)
     set(CLOVE_SCENE_SOURCES src/scene3d/scene.c src/scene3d/render.c src/scene3d/model.c)
     target_sources(clove PRIVATE ${CLOVE_SCENE_SOURCES})
     if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+        # Box3D public headers require C17 in the calling translation units too.
+        set_property(SOURCE ${CLOVE_SCENE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -std=gnu17)
         # Apply strict diagnostics to the game and its document bridge only.
         set_property(SOURCE ${CLOVE_SCENE_SOURCES} src/fhapi/document.c
                      APPEND PROPERTY COMPILE_OPTIONS -Wall -Wextra -Werror)
