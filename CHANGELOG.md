@@ -1,5 +1,12 @@
 version 0.8.0 not yet released
 ========================
+* changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
+	PR #27), still a plain copy. io_read() no longer fails on a file with
+	CRLF line endings read through a text-mode handle on Windows, so the
+	Windows CI job runs test_editor_tiles and test_scene_package again
+	instead of skipping them. On Windows, io_remove() can delete a directory
+	and os_time() is precise to the microsecond (it moved once per ~15.6 ms
+	scheduler tick, so os_difftime() of two close calls came out 0).
 * fixed: CLove did not build with GCC on ARM Linux (a Raspberry Pi, an
 	ARM server). mojoAL tags its NEON functions
 	__attribute__((target("neon"))), which Clang accepts on ARM and GCC
