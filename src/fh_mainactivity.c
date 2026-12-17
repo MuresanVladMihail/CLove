@@ -263,6 +263,9 @@ void fh_main_loop(int argc, char **argv) {
     screenshot_tick();
 
     graphics_swap();
+#ifdef CLOVE_3D
+    scene_pace_frame();
+#endif
 
     SDL_Event event;
     while (SDL_PollEvent(&event)) {

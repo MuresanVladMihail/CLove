@@ -16,7 +16,7 @@ Modificările trec prin Arhitect.
 - `love.scene.load(file)` înlocuiește lumea. `body`, `position`, `place`, `move`, `step` și `trace` operează pe ID-uri numerice. `mouse` și `capture` controlează privirea. `begin`, `draw`, `drawBody`, `finish` delimitează randarea. [Semnături exacte](../opt/examples/fh/aurelia/README.md).
 - `love.model.new(mesh)` rezolvă un nume în biblioteca principală. `new(file, mesh)` încarcă o bibliotecă secundară în aceeași scenă. `new(file)` cere un singur mesh denumit. Modelele împrumută datele GL ale scenei. Reîncărcarea invalidează instanțele și ID-urile de corp. `model:setRotation(pitch, yaw, roll)` și `scene.draw(..., yaw, pitch, scale, layer)` au ordini diferite. Preferă instanțe pentru transformări persistente.
 - Toate funcțiile native rămân accesibile și în forma `love_*`. Un obiect nativ primește implicit receptorul prin `:`. Un obiect Orbit leagă receptorul într-o închidere și folosește punctul. Nu expune adrese C în scripturi. Pentru resurse grafice folosește doar obiecte opace verificate.
-- OrbitClock acumulează cel mult șase pași de 1/60 s pe cadru. Box3D avansează în patru subpași. În jocul de azi ceasul nu interpolează încă randarea. `scene.finish()` restaurează starea 2D și limitează prezentarea la circa 120 cadre/s.
+- OrbitClock acumulează cel mult șase pași de 1/60 s pe cadru. Box3D avansează în patru subpași. În jocul de azi ceasul nu interpolează încă randarea. `scene.finish()` restaurează starea 2D. După afișare, motorul limitează cadrele cu randare 3D la circa 120 cadre/s. Timpul de prezentare intră în buget o singură dată, inclusiv când un cadru are mai multe treceri 3D.
 
 ## 2. Identitate și durată de viață
 

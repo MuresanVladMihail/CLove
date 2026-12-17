@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GALLERY = ROOT / "docs/terrace"
 CAPTURE_SIZE = (1920, 1080)
 sys.path.insert(0, str(ROOT / "tools"))
-from profile_aurelia import stage
+from profile_aurelia import measure, report, stage
 
 CONTROLS = """
 fn terraceInputTest(g) {
@@ -107,6 +107,12 @@ def review(binary, output):
         )
         if result.returncode or "TERRACE_CONTROLS_OK" not in result.stdout:
             raise SystemExit(result.stdout + "Failed to verify terrace controls")
+        # Smoke-test the profiler on software GL too. Only M4 runs measure the budget.
+        rows = measure(binary, folder / "profile.png", "2", warmup=2, samples=6)
+        for interval, work, physics, ticks, elapsed in rows:
+            assert 0 < work <= elapsed <= interval
+            assert physics == ticks == 0
+        report(rows)
     print("Terrace controls, 24 s interpolation, ambient life and 4 pairs of 1080p views passed")
 
 

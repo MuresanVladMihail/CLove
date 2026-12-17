@@ -28,7 +28,7 @@ static struct Scene {
     b3WorldId world;
     Actor actor[MAX_BODIES + 1];
     int count;
-    bool drawing, captured;
+    bool drawing, captured, frameReady;
     Uint64 lastFrame;
 } scene;
 
@@ -298,7 +298,16 @@ FN(finish) {
     if (!scene.drawing) FAIL("No active 3D pass");
     view_end();
     scene.drawing = false;
-    // Keep an uncapped SDL window from spinning when display sync is unavailable.
+    scene.frameReady = true;
+    return 0;
+}
+
+void scene_pace_frame(void) {
+    // Let the driver present the whole frame (including 2D overlays) before
+    // sleeping. Charge the time spent in the swap against this same budget.
+    if (!scene.frameReady)
+        return;
+    scene.frameReady = false;
     Uint64 now = SDL_GetTicksNS();
     Uint64 elapsed = now - scene.lastFrame;
     const Uint64 frameNs = SDL_NS_PER_SECOND / MAX_FRAME_HZ;
@@ -307,7 +316,6 @@ FN(finish) {
     if (elapsed < frameNs)
         SDL_DelayPrecise(frameNs - elapsed);
     scene.lastFrame = SDL_GetTicksNS();
-    return 0;
 }
 #define API(name) {"love_scene_" #name, name}
 void scene_register(struct fh_program *prog) {

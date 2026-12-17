@@ -59,21 +59,21 @@ details{margin-top:26px}summary{cursor:pointer;color:var(--accent);margin-bottom
 </figure>
 <footer><div><strong id="phase" aria-live="polite">Daylight</strong><p id="description"></p></div><div class="metric" id="timing"></div></footer>
 <p>Same camera and light on both sides. The study uses 22 materials at 16 texels per metre, with vertex shading, mipmaps and 4× MSAA. The playable island retains its original artwork.</p>
-<p>Each measurement covers 600 frame intervals after warm-up at 1920 × 1080. The terrace animates at 8 poses per second while gameplay is suspended. The frame budget is 16.6 ms.</p>
+<p>Two consecutive runs measured 600 intervals each per light after warm-up at 1920 × 1080. Ambient animation runs at 8 poses per second while gameplay is suspended. One sunset interval exceeded 16.6 ms. <a href="README.md">Measurement details</a></p>
 <details><summary>Open the scene editor</summary><img src="editor.png" alt="F8 editor showing the selected rover and controls">
 <p>F8 opens the editor. Drag an object or nudge it with the arrow keys. Press Z to undo, Y to redo and F6 to save. F8 starts a playtest from spawn.</p></details>
 </main>
 <script>
 const byId=id=>document.getElementById(id);
 const phases=[
-  ['Daylight','Steam rises from the cup. Look for butterflies, shorebirds and crabs along the sand.',8.34,8.75,12.66],
-  ['Sunset','The butterflies have left the meadow. The gulls still circle above the bay.',8.33,8.68,9.47],
-  ['Dusk','The beach falls quiet. A single gull remains above the water.',8.32,8.72,12.89],
-  ['Eclipse','The last gull and even the steam are gone.',8.34,9.66,13.75]
+  ['Daylight','Steam rises from the cup. Look for butterflies, shorebirds and crabs along the sand.',8.393,10.100,0],
+  ['Sunset','The butterflies have left the meadow. The gulls still circle above the bay.',8.395,32.180,1],
+  ['Dusk','The beach falls quiet. A single gull remains above the water.',8.414,9.489,0],
+  ['Eclipse','The last gull and even the steam are gone.',8.409,9.455,0]
 ];
 const buttons=[...document.querySelectorAll('nav button')];
 function select(index){
-  const [name,description,median,p95,peak]=phases[index];
+  const [name,description,worstP95,peak,overBudget]=phases[index];
   buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
   for(const [id,link] of [['before','original'],['after','study']]){
     byId(id).src=id+'-'+index+'.png';
@@ -81,7 +81,7 @@ function select(index){
   }
   byId('phase').textContent=name;
   byId('description').textContent=description;
-  byId('timing').textContent='Median '+median.toFixed(2)+' · p95 '+p95.toFixed(2)+' · Peak '+peak.toFixed(2)+' ms';
+  byId('timing').textContent='Higher p95 '+worstP95.toFixed(2)+' ms · Peak '+peak.toFixed(2)+' ms · '+overBudget+'/1200 over budget';
 }
 buttons.forEach((button,i)=>button.addEventListener('click',()=>select(i)));
 const slider=document.querySelector('input');

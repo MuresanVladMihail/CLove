@@ -5,6 +5,7 @@
 enum { FH_SCENE_MODEL = 20 };
 void scene_register(struct fh_program *prog);
 void scene_close(void);
+void scene_pace_frame(void);
 
 // A scene owns the primary GLB and any additional model libraries.
 typedef struct SceneMesh SceneMesh;

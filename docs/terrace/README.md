@@ -18,19 +18,23 @@ Select any image for the 1920 × 1080 capture.
 ## Frame intervals on Apple M4
 
 Release build, OpenGL 4.1, 4× MSAA, 1920 × 1080, VSync off, 120 Hz cap.
-Each run skips 60 warm-up intervals and records 600 intervals between
-updates. Ambient animation runs while the game simulation is suspended.
+Each of the two consecutive runs skips 60 warm-up intervals per light and
+records 600 intervals between updates. Ambient animation runs while the game simulation is suspended.
 These results apply to the fixed terrace view only.
 
-| Beacons | Median (ms) | p95 (ms) | Longest (ms) | ≥ 16.6 ms |
+| Beacons | Median A / B (ms) | p95 A / B (ms) | Longest A / B (ms) | ≥ 16.6 ms |
 |---|---:|---:|---:|---:|
-| 0 | 8.340 | 8.753 | 12.662 | 0/600 |
-| 1 | 8.332 | 8.679 | 9.468 | 0/600 |
-| 2 | 8.324 | 8.721 | 12.891 | 0/600 |
-| 3 | 8.338 | 9.655 | 13.751 | 0/600 |
+| 0 | 8.335 / 8.335 | 8.393 / 8.388 | 9.368 / 10.100 | 0/1200 |
+| 1 | 8.334 / 8.334 | 8.395 / 8.393 | 32.180 / 9.511 | 1/1200 |
+| 2 | 8.334 / 8.332 | 8.414 / 8.392 | 9.489 / 9.295 | 0/1200 |
+| 3 | 8.335 / 8.336 | 8.404 / 8.409 | 9.403 / 9.455 | 0/1200 |
 
-Two intervals exceeded the budget in the first measurement. The table shows
-the repeat run after switching the frame limiter to SDL_DelayPrecise.
+**The strict frame budget remains open.** Earlier runs also showed occasional
+spikes. The current limiter waits after presentation. In run A, sunset sample
+92 took 32.180 ms. The interval from update through draw took 0.473 ms.
+The remaining 31.707 ms includes presentation, frame pacing and event handling.
+The cause of that spike is unresolved. Run B stayed under budget in all four lights.
+
 Use the [release build instructions](../../opt/examples/fh/aurelia/README.md)
 and Pillow, then run these commands from the repository root.
 

@@ -1,6 +1,6 @@
 # Stația 07 · punct de reluare
 
-**Valul 0 așteaptă verificarea lui Vlad.** Referință jucabilă `d924586`, tag local `aurelia-phase0-reference`.
+**Valul 0 este în verificare.** Referință jucabilă `d924586`, tag local `aurelia-phase0-reference`.
 [AUDIT](AUDIT.md) · [CONTRACTS](CONTRACTS.md) · [EDITOR](EDITOR.md) ·
 [brief și tichete](../BRIEF_AURELIA_V3.md) · [reguli de lucru](../AGENTS.md).
 
@@ -39,11 +39,16 @@ V0-07 are [opt capturi la 1080p și timpii pe M4](terrace/README.md).
 Deschide [galeria interactivă](terrace/index.html) local sau apasă F7 în joc.
 Tab comută între variante, 1–4 aleg lumina, iar săgețile schimbă lumina
 treptat. Previzualizarea folosește un GLB separat. Insula jucabilă a rămas
-neschimbată. La ultima măsurare pe terasă, cu animațiile pornite și jocul
-suspendat, maximul a fost 13,751 ms în 2.400 de intervale.
+neschimbată. După sincronizarea FH și mutarea limitatorului după afișare,
+două serii consecutive pe terasă au avut 4.799 din 4.800 de intervale sub
+16,6 ms. Animațiile erau pornite și jocul suspendat.
 
 ## Înainte de Valul 1
 
+- [ ] Verificare investighează vârfurile sporadice. Un interval la apus
+  a durat 32,180 ms. Din acestea, 0,473 ms au trecut de la intrarea în
+  actualizare până la finalul desenării. A doua serie a avut maximul de
+  10,100 ms. Păstrează pragul de 16,6 ms pentru cadrul total.
 - [ ] Vlad mută trei obiecte în F8, salvează cu F6, închide jocul, îl
   repornește și confirmă pozițiile în editor. Păstrează apoi plasările lui.
 - [ ] Vlad aprobă cadrul-etalon al terasei în cele patru lumini. Păstrează
