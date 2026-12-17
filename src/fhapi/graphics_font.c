@@ -16,6 +16,7 @@
 #include "../include/matrixstack.h"
 #include "../include/graphics.h"
 #include "../include/bitmap_font.h"
+#include "../3rdparty/FH/src/program.h"   /* fh_add_global_var */
 
 static struct {
     graphics_Font defaultFont;
@@ -26,7 +27,24 @@ static struct {
      * When this is set to true then we're rendering a bitmap image font
      */
     bool isBitmapFont;
+    /* defaultFont holds a live FreeType face and glyph textures. */
+    bool defaultFontLoaded;
 } moduleData;
+
+/* The font a script passes to setFont() becomes the one print() draws with,
+ * but currentFont / currentBitmapFont are plain C pointers: nothing told the
+ * collector the font was still in use. A script that set a font without
+ * keeping its own reference -- love_graphics_setFont(love_graphics_newFont(..))
+ * -- had it collected at the next collection, and the following print()
+ * read a freed font (its texture array already NULL): a crash in
+ * prepareBatches. The current font's value is kept in a global the collector
+ * marks, and replaced (so released) when another font is set. */
+static const char *const CurrentFontRoot = "$clove.current_font";
+
+static void keepCurrentFont(struct fh_program *prog, struct fh_value *font) {
+    struct fh_value none = fh_new_null();
+    fh_add_global_var(prog, CurrentFontRoot, font ? font : &none);
+}
 
 static void gcFont(void *data) {
     graphics_Font *font = data;
@@ -69,9 +87,21 @@ static int fn_love_graphics_newFont(struct fh_program *prog,
     return 0;
 }
 
+/* (Re)create the built-in font at `size`. Each setFont(size) used to make a
+ * new face and new glyph textures on top of the old ones and never free them. */
+static void graphics_newDefaultFont(int size) {
+    if (moduleData.defaultFontLoaded) {
+        graphics_Font_free(&moduleData.defaultFont);
+        moduleData.defaultFontLoaded = false;
+    }
+    if (graphics_Font_new(&moduleData.defaultFont, NULL, size) == 0) {
+        moduleData.defaultFontLoaded = true;
+    }
+}
+
 static void graphics_loadDefaultFont() {
     moduleData.currentFontSize = 12;
-    graphics_Font_new(&moduleData.defaultFont, NULL, 12);
+    graphics_newDefaultFont(12);
     moduleData.currentFont = &moduleData.defaultFont;
 }
 
@@ -97,13 +127,18 @@ static int fn_love_graphics_setFont(struct fh_program *prog,
     if (fh_is_c_obj_of_type(&args[0], FH_FONT_TYPE)) {
         moduleData.isBitmapFont = false;
         moduleData.currentFont = fh_get_c_obj_value(&args[0]);
+        keepCurrentFont(prog, &args[0]);
     } else if (fh_is_c_obj_of_type(&args[0], FH_BITMAP_FONT_TYPE)) {
         moduleData.isBitmapFont = true;
         moduleData.currentBitmapFont = fh_get_c_obj_value(&args[0]);
+        keepCurrentFont(prog, &args[0]);
     } else if (fh_is_number(&args[0])) {
+        if (!graphics_isIntegerInRange(&args[0], 1, INT_MAX))
+            return fh_set_error(prog, "Expected a positive integer font size");
         moduleData.isBitmapFont = false;
-        graphics_Font_new(&moduleData.defaultFont, NULL, (int) fh_get_number(&args[0]));
+        graphics_newDefaultFont((int) fh_get_number(&args[0]));
         moduleData.currentFont = &moduleData.defaultFont;
+        keepCurrentFont(prog, NULL);   /* the built-in font is not collected */
     } else {
         return fh_set_error(prog, "Expected font, number or image font");
     }
