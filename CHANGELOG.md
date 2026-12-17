@@ -1,5 +1,11 @@
 version 0.8.0 not yet released
 ========================
+* changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
+	PR #25), still a plain copy. Two interpreter bugs are fixed. A division
+	whose result went back into its own dividend (`speed = speed / stride`
+	with an integer speed) returned a denormal instead of the quotient. A
+	taken `elif` in a chain with no final `else` fell through into the next
+	`elif`, evaluating its condition and possibly running a second body.
 * fixed: streaming an Ogg Vorbis file (love_audio_newSource(path, "stream"))
 	failed with "file does not exist" for a file that was there.
 	stb_vorbis writes its error code only when opening fails, and
