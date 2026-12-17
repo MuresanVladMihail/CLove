@@ -105,7 +105,7 @@ def triangle_uv(points, tile):
     ]
 
 
-def bake(part, mesh, lamps, tiles, output):
+def bake(part, mesh, lamps, tiles, output, shader):
     points, faces = flatten(part)
     use_ao = any(tint is None and mat not in LUMINOUS for mat, _, tint in part.faces)
     tree = BVHTree.FromPolygons(points, faces) if use_ao else None
@@ -115,7 +115,7 @@ def bake(part, mesh, lamps, tiles, output):
         x, y, z = poly.normal
         normal = Vector((x, z, -y))
         for i, loop in enumerate(poly.loop_indices):
-            light = tints[i] if tints else shade(part.model, mat, normal, polygon[i], tree, lamps)
+            light = tints[i] if tints else shader(part.model, mat, normal, polygon[i], tree, lamps)
             shaded.append(rgb(light))
             tint = mesh.materials[poly.material_index].diffuse_color
             colors.data[loop].color_srgb = [
@@ -130,7 +130,7 @@ def bake(part, mesh, lamps, tiles, output):
             output[mat].append((*pos, *tex, *shaded[index], 255))
 
 
-def assemble(parts, palette, tiles, lamps):
+def assemble(parts, palette, tiles, lamps, shader=shade):
     mats = make_materials(palette)
     batches = defaultdict(lambda: defaultdict(list))
     groups = {}
@@ -140,5 +140,5 @@ def assemble(parts, palette, tiles, lamps):
             groups[name] = bpy.data.collections.new(name)
             bpy.context.scene.collection.children.link(groups[name])
         obj = make_object(part, mats, groups[name])
-        bake(part, obj.data, lamps.get(name, ()), tiles, batches[name])
+        bake(part, obj.data, lamps.get(name, ()), tiles, batches[name], shader)
     return batches

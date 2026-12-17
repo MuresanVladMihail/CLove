@@ -85,8 +85,8 @@ function checkDuelGallery() {
 }
 checkDuelGallery();
 
-function checkCoastGallery() {
-    const dir = path.join(gallery, "../coast");
+function checkCoastGallery(study) {
+    const dir = path.join(gallery, "..", study);
     const page = fs.readFileSync(path.join(dir, "index.html"), "utf8");
     for (const [, file] of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
         assert.ok(fs.statSync(path.join(dir, file)).isFile(), file);
@@ -108,6 +108,27 @@ function checkCoastGallery() {
     range.input();
     assert.equal(frame.style["--split"], "73%");
     assert.equal(range["aria-valuetext"], "73% before, 27% after");
-    console.log("Coast comparison, endpoints and local links passed");
+    if (study === "storm") {
+        for (const checked of [true, false, true]) {
+            elements.visor.checked = checked;
+            elements.visor.change();
+            assert.equal(elements.scene.src, checked ? "after.png" : "standard.png");
+            assert.ok(fs.statSync(path.join(dir, elements.scene.src)).isFile());
+        }
+    }
+    console.log(study, "comparison, endpoints and local links passed");
 }
-checkCoastGallery();
+checkCoastGallery("coast");
+checkCoastGallery("storm");
+
+const radarDir = path.resolve(gallery, "../radar");
+const radarPage = fs.readFileSync(path.join(radarDir, "index.html"), "utf8");
+const radarFrames = [...radarPage.matchAll(/<a [^>]*href="([^"]+)"><img src="([^"]+)"/g)];
+assert.equal(radarFrames.length, 4);
+for (const [, target, file] of radarFrames) {
+    assert.equal(target, file);
+    assert.ok(fs.statSync(path.join(radarDir, file)).isFile(), file);
+}
+assert.deepEqual(fs.readFileSync(path.join(radarDir, "before.png")),
+    fs.readFileSync(path.join(gallery, "../duel/flank.png")));
+console.log("Radar comparison, original shot and gameplay links passed");

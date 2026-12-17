@@ -13,6 +13,10 @@ The second uses the same camera, HUD and Box3D replay. The Riveter is firing
 at tick 227. One round has connected, three Porters remain, and the player
 still has full health and shields.
 
+These archived captures predate the radar update. New runs draw the current
+radar in both views. [The squall](../storm/README.md) compares this first
+study with a darker treatment from the same camera.
+
 The study tests one question. Does the quiet working port still read as a
 dangerous place to fight? The loading rails, scratched steel, shock frame,
 hydraulic forks, power lines and warm windows show how cargo comes ashore.

@@ -19,14 +19,31 @@ from workspace import layout
 from foreshore import beach, pads, wrack
 
 
-def build(tmp, output):
+def build(tmp, output, study):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
-    palette = json.loads((HERE / "data/palette.json").read_text())
+    palette = json.loads((study / "data/palette.json").read_text())
     tiles = json.loads((tmp / "tiles.json").read_text())
     scene = json.loads((ROOT / "opt/examples/fh/aurelia/data/scenes/arena.json").read_text())
     boxes = [box for box in scene["boxes"] if box["kind"] in ("cover", "wall")]
     frame = json.loads((HERE / "data/flank.json").read_text())
+    if study != HERE:
+        from storm.export_view import trim_yard
+        from storm.scene import squall
+
+        parts, lamps, shader = squall(frame, boxes)
+        batches = assemble(parts, palette, tiles, lamps, shader)
+        trim_yard(batches, frame)
+    else:
+        parts, lamps = breakwater(frame, boxes)
+        batches = assemble(parts, palette, tiles, lamps)
+    (tmp / "triangles.json").write_text(json.dumps(batches, separators=(",", ":")))
+    layout(frame)
+    title = "Squall" if study != HERE else "Breakwater"
+    bpy.ops.wm.save_as_mainfile(filepath=str(output / (title + ".blend")), compress=True)
+
+
+def breakwater(frame, boxes):
     parts = [
         sky(frame["camera"]),
         cliffs(),
@@ -53,10 +70,7 @@ def build(tmp, output):
     for seed, part in enumerate(parts):
         if part.model in finishes:
             part.scuff(seed, finishes[part.model])
-    batches = assemble(parts, palette, tiles, lamps)
-    (tmp / "triangles.json").write_text(json.dumps(batches, separators=(",", ":")))
-    layout(frame)
-    bpy.ops.wm.save_as_mainfile(filepath=str(output / "Breakwater.blend"), compress=True)
+    return parts, lamps
 
 
 if __name__ == "__main__":

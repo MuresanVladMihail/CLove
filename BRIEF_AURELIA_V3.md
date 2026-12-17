@@ -6,7 +6,7 @@ FPS sci-fi single-player construit pe CLove + FH + Box3D. Ia acțiunea deschisă
 
 **Decizii creative · 17 decembrie 2026.** Ilinca este AI-ul din casca lui Sava și singura lui interlocutoare. Sava nu are replici. Jocul este integral în engleză. Direcția vizuală devine industrială, sobră și low-poly. Secțiunile 2, 3, 7 și 10 descriu experiența pe care o construim.
 
-**Stadiu.** Valul 1 se poate juca pe F9. Păstrăm jocul, editorul, amplasările și capturile de referință. Vlad a confirmat instalarea Blender. [Prima comparație pe coastă](docs/coast/README.md) este gata pentru evaluare. Proba de zece minute a arenei rămâne condiția separată pentru Valul 2.
+**Stadiu.** Valul 1 se poate juca pe F9, cu radarul actualizat și tot sunetul oprit la cererea lui Vlad. [A doua comparație pe coastă](docs/storm/README.md) așteaptă evaluarea lui. Păstrăm jocul, editorul, amplasările și capturile de referință. Proba de zece minute a arenei rămâne condiția separată pentru Valul 2.
 
 ---
 
@@ -25,8 +25,9 @@ Citește AGENTS.md, docs/PROGRES.md și docs/CONTRACTS.md. Reia de la ultima
 etapă verificată. Păstrează sistemele funcționale și modificările locale.
 Lucrează singur după Valul 0, conform indicației lui Vlad.
 
-Vlad a confirmat instalarea Blender. Vezi comparația din docs/coast.
-Păstrează proba separată până când Vlad evaluează noul cadru.
+Blender este instalat. Vezi comparația din docs/storm.
+Păstrează ambele studii separate până când Vlad evaluează noul cadru.
+Păstrează tot sunetul oprit până când Vlad cere explicit să revină.
 Verifică separat condițiile de trecere între valuri din secțiunea 15.
 Fiecare commit respectă secțiunea 12.
 ```
@@ -142,6 +143,12 @@ Tehnic: patru seturi de parametri pentru cer, soare, ceață și apă, interpola
 **17 decembrie 2026.** Vlad a confirmat instalarea Blender. Am refăcut [flancul dinspre plajă](docs/coast/README.md) în Blender 5.3.1 și am capturat ambele variante în CLove la 1920 × 1080. Poziția camerei, unghiurile, câmpul vizual, reculul și momentul loviturii sunt aceleași.
 
 În [comparația interactivă](docs/coast/index.html) urmărim greutatea mecanică a Hamalului, lizibilitatea armei și a vizorului, scara instalațiilor, materialele și atmosfera coastei. Studiul rămâne separat până la evaluarea lui Vlad. Păstrăm referințele F7 și F9 și facem capturi reale în CLove la fiecare pas 3D important.
+
+#### Furtuna de pe chei
+
+Vlad a apreciat primul studiu și a cerut o atmosferă mai sumbră înainte de extindere. În [a doua comparație](docs/storm/index.html) păstrăm pasul 227, unghiul de pe plajă, pozițiile Hamalilor și reculul Nituitorului. Lumina rămasă pe mare scoate în evidență cablurile instalației. Pe chei, metalul ud și lămpile de lucru ghidează privirea spre amenințări. Ploaia și reflexiile sunt pregătite pentru această vedere fixă.
+
+Vizorul simplificat poate fi dezactivat în comparație. Așteptăm evaluarea lui Vlad înainte de a extinde stilul sau vizorul. Radarul comun insulei și arenei este deja în joc. Nordul se mișcă pe margine, iar contactele apropiate ocupă mai mult loc. Distanțele de detecție și regulile scanării se păstrează.
 
 #### Continuitate tehnică și referințe istorice
 
@@ -715,6 +722,8 @@ Se păstrează stilul și așezarea existente:
 ---
 
 ## 10. Sunetul
+
+**Temporar, la cererea lui Vlad, ieșirea audio a jocului rămâne la zero la fiecare pornire.** Păstrăm muzica, efectele și evenimentele de joc. Reactivăm redarea doar la cererea lui explicită.
 
 - **Ilinca.** O voce caldă, umană, aproape de ureche, cu respirații, ezitări și pauze naturale. Se înțelege clar peste motor și ploaie. Poziția ei rămâne stabilă când întorci capul. Înregistrările și recepția de pe orbită au o textură distinctă. La vorbire, muzica și ambianța coboară discret. Avertismentele de atac rămân clare.
 - **Ce aude lumea.** Vocea din cască, mesajele interne și respirația auzită în interiorul măștii sunt private. Nu generează evenimente `noise`. Pașii pe grătare, impacturile, scanarea și motoarele au surse fizice în lume. Indiciile sonore trebuie să funcționeze și cu muzica oprită.

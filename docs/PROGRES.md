@@ -10,8 +10,10 @@ Aceste decizii sunt consemnate pentru campanie. Buildul jucabil rămâne cel din
 
 - [Ilinca în cască](../BRIEF_AURELIA_V3.md#ilinca-în-cască) este AI-ul local al costumului și singura interlocutoare a lui Sava. El răspunde prin privire și acțiuni. Jocul rămâne în engleză. [Izolarea din Depozit](../BRIEF_AURELIA_V3.md#când-dispare-vocea) se păstrează la reluare.
 - [Direcția vizuală](../BRIEF_AURELIA_V3.md#direcția-artistică) este low-poly, industrială și sumbră încă din timpul coborârii. Ce s-a întâmplat pe insulă se descoperă treptat. Aprobarea F7 și F9 rămâne valabilă pentru materialele istorice.
-- **Vlad a confirmat instalarea Blender.** [Flancul dinspre plajă](coast/README.md) este pregătit pentru evaluare. [Comparația interactivă](coast/index.html) folosește două capturi CLove reale la pasul 227, din același unghi. Studiul rămâne separat în `art/coast` până la evaluarea lui Vlad. Proba de zece minute pentru Valul 2 rămâne separată.
-- Pe M4 la 1080p, cadrul refăcut a atins 120 FPS în medie. Maximul celor două probe finale a fost de 8,972 ms (111,5 FPS) în 3.000 de intervale. [Raportul](coast/README.md#frame-pacing) păstrează și vârful de 33,294 ms (30,0 FPS) din varianta intermediară. Cauza lui rămâne neconfirmată.
+- [Radarul comun](radar/index.html) este în joc pe insulă și în F9. Nordul se rotește pe exterior, inamicii cu drept de atac apar ca romburi roșii, iar contactele apropiate sunt mai ușor de separat. Inelul interior corespunde la 8 m pe insulă și la 10 m în arenă. Raza de detecție și scanarea rămân la fel.
+- **Tot sunetul este oprit** la fiecare pornire. Păstrăm fișierele audio și evenimentele. Reactivăm muzica și efectele doar când Vlad cere explicit.
+- Vlad a apreciat [prima probă în Blender](coast/README.md) și a cerut o variantă mai sumbră din același unghi. [Furtuna de pe chei](storm/index.html) folosește trei cadre CLove la pasul 227. Debifează vizorul simplificat pentru a păstra HUD-ul jocului. Așteptăm evaluarea înainte de extindere. F7, F9 și insula își păstrează decorul jucabil.
+- [Măsurătorile pe M4](storm/README.md#frame-pacing) privesc cadrul fix la 1080p. [Primul raport](coast/README.md#frame-pacing) rămâne disponibil pentru comparație.
 
 ## Starea proiectului
 

@@ -13,3 +13,5 @@ Nu s-au importat modele, texturi sau imagini din alte jocuri.
 | [sky.json](../art/coast/data/sky.json) | Profil derivat din [cerul arenei](../opt/examples/fh/aurelia/data/sky.json). Studiul folosește doar prima stare. |
 | [flank.json](../art/coast/data/flank.json) | Poziții și orientări înregistrate din CLove pe traseul de test al Valului 1. |
 | [before.png](../docs/coast/before.png) și [after.png](../docs/coast/after.png) | Capturi directe din CLove la 1920 × 1080. Fără retuș. |
+| [Furtuna](../art/coast/storm/coast.glb) | Modele originale generate în Blender din [sursele studiului](../art/coast/storm/), paletă și cer locale. Reflexii calculate pe geometria proprie, cu aceeași licență MIT. |
+| [Comparația de pe chei](../docs/storm/) | Trei capturi directe CLove la 1920 × 1080, inclusiv proba de vizor FH. |

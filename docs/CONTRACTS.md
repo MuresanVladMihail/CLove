@@ -136,6 +136,12 @@ folosește `art/coast/data` și un GLB separat. Se înlocuiesc doar cerul și
 biblioteca de modele într-o copie temporară a jocului. Captura după schimbare
 trebuie să reproducă toate transformările primului cadru.
 
+[Furtuna](storm/README.md) repetă cadrul cu două variante de HUD. Copia
+temporară primește un alt `arena_hud.fh` doar pentru a treia captură.
+Radarul rămâne identic în ambele variante. Fișierul Blender păstrează
+geometria completă. Exportul GLB al acestei probe poate omite triunghiurile
+statice vizibile exclusiv din alte unghiuri.
+
 ## 6. Salvare propusă
 
 Document separat de scenă. Câmpuri obligatorii pentru v1 sunt version, scene_id,

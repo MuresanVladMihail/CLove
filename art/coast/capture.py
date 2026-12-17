@@ -1,4 +1,4 @@
-"""Replay a single F9 frame twice in CLove. No writes in the playable demo."""
+"""Replay one F9 frame in CLove across two visual treatments. No writes in the playable demo."""
 
 import argparse
 import json
@@ -120,15 +120,26 @@ def render(binary, folder, path, samples):
     return state, reference
 
 
-def validate_study():
-    palette = json.loads((HERE / "data/palette.json").read_text())
-    glb, binary = read_glb(HERE / "coast.glb")
+def validate_study(study):
+    palette = json.loads((study / "data/palette.json").read_text())
+    glb, binary = read_glb(study / "coast.glb")
     materials, triangles = inspect(glb, binary, palette)
     reference = json.loads((HERE / "data/flank.json").read_text())
     names = {m["name"] for m in glb["meshes"]}
     missing = {row[0] for row in reference["draws"]} - names
     assert not missing, f"Missing models in the recorded view: {missing}"
     print(f"Coast study, {materials} materials, {triangles} triangles at 16 texels/m")
+
+
+def check_visor(output):
+    with Image.open(output / "standard.png") as original, Image.open(output / "after.png") as study:
+        diff = ImageChops.difference(original.convert("RGB"), study.convert("RGB"))
+        w, h = diff.size
+        # The same radar is drawn in both versions. Ignore the edges of its quadrant.
+        if diff.crop((3 * w // 4, 0, w, h // 3)).getbbox():
+            raise SystemExit("The visor changed the radar")
+        if not diff.crop((0, 3 * h // 4, w // 3, h)).getbbox():
+            raise SystemExit("The visor failed to replace the vitals")
 
 
 def compare_images(output):
@@ -138,30 +149,47 @@ def compare_images(output):
             raise SystemExit("The replacement did not change the view")
 
 
-def capture(binary, output, samples, reference_only):
+def install(folder, study):
+    validate_study(study)
+    shutil.copyfile(study / "coast.glb", folder / "arena.glb")
+    shutil.copyfile(study / "data/sky.json", folder / "data/sky.json")
+
+
+def capture(binary, output, samples, reference_only, storm):
     output.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         prepare(folder)
+        if storm:
+            install(folder, HERE)
         before = render(binary, folder, output / "before.png", samples)
         if reference_only:
             return
-        validate_study()
-        shutil.copyfile(HERE / "coast.glb", folder / "arena.glb")
-        shutil.copyfile(HERE / "data/sky.json", folder / "data/sky.json")
+        install(folder, HERE / "storm" if storm else HERE)
+        if storm:
+            standard = render(binary, folder, output / "standard.png", 0)
+            if standard != before:
+                raise SystemExit("Scene transforms changed before the visor pass")
+            shutil.copyfile(HERE / "storm/visor.fh", folder / "arena_hud.fh")
         after = render(binary, folder, output / "after.png", samples)
         if before != after:
             raise SystemExit("The camera or gameplay changed between takes")
         compare_images(output)
+        if storm:
+            check_visor(output)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=ROOT / "build/clove")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/coast")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--storm", action="store_true", help="Compare the first Blender study with the second"
+    )
     parser.add_argument("--samples", type=int, default=0)
     parser.add_argument("--reference-only", action="store_true")
     args = parser.parse_args()
     if args.samples and args.samples < 2:
         parser.error("--samples needs at least two intervals")
-    capture(args.binary.resolve(), args.output.resolve(), args.samples, args.reference_only)
+    output = args.output or ROOT / "build" / ("storm" if args.storm else "coast")
+    capture(args.binary.resolve(), output.resolve(), args.samples, args.reference_only, args.storm)

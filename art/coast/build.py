@@ -15,9 +15,9 @@ from export import export
 from terrace_mesh import textures
 
 
-def build(blender, output):
+def build(blender, output, study):
     output.mkdir(parents=True, exist_ok=True)
-    palette = json.loads((HERE / "data/palette.json").read_text())
+    palette = json.loads((study / "data/palette.json").read_text())
     images = textures(palette)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)
@@ -35,6 +35,7 @@ def build(blender, output):
                 "--",
                 tmp,
                 str(output),
+                str(study),
             ],
             check=True,
         )
@@ -49,17 +50,22 @@ def build(blender, output):
     sys.path.insert(0, str(ROOT / "tools"))
     from check_art import inspect, read_glb
 
-    with tempfile.TemporaryDirectory(dir=HERE) as pending:
+    with tempfile.TemporaryDirectory(dir=study) as pending:
         path = Path(pending)
         export(path, meshes, images, filename="coast.glb", pixel_art=True)
         staged = path / "coast.glb"
         inspect(*read_glb(staged), palette)
-        staged.replace(HERE / "coast.glb")
+        staged.replace(study / "coast.glb")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/coast")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--storm", action="store_true", help="Build the second lighting and equipment study"
+    )
     args = parser.parse_args()
-    build(args.blender, args.output.resolve())
+    target = HERE / "storm" if args.storm else HERE
+    output = args.output or ROOT / "build" / target.name
+    build(args.blender, output.resolve(), target)
