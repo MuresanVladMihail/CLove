@@ -1,0 +1,12 @@
+# Decisions run at 10 Hz. A porter only knows its last observation.
+fn ai_decide(kind, s) {
+    if (s.sees_player && s.alert >= 1) {
+        if (s.has_token) { return "engage"; }
+        return "cover";
+    }
+    if (!s.sees_player && s.searching) { return "search"; }
+    if (s.alert >= s.threshold) { return "investigate"; }
+    if (s.alert > 0) { return "suspicious"; }
+    if (s.away) { return "return"; }
+    return "work";
+}

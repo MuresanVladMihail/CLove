@@ -37,7 +37,7 @@ AREA_ORDER = ['graphics', 'geometry', 'image', 'quad', 'font', 'mesh', 'shader',
               'physics', 'world', 'body', 'shape', 'fixture', 'contact', 'joint',
               'distancejoint', 'frictionjoint', 'motorjoint', 'mousejoint',
               'prismaticjoint', 'revolutejoint', 'ropejoint', 'weldjoint',
-              'wheeljoint', 'scene', 'model',
+              'wheeljoint', 'scene', 'model', 'arena',
               'misc']
 
 # Lifecycle callbacks: (name, snippet body, short description).  The input

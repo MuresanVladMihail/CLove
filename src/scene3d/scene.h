@@ -2,7 +2,7 @@
 #include "../3rdparty/FH/src/fh.h"
 #include <box3d/box3d.h>
 
-enum { FH_SCENE_MODEL = 20 };
+enum { FH_SCENE_MODEL = 20, FH_ARENA = 21 };
 void scene_register(struct fh_program *prog);
 void scene_close(void);
 void scene_pace_frame(void);
@@ -12,6 +12,7 @@ typedef struct SceneMesh SceneMesh;
 const SceneMesh *view_mesh(const char *file, const char *name);
 bool view_draw_mesh(const SceneMesh *mesh, b3Vec3 position, b3Quat rotation, float scale, int layer);
 void model_register(struct fh_program *prog);
+void arena_register(struct fh_program *prog);
 uint64_t scene_revision(void);
 bool scene_load(const char *path);
 bool view_load(const char *file);

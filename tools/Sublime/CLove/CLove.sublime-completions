@@ -178,6 +178,61 @@
       "details": "j is the array [id, button]"
     },
     {
+      "trigger": "love_arena_new",
+      "contents": "love_arena_new($0)",
+      "annotation": "arena",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/arena.c"
+    },
+    {
+      "trigger": "love_arena_reload",
+      "contents": "love_arena_reload($0)",
+      "annotation": "arena",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/arena.c"
+    },
+    {
+      "trigger": "love_arena_restart",
+      "contents": "love_arena_restart($0)",
+      "annotation": "arena",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/arena.c"
+    },
+    {
+      "trigger": "love_arena_state",
+      "contents": "love_arena_state($0)",
+      "annotation": "arena",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/arena.c"
+    },
+    {
+      "trigger": "love_arena_step",
+      "contents": "love_arena_step($0)",
+      "annotation": "arena",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/arena.c"
+    },
+    {
       "trigger": "love_asset_loadImage",
       "contents": "love_asset_loadImage($0)",
       "annotation": "asset",
@@ -6523,6 +6578,31 @@
         "CLove API"
       ],
       "details": "src/fhapi/physics.c"
+    },
+    {
+      "trigger": "love.arena.new",
+      "contents": "love.arena.new($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.arena.reload",
+      "contents": "love.arena.reload($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.arena.restart",
+      "contents": "love.arena.restart($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.arena.state",
+      "contents": "love.arena.state($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.arena.step",
+      "contents": "love.arena.step($0)",
+      "annotation": "CLove"
     },
     {
       "trigger": "love.asset.loadImage",

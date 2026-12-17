@@ -3,6 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 build="${CHECK_BUILD:-build/check}"
+sh tools/check_duel.sh
 python3 -B tests/aurelia/test_gates.py
 python3 -B tools/check_game.py
 python3 -B tests/aurelia/test_art.py

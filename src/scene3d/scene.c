@@ -324,4 +324,5 @@ void scene_register(struct fh_program *prog) {
         API(lighting), API(draw),  API(drawBody), API(finish)};
     fh_add_c_funcs(prog, api, sizeof api / sizeof api[0]);
     model_register(prog);
+    arena_register(prog);
 }
