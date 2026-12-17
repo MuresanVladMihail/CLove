@@ -1,0 +1,73 @@
+# love_geometry_setLineWidth(). OpenGL ES only has to draw lines one pixel
+# wide (and where it draws wider ones they have gaps at every join), so on
+# ES -- iOS -- a line wider than 1 is drawn as triangles with mitred joins.
+# Like glLineWidth, the width is in framebuffer pixels whatever the
+# transform, on the screen and in a canvas alike. Desktop core profiles
+# accept no width but 1, so there only the line itself is checked.
+
+let T = {"frame": 0, "canvas": null};
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn lit(shot, x, y) {
+    let p = love_image_getPixel(shot, x, y);
+    return p[0] > 128 && p[1] > 128 && p[2] > 128;
+}
+
+fn love_load() {
+    T.canvas = love_graphics_newCanvas(200, 100);
+    return T;
+}
+
+fn love_draw(s) {
+    T.frame++;
+    love_graphics_setColor(255, 255, 255);
+    love_geometry_setLineWidth(9);
+
+    # an outline: edges through pixel centres, 9 px -> rows 96..104 at the top
+    love_geometry_rectangle("line", 100.5, 100.5, 200, 100);
+
+    # under a 2x scale the width stays 9 px: y = 150.25 * 2 = 300.5
+    love_graphics_push();
+    love_graphics_scale(2, 2);
+    love_geometry_line([50.25, 150.25, 150.25, 150.25]);
+    love_graphics_pop();
+
+    # a canvas has a projection of its own (and is flipped when drawn)
+    love_graphics_setCanvas(T.canvas);
+    love_graphics_clear();
+    love_geometry_line([20, 50, 180, 50]);
+    love_graphics_setCanvas();
+    love_graphics_draw(T.canvas, 400, 300);
+
+    love_geometry_setLineWidth(1);
+    check(love_geometry_getLineWidth() == 1, "the width reads back");
+
+    if (T.frame == 2) {
+        love_graphics_captureScreenshot("render_lines.png");
+        let shot = love_graphics_newImage("render_lines.png");
+        let os = love_system_getOS();
+        let es = os == "iOS" || os == "Android";
+
+        check(lit(shot, 200, 100), "the top edge is drawn");
+        check(lit(shot, 100, 150), "the left edge is drawn");
+        check(!lit(shot, 200, 150), "the outline is not filled");
+        check(lit(shot, 200, 300), "a line under a 2x scale is drawn where the scale puts it");
+        check(lit(shot, 500, 348) || lit(shot, 500, 349) || lit(shot, 500, 350) || lit(shot, 500, 351),
+              "a line in a canvas is drawn");
+
+        if (es) {
+            check(lit(shot, 200, 97) && lit(shot, 200, 103), "9 px wide: 4 rows either side");
+            check(!lit(shot, 200, 93) && !lit(shot, 200, 108), "and no wider");
+            check(lit(shot, 97, 97), "the corner is mitred, not notched");
+            check(lit(shot, 200, 297) && lit(shot, 200, 303), "scaled: still 9 px");
+            check(!lit(shot, 200, 293) && !lit(shot, 200, 308), "the scale does not widen it");
+            check(lit(shot, 500, 347) && lit(shot, 500, 352), "in a canvas: 9 canvas pixels");
+            check(!lit(shot, 500, 340) && !lit(shot, 500, 360), "and no wider");
+        }
+        println("CLOVE_TEST_OK");
+        love_event_quit();
+    }
+}
+
+fn main() {}
