@@ -1468,10 +1468,10 @@ op_DIV: {
             goto user_err;
         }
 
-        ra->type = FH_VAL_FLOAT;
-        const double a = fh_to_double(rb);
-        const double b = rc_value;
-        ra->data.num = a / b;
+        // The destination may be the dividend (speed = speed / stride).
+        // Read both tagged values before changing the destination tag.
+        const double dividend = fh_to_double(rb);
+        *ra = fh_new_float(dividend / rc_value);
         DISPATCH();
     }
 
