@@ -328,7 +328,182 @@ on every one of those branches.
 ### Status
 
 #### ios-build
-Not started.
+Branch `claude/ios-build` (from `claude/ios-port`). Owns CMakeLists.txt,
+platform/ios/**, .github/workflows/ios.yml, .gitignore.
+
+**Done**
+
+- Names: `CLOVE_IOS_APP_NAME` (bundle + executable, letters/digits/`._-`,
+  checked) and `CLOVE_IOS_DISPLAY_NAME` (CFBundleDisplayName, spaces fine;
+  `build_ios.sh --display-name`).
+- App icon: `CLOVE_IOS_ICON` / `--icon`, default `<game>/icon.png`, else
+  `platform/ios/icon.png` (CLove's heart, from opt/icon.png).
+  `platform/ios/make_icon.swift` makes the one 1024x1024 opaque PNG of an
+  AppIcon set: an icon smaller than that is scaled by a whole factor,
+  nearest-neighbour, centred (32x32 -> x32, crisp); a bigger one is scaled
+  down smoothly; transparency is flattened onto `CLOVE_IOS_ICON_BACKGROUND`
+  (App Store icons have no alpha). actool (Xcode's resources phase) makes
+  every other size and adds CFBundleIcons.
+- Launch screen: `CLOVE_IOS_LAUNCH_COLOR` / `--launch-color` (default
+  000000) as a generated `LaunchScreen.storyboard` (`UILaunchStoryboardName`
+  replaces the empty `UILaunchScreen` dict of section 2.1). The asset-catalog
+  way (`UILaunchScreen` + `UIColorName`) rendered **black** on the iOS 26.2
+  simulator with Xcode 27.3, in light and dark mode, though the colour was in
+  Assets.car; the storyboard shows the colour, and SDL keeps a copy of it up
+  until the first event pump. Proof (a launch recorded with ff00ff):
+  `/private/tmp/claude-501/s/365729466569/scratchpad/ios/ib_shots/launch_screen_ff00ff_frame.png`.
+- Info.plist: `ITSAppUsesNonExemptEncryption` false (FH's crypto is bcrypt +
+  md5 hashing, src/net has no TLS), landscape only, full screen, status bar
+  hidden, no `CADisableMinimumFrameDurationOnPhone`. `UIDeviceFamily` now
+  comes only from `TARGETED_DEVICE_FAMILY` (Xcode warned about both).
+- Game bundling: `platform/ios/bundle_game.sh` (post-build) mirrors the game
+  into `<App>.app/game/`, reads `.cloveignore` at build time, always leaves
+  out `.git*`, `.svn`, `.hg`, `.DS_Store`, `.cloveignore`, and removes from
+  the bundle what became ignored (`--delete-excluded`).
+- Device build without signing: `build_ios.sh --sdk iphoneos` (build dir
+  `build-ios-device/`) compiles and links arm64 iphoneos with
+  `CODE_SIGNING_ALLOWED=NO`: `Mach-O 64-bit executable arm64`, platform IOS,
+  minos 16.0, not signed. An unsigned `xcodebuild archive` also works and
+  puts the app (with game/, icon, storyboard) in `Products/Applications`.
+- Configure time: a first configure took ~4.5 min because SDL3 asks ~180
+  questions and each is a separate Xcode build (~1.4 s; measured with
+  `cmake --profiling-output`: 257 s of 263 s in `try_compile`). Their iOS
+  answers are recorded in `platform/ios/sdl_preseed.cmake` and loaded before
+  SDL (`CLOVE_IOS_SDL_PRESEED`, ON). A first configure now takes ~9 s; the
+  generated SDL_build_config.h (Release and Debug) and the compile flags of
+  every Xcode target are identical to a configure that ran the checks, and
+  the simulator and device SDKs give identical answers. A fresh device
+  configure + full build: 20 s on this Mac.
+- SDL3 subsystems CLove does not use are off on iOS (camera, GPU, render,
+  vulkan, dialog, tray); video/GL ES, audio, events, joystick, gamepad,
+  haptic, sensor, power and HIDAPI stay.
+- Test runner: `platform/ios/run_tests_sim.sh` (below). **80/80 pass** on
+  the iPhone Air simulator (iOS 26.2), two full runs in a row; skip list
+  (`platform/ios/tests_skip.txt`) is empty. Failure detection checked with
+  throwaway tests: a script error in a test_*, a test that never finishes
+  (timeout), an xfail_* that passes.
+- CI: `.github/workflows/ios.yml` (macos-15): simulator build (demo),
+  unsigned device build, simulator picked or created
+  (`platform/ios/ci_simulator.sh`), a two-test smoke run with both consoles
+  printed, the whole suite, demo screenshot + test logs as the
+  `ios-simulator` artifact. The runner has Xcode 16.4 (iOS 18.5 SDK) and an
+  iOS 26.2 simulator: both builds pass there with the preseed recorded on
+  Xcode 27.3, and the suite passed 80/80 (~7 s a test: ~10 min; the
+  simulator's first boot ~1.5 min). Run
+  https://github.com/MuresanVladMihail/CLove/actions/runs/50140076380 got
+  that far before a newer push cancelled it; the run on the final commit is
+  in the ios-build report.
+- Stuck in the Box (a scratch copy, the game folder untouched) built with
+  `--name StuckInTheBox --display-name "Stuck in the Box"`: 109 files, 14 MB
+  in the app with the .cloveignore below (67 MB folder); home screen shows
+  the crisp pixel-art box icon; title and arena autoplay run.
+
+**How to**
+
+```sh
+# a game, with its name, icon and launch colour, on your simulator
+platform/ios/build_ios.sh --game ~/Programming/gamedev/StuckInTheBox \
+    --name StuckInTheBox --display-name "Stuck in the Box" \
+    --launch-color 000000 --bundle-id org.clove.stuckinthebox \
+    --device <UDID> STUCK_START=arena STUCK_AUTOPLAY=1 CLOVE_IOS_LOW_DPI=1
+
+# unsigned device build (compile + link check)
+platform/ios/build_ios.sh --sdk iphoneos
+
+# the FH test suite on a simulator (logs: build-ios-sim/tests-logs/)
+platform/ios/run_tests_sim.sh --device <UDID> --bundle-id org.clove.build
+platform/ios/run_tests_sim.sh --device <UDID> --no-build test_window   # one test
+```
+
+A game's `.cloveignore` (rsync exclude patterns: `/x` anchors to the game's
+root, `x/` matches directories only, `#` comments). Recommended for Stuck in
+the Box:
+
+```
+/dist/
+/shots/
+/docs/
+/tools/
+/README.md
+/settings.json
+/highscore.json
+```
+
+Signing, later (nothing is signed today; needs the owner's Apple ID and
+team):
+
+```sh
+# a signed device build: Xcode signs automatically with that team and may
+# create the provisioning profile (-allowProvisioningUpdates)
+platform/ios/build_ios.sh --sdk iphoneos --team <TEAMID> --bundle-id <real id>
+# an archive for TestFlight / the App Store, then export it from Xcode's
+# Organizer or with xcodebuild -exportArchive -exportOptionsPlist ...
+xcodebuild -project build-ios-device/clove.xcodeproj -scheme clove \
+    -configuration Release -destination generic/platform=iOS \
+    -archivePath CLove.xcarchive -allowProvisioningUpdates archive
+```
+
+CMake knobs: `CLOVE_IOS_TEAM_ID` (empty = `CODE_SIGNING_ALLOWED=NO`; set =
+`CODE_SIGN_STYLE=Automatic`, `DEVELOPMENT_TEAM`),
+`CLOVE_IOS_CODE_SIGN_IDENTITY` (default "Apple Development"),
+`CLOVE_IOS_VERSION` / `CLOVE_IOS_BUILD` (`--version`, `--build-number`;
+TestFlight needs a new build number per upload).
+
+After an Xcode/SDK upgrade or an SDL re-vendor: `platform/ios/update_sdl_preseed.sh`
+(~4 min, real checks) and review the diff of `sdl_preseed.cmake`.
+
+**How the test runner decides.** One app (`CLoveTests`), every test a
+sub-game `game/<name>/` with assets/ and packages/, launched with
+`CLOVE_IOS_GAME=<name> CLOVE_NO_ERROR_SCREEN=1` under `--console-pty`.
+test_* pass: `CLOVE_TEST_OK` and no `ERROR:` line; xfail_* pass: `ERROR:`
+and no marker. A run stops 0.5 s after its first marker, at the timeout
+(default 60 s), or when the app dies by itself (crash: no marker).
+
+**For the other workers (engine files I did not touch)**
+
+- ios-runtime, `src/main.c` (or `fh_mainactivity.c`): on iOS the process
+  does not exit when the game ends. SDL3's UIKit delegate deliberately does
+  not call `exit()` after `SDL_main` returns
+  (`SDL_uikitappdelegate.m`, `postFinishLaunch`, the commented-out
+  `exit(exit_status)`), so after `love_event_quit()` or a script error the
+  app sits there with no window. Suggest: on `CLOVE_IOS`, `exit(code)` after
+  the main activity returns (stdout flushed first). Then
+  `simctl launch --console-pty` returns by itself and the runner needs no
+  kill; the exit code itself still does not reach simctl, so printing it
+  (e.g. a last line `CLOVE_EXIT <code>`) would let the runner check it as
+  run_tests.sh does. The runner works either way.
+- ios-runtime: SDL turns SIGTERM into a quit event, so an app in its game
+  loop survives `kill`; harmless for players, noted for tooling.
+- ios-runtime / ios-render: every launch prints
+  `Warning: Could not load window icon: icon.png` (`graphics_loadAndSetIcon`
+  in `fh_mainactivity.c`); iOS windows have no icon (the app icon is set at
+  build time), so it could be skipped on `CLOVE_IOS`.
+- No test failed because of an engine bug, so nothing else to hand over.
+
+**Game worker (game-mobile)**
+
+- Put the `.cloveignore` above in the game folder.
+- `assets/music_arena.wav`, `music_shop.wav`, `music_title.wav` (5.2 MB) are
+  referenced only by `tools/check_atlas.py`, not by the game (it streams the
+  .ogg files): if they are leftovers, `/assets/music_*.wav` in .cloveignore
+  takes the app from 14 MB to ~9 MB.
+- The home screen squeezes "Stuck in the Box" (it fits, with tight letter
+  spacing, on the iPhone Air); a shorter display name would read better.
+- `icon.png` at the game's root is what the app icon is made from (scaled
+  32x to 1024, on black).
+
+**Left / risks**
+
+- Section 2.1 still describes the empty `UILaunchScreen` dict and section 4
+  the ~3.5 min first configure; both are outdated by this branch (not my
+  sections: the architect may want to update them when merging).
+- The preseed was recorded with Xcode 27.3; CI runs another Xcode. If an
+  answer differs there, SDL would use or miss a libc function (a compile
+  error at worst). `CLOVE_IOS_SDL_PRESEED=OFF` brings back the real checks.
+- App Store items still open: PrivacyInfo.xcprivacy; SDL's HIDAPI links
+  CoreBluetooth, which App Store Connect may answer with a missing
+  `NSBluetoothAlwaysUsageDescription` warning; dark/tinted icon variants
+  (optional); dSYMs (Release is built without `-g`).
 
 #### ios-render
 Not started.
