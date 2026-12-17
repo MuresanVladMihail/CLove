@@ -1,15 +1,3 @@
-fn presentation() {
-    return {
-        "layer":{"world":0, "sky":1, "water":2, "tool":3},
-        "robot":{"hipM":0.91, "hipOffsetM":0.36, "torsoM":1.13, "liftM":0.07,
-                 "strideRadians":0.46, "cycles":14},
-        "scanner":{"x":0.345, "y":-0.311, "z":-0.68, "yaw":-0.34, "pitch":0.08,
-                   "scale":0.68, "walkM":0.009, "idleM":0.002, "idleRate":2.7,
-                   "liftRate":0.23, "travelRate":0.07, "flashSeconds":0.17, "flightSeconds":0.125},
-        "shadowLimitM":0.84
-    };
-}
-
 fn drawRobot(bot, rig, layer) {
     let p = love.scene.position(bot.id);
     let stride = math_sin(bot.phase*rig.cycles)*rig.strideRadians;
@@ -51,7 +39,7 @@ fn drawScanner(g, x, y, z) {
     if (g.cool > 0 && elapsed < tool.flashSeconds) {
         let t = math_min(1, elapsed / tool.flightSeconds);
         love.scene.draw("spark", x+(g.impactX-x)*t, y+(g.impactY-y)*t, z+(g.impactZ-z)*t,
-                        0, 0, 2, g.art.layer.world);
+                        0, 0, tool.flashScale, g.art.layer.world);
     }
     let bob = tool.walkM*math_sin(g.walk) + tool.idleM*math_sin(g.clock*tool.idleRate);
     love.scene.draw("scanner", tool.x, tool.y+bob, tool.z+tool.travelRate*g.cool,
