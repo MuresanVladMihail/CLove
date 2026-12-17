@@ -2165,11 +2165,6 @@ static long timedifference_usec(const struct timeval t0, const struct timeval t1
     return (t1.tv_sec - t0.tv_sec) * 1000000.0 + (t1.tv_usec - t0.tv_usec);
 }
 
-static fh_c_obj_gc_callback os_time_gc(struct timeval *t) {
-    free(t);
-    return (fh_c_obj_gc_callback) 1;
-}
-
 static int fn_os_time(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
     UNUSED(args);
     FH_REQUIRE_EXACT_ARGS(prog, "os_time()", 0, n_args);
@@ -2177,8 +2172,15 @@ static int fn_os_time(struct fh_program *prog, struct fh_value *ret, struct fh_v
     struct timeval *t = malloc(sizeof(struct timeval));
     if (!t) return fh_set_error(prog, "os_time(): out of memory");
 
-    gettimeofday(t, NULL);
-    *ret = fh_new_c_obj(prog, t, (fh_c_obj_gc_callback) os_time_gc, FH_TIME_STRUCT_ID);
+    if (gettimeofday(t, NULL) != 0) {
+        free(t);
+        return fh_set_error(prog, "os_time(): clock unavailable");
+    }
+    *ret = fh_new_c_obj(prog, t, free, FH_TIME_STRUCT_ID);
+    if (!fh_is_c_obj(ret)) {
+        free(t);
+        return fh_set_error(prog, "os_time(): out of memory");
+    }
     return 0;
 }
 

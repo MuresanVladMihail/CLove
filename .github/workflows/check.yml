@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: make -C src/3rdparty/FH -j2 CC="clang -D_DEFAULT_SOURCE" TARGETS=debug_san test-suite
   desktop:
     runs-on: ubuntu-24.04
@@ -18,11 +18,11 @@ jobs:
       SDL_VIDEODRIVER: x11
       LIBGL_ALWAYS_SOFTWARE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install desktop and software OpenGL dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
       - name: Check generated editor catalogues
         run: |
