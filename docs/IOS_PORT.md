@@ -331,7 +331,178 @@ on every one of those branches.
 Not started.
 
 #### ios-render
-Not started.
+
+**Done** on `claude/ios-render` (from `claude/ios-port`). Verified on the
+iPhone 17 Pro Max simulator (2868 x 1320 px, 3x, iOS 26.2); desktop
+unchanged (below).
+
+**1. Frame pacing.** With vsync on (the default), `graphics_swap()` waits on
+iOS for a deadline one display period after the previous swap
+(`SDL_DelayPrecise`), then presents. The period is the window's display
+refresh rate from SDL (`SDL_GetCurrentDisplayMode(...)->refresh_rate`, 60 if
+unknown), capped at 60 on an iPhone unless Info.plist sets
+`CADisableMinimumFrameDurationOnPhone` (iOS caps a phone at 60 without it,
+even a 120 Hz one); an iPad keeps its rate. A frame late by under half a
+period keeps the schedule, a later one restarts it (no burst after a long
+frame or a return from the background). `love_window_setVsync(false)`:
+unpaced. The vsync state is tracked by the engine because SDL cannot set a
+swap interval on iOS. Note: `CLOVE_SCREENSHOT` runs turn vsync off
+(`fh_mainactivity.c`), so they run as fast as they can.
+
+| fps, simulator, 3x unless noted | before | after |
+|---|---|---|
+| demo (platform/ios/demo) | 195 | **60** |
+| probe scene | 87 (1x: 440) | **60** (1x: 60); 86-89 with vsync off |
+
+**2. OpenGL ES 3.0 audit.** Every GL call and enum the engine reaches under
+`CLOVE_ES` checked against ES 3.0:
+- Image formats (`R8`/`RG8` + swizzles, `RGB8`, `RGBA8`, the `#ifndef
+  CLOVE_WEB` branch -- the `#else` one is WebGL's, which has no swizzles),
+  canvases (unsized `RGBA`), font pages (`RGBA8` + `glTexSubImage2D`), SVG
+  uploads, unsigned-byte/-int indices, `glReadPixels(RGBA, UNSIGNED_BYTE)`:
+  all valid ES 3.0. 1-, 2-, 3- and 4-channel PNGs draw the same pixels on
+  desktop and iOS (scratch check).
+- **Wide lines**: ES only has to draw 1 px lines; the simulator reports
+  `GL_ALIASED_LINE_WIDTH_RANGE` 1..64 but its wide lines have notches at
+  every corner and gaps round a circle. On ES every line wider than 1 is now
+  triangles with mitred joins (limit 4x), widened in window space so the
+  width stays in framebuffer pixels whatever the transform -- glLineWidth's
+  meaning -- on screen and in canvases. Desktop core profiles draw all
+  lines 1 px (macOS: range 1..1, `GL_INVALID_VALUE` for anything wider), so
+  **the game's rings (`setLineWidth` 2-4) are thicker on iOS than on
+  desktop**; giving desktop the triangle path would change desktop pixels,
+  so that is the owner's call.
+- **Points**: ES sizes `GL_POINTS` only from `gl_PointSize`; the ES vertex
+  footer writes 1.0.
+- **gltools level 0**: exact now -- `graphics_Texture_setFilter(tex, filter,
+  w, h)` takes the uploaded size from the caller on ES (desktop still asks
+  GL). Found on the way, on every platform: `glGenerateMipmap` ran while
+  `GL_TEXTURE_MAX_LEVEL` was 0, so `love_image_setMipmapFilter()` turned an
+  image **black**; fixed (max level first), and vector art rebuilds its
+  chain after a re-rasterization.
+- **Glyph pages** grow (powers of two from 128) to fit the face's biggest
+  glyph: from ~90 px a glyph did not fit a 128 x 128 page and never drew
+  (`GL_INVALID_VALUE`) -- 30 pt on a 3x phone. All platforms.
+- **Shaders**: GLSL ES 3.00 preamble with highp float/int in both stages, so
+  a uniform declared in both links. User shaders work (`test_render_shader`)
+  as long as they do not rely on implicit int -> float conversion (ES
+  refuses `float x = 1;`); a failed ES compile now prints that hint. Found:
+  `love_shader_send(s, name, [4 numbers])` sent every vec4 as a mat2 (GL
+  refused it); it now goes by the uniform's declared type. Geometry always
+  draws with its own plain-colour shader (pre-existing, documented).
+- Canvases have their own VAO (their quad setup landed on whatever VAO was
+  bound and drawing relied on the default-VAO fallback).
+- `glGetError` only in a debug path: **`CLOVE_GL_DEBUG=1`** prints the GL
+  limits at start and every error with where it was found (end of frame,
+  uploads, canvas, shader). Simulator: `OpenGL ES 3.0 APPLE-23.0.2`, "Apple
+  Software Renderer", max texture 4096, max samples 9.
+- **Tests inside the app**: all 85 engine tests (80 old + 5 new
+  `test_render_*`) pass in the app at 3x with `CLOVE_GL_DEBUG=1`, no GL
+  errors, run one by one with `CLOVE_IOS_GAME=t/<test>`.
+
+**3. MSAA: off**, decided. Measured on the game (arena autoplay, unpaced):
+3x 9.1 -> 2.3 fps with 4x MSAA, 1x 72 -> 19 fps (-75% both). The simulator's
+software rasterizer exaggerates it (tile GPUs resolve MSAA cheaply), but:
+at 3x an aliased edge is a third of a point, and a game that draws into a
+canvas -- Stuck in the Box does -- gets nothing from the window's samples.
+`CLOVE_IOS_MSAA=4` turns it on to judge on a device; captures then resolve
+the MSAA framebuffer into SDL's resolve FBO first (verified: correct
+picture, no GL errors).
+
+**4. HiDPI.** `love_window_getDesktopDimension()` is pixels on iOS (2868 x
+1320, = the window; points x 1 with `CLOVE_IOS_LOW_DPI`). All size getters
+agree (`test_render_dimensions`). The error screen scales fonts/frame by the
+DPI on mobile, lays the text out in the safe area, says "tap to copy / drag
+to scroll" (a tap copies, a drag scrolls; no "quit"), and stops drawing
+between `WILL_ENTER_BACKGROUND` and `DID_ENTER_FOREGROUND` (CPU 43% -> 1% in
+the background, drawing again on return). No window-icon warning on mobile.
+
+**5. Rotation** landscape-left <-> landscape-right (MCP rotate): the viewport
+stays full screen, drawing continues at 60 fps, a tap after the turn lands on
+its pixel (tap at 1000,500 pt -> 1829,914 px). The safe area does **not**
+change: iOS reports equal left/right insets (62 pt = 186 px each side, 20 pt
+bottom) in both landscapes, wherever the Dynamic Island is, so a layout in
+the safe area is already right after a turn. SDL re-reads it each call.
+
+**6. Screenshots on iOS.** A relative `CLOVE_SCREENSHOT` /
+`love_graphics_captureScreenshot` / `love_image_save` path is written to the
+app's Documents folder; loading an image by a relative name looks there when
+the game has no such file. Recipe (deterministic: two runs byte-identical):
+
+    platform/ios/build_ios.sh --game <game> --device <UDID> --bundle-id <id> \
+        CLOVE_SCREENSHOT=arena600.png CLOVE_SCREENSHOT_FRAME=600 \
+        STUCK_START=arena STUCK_AUTOPLAY=1 STUCK_SEED=1 STUCK_MUTE=1
+    # wait until it exists, then:
+    cp "$(xcrun simctl get_app_container <UDID> <id> data)/Documents/arena600.png" .
+
+Frame 600 of the arena on iOS shows the same game state as desktop frame
+600 (score, zombies, player position), scaled into 2868 x 1320 (3x) or
+956 x 440 (`CLOVE_IOS_LOW_DPI=1`), no GL errors.
+
+**7. Performance.** Removed on every draw: the `GL_VERTEX_ARRAY_BINDING`
+query (ES path; desktop keeps its fallback), a second unused one (all),
+the `GL_CURRENT_PROGRAM` query (debug-only now), and a `glBufferData`
+re-upload of each image's unit quad (all). In the simulator the difference
+is lost in the noise (6000 draws/frame: 96-112 fps before, 102-115 after):
+its software GL does not stall on glGet. They are the known stalls on
+device drivers. What still costs per draw: `glUseProgram` and all six
+uniforms are re-sent on every draw, and every sprite is its own draw call --
+batching state (current program, uniforms dirty flags) is the next win.
+
+**8. If Apple removes OpenGL ES: ANGLE on Metal.** The drawing code under
+`CLOVE_ES` would not change (ANGLE implements ES 3.0 fully on Metal; the
+same GLSL ES 3.00 shaders, translated to MSL by ANGLE). What changes:
+- Context: SDL3's UIKit backend only makes EAGL contexts. CLove would create
+  the window with `SDL_WINDOW_METAL`, take `SDL_Metal_CreateView()` /
+  `SDL_Metal_GetLayer()`, and make an EGL display (ANGLE's Metal platform),
+  config (RGBA8, depth/stencil, `EGL_SAMPLES` for MSAA), window surface on
+  the `CAMetalLayer` and context itself, in `graphics.c`; swap with
+  `eglSwapBuffers`, vsync with `eglSwapInterval` (keep the pacer as a cap).
+  No vendored-SDL patch needed.
+- The window framebuffer is 0 again (`graphics_getDefaultFramebuffer()`
+  already abstracts it), no SDL FBO, no resolve FBO.
+- `gl.h`: ANGLE's `<GLES3/gl3.h>` / `<EGL/egl.h>` instead of
+  `<OpenGLES/ES3/gl.h>`.
+- Build (ios-build): ANGLE's `libEGL` / `libGLESv2` as xcframeworks (built
+  with gn, ~10-15 MB per arch), linked, embedded in `Frameworks/` and
+  signed.
+- Cost: more CPU per draw (validation + translation), so the per-draw state
+  work above matters more; shader compiles slower on first use. The
+  simulator would get GPU-backed Metal instead of the software GLES.
+Estimate: a few days in `graphics.c`/`gl.h` plus the build plumbing. The
+alternative, an SDL_GPU or Metal renderer, rewrites `src/graphics`.
+
+**Desktop**: the four Stuck in the Box shots (arena 600/3600 autoplay seed 1,
+title 120, options 120) are byte-identical to the unmodified engine's, on a
+frozen copy of the game (the game folder changes under us); every shot exited
+0; the desktop error screen capture is identical; the suite passes (85).
+Behaviour that did change on desktop, all bug fixes outside the game's
+shots: mipmapped images no longer draw black, `love_shader_send` with 4
+numbers sets a vec4, glyphs of fonts above ~90 px draw.
+
+**For other workers:**
+- ios-runtime: **SDL3 does not queue `SDL_EVENT_WILL_ENTER_BACKGROUND`,
+  `DID_ENTER_BACKGROUND`, `WILL/DID_ENTER_FOREGROUND`, `TERMINATING`,
+  `LOW_MEMORY`** -- only event watchers (`SDL_AddEventWatch`) see them, in
+  the call that pumps events. A `switch` in the `SDL_PollEvent` loop of
+  `fh_mainactivity.c` never sees them (section 2.6 needs a watcher; the error
+  screen has one). Each arrives **twice** (SDL's scene delegate and its
+  notification observer both send it). The pacer needs nothing on return
+  from the background (it restarts its schedule).
+- ios-runtime: launched with `simctl launch --console-pty`, the app got an
+  `SDL_EVENT_QUIT` when the simulator rotated (simctl's pty forwarding a
+  signal, it seems; not without `--console-pty`). The game loop ignores
+  QUIT on iOS; anything else that honours it should know.
+- ios-build: an in-app test runner would make `platform/ios` testable in
+  CI. The one used here (a scratch script, not in git) bundles each
+  `tests/fh/*.fh` with `assets/` and `packages/` as `game/t/<name>/`,
+  launches it with `CLOVE_IOS_GAME=t/<name>` and reads `CLOVE_TEST_OK` /
+  `ERROR` from the console. Info.plist: add
+  `CADisableMinimumFrameDurationOnPhone` only if 120 Hz on ProMotion phones
+  is wanted (the pacer follows it).
+- game-mobile: with vsync on (the default) the game is paced to at most 60
+  fps. In the simulator it is fill-bound at 3x (~9 fps on the Pro Max) and
+  runs ~72 fps unpaced at 1x, so 60 paced.
 
 #### ios-runtime
 Not started.
