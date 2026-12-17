@@ -15,30 +15,47 @@
 #include "audio.h"
 #include "source.h"
 
-typedef struct {
-    stb_vorbis *vorbis;
-    ALshort    *readBuffer;
-    stb_vorbis_info info;
-    int         readBufferSize;
-    int         preloadedSamples;
-} audio_vorbis_DecoderData;
+/* Each buffer holds half a second, so a full queue rides out a hitch of about
+ * three seconds before the source runs dry. */
+#define AUDIO_STREAM_BUFFERS 6
 
 typedef struct {
-    audio_vorbis_DecoderData* decoderData;
+    stb_vorbis *vorbis;
+    stb_vorbis_info info;
+} audio_vorbis_DecoderData;
+
+/* What one queued buffer holds: `frames` frames of the file from `start` on.
+ * In a looping stream it may run past the loop point. */
+typedef struct {
+    long long start;
+    int       frames;
+} audio_StreamChunk;
+
+typedef struct {
+    audio_vorbis_DecoderData *decoderData;
     audio_SourceState state;
-    bool loop;
-    int channels;
-    int sampleRate;
+    bool   loop;
+    int    channels;        /* 1 or 2: what the decoder hands out */
+    int    sampleRate;
     ALuint source;
-    ALuint buffers[6];
-    int maxFrameSamples;
-    int samplesRead;
-    int nextBuffer;
-    /* Samples that have finished playing, counted as buffers are unqueued.
-     * The decoder runs ahead of the speaker by whatever is still queued, so
-     * this is what tell() has to be built on rather than the decoder's own
-     * position. */
-    long long samplesPlayed;
+
+    /* OpenAL's queue: `queued` buffers from buffers[first] on, going round.
+     * chunks[i] describes buffers[i]. */
+    ALuint buffers[AUDIO_STREAM_BUFFERS];
+    audio_StreamChunk chunks[AUDIO_STREAM_BUFFERS];
+    int    first;
+    int    queued;
+    ALuint primer;          /* empty, and first in every queue: see primeQueue() */
+    bool   primerQueued;
+
+    /* Decoded and not yet in a buffer. Filled a little per frame. */
+    short    *staging;
+    int       stagingFrames;  /* its size, which is the size of a full buffer */
+    int       staged;
+    long long stagedStart;
+
+    long long decoded;      /* the decoder's position, in frames of the file */
+    long long length;       /* frames in the file; 0 until a loop has reached its end */
 } audio_StreamSource;
 
 void audio_updateStreams(void);

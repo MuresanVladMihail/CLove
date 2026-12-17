@@ -17,29 +17,17 @@
 #include "../include/wav_decoder.h"
 #include "../include/vorbis_decoder.h"
 #include "../include/utils.h"
+#include "../include/audiooutput.h"
+
+/* Decoded per stream and frame, ahead of the buffers that will need it: 4096
+ * frames at 60 fps is several times what a stream plays. */
+#define DECODE_PER_UPDATE 4096
 
 static struct {
     audio_StreamSource ** playingStreams;
     int playingStreamSize;
     int playingStreamCount;
-    ALuint unqueueBuffer[6];
 } moduleData;
-
-static int check_openal_error(const char *where)
-{
-    const ALenum err = alGetError();
-    if (err != AL_NONE) {
-        printf("OpenAL Error at %s! %s (%u)\n", where, alGetString(err), (unsigned int) err);
-        return 1;
-    }
-    return 0;
-}
-
-/*static const char* get_filename_ext(const char *filename) {
-    const char *dot = strrchr(filename, '.');
-    if(!dot || dot == filename) return "";
-    return dot+1;
-}*/
 
 void audio_StreamInit() {
     moduleData.playingStreamCount = 0;
@@ -47,7 +35,93 @@ void audio_StreamInit() {
     moduleData.playingStreams     = malloc(sizeof(audio_StreamSource*) * 16);
 }
 
+/* Decodes up to `frames` more frames into the staging buffer. A looping stream
+ * carries on from the start of the file where it ends, so a buffer can hold
+ * both sides of the loop point and nothing is heard there. */
+static void decode(audio_StreamSource *source, int frames) {
+    if (source->staged == 0) {
+        source->stagedStart = source->decoded;
+    }
+    if (frames > source->stagingFrames - source->staged) {
+        frames = source->stagingFrames - source->staged;
+    }
+
+    while (frames > 0) {
+        int got = audio_vorbis_readFrames(source->decoderData,
+                                          source->staging + source->staged * source->channels, frames);
+        if (got > 0) {
+            source->staged  += got;
+            source->decoded += got;
+            frames -= got;
+        } else if (source->loop && source->decoded > 0) {
+            source->length  = source->decoded;
+            source->decoded = 0;
+            audio_vorbis_rewindStream(source->decoderData);
+        } else {
+            return;     /* the end */
+        }
+    }
+}
+
+/* Queues a buffer of audio for every one that is free, while there is any. */
+static void fillQueue(audio_StreamSource *source) {
+    while (source->queued < AUDIO_STREAM_BUFFERS) {
+        decode(source, source->stagingFrames);
+        if (source->staged == 0) {
+            return;
+        }
+
+        int i = (source->first + source->queued) % AUDIO_STREAM_BUFFERS;
+        alBufferData(source->buffers[i],
+                     source->channels == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16,
+                     source->staging,
+                     source->staged * source->channels * (ALsizei) sizeof(short),
+                     source->sampleRate);
+        alSourceQueueBuffers(source->source, 1, &source->buffers[i]);
+        source->chunks[i].start  = source->stagedStart;
+        source->chunks[i].frames = source->staged;
+        source->queued++;
+        source->staged = 0;
+    }
+}
+
+/* Builds the queue of a source that has none, from where the decoder is.
+ *
+ * The primer is for a source that was stopped and is played again before the
+ * mixer has run. mojoAL then still has it in its playlist and does not load
+ * the first buffer again: it finds nothing to play there and takes the buffer
+ * for finished, so half a second goes missing. The buffer after that one
+ * loads as it should. So the first one is empty. */
+static void primeQueue(audio_StreamSource *source) {
+    alSourceQueueBuffers(source->source, 1, &source->primer);
+    source->primerQueued = true;
+    fillQueue(source);
+}
+
+/* Stops the source and empties its queue. What was decoded ahead goes too. */
+static void dropQueue(audio_StreamSource *source) {
+    audio_lockMixer();
+    alSourceStop(source->source);
+    alSourcei(source->source, AL_BUFFER, AL_NONE);  /* unqueues everything */
+    audio_unlockMixer();
+
+    source->first  = 0;
+    source->queued = 0;
+    source->staged = 0;
+    source->primerQueued = false;
+}
+
+/* Back to the start of the file, as LÖVE does when a source stops or ends. */
+static void stopAndRewind(audio_StreamSource *source) {
+    source->state = audio_SourceState_stopped;
+    dropQueue(source);
+    audio_vorbis_rewindStream(source->decoderData);
+    source->decoded = 0;
+}
+
 int audio_loadStream(audio_StreamSource *source, char const * filename) {
+    memset(source, 0, sizeof *source);
+    source->state = audio_SourceState_stopped;
     source->decoderData = malloc(sizeof(audio_vorbis_DecoderData));
 
     //NOTE: CLove only supports vorbis files when it comes to streaming!
@@ -58,96 +132,92 @@ int audio_loadStream(audio_StreamSource *source, char const * filename) {
         return 0;
     }
 
+    source->channels      = audio_vorbis_getChannelCount(source->decoderData);
+    source->sampleRate    = audio_vorbis_getSampleRate(source->decoderData);
+    source->stagingFrames = source->sampleRate / 2;
+    source->staging       = malloc((size_t) source->stagingFrames * source->channels * sizeof(short));
+
     alGenSources(1, &source->source);
     alSourcef( source->source, AL_PITCH,    1.0f);
     alSourcef( source->source, AL_GAIN,     1.0f);
     alSource3f(source->source, AL_POSITION, 0.0f, 0.0f, 0.0f);
     alSource3f(source->source, AL_VELOCITY, 0.0f, 0.0f, 0.0f);
     alSourcei( source->source, AL_LOOPING,  AL_FALSE);
-    alGenBuffers(6, source->buffers);
-    source->channels   = audio_vorbis_getChannelCount(source->decoderData);
-    source->sampleRate = audio_vorbis_getSampleRate(source->decoderData);
+    alGenBuffers(AUDIO_STREAM_BUFFERS, source->buffers);
+    alGenBuffers(1, &source->primer);
+    alBufferData(source->primer,
+                 source->channels == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16,
+                 source->staging, 0, source->sampleRate);
 
-    for(int i = 0; i < 6; ++i) {
-        audio_vorbis_preloadStreamSamples(source->decoderData, 100);
-        audio_vorbis_uploadSreamSamples(source->decoderData, source->buffers[i]);
-    }
-    source->loop = false;
-    source->samplesPlayed = 0;
+    primeQueue(source);     /* now, so that play() has no decoding to do */
     return 1;
 }
 
+/* Returns false once the stream has played to its end. */
+static bool updateStream(audio_StreamSource *source) {
+    ALint state, processed;
+    /* The state first. Once it says stopped, every buffer counts as processed;
+     * asked the other way round, the last one could finish in between, and
+     * would look like one still to be played. */
+    alGetSourcei(source->source, AL_SOURCE_STATE, &state);
+    alGetSourcei(source->source, AL_BUFFERS_PROCESSED, &processed);
 
-void audio_updateStreams() {
-    for(int i = 0; i < moduleData.playingStreamCount; ++i) {
-        audio_StreamSource* source = moduleData.playingStreams[i];
-
-        ALuint src = source->source;
-        ALint count;
-        ALint queued;
-        ALint state;
-        alGetSourcei(src, AL_BUFFERS_PROCESSED, &count);
-        alGetSourcei(src, AL_BUFFERS_QUEUED, &queued);
-        alGetSourcei(src, AL_SOURCE_STATE, &state);
-
-
-        int loaded = audio_vorbis_preloadStreamSamples(source->decoderData, 8000);
-        if (count > 0 && source->state == audio_SourceState_playing) {
-
-            if (source->state == audio_SourceState_stopped) {
-                count = 0;
-                loaded = 0;
-                alSourceStop(src);
-                moduleData.playingStreamCount--;
-            }
-
-
-            //printf("%d buffers free, %d queued, state=%d\n", count, queued, state);
-            if(loaded == 0) {
-                //moduleData.playingStreamCount = 0;
-                if (source->loop) {
-                    audio_vorbis_rewindStream(source->decoderData);
-                    source->samplesPlayed = 0;   /* the clock restarts with it */
-                }
-                else
-                    source->state = audio_SourceState_stopped;
-            }
-
-            //            for(int j = 0; j < count; ++j) {
-            ALuint buf;
-            alSourceUnqueueBuffers(src, 1, &buf);
-
-            /* The buffer that just finished is now behind the play head, so
-             * its samples count towards the playback position. */
-            {
-                ALint bufBytes = 0, bufChannels = 0, bufBits = 0;
-                alGetBufferi(buf, AL_SIZE, &bufBytes);
-                alGetBufferi(buf, AL_CHANNELS, &bufChannels);
-                alGetBufferi(buf, AL_BITS, &bufBits);
-                int frame = bufChannels * (bufBits / 8);
-                if (frame > 0) {
-                    source->samplesPlayed += bufBytes / frame;
-                }
-            }
-
-            int uploaded = audio_vorbis_uploadSreamSamples(source->decoderData, buf);
-            if (uploaded > 0 && queued < 7)
-                alSourceQueueBuffers(src, 1, &buf);
-            //          }
+    for (; processed > 0; --processed) {
+        ALuint buffer;
+        alSourceUnqueueBuffers(source->source, 1, &buffer);
+        if (source->primerQueued) {
+            source->primerQueued = false;
+        } else {
+            source->first = (source->first + 1) % AUDIO_STREAM_BUFFERS;
+            source->queued--;
         }
     }
+
+    decode(source, DECODE_PER_UPDATE);
+    fillQueue(source);
+
+    if (state != AL_PLAYING) {
+        if (source->queued == 0) {
+            return false;
+        }
+        /* It ran dry: the game was in the background, or one frame took longer
+         * than the queue lasts. OpenAL has stopped the source, and only play
+         * starts it again, from the audio that was due next. */
+        alSourcePlay(source->source);
+    }
+    return true;
 }
 
-void audio_StreamSource_play(audio_StreamSource *source) {
-    source->state = audio_SourceState_playing;
-    alSourceQueueBuffers(source->source, 6, source->buffers);
+void audio_updateStreams() {
+    int kept = 0;
+    for (int i = 0; i < moduleData.playingStreamCount; ++i) {
+        audio_StreamSource *source = moduleData.playingStreams[i];
+        if (source->state != audio_SourceState_playing) {
+            continue;   /* paused or stopped: play() lists it again */
+        }
+        if (!updateStream(source)) {
+            stopAndRewind(source);
+            continue;
+        }
+        moduleData.playingStreams[kept++] = source;
+    }
+    moduleData.playingStreamCount = kept;
+}
+
+/* Lists the source for audio_updateStreams(), once. */
+static bool listPlaying(audio_StreamSource *source) {
+    for (int i = 0; i < moduleData.playingStreamCount; ++i) {
+        if (moduleData.playingStreams[i] == source) {
+            return true;
+        }
+    }
 
     if(moduleData.playingStreamCount == moduleData.playingStreamSize) {
         audio_StreamSource **grown = realloc(moduleData.playingStreams,
                                              moduleData.playingStreamSize * 2 * sizeof(audio_StreamSource*));
         if (!grown) {
             clove_error("audio: out of memory growing playing stream list");
-            return;
+            return false;
         }
         moduleData.playingStreamSize *= 2;
         moduleData.playingStreams = grown;
@@ -155,7 +225,19 @@ void audio_StreamSource_play(audio_StreamSource *source) {
 
     moduleData.playingStreams[moduleData.playingStreamCount] = source;
     ++moduleData.playingStreamCount;
+    return true;
+}
 
+/* Starts a stopped source where it stands, which is the start of the file
+ * unless it was sought elsewhere, and carries on with a paused one. */
+void audio_StreamSource_play(audio_StreamSource *source) {
+    if (source->state == audio_SourceState_playing || !listPlaying(source)) {
+        return;
+    }
+    if (source->queued == 0) {      /* it was stopped, or sought while it was not playing */
+        primeQueue(source);
+    }
+    source->state = audio_SourceState_playing;
     alSourcePlay(source->source);
 }
 
@@ -164,22 +246,22 @@ void audio_StreamSource_setLooping(audio_StreamSource* source, int value) {
 }
 
 void audio_StreamSource_stop(audio_StreamSource* source) {
-    if (source->state == audio_SourceState_playing) {
-        alSourceStop(source->source);
+    if (source->state != audio_SourceState_stopped) {
+        stopAndRewind(source);
     }
-    source->state = audio_SourceState_stopped;
 }
 
 void audio_StreamSource_resume(audio_StreamSource* source) {
-    if(source->state == audio_SourceState_paused)
-        alSourcePlay(source->source);
-    source->state = audio_SourceState_playing;
+    if (source->state == audio_SourceState_paused) {
+        audio_StreamSource_play(source);
+    }
 }
 
 void audio_StreamSource_pause(audio_StreamSource* source) {
-    if (source->state == audio_SourceState_playing)
+    if (source->state == audio_SourceState_playing) {
         alSourcePause(source->source);
-    source->state = audio_SourceState_paused;
+        source->state = audio_SourceState_paused;
+    }
 }
 
 void audio_StreamSource_setVolume(audio_StreamSource* source, float gain) {
@@ -239,9 +321,12 @@ void audio_StreamSource_free(audio_StreamSource* source) {
         }
     }
 
-    alSourcei(source->source, AL_BUFFER, AL_NONE);
+    dropQueue(source);
     alDeleteSources(1, &source->source);
-    alDeleteBuffers(6, source->buffers);
+    alDeleteBuffers(AUDIO_STREAM_BUFFERS, source->buffers);
+    alDeleteBuffers(1, &source->primer);
+    free(source->staging);
+    source->staging = NULL;
 
     if (source->decoderData) {
         audio_vorbis_closeStream(source->decoderData);
@@ -259,19 +344,50 @@ float audio_StreamSource_getDuration(audio_StreamSource *source) {
     return audio_vorbis_getDuration(source->decoderData);
 }
 
-/* Where the speaker is, not where the decoder is. The decoder runs ahead by
- * whatever is still queued, so this is the samples of the buffers that have
- * already been unqueued plus the offset into the one playing now. */
+/* Where the speaker is, not where the decoder is: that runs up to three
+ * seconds ahead, and in a looping stream it wraps that much early. So this
+ * goes by what each queued buffer holds, and how far the mixer is into the
+ * one it is playing. */
 float audio_StreamSource_tell(audio_StreamSource *source) {
     if (!source || source->sampleRate <= 0) {
         return 0.0f;
     }
 
-    ALint offset = 0;
-    alGetSourcei(source->source, AL_SAMPLE_OFFSET, &offset);
+    ALint processed = 0, bytes = 0;
+    audio_lockMixer();
+    alGetSourcei(source->source, AL_BUFFERS_PROCESSED, &processed);
+    alGetSourcei(source->source, AL_BYTE_OFFSET, &bytes);
+    audio_unlockMixer();
 
-    double samples = (double) source->samplesPlayed + (double) offset;
-    return (float) (samples / (double) source->sampleRate);
+    int played = processed;
+    if (source->primerQueued && played > 0) {
+        played--;
+    }
+
+    long long frame;
+    if (played >= source->queued) {
+        /* Nothing left in the queue: what comes next is what was decoded next. */
+        frame = source->staged > 0 ? source->stagedStart : source->decoded;
+    } else {
+        const audio_StreamChunk *chunk = &source->chunks[(source->first + played) % AUDIO_STREAM_BUFFERS];
+        /* mojoAL counts from the start of the queue and takes every buffer
+         * already played for as long as this one, so that much comes off. In
+         * bytes, because its AL_SAMPLE_OFFSET divides by the size of a float32
+         * frame, and these are 16-bit: it would run at half speed. */
+        const int frameSize = source->channels * (int) sizeof(short);
+        int offset = bytes / frameSize - processed * chunk->frames;
+        if (offset < 0) {
+            offset = 0;     /* the mixer has not got to the queue yet */
+        } else if (offset > chunk->frames) {
+            offset = chunk->frames;
+        }
+        frame = chunk->start + offset;
+    }
+
+    if (source->length > 0) {
+        frame %= source->length;
+    }
+    return (float) ((double) frame / source->sampleRate);
 }
 
 void audio_StreamSource_seek(audio_StreamSource *source, float seconds) {
@@ -282,32 +398,14 @@ void audio_StreamSource_seek(audio_StreamSource *source, float seconds) {
         seconds = 0.0f;
     }
 
-    bool wasPlaying = source->state == audio_SourceState_playing;
+    /* Everything queued and decoded belongs to the old position. */
+    dropQueue(source);
+    source->decoded = audio_vorbis_seekFrame(source->decoderData,
+                                             (long long) ((double) seconds * source->sampleRate));
 
-    /* Everything queued belongs to the old position, so the queue is torn
-     * down rather than drained -- stopping first is what lets the buffers be
-     * unqueued at all. */
-    alSourceStop(source->source);
-
-    ALint queued = 0;
-    alGetSourcei(source->source, AL_BUFFERS_QUEUED, &queued);
-    while (queued-- > 0) {
-        ALuint buf;
-        alSourceUnqueueBuffers(source->source, 1, &buf);
-    }
-
-    audio_vorbis_seekSample(source->decoderData, (unsigned int) (seconds * (float) source->sampleRate));
-    source->samplesPlayed = (long long) (seconds * (float) source->sampleRate);
-
-    for (int i = 0; i < 6; ++i) {
-        audio_vorbis_preloadStreamSamples(source->decoderData, 100);
-        if (audio_vorbis_uploadSreamSamples(source->decoderData, source->buffers[i]) > 0) {
-            alSourceQueueBuffers(source->source, 1, &source->buffers[i]);
-        }
-    }
-
-    if (wasPlaying) {
+    /* A source that isn't playing gets its queue when it is played. */
+    if (source->state == audio_SourceState_playing) {
+        primeQueue(source);
         alSourcePlay(source->source);
-        source->state = audio_SourceState_playing;
     }
 }

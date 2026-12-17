@@ -24,6 +24,9 @@ A short-lived window appears per test. To try a windowless run (only the
 non-GL tests are guaranteed to work) set `CLOVE_HEADLESS=1` — it forces SDL's
 dummy video driver.
 
+Audio goes to SDL's dummy driver, which mixes without playing, unless
+`SDL_AUDIO_DRIVER` names another one.
+
 ## Layout
 
 - `fh/test_*.fh` — positive tests. Each is a standalone CLove program whose
@@ -55,6 +58,12 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_fh_std_namespaces` | FH's `math.`/`string.`/`io.tar.`/`os.`/`json.` spellings are the same functions as the flat names and work next to the `love_*` API |
 | `test_fh_gc_frames` | FH keeps collecting while a game allocates every frame: 60 frames of temporaries leave the live heap small (an earlier collector stopped after its first automatic run) |
 | `test_audio_ogg_stream` | an Ogg Vorbis file opens as a `"stream"` source (an uninitialised error code rejected every stream), plays, stops and reports its duration |
+| `test_audio_stream_replay` | a stream plays from the top after `stop()`, after `stop()` and `play()` in one frame, and after its end; pause and resume keep the place |
+| `test_audio_stream_tell_loop` | `tell()` on a looping stream matches what is heard, loop after loop |
+| `test_audio_stream_underrun` | a stream that ran dry in a long hitch plays on |
+| `test_audio_limiter` | the limiter holds a mix over full scale, leaves one that fits alone, and can be switched off |
+| `test_audio_pan` | a centred mono source plays at 0.707 per speaker, a stereo one at 1 |
+| `xfail_audio_limiter_argtype` | `setLimiterEnabled` takes a bool only |
 | `xfail_setpixel_argcount` | `setPixel` with missing channels must error |
 | `xfail_getpixel_argcount` | `getPixel` without coords must error |
 | `xfail_setviewport_argcount` | `setViewport` with a missing component must error |

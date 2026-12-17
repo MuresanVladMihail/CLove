@@ -1,0 +1,41 @@
+# A stream that runs dry picks up again. OpenAL stops a source whose queue is
+# empty, and nothing but play starts it: after a long hitch, or on iOS after
+# the app was in the background, the music stayed silent although the engine
+# went on filling the queue and isPlaying() said true.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_load() {
+    let s = love.audio.newSource("assets/burst.ogg", "stream");
+    s:setLooping(true);
+    s:setPitch(8);      # eats the three seconds in the queue in under half of one
+    s:play();
+    return {"s": s, "step": 0, "start": love.timer.getTime()};
+}
+
+fn love_update(dt, self) {
+    let s = self.s;
+    check(love.timer.getTime() - self.start < 20, "stuck at step " + tostring(self.step));
+
+    if (self.step == 0) {
+        if (love.audio.getPeaks()[0] > 0.5) { self.step = 1; }
+    } else if (self.step == 1) {
+        # The hitch: nothing refills the queue meanwhile.
+        love.timer.sleep(1000);
+        love.audio.getPeaks();
+        love.timer.sleep(200);
+        check(love.audio.getPeaks()[0] == 0, "the stream should have run dry by now, or this tests nothing");
+        check(s:isPlaying(), "it is still meant to be playing");
+        self.step = 2;
+    } else if (self.step == 2) {
+        if (love.audio.getPeaks()[0] > 0.5) { self.step = 3; self.at = s:tell(); }
+    } else if (self.step == 3) {
+        if (s:tell() != self.at) { self.step = 4; }
+    } else {
+        check(s:isPlaying(), "and still is");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

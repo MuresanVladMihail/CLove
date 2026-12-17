@@ -174,6 +174,24 @@ static int l_audio_setVolumeGlobal(lua_State* state){
   return 1;
 }
 
+static int l_audio_setLimiterEnabled(lua_State* state) {
+  audio_setLimiterEnabled(lua_toboolean(state, 1));
+  return 0;
+}
+
+static int l_audio_isLimiterEnabled(lua_State* state) {
+  lua_pushboolean(state, audio_isLimiterEnabled());
+  return 1;
+}
+
+static int l_audio_getPeaks(lua_State* state) {
+  float mixed, output;
+  audio_takePeaks(&mixed, &output);
+  lua_pushnumber(state, mixed);
+  lua_pushnumber(state, output);
+  return 2;
+}
+
 static int l_audio_SourceCommon_setPitch(lua_State *state) {
   float pitch = l_tools_toNumberOrError(state, 2);
   if (moduleData.audio_type == audio_type_stream){
@@ -270,6 +288,9 @@ static luaL_Reg const SourceMetatableFuncs[] = {
 static luaL_Reg const regFuncs[] = {
   {"newSource", l_audio_newSource},
   {"setVolume", l_audio_setVolumeGlobal},
+  {"setLimiterEnabled", l_audio_setLimiterEnabled},
+  {"isLimiterEnabled", l_audio_isLimiterEnabled},
+  {"getPeaks", l_audio_getPeaks},
   {NULL, NULL}
 };
 

@@ -1,0 +1,101 @@
+# Playing a "stream" source again, after stop() and after it has ended.
+# stop() left the decoder where it was, so play() queued whatever was still in
+# the buffers: the music came back several seconds further on, then jumped.
+#
+# burst.ogg is one second: a loud tone for the first quarter, then silence. So
+# a stream that starts from the top is heard at once.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+# The stream has been told to play. It must sound before it is past the tone.
+fn heard_from_the_top(self, what) {
+    let t = love.audio.tell(self.s);
+    let mixed = love.audio.getPeaks()[0];
+    check(t < 0.25, what + " should start from the top, it is at " + tostring(t));
+    return mixed > 0.5;
+}
+
+fn into_the_silence(self) {
+    if (love.audio.tell(self.s) < 0.5) { return false; }
+    love.audio.getPeaks();
+    return true;
+}
+
+fn love_load() {
+    let s = love.audio.newSource("assets/burst.ogg", "stream");
+    s:play();
+    s:play();       # playing already: changes nothing
+    return {"s": s, "step": 0, "since": love.timer.getTime()};
+}
+
+fn next(self) {
+    self.step = self.step + 1;
+    self.since = love.timer.getTime();
+}
+
+fn love_update(dt, self) {
+    let s = self.s;
+    check(love.timer.getTime() - self.since < 20, "stuck at step " + tostring(self.step));
+
+    if (self.step == 0) {
+        if (heard_from_the_top(self, "play()")) { next(self); }
+    } else if (self.step == 1) {
+        if (into_the_silence(self)) {
+            s:stop();
+            check(s:isStopped(), "stop() stops it");
+            check(s:tell() == 0, "a stopped stream is back at the start");
+            next(self);
+        }
+    } else if (self.step == 2) {
+        # A few frames later, so that the mixer has let go of the source.
+        if (love.timer.getTime() - self.since > 0.1) {
+            love.audio.getPeaks();
+            s:play();
+            next(self);
+        }
+    } else if (self.step == 3) {
+        if (heard_from_the_top(self, "play() after stop()")) { next(self); }
+    } else if (self.step == 4) {
+        if (into_the_silence(self)) {
+            # At once, while the mixer still has the source: mojoAL drops the
+            # first buffer then, and half a second of music with it.
+            s:stop();
+            s:play();
+            next(self);
+        }
+    } else if (self.step == 5) {
+        if (heard_from_the_top(self, "stop() and play() together")) { next(self); }
+    } else if (self.step == 6) {
+        # It is playing until the end is heard, not until it is decoded.
+        if (s:isPlaying()) {
+            self.last = s:tell();
+        } else {
+            check(self.last > 0.8, "isPlaying() gave up at " + tostring(self.last));
+            check(s:tell() == 0, "a stream that has ended is back at the start");
+            love.audio.getPeaks();
+            s:play();
+            next(self);
+        }
+    } else if (self.step == 7) {
+        if (heard_from_the_top(self, "play() after the end")) { next(self); }
+    } else if (self.step == 8) {
+        s:pause();
+        self.at = s:tell();
+        next(self);
+    } else if (self.step == 9) {
+        if (love.timer.getTime() - self.since > 0.1) {
+            check(s:isPaused(), "pause() pauses it");
+            check(s:tell() - self.at < 0.1, "a paused stream stays where it is");
+            s:resume();
+            check(s:isPlaying(), "resume() carries on");
+            next(self);
+        }
+    } else if (self.step == 10) {
+        if (s:tell() > self.at + 0.2) { next(self); }
+    } else {
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

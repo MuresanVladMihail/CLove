@@ -14,6 +14,7 @@
 
 #include "../include/utils.h"
 #include "../include/audio.h"
+#include "../include/audiooutput.h"
 #include "../include/streamsource.h"
 
 static struct {
@@ -32,6 +33,7 @@ static int check_openal_alc_error(ALCdevice *device, const char *where)
 }
 
 void audio_init(bool stats) {
+	audio_outputInit();
 	moduleData.device = alcOpenDevice(NULL);
     check_openal_alc_error(moduleData.device, "alcOpenDevice");
     if (!moduleData.device) {
@@ -64,6 +66,7 @@ void audio_close () {
     check_openal_alc_error(moduleData.device, "alcMakeContextCurrent(NULL)");
 	alcDestroyContext(moduleData.context);
     check_openal_alc_error(moduleData.device, "alcDestroyContext");
+	audio_outputClose();
 	alcCloseDevice(moduleData.device);
     check_openal_alc_error(NULL, "alcCloseDevice");
 }

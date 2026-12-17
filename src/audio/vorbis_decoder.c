@@ -49,10 +49,6 @@ int audio_vorbis_loadStream(audio_vorbis_DecoderData* data, char const *filename
     return err ? err : -1;
 
   data->info = stb_vorbis_get_info(data->vorbis);
-
-  data->readBufferSize    = data->info.channels * data->info.sample_rate + 4069;
-  data->readBuffer        = malloc(sizeof(ALshort) * data->readBufferSize);
-  data->preloadedSamples  = 0;
   return 0;
 }
 
@@ -61,76 +57,16 @@ void audio_vorbis_closeStream(audio_vorbis_DecoderData *data) {
         stb_vorbis_close(data->vorbis);
         data->vorbis = NULL;
     }
-    free(data->readBuffer);
-    data->readBuffer = NULL;
 }
 
-int audio_vorbis_preloadStreamSamples(audio_vorbis_DecoderData *data, int sampleCount) {
-  int channels = data->info.channels >= 2 ? 2 : 1;   // Force to mono or stereo
-
-  int safeBufferSize = sampleCount * channels + 4069;
-  if(safeBufferSize > data->readBufferSize) {
-      data->readBufferSize = safeBufferSize;
-      free(data->readBuffer);
-      data->readBuffer = malloc(sizeof(ALshort) * safeBufferSize);
-    }
-
-  int space = data->readBufferSize - data->preloadedSamples - 4069;
-
-  if(space <= 0) {
-      //printf("Buffer already 100%% filled, no need to read more\n");
-      return -1;
-    }
-
-  if(space < sampleCount) {
-      sampleCount = space;
-    }
-
-  int readSamples = 0;
-  while(readSamples < sampleCount) {
-      float **channelData;
-      int samples = stb_vorbis_get_frame_float(data->vorbis, NULL, &channelData);
-      if(samples == 0)
-       break;
-      for(int i = 0; i < samples; ++i) {
-          for(int c = 0; c < channels; ++c) {
-              data->readBuffer[data->preloadedSamples + readSamples + channels * i + c] = (channelData[c][i] * 32767);
-            }
-        }
-
-      readSamples += channels * samples;
-    }
-
-  data->preloadedSamples += readSamples;
-  //printf("Preloaded %d samples, buffered: %d samples\n", readSamples, data->preloadedSamples);
-
-  return readSamples;
+/* Decodes the next `frames` frames into `out`, interleaved. Returns how many
+ * there were: fewer at the end of the file, and 0 past it. */
+int audio_vorbis_readFrames(audio_vorbis_DecoderData *data, short *out, int frames) {
+  int channels = audio_vorbis_getChannelCount(data);
+  return stb_vorbis_get_samples_short_interleaved(data->vorbis, channels, out, frames * channels);
 }
 
-int audio_vorbis_uploadSreamSamples(audio_vorbis_DecoderData *data, ALuint buffer) {
-  int channels = data->info.channels >= 2 ? 2 : 1;   // Force to mono or stereo
-
-  // Emergency loading if we ran out of time for proper preloading
-  if(data->preloadedSamples < data->readBufferSize / 2) {
-      audio_vorbis_preloadStreamSamples(data, data->readBufferSize / 2);
-    }
-
-
-  //printf("uploaded %d samples to buffer %d\n", data->preloadedSamples, buffer);
-  alBufferData(
-        buffer,
-        channels == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16,
-        data->readBuffer,
-        data->preloadedSamples * sizeof(ALshort),
-        data->info.sample_rate
-        );
-  int uploaded = data->preloadedSamples;
-  data->preloadedSamples = 0;
-  return uploaded;
-}
-
-void audio_vorbis_rewindStream(audio_vorbis_DecoderData *decoderData) {
-  audio_vorbis_DecoderData * data = (audio_vorbis_DecoderData*)decoderData;
+void audio_vorbis_rewindStream(audio_vorbis_DecoderData *data) {
   stb_vorbis_seek_start(data->vorbis);
 }
 
@@ -141,24 +77,25 @@ float audio_vorbis_getDuration(audio_vorbis_DecoderData *decoderData) {
   return stb_vorbis_stream_length_in_seconds(decoderData->vorbis);
 }
 
-bool audio_vorbis_seekSample(audio_vorbis_DecoderData *decoderData, unsigned int sample) {
-  if (!decoderData || !decoderData->vorbis) {
-    return false;
+/* Moves to frame `frame`, or to the last one when the file is shorter, and
+ * returns where that is. */
+long long audio_vorbis_seekFrame(audio_vorbis_DecoderData *data, long long frame) {
+  long long length = stb_vorbis_stream_length_in_samples(data->vorbis);
+  if (frame >= length) {
+    frame = length - 1;
   }
-  // Anything already decoded belongs to the old position.
-  decoderData->preloadedSamples = 0;
-  return stb_vorbis_seek(decoderData->vorbis, sample) != 0;
+  if (frame <= 0) {
+    stb_vorbis_seek_start(data->vorbis);
+    return 0;
+  }
+  stb_vorbis_seek(data->vorbis, (unsigned int) frame);
+  return frame;
 }
 
 int audio_vorbis_getChannelCount(audio_vorbis_DecoderData *data) {
-  return data->info.channels;
+  return data->info.channels >= 2 ? 2 : 1;   // Force to mono or stereo
 }
 
 int audio_vorbis_getSampleRate(audio_vorbis_DecoderData *data) {
   return data->info.sample_rate;
-}
-
-void audio_vorbis_flushBuffer(audio_vorbis_DecoderData *decoderData) {
-  audio_vorbis_DecoderData * data = (audio_vorbis_DecoderData*)decoderData;
-  data->preloadedSamples = 0;
 }

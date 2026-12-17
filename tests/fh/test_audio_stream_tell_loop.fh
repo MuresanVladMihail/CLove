@@ -1,0 +1,52 @@
+# love_audio_tell() on a looping stream says what is heard. It used to go back
+# to 0 when the decoder reached the end of the file, up to three seconds before
+# the speaker did, and to run at half speed within each buffer.
+#
+# burst.ogg is one second: a loud tone for the first quarter, then silence. So
+# tell() can be held against the sound itself, loop after loop.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_load() {
+    let s = love.audio.newSource("assets/burst.ogg", "stream");
+    s:setLooping(true);
+    s:play();
+    return {"s": s, "before": 0.0, "after": 0.0, "loops": 0, "loud": 0, "silent": 0,
+            "start": love.timer.getTime()};
+}
+
+fn love_update(dt, self) {
+    check(love.timer.getTime() - self.start < 30, "the stream never got round four times");
+
+    # The mixer runs on its own thread, so take the position on both sides of
+    # the peak. What was heard since the last frame then covers at least
+    # self.after..before, and no more than self.before..after.
+    let before = self.s:tell();
+    let mixed = love.audio.getPeaks()[0];
+    let after = self.s:tell();
+    check(before >= 0 && before < 1.001, "tell() stays within the file, it says " + tostring(before));
+
+    if (after < self.before) {
+        # A new loop. A frame can take a while on a busy machine, so the last
+        # position seen need not be right at the end.
+        check(self.before - after > 0.25,
+              "tell() went back from " + tostring(self.before) + " to " + tostring(after));
+        self.loops = self.loops + 1;
+    } else if (self.after > 0.05 && before > self.after && before < 0.2) {
+        check(mixed > 0.5, "tell() says the tone at " + tostring(before) + ", and it is silent");
+        self.loud = self.loud + 1;
+    } else if (self.before > 0.4 && after < 0.95) {
+        check(mixed < 0.1, "tell() says silence at " + tostring(after) + ", and there is a tone");
+        self.silent = self.silent + 1;
+    }
+    self.before = before;
+    self.after = after;
+
+    if (self.loops == 4) {
+        check(self.loud > 0 && self.silent > 0, "nothing was compared with the sound");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}
