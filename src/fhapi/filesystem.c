@@ -26,7 +26,7 @@ static int fn_love_filesystem_read(struct fh_program *prog,
         return fh_set_error(prog, "Could not open file %s\n", filename);
     }
 
-    *ret = fh_new_string(prog, data);
+    *ret = fh_new_string_n(prog, data, (size_t)len + 1);
     free(data);
     return 0;
 }
@@ -265,13 +265,13 @@ static int fn_love_filesystem_getUsrDir(struct fh_program *prog,
 
 static int fn_love_filesystem_setIdentity(struct fh_program *prog,
                                           struct fh_value *ret, struct fh_value *args, int n_args) {
-    if (n_args != 1)
-        return fh_set_error(prog, "love_filesystem_setIdentity(): expected 1 argument, got %d", n_args);
-    if (!fh_is_string(&args[0]))
-        return fh_set_error(prog, "Illegal parameter, expected name:string");
+    if ((n_args != 1 && n_args != 2) || !fh_is_string(&args[0]) ||
+        (n_args == 2 && !fh_is_string(&args[1])))
+        return fh_set_error(prog, "setIdentity expects an app name and optional organization");
     const char *name = fh_get_string(&args[0]);
-
-    *ret = fh_new_bool(filesystem_setIdentity(name));
+    bool mounted = n_args == 1 ? filesystem_setIdentity(name)
+                               : filesystem_setAppIdentity(name, fh_get_string(&args[1]));
+    *ret = fh_new_bool(mounted);
     return 0;
 }
 
@@ -387,6 +387,7 @@ static int fn_love_filesystem_getHomeDirectory(struct fh_program *prog,
 #define DEF_FN(name) { #name, fn_##name }
 static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_filesystem_read),
+    DEF_FN(love_filesystem_saveDocument),
     DEF_FN(love_filesystem_write),
     DEF_FN(love_filesystem_append),
     DEF_FN(love_filesystem_getSaveDirectory),

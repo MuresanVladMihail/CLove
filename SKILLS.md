@@ -832,3 +832,18 @@ front, so `fh_set_error("Expected ...")` / `"Illegal parameter, expected ..."`
 messages usually double as a spec — but treat that as guidance, not a
 guarantee, since some functions accept variable argument counts by design
 and a few may not validate everything.
+
+### Editing text documents
+
+`love.filesystem.saveDocument(path, originalText, nextText)` replaces an existing
+text document via a sibling temporary file and an atomic rename. Read the
+original with `love.filesystem.read(path)` and pass those exact bytes back.
+Use `pcall` and update your baseline only on success. A stale snapshot, invalid
+path, missing file or failed write raises an FH error. This detects external
+edits before replacement and does not provide multiwriter locking.
+
+By default the target is the project working directory. In a packaged app,
+call `love.filesystem.setIdentity("Aurelia", "CLove")` first and create target
+subdirectories with `love.filesystem.mkDir`. This mounts the app preferences
+directory above the bundle. The original one-argument form keeps its home
+directory semantics. Use relative paths underneath the chosen root.

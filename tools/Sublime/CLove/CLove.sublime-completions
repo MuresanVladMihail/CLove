@@ -1432,6 +1432,17 @@
       "details": "src/fhapi/filesystem.c"
     },
     {
+      "trigger": "love_filesystem_saveDocument",
+      "contents": "love_filesystem_saveDocument($0)",
+      "annotation": "filesystem",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/filesystem.c"
+    },
+    {
       "trigger": "love_filesystem_setIdentity",
       "contents": "love_filesystem_setIdentity($0)",
       "annotation": "filesystem",
@@ -7070,6 +7081,11 @@
     {
       "trigger": "love.filesystem.rename",
       "contents": "love.filesystem.rename($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.saveDocument",
+      "contents": "love.filesystem.saveDocument($0)",
       "annotation": "CLove"
     },
     {
