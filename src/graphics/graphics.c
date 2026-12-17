@@ -24,8 +24,24 @@
 /* The implementation lives in image/imagedata.c; this is just the declarations. */
 #include "../include/stb_image_write.h"
 
+#ifdef CLOVE_IOS
+#include <CoreFoundation/CoreFoundation.h>
+#endif
+
 #ifndef SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG
 #define SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG 0x0002
+#endif
+
+/* Samples per pixel of the window's framebuffer. Desktop asks for 4x (and
+ * falls back to none). iOS asks for none: at 3 pixels per point an aliased
+ * edge is a third of a point wide, a game that draws into a canvas gets
+ * nothing from the window's samples anyway, and in the simulator 4x cost
+ * three quarters of the frame rate (docs/IOS_PORT.md, "ios-render").
+ * CLOVE_IOS_MSAA=<samples> turns it on to try it on a device. */
+#ifdef CLOVE_IOS
+#define CLOVE_WINDOW_MSAA 0
+#else
+#define CLOVE_WINDOW_MSAA 4
 #endif
 
 static struct {
@@ -37,6 +53,20 @@ static struct {
      * renders into an FBO of its own (EAGL has no window-system framebuffer),
      * so "back to the screen" has to bind this, never 0. */
     GLint defaultFramebuffer;
+    /* With MSAA on iOS, the single-sample FBO SDL resolves into before it
+     * presents (0 without MSAA, and always 0 on desktop). */
+    GLint resolveFramebuffer;
+    int msaaSamples;
+
+    /* What the game asked for: SDL cannot do vsync everywhere (iOS), and
+     * graphics_swap() paces the loop itself there. */
+    bool vsync;
+#ifdef CLOVE_IOS
+    Uint64 nextSwapNS;
+#endif
+    /* CLOVE_GL_DEBUG=1: check glGetError at the end of every frame and after
+     * uploads, and print the GL limits at start. Off, it costs nothing. */
+    bool glDebug;
 
     SDL_Surface *surface;
     graphics_Color backgroundColor;
@@ -80,6 +110,61 @@ GLuint graphics_getDefaultFramebuffer(void) {
     return (GLuint) moduleData.defaultFramebuffer;
 }
 
+bool graphics_isGLDebug(void) {
+    return moduleData.glDebug;
+}
+
+static const char *glErrorName(GLenum err) {
+    switch (err) {
+        case GL_INVALID_ENUM: return "GL_INVALID_ENUM";
+        case GL_INVALID_VALUE: return "GL_INVALID_VALUE";
+        case GL_INVALID_OPERATION: return "GL_INVALID_OPERATION";
+        case GL_INVALID_FRAMEBUFFER_OPERATION: return "GL_INVALID_FRAMEBUFFER_OPERATION";
+        case GL_OUT_OF_MEMORY: return "GL_OUT_OF_MEMORY";
+        default: return "unknown";
+    }
+}
+
+int graphics_checkGLError(const char *where) {
+    if (!moduleData.glDebug || !moduleData.isCreated) {
+        return 0;
+    }
+    int count = 0;
+    GLenum err;
+    /* glGetError hands back one flag per call; a few at most are set. */
+    while ((err = glGetError()) != GL_NO_ERROR && count < 8) {
+        printf("CLove GL error: %s (0x%04X) at %s\n", glErrorName(err), (unsigned) err, where);
+        count++;
+    }
+    return count;
+}
+
+#ifdef CLOVE_IOS
+static float ios_refreshRate(void);
+#endif
+
+static void printGLLimits(void) {
+    GLfloat lineRange[2] = {0.0f, 0.0f};
+    GLint maxTexture = 0, maxSamples = 0, samples = 0, drawFbo = 0;
+    glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, lineRange);
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);
+    glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
+    glGetIntegerv(GL_SAMPLES, &samples);
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &drawFbo);
+    printf("CLove GL: line width %g..%g, max texture %d, max samples %d, window samples %d, "
+           "window framebuffer %d\n", lineRange[0], lineRange[1], maxTexture, maxSamples, samples,
+           (int) drawFbo);
+#ifdef CLOVE_IOS
+    {
+        SDL_DisplayID display = SDL_GetDisplayForWindow(moduleData.window);
+        const SDL_DisplayMode *mode = display ? SDL_GetCurrentDisplayMode(display) : NULL;
+        printf("CLove GL: display refresh %g Hz, frames paced at %g Hz with vsync\n",
+               mode ? mode->refresh_rate : 0.0f, ios_refreshRate());
+    }
+#endif
+    graphics_checkGLError("GL limits");
+}
+
 static void graphics_init_window(int width, int height) {
 #ifndef CLOVE_ES
     glewExperimental = true;
@@ -91,10 +176,23 @@ static void graphics_init_window(int width, int height) {
     }
 #endif
 
-    /* Whatever is bound right after the context is made current is the
-     * window's framebuffer (0 on desktop, SDL's FBO on iOS). */
+    /* The window's framebuffer: 0 on desktop. On iOS it is SDL's own FBO --
+     * the MSAA one when there is MSAA -- and SDL publishes it as a window
+     * property; whatever is bound right after the context is made current
+     * is the fallback. */
     moduleData.defaultFramebuffer = 0;
+    moduleData.resolveFramebuffer = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &moduleData.defaultFramebuffer);
+#ifdef CLOVE_IOS
+    {
+        SDL_PropertiesID props = SDL_GetWindowProperties(moduleData.window);
+        moduleData.defaultFramebuffer = (GLint) SDL_GetNumberProperty(
+            props, SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER, moduleData.defaultFramebuffer);
+        moduleData.resolveFramebuffer = (GLint) SDL_GetNumberProperty(
+            props, SDL_PROP_WINDOW_UIKIT_OPENGL_RESOLVE_FRAMEBUFFER_NUMBER, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint) moduleData.defaultFramebuffer);
+    }
+#endif
 
     glViewport(0, 0, width, height);
 
@@ -133,6 +231,10 @@ static void graphics_init_window(int width, int height) {
     glDepthMask(GL_FALSE);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     graphics_clearScissor();
+
+    if (moduleData.glDebug) {
+        printGLLimits();
+    }
 }
 
 /*
@@ -188,6 +290,10 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
     moduleData.x = SDL_WINDOWPOS_CENTERED;
     moduleData.y = SDL_WINDOWPOS_CENTERED;
     moduleData.title = "CLove: Untitled window";
+    {
+        const char *debug = SDL_getenv("CLOVE_GL_DEBUG");
+        moduleData.glDebug = debug && *debug && strcmp(debug, "0") != 0;
+    }
 
     /* SDL3 shows a window by default; SDL_WINDOW_SHOWN is gone. */
     moduleData.w_flags = (SDL_WindowFlags) (SDL_WINDOW_OPENGL);
@@ -210,10 +316,19 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
     if (!SDL_getenv("CLOVE_IOS_LOW_DPI")) {
         moduleData.w_flags = (SDL_WindowFlags) (moduleData.w_flags | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     }
-    graphics_setGLAttributes(0);
+    /* CLOVE_IOS_MSAA=<samples> (e.g. 4) turns multisampling on, to judge
+     * the look and the cost on a device. */
+    moduleData.msaaSamples = CLOVE_WINDOW_MSAA;
+    {
+        const char *msaa = SDL_getenv("CLOVE_IOS_MSAA");
+        if (msaa && *msaa) {
+            moduleData.msaaSamples = SDL_clamp(SDL_atoi(msaa), 0, 16);
+        }
+    }
 #else
-    graphics_setGLAttributes(4);
+    moduleData.msaaSamples = CLOVE_WINDOW_MSAA;
 #endif
+    graphics_setGLAttributes(moduleData.msaaSamples);
     /* SDL3's SDL_CreateWindow() takes no position; it is set afterwards. */
     moduleData.window = SDL_CreateWindow(moduleData.title, width, height, moduleData.w_flags);
     if (moduleData.window) {
@@ -234,6 +349,7 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
             moduleData.window = NULL;
         }
 
+        moduleData.msaaSamples = 0;
         graphics_setGLAttributes(0);
         moduleData.window = SDL_CreateWindow(moduleData.title, width, height, moduleData.w_flags);
         if (!moduleData.window) {
@@ -251,6 +367,7 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
     //moduleData.surface = SDL_GetWindowSurface(moduleData.window);
     /* This makes our buffer swap synchronized with the monitor's vertical refresh */
     SDL_GL_SetSwapInterval(1);
+    moduleData.vsync = true;
 
     if (stats > 0) {
         printf("Sdl version: %d.%d.%d\n", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION);
@@ -302,24 +419,102 @@ void graphics_clear(void) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
+#ifdef CLOVE_IOS
+/* An iPhone shows at most 60 frames a second unless the app's Info.plist sets
+ * CADisableMinimumFrameDurationOnPhone (ProMotion phones report 120 all the
+ * same); an iPad shows what its display can. Asked once. */
+static bool ios_highRefreshAllowed(void) {
+    static int cached = -1;
+    if (cached < 0) {
+        cached = SDL_IsTablet() ? 1 : 0;
+        CFBundleRef bundle = CFBundleGetMainBundle();
+        if (!cached && bundle) {
+            CFTypeRef value = CFBundleGetValueForInfoDictionaryKey(
+                bundle, CFSTR("CADisableMinimumFrameDurationOnPhone"));
+            if (value && CFGetTypeID(value) == CFBooleanGetTypeID() &&
+                CFBooleanGetValue((CFBooleanRef) value)) {
+                cached = 1;
+            }
+        }
+    }
+    return cached == 1;
+}
+
+/* Frames per second the screen the window is on shows: SDL's refresh rate
+ * for it, 60 if it does not know, capped at 60 where iOS caps it. */
+static float ios_refreshRate(void) {
+    SDL_DisplayID display = SDL_GetDisplayForWindow(moduleData.window);
+    const SDL_DisplayMode *mode = display ? SDL_GetCurrentDisplayMode(display) : NULL;
+    float hz = (mode && mode->refresh_rate > 0.0f) ? mode->refresh_rate : 60.0f;
+    if (hz > 60.0f && !ios_highRefreshAllowed()) {
+        hz = 60.0f;
+    }
+    return hz;
+}
+
+/* SDL_GL_SwapWindow does not wait for the display on iOS (the EAGL present
+ * returns at once; SDL cannot set a swap interval there), so a blocking loop
+ * spins as fast as it can draw: ~240 fps in the simulator, a hot phone and a
+ * flat battery on a device. With vsync on, each swap waits for a deadline one
+ * display period after the previous one. A frame that ran late by less than
+ * half a period keeps the schedule; a later one (a long frame, a return from
+ * the background) starts it again from now instead of rushing to catch up.
+ * Vsync off: unpaced, as asked. */
+static void ios_pace(void) {
+    if (!moduleData.vsync) {
+        moduleData.nextSwapNS = 0;
+        return;
+    }
+    const Uint64 period = (Uint64) (1000000000.0 / ios_refreshRate());
+    const Uint64 now = SDL_GetTicksNS();
+    Uint64 next = moduleData.nextSwapNS;
+    if (next != 0 && now < next) {
+        SDL_DelayPrecise(next - now);
+        next += period;
+    } else if (next != 0 && now - next < period / 2) {
+        next += period;
+    } else {
+        next = now + period;
+    }
+    moduleData.nextSwapNS = next;
+}
+#endif
+
 void graphics_swap(void) {
     if (moduleData.hasWindow) {
+        graphics_checkGLError("end of frame");
+#ifdef CLOVE_IOS
+        ios_pace();
+#endif
         SDL_GL_SwapWindow(moduleData.window);
     }
 }
 
 
-void graphics_drawArray(graphics_Quad const *quad, mat4x4 const *tr2d, GLuint ibo, GLuint count, GLenum type,
-                        GLenum indexType, float const *useColor, float ws, float hs) {
-#ifdef GL_VERTEX_ARRAY_BINDING
+/* Desktop core profile has no vertex array object 0, so a draw that finds
+ * none bound falls back to the default one. Every caller binds its own VAO
+ * (image, canvas, geometry, mesh, batch), and OpenGL ES 3.0 does have VAO 0,
+ * so the ES path skips the query: a glGet per draw can stall a GL pipeline.
+ * CLOVE_GL_DEBUG=1 still checks there. */
+static void ensureVertexArray(void) {
+#ifdef CLOVE_ES
+    if (!moduleData.glDebug) {
+        return;
+    }
+#endif
     GLint vao = 0;
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
     if (vao == 0) {
+        if (moduleData.glDebug) {
+            printf("CLove GL: a draw found no vertex array bound\n");
+        }
         graphics_bindDefaultVao();
     }
-#else
-    graphics_bindDefaultVao();
-#endif
+}
+
+void graphics_drawArray(graphics_Quad const *quad, mat4x4 const *tr2d, GLuint ibo, GLuint count, GLenum type,
+                        GLenum indexType, float const *useColor, float ws, float hs) {
+    ensureVertexArray();
 
     // tr = proj * view * model * vpos;
 
@@ -344,7 +539,6 @@ void graphics_drawArray(graphics_Quad const *quad, mat4x4 const *tr2d, GLuint ib
     if (ibo != 0) {
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
     }
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
     glDrawElements(type, count, indexType, (GLvoid const *) 0);
 }
 
@@ -358,17 +552,7 @@ void graphics_drawBatch(
     float ws,
     float hs
 ) {
-#ifdef GL_VERTEX_ARRAY_BINDING
-    GLint vao = 0;
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
-    if (vao == 0) {
-        printf("Default VAO bind in drawBatch\n");
-        graphics_bindDefaultVao();
-    }
-#else
-    graphics_bindDefaultVao();
-#endif
-
+    ensureVertexArray();
 
     // IMPORTANT: do NOT bind any VAO here.
     // Caller must have a VAO bound (defaultVao for non-batch, batch->vao for batch).
@@ -394,8 +578,20 @@ int *graphics_getDesktopDimension() {
         clove_error("Error, love.window.getDesktopDimension(): %s", SDL_GetError());
         return ret;
     }
+#ifdef CLOVE_IOS
+    /* In pixels, like every other size a script sees on iOS. SDL keeps the
+     * mode in points and turns it with the interface orientation, so in
+     * landscape this is the same as the full-screen window. */
+    float density = dm->pixel_density > 0.0f ? dm->pixel_density : 1.0f;
+    if (!(moduleData.w_flags & SDL_WINDOW_HIGH_PIXEL_DENSITY)) {
+        density = 1.0f;   /* CLOVE_IOS_LOW_DPI: one pixel per point */
+    }
+    ret[0] = (int) SDL_lroundf(dm->w * density);
+    ret[1] = (int) SDL_lroundf(dm->h * density);
+#else
     ret[0] = dm->w;
     ret[1] = dm->h;
+#endif
     return ret;
 }
 
@@ -471,6 +667,7 @@ int graphics_getWindowY() {
 }
 
 void graphics_setVsync(bool value) {
+    moduleData.vsync = value;
     if (moduleData.hasWindow) SDL_GL_SetSwapInterval(value);
 }
 
@@ -525,6 +722,13 @@ void graphics_setIcon(image_ImageData *imgd) {
 }
 
 void graphics_loadAndSetIcon(const char *iconPath) {
+#ifdef CLOVE_MOBILE
+    /* A phone app's icon is in its bundle (the asset catalog), not on a
+     * window; there is nothing to set and no reason to warn about a game
+     * without an icon.png. */
+    (void) iconPath;
+    return;
+#endif
     FILE *icon = fopen(iconPath, "r");
     if (!icon) {
         clove_error("%s %s\n", "Warning: Could not load window icon: ", iconPath);
@@ -892,6 +1096,12 @@ int graphics_captureScreenshot(const char *path) {
     if (w <= 0 || h <= 0)
         return 0;
 
+    /* iOS: a relative path goes to the app's Documents folder -- the bundle
+     * the game runs from is read-only on a device -- where `xcrun simctl
+     * get_app_container <udid> <bundle id> data` finds it. */
+    char where[4096];
+    path = image_writePath(path, where, sizeof(where));
+
     pixels = malloc((size_t) w * (size_t) h * 4);
     if (!pixels)
         return 0;
@@ -902,7 +1112,28 @@ int graphics_captureScreenshot(const char *path) {
     }
 
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
+#ifdef CLOVE_ES
+    /* A multisampled framebuffer cannot be read on ES: resolve the window's
+     * one into the single-sample FBO SDL presents from (which the swap is
+     * about to overwrite with the same resolve), and read that. */
+    GLint readFbo = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFbo);
+    bool resolve = moduleData.resolveFramebuffer != 0 && readFbo == moduleData.defaultFramebuffer;
+    if (resolve) {
+        int fw = w, fh = h;
+        SDL_GetWindowSizeInPixels(moduleData.window, &fw, &fh);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint) moduleData.resolveFramebuffer);
+        glBlitFramebuffer(0, 0, fw, fh, 0, 0, fw, fh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint) moduleData.resolveFramebuffer);
+    }
+#endif
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+#ifdef CLOVE_ES
+    if (resolve) {
+        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint) moduleData.defaultFramebuffer);
+    }
+#endif
+    graphics_checkGLError("captureScreenshot");
 
     for (y = 0; y < h; y++)
         memcpy(flipped + (size_t) y * w * 4,

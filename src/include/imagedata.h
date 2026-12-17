@@ -8,6 +8,7 @@
 */
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <stdbool.h>
@@ -77,7 +78,14 @@ pixel image_ImageData_getPixel(image_ImageData *dst, int x, int y);
 
 int image_ImageData_setPixel(image_ImageData *dst, int x, int y, pixel p);
 
-//named encode in Love
+/* Where an image the engine writes under `path` really goes: on iOS a
+ * relative path lands in the app's Documents folder (the bundle a game runs
+ * from is read-only on a device), written into `buffer`; anywhere else, and
+ * for an absolute path, `path` itself. Loading an image by a relative name
+ * looks in Documents too when the game has no such file. */
+const char *image_writePath(const char *path, char *buffer, size_t size);
+
+//named encode in Love. A relative filename goes through image_writePath().
 int image_ImageData_save(image_ImageData *dst, const char *format, const char *filename);
 
 const char *image_ImageData_getPath(image_ImageData *dst);
