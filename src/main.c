@@ -37,7 +37,22 @@ static int ends_with(char const *s, char const *suffix) {
 }
 #endif
 
+#if defined(__APPLE__) && defined(CLOVE_3D)
+#include <SDL3/SDL.h>
+#include <unistd.h>
+#endif
+
 int main(int argc, char *argv[]) {
+#if defined(__APPLE__) && defined(CLOVE_3D)
+    // Finder launches bundles outside the game directory. Leave ordinary CLI
+    // use alone: FH and PhysFS both resolve game files relative to cwd.
+    const char *resources = SDL_GetBasePath();
+    const char suffix[] = ".app/Contents/Resources/";
+    size_t n = resources ? strlen(resources) : 0;
+    if (n >= sizeof(suffix)-1 && strcmp(resources + n - (sizeof(suffix)-1), suffix) == 0) {
+        if (chdir(resources) != 0) return 1;
+    }
+#endif
 #if defined(USE_LUA) && defined(USE_FH)
     /* Both backends are compiled in, so this has to pick one. It used to run
      * the Lua activity to completion and then start the FH one as well, which

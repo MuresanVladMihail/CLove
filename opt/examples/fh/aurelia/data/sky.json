@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "transitionSeconds": 24,
+  "rain": {"fps": 8, "frames": 4},
+  "twilight": {
+    "azimuthRad": -0.465,
+    "elevationRad": 0.339,
+    "angularRadiusRad": 0.243,
+    "grain": 0.039
+  },
+  "sun": {
+    "azimuthRad": -1.355,
+    "elevationRad": 0.082,
+    "radiusRad": 0.048
+  },
+  "phases": [
+    {
+      "top": "#252039",
+      "horizon": "#DE8260",
+      "light": "#FFD5A7",
+      "shadow": "#346072",
+      "coverage": 0
+    },
+    {
+      "top": "#39203D",
+      "horizon": "#FD744B",
+      "light": "#FFC078",
+      "shadow": "#435075",
+      "coverage": 0.2
+    },
+    {
+      "top": "#231E48",
+      "horizon": "#BC5367",
+      "light": "#F79A85",
+      "shadow": "#4B3F72",
+      "coverage": 0.55
+    },
+    {
+      "top": "#17153A",
+      "horizon": "#8E5BA6",
+      "light": "#A58BD6",
+      "shadow": "#1F4A5C",
+      "coverage": 1
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+# The camera stores the top-left world coordinate. Each actor chooses its
+# camera explicitly so a HUD and a scrolling playfield can share a group.
+fn OrbitCamera(width, height, zoom=1) {
+    assert(width > 0 && height > 0 && zoom > 0, "Invalid viewport");
+    let c = {"x":0, "y":0, "zoom":zoom};
+    c.centerOn = fn(x, y) {
+        c.x = x - width / (2.0 * c.zoom);
+        c.y = y - height / (2.0 * c.zoom);
+        return c;
+    };
+    c.follow = fn(actor) {
+        return c.centerOn(actor.x + actor.width * 0.5, actor.y + actor.height * 0.5);
+    };
+    c.worldToScreen = fn(x, y) { return [(x - c.x) * c.zoom, (y - c.y) * c.zoom]; };
+    c.screenToWorld = fn(x, y) { return [c.x + x * 1.0 / c.zoom, c.y + y * 1.0 / c.zoom]; };
+    return c;
+}
+
+# Actors share top-left coordinates, scaled bounds and velocity in units/s.
+# Position integration uses the average velocity under constant acceleration.
+fn OrbitActor2D(x, y, width, height) {
+    assert(width > 0 && height > 0, "Expected positive actor dimensions");
+    let a = OrbitNode();
+    a.x = x;
+    a.y = y;
+    a.width = width;
+    a.height = height;
+    a.vx = 0;
+    a.vy = 0;
+    a.ax = 0;
+    a.ay = 0;
+    a.camera = null;
+    a.setPosition = fn(nx, ny) {
+        a.x = nx;
+        a.y = ny;
+        return a;
+    };
+    a.setScale = fn(scale) {
+        assert(scale > 0, "Expected positive scale");
+        a.width = width * scale;
+        a.height = height * scale;
+        return a;
+    };
+    a.setVelocity = fn(vx, vy) {
+        a.vx = vx;
+        a.vy = vy;
+        return a;
+    };
+    a.overlaps = fn(other) {
+        return a.alive && other.alive != false &&
+            a.x < other.x + other.width && a.x + a.width > other.x &&
+            a.y < other.y + other.height && a.y + a.height > other.y;
+    };
+    a.update = fn(dt) {
+        if (!a.active || !a.alive) { return; }
+        a.x = a.x + (a.vx + 0.5 * dt * a.ax) * dt;
+        a.y = a.y + (a.vy + 0.5 * dt * a.ay) * dt;
+        a.vx = a.vx + a.ax * dt;
+        a.vy = a.vy + a.ay * dt;
+    };
+    a.draw = fn() {
+        if (!a.alive || !a.visible) { return; }
+        # Inline projection avoids allocating a coordinate pair per actor.
+        let camera = a.camera;
+        if (camera == null) {
+            a.paint(a.x, a.y, a.width, a.height);
+            return;
+        }
+        let zoom = camera.zoom;
+        a.paint((a.x - camera.x) * zoom, (a.y - camera.y) * zoom,
+                a.width * zoom, a.height * zoom);
+    };
+    return a;
+}
+
+fn OrbitRect(x, y, width, height, color=null) {
+    let rect = OrbitActor2D(x, y, width, height);
+    if (color == null) { color = [255, 255, 255]; }
+    rect.color = color;
+    rect.paint = fn(px, py, w, h) {
+        let c = rect.color;
+        let alpha = 255;
+        if (len(c) == 4) { alpha = c[3]; }
+        let previous = love.graphics.getColor();
+        love.graphics.setColor(c[0], c[1], c[2], alpha);
+        love.geometry.rectangle("fill", px, py, w, h);
+        love.graphics.setColor(previous[0], previous[1], previous[2], previous[3]);
+    };
+    return rect;
+}
+
+# Share this table across sprites to build image handles and quads once.
+# With no grid dimensions the entire image is a single frame.
+fn OrbitSheet(image, width=null, height=null) {
+    if (type(image) == "string") { image = love.graphics.newImage(image); }
+    let iw = love.image.getWidth(image);
+    let ih = love.image.getHeight(image);
+    if (width == null) { width = iw; }
+    if (height == null) { height = ih; }
+    assert(width > 0 && height > 0 && width == math_floor(width) && height == math_floor(height)
+        && iw % width == 0 && ih % height == 0, "Expected a whole grid of frames");
+    let frames = [];
+    for (let y=0; y<ih; y=y+height) {
+        for (let x=0; x<iw; x=x+width) {
+            append(frames, love.graphics.newQuad(x, y, width, height, iw, ih));
+        }
+    }
+    return {"image":image, "frames":frames, "width":width, "height":height};
+}
+
+fn OrbitSprite(source, x=0, y=0, frameWidth=null, frameHeight=null) {
+    let sheet = source;
+    if (type(source) != "map") { sheet = OrbitSheet(source, frameWidth, frameHeight); }
+    let sprite = OrbitActor2D(x, y, sheet.width, sheet.height);
+    sprite.frame = 0;
+    sprite.finished = false;
+    let clips = {};
+    let clip = null;
+    let elapsed = 0.0;
+    sprite.animate = fn(name, frames, fps, loop=true) {
+        assert(fps > 0 && len(frames) > 0, "Expected a non-empty animation and positive fps");
+        for (let i=0; i<len(frames); i=i+1) {
+            let frame = frames[i];
+            assert(frame >= 0 && frame < len(sheet.frames) && frame == math_floor(frame),
+                   "Animation frame outside sheet");
+        }
+        clips[name] = {"frames":frames, "fps":fps, "loop":loop};
+        return sprite;
+    };
+    sprite.play = fn(name, restart=false) {
+        assert(clips[name] != null, "Unknown animation");
+        if (clip == clips[name] && !restart) { return sprite; }
+        clip = clips[name];
+        elapsed = 0.0;
+        sprite.frame = tointeger(clip.frames[0]);
+        sprite.finished = false;
+        return sprite;
+    };
+    let move = sprite.update;
+    sprite.update = fn(dt) {
+        if (!sprite.active || !sprite.alive) { return; }
+        move(dt);
+        if (clip == null || sprite.finished) { return; }
+        elapsed = elapsed + dt;
+        let index = tointeger(elapsed * clip.fps);
+        let count = len(clip.frames);
+        if (!clip.loop && index >= count) {
+            sprite.finished = true;
+            index = count - 1;
+        }
+        sprite.frame = tointeger(clip.frames[index % count]);
+    };
+    sprite.paint = fn(px, py, w, h) {
+        love.graphics.draw(sheet.image, sheet.frames[sprite.frame], px, py, 0,
+                           w * 1.0 / sheet.width, h * 1.0 / sheet.height);
+    };
+    return sprite;
+}

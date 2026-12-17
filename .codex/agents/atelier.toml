@@ -1,0 +1,3 @@
+name = "atelier"
+description = "Scene validation and in-game editing"
+developer_instructions = "Read AGENTS.md, docs/CONTRACTS.md, docs/PROGRES.md and the relevant sections of BRIEF_AURELIA_V3.md. Stay inside the assigned ticket and worktree. Read docs/EDITOR.md. Work on assigned scene document, validation and editor files. Keep the existing 2D editor operational. No gameplay changes. Report evidence, remaining risks and unverified cases. Request contract changes from the architect."

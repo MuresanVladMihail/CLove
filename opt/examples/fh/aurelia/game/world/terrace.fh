@@ -1,0 +1,188 @@
+# The current coast and the archived terrace use independent light profiles.
+fn readSky(path="data/sky.json") {
+    let sky = parseSceneJson(love.filesystem.read(path), path);
+    let minSeconds = 20;
+    let maxSeconds = 30;
+    let phases = 4;
+    sceneNumber(sky.transitionSeconds,minSeconds,maxSeconds,path+".transitionSeconds");
+    assert(len(sky.phases)==phases, path+" expected four phases");
+    sceneNumber(sky.sun.azimuthRad,-math_pi(),math_pi(),path+".sun.azimuthRad");
+    sceneNumber(sky.sun.elevationRad,-math_pi()/2,math_pi()/2,path+".sun.elevationRad");
+    sceneNumber(sky.sun.radiusRad,0,1,path+".sun.radiusRad");
+    for (let i=0; i<phases; i++) {
+        let p = sky.phases[i];
+        sceneNumber(p.coverage,0,1,path+".coverage");
+        p.palette = [p.top,p.horizon,p.light,p.shadow];
+    }
+    if (path=="data/sky.json") {
+        let fps = 8;
+        let minFrames = 4;
+        sceneNumber(sky.rain.fps,fps,fps,path+".rain.fps");
+        sceneNumber(sky.rain.frames,minFrames,minFrames,path+".rain.frames");
+    }
+    if (contains_key(sky,"twilight")) {
+        let p = sky.twilight;
+        sceneNumber(p.azimuthRad,-math_pi(),math_pi(),path+".twilight.azimuthRad");
+        sceneNumber(p.elevationRad,-math_pi()/2,math_pi()/2,path+".twilight.elevationRad");
+        sceneNumber(p.angularRadiusRad,0,1,path+".twilight.angularRadiusRad");
+        assert(p.angularRadiusRad>0,path+".twilight.angularRadiusRad must be positive");
+        sceneNumber(p.grain,0,1,path+".twilight.grain");
+        sky.parent = [p.azimuthRad,p.elevationRad,p.angularRadiusRad,p.grain];
+    }
+    return sky;
+}
+
+fn readTerrace() {
+    let path = "data/terrace.json";
+    let view = parseSceneJson(love.filesystem.read(path),path);
+    let limit = sceneLimits().limitM;
+    sceneVector(view.position,-limit,limit,path+".position");
+    sceneNumber(view.yawRad,-math_pi(),math_pi(),path+".yawRad");
+    sceneNumber(view.pitchRad,-math_pi()/2,math_pi()/2,path+".pitchRad");
+    let minFrames = 4;
+    let maxFrames = 6;
+    let fps = 8;
+    let hint = 3;
+    sceneNumber(view.hintSeconds,hint,hint,path+".hintSeconds");
+    sceneNumber(view.framesPerSecond,fps,fps,path+".framesPerSecond");
+    sceneNumber(view.frameCount,minFrames,maxFrames,path+".frameCount");
+    return view;
+}
+
+fn terraceModels(view) {
+    let path = "models/terrace.glb";
+    let art = {"land":love.model.new(path,"terrace"), "rover":love.model.new(path,"rover"),
+               "frames":[]};
+    for (let i=0; i<len(view.lifeGroups); i++) {
+        let frames = [];
+        for (let j=0; j<view.frameCount; j++) {
+            append(frames, love.model.new(path,view.lifeGroups[i]+j));
+        }
+        append(art.frames, frames);
+    }
+    return art;
+}
+
+fn openTerrace(g, phase, after, capture) {
+    let view = g.view;
+    let sky = g.sky;
+    assert(len(view.lifeGroups)+1 == len(sky.phases), "data/terrace.json lifeGroups");
+    phase = math_max(0,math_min(phase,len(sky.phases)-1));
+    g.terrace = {"view":view, "sky":sky, "after":after, "capture":capture,
+                 "archive":readSky("data/terrace_sky.json"), "clock":0, "phase":phase, "goal":phase, "hint":view.hintSeconds};
+    if (g.terraceArt == null) { g.terraceArt = terraceModels(view); }
+    love.scene.capture(0);
+}
+
+fn terraceCapture(g) {
+    let mode = os_getenv("AURELIA_TERRACE");
+    if (mode == null) { return; }
+    assert(mode=="before" || mode=="after", "Expected before or after");
+    let phase = os_getenv("AURELIA_PHASE");
+    let eclipse = 3;
+    let choice = {"0":0,"1":1,"2":2,"3":eclipse};
+    assert(contains_key(choice,phase), "Expected a beacon count");
+    openTerrace(g,choice[phase],mode=="after",true);
+    print("TERRACE ",mode," ",phase,"\n");
+}
+
+fn terraceKey(g, name) {
+    let t = g.terrace;
+    let last = len(t.sky.phases)-1;
+    t.hint = t.view.hintSeconds;
+    if (name=="f7") {
+        g.terrace = null;
+        if (!g.paused) { love.scene.capture(1); }
+    }
+    elif (name=="tab") {
+        t.after = !t.after;
+    }
+    elif (name=="right") { t.goal = math_min(last,t.goal+1); }
+    elif (name=="left") { t.goal = math_max(0,t.goal-1); }
+    else {
+        for (let i=0; i<=last; i++) {
+            if (name==""+(i+1)) { t.phase = i; t.goal = i; }
+        }
+    }
+}
+
+fn updateTerrace(t, dt) {
+    if (t.capture) { return; }
+    t.clock = t.clock + dt;
+    t.hint = math_max(0,t.hint-dt);
+    let step = dt/t.sky.transitionSeconds;
+    if (t.phase<t.goal) { t.phase = math_min(t.goal,t.phase+step); }
+    elif (t.phase>t.goal) { t.phase = math_max(t.goal,t.phase-step); }
+}
+
+fn lightTerrace(t) {
+    let i = tointeger(math_floor(t.phase));
+    let a = t.sky.phases[i];
+    let b = a;
+    if (i+1<len(t.sky.phases)) { b = t.sky.phases[i+1]; }
+    let blend = t.phase-i;
+    let sun = t.sky.sun;
+    let cover = a.coverage + (b.coverage-a.coverage)*blend;
+    if (contains_key(t.sky,"parent")) {
+        love.scene.lighting(a.palette,b.palette,blend,sun.azimuthRad,sun.elevationRad,
+                            sun.radiusRad,cover,t.sky.parent);
+    }
+    else {
+        love.scene.lighting(a.palette,b.palette,blend,sun.azimuthRad,sun.elevationRad,sun.radiusRad,cover);
+    }
+}
+
+fn visibleGroups(t) {
+    return len(t.view.lifeGroups)-tointeger(math_floor(t.phase));
+}
+
+fn drawStudy(t, art, layout) {
+    art.land:draw();
+    let p = layout.car;
+    art.rover:setPosition(p[0],p[1],p[2]):setRotation(0,layout.heading,0):draw();
+}
+
+fn drawLife(t,art) {
+    let index = tointeger(math_floor(t.clock*t.view.framesPerSecond)) % t.view.frameCount;
+    let visible = visibleGroups(t);
+    for (let i=0; i<visible; i++) {
+        if (art==null) {
+            love.scene.draw(t.view.lifeGroups[i]+index,0,0,0,0,0,1,0);
+        }
+        else { art.frames[i][index]:draw(); }
+    }
+}
+
+fn drawCoast(g) {
+    let p = g.layout.car;
+    let yaw = g.layout.heading;
+    let eye = g.terrace.view.position;
+    drawWeather(g.terrace,eye[0],eye[1],eye[2],g.art);
+    g.buildings.draw();
+    g.stationWear:draw();
+    drawHauler(g,[p[0],p[1]+g.layout.prefabs.rover.origin[1],p[2]],yaw,0);
+}
+
+fn drawTerrace(g) {
+    let t = g.terrace;
+    let p = t.view.position;
+    love.scene.begin(p[0],p[1],p[2],t.view.yawRad,t.view.pitchRad,t.clock);
+    if (t.after) {
+        lightTerrace(t);
+        drawCoast(g);
+        drawLife(t,null);
+    }
+    else {
+        lightTerrace({"sky":t.archive, "phase":t.phase});
+        love.scene.draw("sky",p[0],p[1],p[2],0,0,2,g.art.layer.sky);
+        drawStudy(t,g.terraceArt,g.layout);
+        drawLife(t,g.terraceArt);
+    }
+    love.scene.finish();
+    if (t.capture || t.hint<=0) { return; }
+    let mode = "ARCHIVE";
+    if (t.after) { mode = "SQUALL"; }
+    let ui = g.ui;
+    let hint = "TERRACE   /   "+mode+"     •     Tab   Compare     1–4   Light     Arrows   Fade     F7   Return";
+    visorHint(ui,ui.fontPx,hint,ui.accent);
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station 07 • Radar</title>
+<style>
+* { box-sizing:border-box }
+body { margin:auto; background:#0b141a; color:#e7f2f3; font:16px/1.5 system-ui,sans-serif }
+main { width:min(92vw,840px); margin:4vh auto }
+header,figcaption { display:flex; justify-content:space-between; flex-wrap:wrap; gap:.3rem; align-items:baseline }
+header { padding-bottom:1rem; border-bottom:1px solid #344655; font:600 13px ui-monospace,monospace; text-transform:uppercase; letter-spacing:.12em }
+strong { color:#6de9df }
+h1 { margin:.6em 0; font-size:clamp(1.7rem,5vw,2.4rem); font-weight:550; letter-spacing:-.04em }
+section { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(.65rem,2vw,1.25rem) }
+figure { margin:0 }
+a { display:block; color:inherit }
+img { width:100%; display:block }
+.scope { aspect-ratio:1; position:relative; overflow:hidden; background:#18262f }
+.scope img { position:absolute; top:0; right:0; width:calc(100% * 1920 / 280) } /* Show the original 280 px corner. */
+figcaption { padding:.55em 0; font-size:.95rem; font-weight:600 }
+span,p { color:#aec0cc }
+p { max-width:76ch; margin:1.2rem 0 1.65rem; line-height:1.65 }
+a:hover, a:focus-visible { outline:2px solid #6de9df; outline-offset:3px }
+</style>
+<main>
+<header><strong>Aurelia &nbsp;/&nbsp; Station 07</strong><span>Field equipment &nbsp; 01</span></header>
+<h1>Reading the radar</h1>
+<section aria-label="Same shot in the combat yard">
+<figure>
+<a class="scope" href="before.png"><img src="before.png" alt="Old radar in the top right of the combat yard"></a>
+<figcaption>Before <span>Tick 227</span></figcaption>
+</figure>
+<figure>
+<a class="scope" href="flank.png"><img src="flank.png" alt="New radar with a blue player arrow and two red diamond contacts"></a>
+<figcaption><strong>After</strong><span>Tick 227</span></figcaption>
+</figure>
+</section>
+<p>The arrow points where you face. North travels around the rim. Red diamonds mark Porters that can attack now. The middle of the dial gives nearby contacts more room. The inner ring is 10 m away in the yard and 8 m on the island.</p>
+<section aria-label="Gameplay captures">
+<figure>
+<a href="island.png"><img src="island.png" alt="Three unlit beacons and the white rover marker on the island radar"></a>
+<figcaption>Island <span>32 m</span></figcaption>
+</figure>
+<figure>
+<a href="scan.png"><img src="scan.png" alt="Active scan during the fight with the Porters"></a>
+<figcaption>Scan <span>40 m</span></figcaption>
+</figure>
+</section>
+<p>Open any image to see the full CLove frame.</p>
+</main>
+</html>

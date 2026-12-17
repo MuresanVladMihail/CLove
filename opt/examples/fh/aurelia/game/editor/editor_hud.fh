@@ -1,0 +1,115 @@
+fn editorBarHeight(g) { return love.font.getHeight()+2*g.ui.fontPx; }
+
+fn editorOverHud(g, y) {
+    let bar = editorBarHeight(g);
+    return y <= bar || y >= love.graphics.getHeight()-bar;
+}
+
+fn editorTag(g, text, x, y, color) {
+    let pad = g.ui.fontPx/2;
+    let width = love.font.getWidth(text);
+    rect(x-width/2-pad, y-pad, width+2*pad, love.font.getHeight()+2*pad, g.ui.menu);
+    ink(color);
+    love.graphics.print(text, x-width/2, y);
+}
+
+fn editorBounds(camera, box) {
+    let bounds = {"left":love.graphics.getWidth(), "top":love.graphics.getHeight(),
+                  "right":0, "bottom":0};
+    for (let dx=-1; dx<=1; dx=dx+2) {
+        for (let dz=-1; dz<=1; dz=dz+2) {
+            let x = box.x + dx*box.hx*box.c - dz*box.hz*box.s;
+            let z = box.z + dx*box.hx*box.s + dz*box.hz*box.c;
+            for (let dy=-1; dy<=1; dy=dy+2) {
+                let p = editorProject(camera,x,box.y+dy*box.hy,z);
+                if (p == null) { return null; }
+                bounds.left = math_min(bounds.left,p[0]);
+                bounds.top = math_min(bounds.top,p[1]);
+                bounds.right = math_max(bounds.right,p[0]);
+                bounds.bottom = math_max(bounds.bottom,p[1]);
+            }
+        }
+    }
+    return bounds;
+}
+
+fn drawEditorSelection(g) {
+    let ed = g.edit;
+    let item = doc_find(ed,ed.selected);
+    if (item == null) { return; }
+    let b = editorBounds(ed.camera,ed.boxes[item.id]);
+    if (b == null) { return; }
+    let arm = g.ui.fontPx;
+    let weight = g.ui.mission.barWidth;
+    for (let x=0; x<=1; x++) {
+        for (let y=0; y<=1; y++) {
+            let left = b.left + x*(b.right-b.left);
+            let top = b.top + y*(b.bottom-b.top);
+            rect(left-x*arm,top-y*weight,arm,weight,g.ui.powered);
+            rect(left-x*weight,top-y*arm,weight,arm,g.ui.powered);
+        }
+    }
+    let p = item.position;
+    let text = string_format("    /    X  %g      Z  %g",p[0]*1.0,p[2]*1.0);
+    editorTag(g,item.name+text,(b.left+b.right)/2,b.top-arm-love.font.getHeight(),g.ui.powered);
+}
+
+fn drawEditorStart(g) {
+    if (g.edit.selected == g.layout.player.id) { return; }
+    let c = g.edit.camera;
+    let p = g.layout.start;
+    let at = editorProject(c,p[0],p[1],p[2]);
+    if (at == null) { return; }
+    let hit = love.scene.trace(c.x,c.y,c.z,p[0]-c.x,p[1]-c.y,p[2]-c.z,0,0);
+    if (hit[0] == g.player) { editorTag(g,"START",at[0],at[1],g.ui.ink); }
+}
+
+fn drawEditorHud(g) {
+    let ed = g.edit;
+    let ui = g.ui;
+    let pad = ui.fontPx;
+    let bar = editorBarHeight(g);
+    let w = love.graphics.getWidth();
+    let h = love.graphics.getHeight();
+    rect(0,0,w,bar,ui.menu);
+    rect(0,0,ui.mission.barWidth,bar,ui.accent);
+    rect(0,h-bar,w,bar,ui.menu);
+    let heading = "STATION 07     /     SCENE EDITOR";
+    if (ed.path!=null) { heading = "ROUTE     /     "+doc_find(ed,ed.path).name; }
+    label(ui,heading,pad,pad);
+    let status = "Scene saved";
+    let color = ui.powered;
+    if (ed.dirty) { status = "Unsaved changes"; color = ui.accent; }
+    if (ed.message != "") { status = ed.message; }
+    let action = "F8   Play from start";
+    if (ed.quitPrompt) {
+        status = "Unsaved changes     /     F6   Save      F10   Discard and quit";
+        color = ui.accent;
+    }
+    ink(color);
+    love.graphics.print(status,(w-love.font.getWidth(status))/2,pad);
+    label(ui,action,w-pad-love.font.getWidth(action),pad);
+    let help = "WASD   Fly     Q / E   Height     Right drag   Look     Drag   Move     P   Routes";
+    let commands = "Arrows   Nudge      Z / Y   Undo / Redo      F6   Save";
+    if (ed.path!=null) {
+        help = "Click   Add     Drag   Move     Del   Remove     Tab   Robot     P   Scene";
+        commands = "Arrows   Nudge     Z / Y   Undo / Redo     F6   Save";
+    }
+    label(ui,help,pad,h-bar+pad);
+    label(ui,commands,w-pad-love.font.getWidth(commands),h-bar+pad);
+}
+
+fn drawEditor(g) {
+    let c = g.edit.camera;
+    love.scene.begin(c.x,c.y,c.z,c.yaw,c.pitch,g.clock);
+    lightTerrace(g);
+    drawWeather(g,c.x,c.y,c.z,g.art);
+    drawObjects(g,g.rover.position());
+    love.scene.finish();
+    if (g.edit.path!=null) { drawEditorPath(g); }
+    else {
+        drawEditorStart(g);
+        drawEditorSelection(g);
+    }
+    drawEditorHud(g);
+}

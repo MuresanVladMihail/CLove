@@ -1,0 +1,232 @@
+include "arena_effects.fh"
+include "weapon.fh"
+include "arena_view.fh"
+include "arena_hud.fh"
+
+fn arenaData(name) {
+    let path = "data/"+name+".json";
+    return parseSceneJson(love.filesystem.read(path),path);
+}
+
+fn arenaBody(kind,p,half) {
+    return love.scene.body(kind,p[0],p[1],p[2],half[0],half[1],half[2],0);
+}
+
+# Keep one kinematic body per roster slot. Reset reuses each body, even after death.
+fn arenaSolids(a,previous=null) {
+    for (let i=0;i<len(a.state.bots);i++) {
+        let b = a.state.bots[i];
+        b.chassis = b.yaw;
+        if (previous!=null) {
+            let old = previous.bots[i];
+            let dx = b.x-old.x;
+            let dz = b.z-old.z;
+            b.chassis = old.chassis;
+            if (dx!=0 || dz!=0) { b.chassis = math_atan2(-dx,dz); }
+        }
+        let active = 1;
+        if (b.life<=0) { active = 0; }
+        love.scene.place(a.solids[i],b.x,b.y,b.z,0,active);
+    }
+}
+
+fn arenaReset(a) {
+    love.arena.restart(a.duel);
+    a.state = love.arena.state(a.duel);
+    arenaSolids(a);
+    a.p = a.scene.start;
+    love.scene.place(a.player,a.p[0],a.p[1],a.p[2],0,1);
+    a.yaw = a.scene.yaw;
+    a.pitch = a.scene.pitch;
+    a.eye = a.p[1]+a.balance.player.eye;
+    a.timer = OrbitClock(a.rules.hz,a.rules.maxCatchUp);
+    a.lift = 0;
+    a.walk = 0;
+    a.clock = 0;
+    a.jumpUntil = -1;
+    a.fx = arenaEffects();
+    a.weapon = {};
+    a.key = {"fire":false,"swap":false,"reload":false,"scan":false,"aim":false,
+             "crouch":false,"sprint":false,"forward":0,"side":0,"tap":false};
+    a.done = false;
+    a.paused = false;
+    love.scene.capture(1);
+}
+
+fn arenaSaveWorld(g) {
+    let saved = {"player":love.scene.position(g.player),"rover":g.rover.position(),
+                 "lights":g.stations,"cargo":[],"bots":g.bots};
+    for (let i=0;i<len(g.cargo);i++) { append(saved.cargo,love.scene.position(g.cargo[i].id)); }
+    for (let i=0;i<len(g.bots);i++) { saved.bots[i].position = love.scene.position(g.bots[i].id); }
+    return saved;
+}
+
+fn arenaReturn(g) {
+    let saved = g.arena.saved;
+    g.arena = null;
+    buildLevel(g);
+    let p = saved.player;
+    let enabled = 1;
+    if (g.driving) { enabled = 0; }
+    love.scene.place(g.player,p[0],p[1],p[2],0,enabled);
+    p = saved.rover;
+    g.rover.place(p[0],p[1],p[2],g.heading);
+    for (let i=0;i<len(g.stations);i++) { g.stations[i].lit = saved.lights[i].lit; }
+    for (let i=0;i<len(g.cargo);i++) {
+        p = saved.cargo[i];
+        love.scene.place(g.cargo[i].id,p[0],p[1],p[2],g.cargo[i].yaw,1);
+    }
+    for (let i=0;i<len(g.bots);i++) {
+        let b = saved.bots[i];
+        p = b.position;
+        b.id = g.bots[i].id;
+        g.bots[i] = b;
+        love.scene.place(b.id,p[0],p[1],p[2],b.angle,1);
+    }
+    syncSkids(g);
+    pause_game(g,g.paused);
+}
+
+fn arenaOpen(g) {
+    let a = {"rules":g.rules,"input":g.input,"art":g.art,"ui":g.ui,"driving":false,
+             "scene":arenaData("scenes/arena"),"balance":arenaData("combat"),
+             "view":arenaData("duel_view"),"sky":readSky(),"phase":0,"debug":false};
+    for (let i=0;i<2;i++) {
+        let name = ["riveterTip","arcTip"][i];
+        let limit = a.balance.effects.range;
+        let smallest = sceneLimits().minExtentM;
+        checkTuningField("data/duel_view.json."+name,a.view[name],{
+            "heightM":[-limit,limit],"depthM":[smallest,limit],
+            "tracerLengthM":[smallest,limit],"trailScale":[smallest,1]
+        });
+    }
+    a.duel = love.arena.new(love.filesystem.read("data/combat.json"),
+                            love.filesystem.read("data/scenes/arena.json"),
+                            love.filesystem.read("scripts/porter.fh"));
+    a.saved = arenaSaveWorld(g);
+    g.terraceArt = null;
+    love.scene.load("models/arena.glb");
+    a.loader = love.model.new("models/maintenance.glb","porter");
+    a.tracks = love.model.new("models/maintenance.glb","undercarriage");
+    a.lenses = {};
+    let states = ["rubber","reef","flame","gold","petals"];
+    for(let i=0;i<len(states);i++) {
+        a.lenses[states[i]] = love.model.new("models/maintenance.glb","lens_"+states[i]);
+    }
+    a.yardWear = love.model.new("models/maintenance.glb","yard");
+    let kinds = bodyKinds();
+    for (let i=0;i<len(a.scene.boxes);i++) {
+        let box = a.scene.boxes[i];
+        arenaBody(kinds.wall,box.p,box.half);
+    }
+    a.player = arenaBody(kinds.player,a.scene.start,a.balance.player.half);
+    a.solids = [];
+    for (let i=0;i<len(a.scene.porters);i++) {
+        append(a.solids,arenaBody(kinds.patrol,a.scene.porters[i],a.balance.porter.half));
+    }
+    a.sounds = arenaSounds(a.view.audio,g.scan);
+    arenaReset(a);
+    a.simulate = fn(dt) { arenaTick(a,dt); };
+    g.arena = a;
+}
+
+fn arenaCanLift(a) {
+    let lift = a.scene.lift;
+    return a.lift==0 && distance(a.p,lift.foot)<lift.radius && math_abs(a.p[1]-lift.foot[1])<lift.radius;
+}
+
+fn arenaRide(a,dt) {
+    let lift = a.scene.lift;
+    a.lift = math_min(1,a.lift+dt/lift.seconds);
+    let rise = math_min(1,a.lift/a.view.liftRise);
+    let across = math_max(0,(a.lift-a.view.liftRise)/(1-a.view.liftRise));
+    let y = lift.foot[1]+rise*(lift.top[1]-lift.foot[1]);
+    let z = lift.foot[2]+across*(lift.top[2]-lift.foot[2]);
+    love.scene.place(a.player,lift.foot[0],y,z,0,1);
+    if (a.lift>=1) { a.lift = 0; }
+}
+
+fn arenaWalk(a,dt) {
+    let k = a.key;
+    let suit = a.balance.player;
+    let speed = a.rules.walkMps;
+    if (k.crouch) { speed = suit.crouchSpeed; }
+    elif (k.sprint) { speed = suit.sprintSpeed; }
+    let stride = math_sqrt(k.forward*k.forward+k.side*k.side);
+    if (stride>0) { a.walk = a.walk+speed*dt*a.rules.stridePerMetre; speed = speed/stride; }
+    let x = math_sin(a.yaw)*k.forward+math_cos(a.yaw)*k.side;
+    let z = math_sin(a.yaw)*k.side-math_cos(a.yaw)*k.forward;
+    let jump = 0;
+    if (a.jumpUntil>=a.clock) { jump = math_sqrt(2*suit.gravity*suit.jumpHeight); }
+    love.scene.move(a.player,x*speed,z*speed,jump,a.yaw,suit.coyote);
+    love.scene.step();
+    if (love.scene.position(a.player)[1]>a.p[1]+a.rules.floorGapM) { a.jumpUntil = -1; }
+}
+
+fn arenaTick(a,dt) {
+    if (a.paused || a.done) { return; }
+    let k = a.key;
+    a.clock = a.clock+dt;
+    if (a.lift>0) { arenaRide(a,dt); }
+    else { arenaWalk(a,dt); }
+    a.p = love.scene.position(a.player);
+    if (a.p[1]<a.rules.fallLimitM) { arenaReset(a); return; }
+    a.eye = a.p[1]+a.balance.player.eye;
+    if (k.crouch) { a.eye = a.eye-a.balance.player.crouchDrop; }
+    let moving = k.forward!=0 || k.side!=0;
+    let tip = arenaMuzzle(a);
+    love.arena.step(a.duel,a.p[0],a.p[1],a.p[2],a.eye,a.yaw,a.pitch,
+                    k.fire || k.tap,k.sprint,k.crouch,k.reload,k.swap,moving,k.scan,
+                    tip.rightM,tip.upM,tip.forwardM);
+    k.tap = false;
+    k.reload = false;
+    k.swap = false;
+    k.scan = false;
+    let previous = a.state;
+    a.state = love.arena.state(a.duel);
+    arenaSolids(a,previous);
+    arenaFeedback(a,dt);
+    a.done = a.state.alive==0 || a.state.hp<=0;
+    if (a.done) { love.scene.capture(0); }
+}
+
+fn arenaUpdate(a,dt) {
+    if (a.done || a.paused) { return; }
+    a.input.update();
+    lookAround(a,dt);
+    let k = a.key;
+    k.forward = a.input.axis("back","forward");
+    k.side = a.input.axis("left","right");
+    k.crouch = love.keyboard.isDown("lctrl","rctrl");
+    k.sprint = a.input.down("boost") && !k.crouch && (k.forward!=0 || k.side!=0);
+    k.fire = love.mouse.isDown(1);
+    k.aim = love.mouse.isDown(2);
+    a.timer.update(dt,a.simulate);
+}
+
+fn arenaKey(g,name) {
+    let a = g.arena;
+    if (name=="f9") { arenaReturn(g); return; }
+    if (name=="f1") { a.debug = !a.debug; }
+    if (name=="f5") {
+        let ok = love.arena.reload(a.duel,love.filesystem.read("scripts/porter.fh"));
+        a.fx.message = "Porter script reloaded";
+        if (!ok) { a.fx.message = "Reload failed   /   Previous script retained"; }
+        a.fx.messageEnd = a.clock+a.view.messageTime;
+    }
+    if (a.done) {
+        if (name=="return" || name=="enter") { arenaReset(a); }
+        return;
+    }
+    if (name=="p") { pause_game(a,!a.paused); }
+    if (a.paused) { return; }
+    if (name=="q") { a.key.swap = true; }
+    elif (name=="r") { a.key.reload = true; }
+    elif (name=="space") { a.jumpUntil = a.clock+a.balance.player.buffer; }
+    elif (name=="f" && a.fx.scan<=a.clock) { a.key.scan = true; }
+    elif (name=="e" && arenaCanLift(a)) { a.lift = 1.0/a.rules.hz; }
+}
+
+fn love_wheelmoved(delta) {
+    if (game.arena!=null && delta!=0) { arenaKey(game,"q"); }
+}

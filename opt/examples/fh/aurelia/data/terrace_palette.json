@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "texelsPerMeter": 16,
+  "materials": {
+    "sandstone": ["#B96958", "#CE7B57", "#E68F60", "#F8B77E", "#FFCA8D"],
+    "ochre": ["#924B54", "#A55550", "#C16B51", "#D77A56", "#E69064"],
+    "shale": ["#764055", "#884350", "#9E534E", "#B96051", "#CF755D"],
+    "meadow": ["#79B953", "#90C951", "#A8D958", "#B8E460", "#D2EA65"],
+    "fern": ["#368B65", "#4A9F5B", "#65B950", "#83CA51", "#A5DB54"],
+    "sand": ["#EDB876", "#F6C785", "#FFDA99", "#FFE6AB", "#FFF1C7"],
+    "wash": ["#BF8361", "#D9976C", "#ECB377", "#FFD692"],
+    "reef": ["#36D6CE", "#4EE0D4", "#70EBDD", "#9BF9E3", "#D3FFF0"],
+    "lagoon": ["#16BBC7", "#1FC4CF", "#31D0D6", "#45DCD8", "#80EDE5"],
+    "channel": ["#1598C3", "#1AABCD", "#24B4D3", "#30BDD6", "#5DD8E0"],
+    "ocean": ["#2479B4", "#268ABD", "#2B94C3", "#37A2CD", "#51B5D9"],
+    "foam": ["#94EFE0", "#B9FBEB", "#E4FFF0", "#FFFDEA"],
+    "cloud": ["#CCE5EE", "#DFEFF2", "#FFF8EE", "#FFFDF3"],
+    "flame": ["#E24E24", "#F35A20", "#FF7625", "#FF9A33", "#FFB348"],
+    "porcelain": ["#C4D5D5", "#E1E9E3", "#F7F9E9", "#FFFFF7"],
+    "deck": ["#72909E", "#829EAD", "#A7BDCB", "#BAD2DA", "#D7E5E5"],
+    "marine": ["#153048", "#1C4055", "#25495C", "#38617A", "#507795"],
+    "rubber": ["#1B2337", "#222A42", "#323952", "#444F66"],
+    "glass": ["#145775", "#16637E", "#21809A", "#389CB1", "#67CDD3"],
+    "petals": ["#CB3E63", "#EC4077", "#FF5895", "#FF91AD", "#FFB4B5"],
+    "gold": ["#FF9F2A", "#FFC035", "#FFE369", "#FFF894"],
+    "tea": ["#47223A", "#79353D", "#A84E36", "#C27447"]
+  }
+}

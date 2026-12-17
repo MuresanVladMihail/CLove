@@ -1,0 +1,136 @@
+# Exercise the game's real fixed step, scan, F9 teardown and resets.
+fn worker(g,key) {
+    for (let i=0;i<len(g.bots);i++) {
+        if (g.bots[i].key==key) { return g.bots[i]; }
+    }
+    error("Worker missing: "+key);
+}
+
+fn checkStopped(g,driver) {
+    # The player occupies the lane before the tines enter the load.
+    let p = driver.start;
+    love.scene.place(g.player,p[0],0.9,p[2]+2.1,0,1);
+    advance(g,320,0,0);
+    assert(driver.blocked && driver.order.stage=="stock","Pedestrian ignored");
+    let at = love.scene.position(driver.id);
+    advance(g,48,0,0);
+    assert(distance(at,love.scene.position(driver.id))<0.001);
+    let home = g.layout.start;
+    love.scene.place(g.player,home[0],home[1],home[2],0,1);
+    advance(g,270,0,0);
+    assert(!driver.blocked && driver.order.stage=="outbound","Still blocked");
+}
+
+fn checkTransfer(g,driver) {
+    let order = driver.order;
+    let before = love.scene.position(g.skids[driver.key]);
+    assert(order.carrier && order.height>0.4);
+    assert(math_abs(before[1]-order.height-g.rules.service.skidHalfHeightM)<0.001);
+    let clock = g.clock;
+    let elapsed = driver.elapsed;
+    let old = g.skids[driver.key];
+    love_keypressed(["f9",0,false]);
+    assert(g.arena!=null);
+    love_keypressed(["f9",0,false]);
+    assert(g.arena==null && old!=g.skids[driver.key]);
+    assert(driver.order==order && g.clock==clock && driver.elapsed==elapsed);
+    assert(distance(before,love.scene.position(g.skids[driver.key]))<0.001);
+    assert(!pcall(love.scene.position,old).ok,"Old skid still usable");
+}
+
+fn scanCabinet(g,expected) {
+    let at = g.plan.deliveries[0].cabinet;
+    love.scene.place(g.player,-1.7,0.9,at[2],0,1);
+    g.yaw = math_pi()/2;
+    g.pitch = -0.13;
+    pulse(g);
+    assert(string_find(g.notice,expected)>=0,g.notice);
+    let home = g.layout.start;
+    love.scene.place(g.player,home[0],home[1],home[2],0,1);
+}
+
+fn checkWork(g) {
+    let count = len(g.shift.queue);
+    assert(count==2);
+    let tech = worker(g,g.plan.technician);
+    let first = g.shift.queue[0];
+    let other = g.shift.queue[1];
+    let driver = worker(g,first.spec.driver);
+    let seen = {};
+    let paused = false;
+    for (let i=0;i<60*121;i++) {
+        tick(g,0,0,false);
+        for (let j=0;j<count;j++) {
+            let job = g.shift.queue[j];
+            let key = job.spec.driver;
+            let skid = love.scene.position(g.skids[key]);
+            assert(math_abs(skid[0]-job.x)<0.003 && math_abs(skid[2]-job.z)<0.003);
+            assert(!job.powered || job.cell=="socket","Powered without a cartridge");
+            if (job.stage=="delivered" && job.cell=="skid") {
+                assert(distance(skid,job.spec.dock)<0.003 && !job.carrier);
+                seen[key+"delivered"] = true;
+            }
+            if (job.cell=="claw") {
+                assert(tech.order==job && seen[key+"delivered"]);
+                seen[key+"taken"] = true;
+            }
+            if (currentTask(tech)=="repair" && tech.order==job) {
+                let p = love.scene.position(tech.id);
+                assert(seen[key+"taken"] && job.cell=="socket" && !job.powered);
+                assert(math_abs(p[2]-job.spec.cabinet[2])<0.003);
+                seen[key+"repaired"] = true;
+            }
+        }
+        if (!paused && currentTask(tech)=="repair" && tech.elapsed>0.4) {
+            let pos = love.scene.position(tech.id);
+            love.scene.place(g.player,pos[0]-2,0.9,pos[2],0,1);
+            g.yaw = math_pi()/2;
+            g.pitch = -0.2;
+            pulse(g);
+            assert(tech.hold==g.rules.offlineSeconds,"Scan missed the technician");
+            let elapsed = tech.elapsed;
+            advance(g,120,0,0);
+            assert(tech.elapsed==elapsed && !first.powered,"Repair advanced during lockout");
+            paused = true;
+            let home = g.layout.start;
+            love.scene.place(g.player,home[0],home[1],home[2],0,1);
+        }
+    }
+    assert(paused && first.powered && other.powered && g.online==0);
+    for (let j=0;j<count;j++) {
+        let job = g.shift.queue[j];
+        assert(seen[job.spec.driver+"repaired"] && job.stage=="parked");
+        assert(distance(love.scene.position(g.skids[job.spec.driver]),job.spec.pickup)<0.003);
+    }
+    assert(driver.order==first && !first.carrier && !other.carrier);
+}
+
+fn observeShift(g) {
+    let key = g.plan.deliveries[0].driver;
+    let bad = json_parse(json_stringify(g.plan));
+    bad.deliveries[1].driver = key;
+    assert(!pcall(validateService,g.layout,bad,"service").ok,"Double assignment accepted");
+    bad = json_parse(json_stringify(g.plan));
+    bad.deliveries[0].via = [];
+    assert(!pcall(validateService,g.layout,bad,"service").ok,"Empty route accepted");
+    scanCabinet(g,"Cartridge missing");
+    reset(g);
+    checkStopped(g,worker(g,key));
+    checkTransfer(g,worker(g,key));
+    reset(g);
+    # A missing supply must never repair its own panel on a timer.
+    let driver = worker(g,key);
+    driver.hold = 160;
+    advance(g,60*90,0,0);
+    assert(!driver.order.powered && driver.order.stage=="stock" && g.shift.queue[1].powered);
+    reset(g);
+    checkWork(g);
+    # At the end of this run the technician can be in front of the first cabinet.
+    let tech = worker(g,g.plan.technician);
+    for (let i=0;i<1200 && love.scene.position(tech.id)[2]>-9;i++) { tick(g,0,0,false); }
+    scanCabinet(g,"Online");
+    reset(g);
+    assert(!g.shift.queue[0].powered && !g.shift.queue[1].powered && g.clock==0);
+    assert(worker(g,key).order.cell=="skid" && worker(g,key).hold==0);
+    print("CLOVE_SHIFT_OK\n");
+}

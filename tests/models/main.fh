@@ -1,0 +1,58 @@
+fn love_load() {
+    let badFile = pcall(love.model.new, "missing.glb");
+    assert(!badFile.ok);
+    let island = love.model.new("aurelia.glb", "island");
+    let rover = love.model.new("harbor.glb", "rover");
+    let beacon = love_model_new("offline");
+    let body = love.scene.body(0, 0, 0, 0, 1, 1, 1, 0);
+    assert(!pcall(love.scene.body, 0.5, 0, 0, 0, 1, 1, 1, 0).ok);
+    assert(!pcall(love.model.new, "aurelia.glb").ok);
+    assert(!pcall(love.model.draw, island).ok);
+    assert(!pcall(love.model.setScale, rover, 0).ok);
+    rover:setPosition(0, 0.84, 0):setScale(1):setRotation(0, 0.3, 0);
+    love.model.setPosition(beacon, 2, 1, 0);
+    gc();
+    return {"body":body, "island":island, "rover":rover, "beacon":beacon};
+}
+
+fn testLighting() {
+    let a = ["#4C8DD6","#BFE6EC","#FFF3D6","#4A6FA5"];
+    let b = ["#17153A","#8E5BA6","#A58BD6","#1F4A5C"];
+    let light = love.scene.lighting;
+    assert(!pcall(light,a,b,-1,0,0,0,0).ok);
+    assert(!pcall(light,a,[],0,0,0,0,0).ok);
+    assert(!pcall(light,a,b,0,0,0,0,2).ok);
+    assert(!pcall(light,a,b,0,0,0,0).ok);
+    assert(!pcall(light,a,b,0,0,0,0,0,[]).ok);
+    assert(!pcall(light,a,b,0,0,0,0,0,[0,0,0,0]).ok);
+    assert(!pcall(light,a,b,0,0,0,0,0,[0,0,1,-1]).ok);
+    assert(!pcall(light,a,b,0,0,0,0,0,[0,0,1,"noise"]).ok);
+    light(a,b,0.5,0,0,0.05,0,[0,0,0.25,0.04]);
+    light(a,b,0.5,0,0,0.05,0);
+    b[0] = "#zzz123";
+    assert(!pcall(light,a,b,0,0,0,0,0).ok);
+}
+
+fn love_draw(game) {
+    love.scene.begin(0, 2, 6, 0, 0, 0);
+    testLighting();
+    assert(!pcall(love.scene.draw,"sky",0,2,6,0,0,1,5).ok);
+    love.scene.draw("sky", 0, 2, 6, 0, 0, 1, 1);
+    love.scene.draw("sky", 0, 2, 6, 0, 0, 1, 4);
+    love.scene.draw("ocean", 0, 0, 0, 0, 0, 1, 2);
+    game.island:draw();
+    love.scene.draw("roverShadow", 0, 0, 0, 0.3, 0, 1, 0);
+    love.graphics.drawModel(game.rover);
+    love_model_draw(game.beacon);
+    love.scene.finish();
+    assert(!pcall(love.scene.lighting).ok);
+    love.scene.load("harbor.glb");
+    let replacement = love.scene.body(0, 0, 0, 0, 1, 1, 1, 0);
+    assert(replacement != game.body);
+    assert(!pcall(love.scene.position, game.body).ok);
+    assert(!pcall(love.model.setScale, game.rover, 1).ok);
+    assert(love.scene.position(replacement)[0] == 0);
+    print("CLOVE_TEST_OK\n");
+    love.event.quit();
+}
+fn main() {}

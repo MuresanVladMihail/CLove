@@ -1,6 +1,12 @@
 # CLAUDE.md
 
-Guidance for Claude Code (and humans) working in the CLove repository.
+Read [AGENTS.md](AGENTS.md) first for project rules and approval gates. [SKILLS.md](SKILLS.md) covers the FH namespaces and Orbit. [PROGRES.md](docs/PROGRES.md) describes the current Station 07 milestone. Use `tools/check.sh` for the complete verification run.
+
+Read the [shared 3D skill](.agents/skills/clove-3d/SKILL.md) for camera math,
+aspect ratio, physics, FH and replay tests. Its two reference files travel with
+the skill. Station 07 is paused at Wave 1. Audio is enabled by default.
+Always use [Sculta](art/sculta/README.md) to create or revise 3D models,
+including prototypes. Keep Blender sources for historical reference only.
 
 ## Project overview
 

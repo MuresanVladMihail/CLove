@@ -1,0 +1,178 @@
+# A work lane becomes part of the level only on the first successful edit.
+# The editor owns its copy. F8 publishes it to the next simulation.
+fn editorRefreshPath(g) {
+    let ed = g.edit;
+    let lanes = serviceLanes(g.plan,g.rules.service,ed.doc_data.paths);
+    ed.lane = json_parse(json_stringify(lanes[ed.path]));
+    ed.node = 0;
+}
+
+fn editorFramePath(ed) {
+    let points = ed.lane.points;
+    let left = points[0][0];
+    let right = left;
+    let top = points[0][2];
+    let bottom = top;
+    for (let i=1;i<len(points);i++) {
+        left = math_min(left,points[i][0]);
+        right = math_max(right,points[i][0]);
+        top = math_min(top,points[i][2]);
+        bottom = math_max(bottom,points[i][2]);
+    }
+    let opts = ed.settings;
+    let extent = math_max(bottom-top,(right-left)*love.graphics.getHeight()/love.graphics.getWidth());
+    let height = math_max(opts.routeMinHeightM,extent*opts.routeMargin*editorFocalPx()/love.graphics.getHeight());
+    let pitch = opts.routePitchRad;
+    ed.camera = {"x":(left+right)/2,"y":height,"z":(top+bottom)/2-height*math_cos(pitch)/math_sin(pitch),
+                 "yaw":0,"pitch":pitch};
+}
+
+fn editorOpenPath(g,key) {
+    let ed = g.edit;
+    ed.selected = key;
+    ed.path = key;
+    ed.message = "";
+    editorRefreshPath(g);
+    ed.node = len(ed.lane.points)-2;
+    editorFramePath(ed);
+}
+
+fn editorClosePath(ed) {
+    ed.camera = ed.sceneCamera;
+    ed.sceneCamera = null;
+    ed.path = null;
+    ed.lane = null;
+    ed.message = "";
+}
+
+fn editorTogglePath(g) {
+    let ed = g.edit;
+    if (ed.path!=null) { editorClosePath(ed); return; }
+    ed.sceneCamera = ed.camera;
+    let key = ed.selected;
+    if (key==null || !contains_key(g.lanes,key)) { key = g.plan.deliveries[0].driver; }
+    editorOpenPath(g,key);
+}
+
+fn editorCyclePath(g) {
+    let count = len(g.bots);
+    let at = 0;
+    for (let i=0;i<count;i++) {
+        if (g.bots[i].key==g.edit.path) { at = i; }
+    }
+    for (let step=1;step<=count;step++) {
+        let key = g.bots[(at+step)%count].key;
+        if (contains_key(g.lanes,key)) { editorOpenPath(g,key); return; }
+    }
+}
+
+fn editorCommitPath(ed,points,index) {
+    if (!ed.moving) {
+        history_push(ed,ed.settings.historyLimit);
+        ed.moving = true;
+    }
+    ed.node = index;
+    ed.message = "";
+    ed.dirty = true;
+    ed.lane.points = points;
+    let paths = ed.doc_data.paths;
+    for (let i=0;i<len(paths);i++) {
+        if (paths[i].robot==ed.path) { paths[i] = ed.lane; return; }
+    }
+    append(paths,ed.lane);
+}
+
+# Check the swept corridor against static wall footprints, including walls
+# between two valid clicks. Movable obstructions are handled by the driver.
+fn editorSegmentBlock(g,a,b) {
+    let ed = g.edit;
+    let dx = b[0]-a[0];
+    let dz = b[2]-a[2];
+    let lengthM = math_sqrt(dx*dx+dz*dz);
+    if (lengthM<ed.settings.nudgeM) { return "Waypoints too close"; }
+    let radius = ed.lane.clearance_m;
+    let band = {"x":(a[0]+b[0])/2,"z":(a[2]+b[2])/2,"hx":lengthM/2+radius,"hz":radius,
+                "c":dx/lengthM,"s":dz/lengthM};
+    let items = ed.doc_data.entities;
+    for (let i=0;i<len(items);i++) {
+        let item = items[i];
+        if (item.prefab!="wall") { continue; }
+        let box = ed.boxes[item.id];
+        if (box.y+box.hy<=0 || box.y-box.hy>=2*g.layout.prefabs.patrol.half_extents[1]) { continue; }
+        if (!editorSeparated(band,box) && !editorSeparated(box,band)) { return "Blocked by "+item.name; }
+    }
+    return null;
+}
+
+fn editorSetPoint(g,p,adding) {
+    let ed = g.edit;
+    let points = ed.lane.points;
+    let index = ed.node;
+    if (adding) {
+        if (len(points)>=scenePathLimit()) { ed.message = "Route full"; return; }
+        index++;
+    } elif (index==0 || sameMark(p,points[index],g.rules.service.arriveM)) { return; }
+    let obstacle = editorObstacle(g,doc_find(ed,ed.path),p[0],p[2]);
+    if (obstacle!=null) { ed.message = "Blocked by "+obstacle; return; }
+    let after = index+1;
+    if (adding) { after = index; }
+    let reason = editorSegmentBlock(g,points[index-1],p);
+    if (reason==null) { reason = editorSegmentBlock(g,p,points[after]); }
+    if (reason!=null) { ed.message = reason; return; }
+    let updated = [];
+    for (let i=0;i<index;i++) { append(updated,points[i]); }
+    append(updated,p);
+    for (let i=after;i<len(points);i++) { append(updated,points[i]); }
+    editorCommitPath(ed,updated,index);
+    if (adding) { editorEndGesture(ed); }
+}
+
+fn editorRemovePoint(g) {
+    let ed = g.edit;
+    if (ed.node==0) { ed.message = "Select a waypoint first"; return; }
+    let points = ed.lane.points;
+    let reason = editorSegmentBlock(g,points[ed.node-1],points[ed.node+1]);
+    if (reason!=null) { ed.message = reason; return; }
+    let updated = [];
+    for (let i=0;i<len(points);i++) {
+        if (i!=ed.node) { append(updated,points[i]); }
+    }
+    editorCommitPath(ed,updated,ed.node-1);
+    editorEndGesture(ed);
+}
+
+fn editorSnapPoint(ed,x,z) {
+    let step = ed.settings.nudgeM;
+    return [math_floor(x/step+1.0/2)*step,0,math_floor(z/step+1.0/2)*step];
+}
+
+fn editorMovePoint(g,x,z) {
+    editorSetPoint(g,editorSnapPoint(g.edit,x,z),false);
+}
+
+fn editorPickPoint(g,mx,my) {
+    let ed = g.edit;
+    let c = ed.camera;
+    let ray = editorRay(c,mx,my);
+    if (ray[1]>=0 || c.y<=0) { return; }
+    let depth = -c.y/ray[1];
+    if (depth>ed.settings.pickRangeM) { return; }
+    let points = ed.lane.points;
+    let radius = g.ui.fontPx;
+    for (let i=0;i<len(points);i++) {
+        let p = points[i];
+        let at = editorProject(c,p[0],p[1],p[2]);
+        if (at==null || math_abs(at[0]-mx)>radius || math_abs(at[1]-my)>radius) { continue; }
+        if (i==0 || i==len(points)-1) {
+            ed.node = 0;
+            if (i>0) { ed.node = i-1; }
+            ed.message = "Fixed stop    /    Click to insert after "+ed.node;
+            return;
+        }
+        ed.node = i;
+        ed.drag = {"x":mx,"y":my,"height":-c.y,"startX":p[0],"startZ":p[2],
+                   "offsetX":depth*ray[0],"offsetZ":depth*ray[2]};
+        return;
+    }
+    editorSetPoint(g,editorSnapPoint(ed,c.x+ray[0]*depth,c.z+ray[2]*depth),true);
+}

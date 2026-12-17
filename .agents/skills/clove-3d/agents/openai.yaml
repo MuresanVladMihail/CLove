@@ -1,0 +1,4 @@
+interface:
+  display_name: "CLove 3D"
+  short_description: "Trace and verify 3D behaviour in C, FH and C#"
+  default_prompt: "Use $clove-3d to diagnose a camera, collision or frame timing issue and verify it with a reproducible test."

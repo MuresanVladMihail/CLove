@@ -62,6 +62,7 @@
 
 typedef struct {
     bool called_quit;
+    bool trace_frames;
     struct fh_program *prog;
     struct fh_value delta;
     struct fh_value focus;
@@ -227,7 +228,21 @@ static void screenshot_tick(void) {
     }
 }
 
+static Uint64 trace_clock(void) { return loopData.trace_frames ? SDL_GetTicksNS() : 0; }
+
+/* Attribute the platform event pump separately from handlers. The final
+ * poll can block in the window system even when the queue stays empty. */
+static bool poll_event(SDL_Event *event, Uint64 *poll_ns) {
+    if (!loopData.trace_frames)
+        return SDL_PollEvent(event);
+    Uint64 start = SDL_GetTicksNS();
+    bool ready = SDL_PollEvent(event);
+    *poll_ns += SDL_GetTicksNS() - start;
+    return ready;
+}
+
 void fh_main_loop(int argc, char **argv) {
+    Uint64 start = trace_clock();
     timer_step();
     matrixstack_origin();
     loopData.delta.data.num = (double) timer_getDelta();
@@ -263,10 +278,13 @@ void fh_main_loop(int argc, char **argv) {
 
     screenshot_tick();
 
+    Uint64 present = trace_clock();
     graphics_swap();
+    Uint64 dispatch = trace_clock();
 
     SDL_Event event;
-    while (SDL_PollEvent(&event)) {
+    Uint64 poll_ns = 0;
+    while (poll_event(&event, &poll_ns)) {
         /* SDL3 gave every window event its own type instead of packing them
          * into one SDL_WINDOWEVENT with a sub-field, so these sit alongside
          * the key and mouse cases rather than in a switch of their own. */
@@ -389,7 +407,19 @@ void fh_main_loop(int argc, char **argv) {
 #endif
         }
     }
+    Uint64 audio = trace_clock();
     audio_updateStreams();
+    Uint64 pace = trace_clock();
+#ifdef CLOVE_3D
+    // Include input and audio in the deadline instead of adding them to a full wait.
+    scene_pace_frame();
+#endif
+    if (loopData.trace_frames) {
+        printf("PHASE_NS %llu %llu %llu %llu %llu %llu\n", (unsigned long long)(present - start),
+               (unsigned long long)(dispatch - present), (unsigned long long)poll_ns,
+               (unsigned long long)(audio - dispatch - poll_ns), (unsigned long long)(pace - audio),
+               (unsigned long long)(SDL_GetTicksNS() - pace));
+    }
 }
 
 int fh_main_activity_load(int argc, char *argv[]) {
@@ -397,6 +427,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     clove_reload = false;
     clove_running = true;
     loopData.called_quit = false;
+    loopData.trace_frames = SDL_getenv("CLOVE_FRAME_TRACE") != NULL;
     loopData.prog = fh_new_program();
     if (!loopData.prog) {
         clove_error("ERROR: out of memory for initializing language FH\n");

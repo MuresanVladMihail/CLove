@@ -1,0 +1,130 @@
+# Heading-up radar shared by the island and combat yard.
+# At a quarter of the range a contact reaches the inner ring.
+fn radarProject(r, yaw, dx, dz, rangeM) {
+    let meters = math_sqrt(dx*dx+dz*dz);
+    if (meters==0) { return [r.x,r.y]; }
+    let pixels = r.reach*math_sqrt(math_min(1,meters/rangeM));
+    let scale = pixels/meters;
+    let c = math_cos(yaw);
+    let s = math_sin(yaw);
+    return [r.x+scale*(dx*c+dz*s), r.y+scale*(dz*c-dx*s)];
+}
+
+fn radarFrame(r) {
+    let frame = {"ticks":[], "sector":[r.x,r.y]};
+    let quarter = r.ticks/2/2;
+    for (let i=0;i<r.ticks;i++) {
+        let angle = 2*math_pi()*i/r.ticks;
+        let x = math_sin(angle);
+        let y = -math_cos(angle);
+        let outer = r.radius-1;
+        let inner = outer-r.tickLength;
+        if (i%quarter==0) { inner = r.reach; }
+        append(frame.ticks,[r.x+x*inner,r.y+y*inner,r.x+x*outer,r.y+y*outer]);
+    }
+    for (let i=0;i<=r.ticks;i++) {
+        let angle = (2.0*i/r.ticks-1)*r.halfAngle;
+        append(frame.sector,r.x+math_sin(angle)*r.reach);
+        append(frame.sector,r.y-math_cos(angle)*r.reach);
+    }
+    let edge = r.pointerBase.width/2.0;
+    let tail = r.y+r.pointerBase.top+r.pointerBase.height;
+    let notch = r.y+r.pointerMiddle.top+r.pointerMiddle.height;
+    frame.arrow = [r.x,r.y+r.pointerTip.top,r.x+edge,tail,r.x,notch,r.x-edge,tail];
+    return frame;
+}
+
+fn radarFace(ui,yaw) {
+    let r = ui.radar;
+    if (ui.dial==null) { ui.dial = radarFrame(r); }
+    let dial = ui.dial;
+    let circle = love.geometry.circle;
+    ink(r.background);
+    circle("fill",r.x,r.y,r.radius,r.segments);
+    ink(r.sector);
+    love.geometry.polygon("fill",dial.sector);
+    ink(ui.grid);
+    circle("line",r.x,r.y,r.reach/2,r.segments);
+    circle("line",r.x,r.y,r.reach,r.segments);
+    ink(r.rim);
+    circle("line",r.x,r.y,r.radius,r.segments);
+    for (let i=0;i<len(dial.ticks);i++) { love.geometry.line(dial.ticks[i]); }
+    let compass = r.radius+r.northRadius+2;
+    let northX = r.x-compass*math_sin(yaw);
+    let northY = r.y-compass*math_cos(yaw);
+    ink(ui.shade);
+    circle("fill",northX,northY,r.northRadius,r.segments);
+    label(ui,"N",northX-love.font.getWidth("N")/2,northY-ui.fontPx/2);
+    ink(ui.powered);
+    love.geometry.polygon("fill",dial.arrow);
+    ink(ui.ink);
+    love.geometry.line([r.x-r.pointerTip.width,r.y+r.pointerMiddle.top,
+                        r.x,r.y+r.pointerTip.top,r.x+r.pointerTip.width,r.y+r.pointerMiddle.top]);
+}
+
+fn radarDiamond(x,y,radius,fill,border) {
+    let ring = [x,y-radius,x+radius,y,x,y+radius,x-radius,y];
+    ink(fill);
+    love.geometry.polygon("fill",ring);
+    ink(border);
+    append(ring,x);
+    append(ring,y-radius);
+    love.geometry.line(ring);
+}
+
+fn radarStation(g,center,station) {
+    let r = g.ui.radar;
+    let p = radarProject(r,g.yaw,station.pos[0]-center[0],station.pos[2]-center[2],g.rules.radarRangeM);
+    if (station.lit) {
+        radarDiamond(p[0],p[1],r.pulseRadius,g.ui.powered,g.ui.ink);
+    } else {
+        let radius = r.pulseRadius+math_sin(g.clock*r.pulseRate)*r.pulseAmplitude;
+        radarDiamond(p[0],p[1],radius,g.ui.shade,g.ui.accent);
+        rect(p[0]-1,p[1]-1,2,2,g.ui.accent);
+    }
+}
+
+fn radar(g,center,car) {
+    let r = g.ui.radar;
+    radarFace(g.ui,g.yaw);
+    for (let i=0;i<len(g.stations);i++) { radarStation(g,center,g.stations[i]); }
+    if (!g.driving) {
+        let p = radarProject(r,g.yaw,car[0]-center[0],car[2]-center[2],g.rules.radarRangeM);
+        let left = p[0]-r.roverWidth/2;
+        let top = p[1]-r.dotSize/2;
+        rect(left,top,r.roverWidth,r.dotSize,g.ui.ink);
+        let inset = 2;
+        if (r.roverWidth>2*inset && r.dotSize>2) {
+            rect(left+inset,top+1,r.roverWidth-2*inset,r.dotSize-2,g.ui.shade);
+        }
+    }
+}
+
+fn radarDetects(a,b,dx,dz) {
+    if (b.life<=0 || (b.state=="suspicious" && a.fx.scan<=a.clock)) { return false; }
+    let range = a.view.hud.range;
+    return dx*dx+dz*dz<=range*range;
+}
+
+fn arenaRadar(a) {
+    let r = a.ui.radar;
+    let h = a.view.hud;
+    radarFace(a.ui,a.yaw);
+    for (let i=0;i<len(a.state.bots);i++) {
+        let b = a.state.bots[i];
+        let dx = b.x-a.p[0];
+        let dz = b.z-a.p[2];
+        if (!radarDetects(a,b,dx,dz)) { continue; }
+        let p = radarProject(r,a.yaw,dx,dz,h.range);
+        if (b.token) {
+            radarDiamond(p[0],p[1],r.pulseRadius+1,h.danger,a.ui.ink);
+        } else {
+            let colour = h.warn;
+            if (b.state=="work") { colour = a.ui.powered; }
+            ink(a.ui.shade);
+            love.geometry.circle("fill",p[0],p[1],r.pulseRadius+1);
+            ink(colour);
+            love.geometry.circle("fill",p[0],p[1],r.pulseRadius-1);
+        }
+    }
+}

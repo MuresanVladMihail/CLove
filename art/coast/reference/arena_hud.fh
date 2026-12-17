@@ -1,0 +1,182 @@
+fn arenaCenter(a,text,y) {
+    label(a.ui,text,(a.ui.width-love.font.getWidth(text))/2,y);
+}
+
+fn arenaMeter(h,x,y,width,fraction,colour,background) {
+    let step = (width+h.gap)/h.cells;
+    for (let i=0;i<h.cells;i++) {
+        let v = math_min(1,math_max(0,fraction*h.cells-i));
+        rect(x+step*i,y,step-h.gap,h.meter,background);
+        if (v>0) { rect(x+step*i,y,(step-h.gap)*v,h.meter,colour); }
+    }
+}
+
+fn arenaVitals(a) {
+    let h = a.view.hud;
+    let ui = a.ui;
+    let x = h.pad+h.margin;
+    let y = ui.height-h.pad-2*h.row-2*h.margin;
+    let hp = tointeger(a.state.hp);
+    let shield = tointeger(a.state.shield);
+    let colour = ui.powered;
+    if (shield<=0) { colour = h.danger; }
+    rect(h.pad,y,h.panel,2*h.row+2*h.margin,ui.panel);
+    rect(h.pad,y,h.line,2*h.row+2*h.margin,colour);
+    y = y+h.margin;
+    label(ui,"SHIELD   "+shield+"      HP   "+hp,x,y);
+    arenaMeter(h,x,y+h.row,h.panel-2*h.margin,shield*1.0/a.balance.player.shield,colour,ui.empty);
+    rect(x,y+h.row+h.meter+h.line,(h.panel-2*h.margin)*hp/a.balance.player.health,h.line,ui.ink);
+}
+
+fn arenaWeaponPanel(a) {
+    let h = a.view.hud;
+    let ui = a.ui;
+    let s = a.state;
+    let x = ui.width-h.pad-h.panel;
+    let y = ui.height-h.pad-2*h.row-2*h.margin;
+    let title = "RIVETER    "+s.ammo+"  /  "+s.reserve;
+    let status = "Q    Arc";
+    let colour = ui.accent;
+    if (s.arc) {
+        title = "ARC    "+tointeger(s.heat)+"%  HEAT";
+        status = "Q    Riveter";
+        colour = ui.powered;
+        if (s.charge>0) { status = "Charging"; }
+        if (s.charge>=a.rules.hz*a.balance.arc.charge) { status = "Charged    /    Release"; }
+        if (s.jam>0) { status = "Overheated"; colour = h.danger; }
+    }
+    elif (s.reload>0) { status = "Reloading"; }
+    elif (s.ammo==0) { status = "R    Reload"; colour = h.warn; }
+    if (s.lock>0) { status = "Lowered"; }
+    rect(x,y,h.panel,2*h.row+2*h.margin,ui.menu);
+    rect(x,y,h.line,2*h.row+2*h.margin,colour);
+    label(ui,title,x+h.margin,y+h.margin);
+    ink(colour);
+    love.graphics.print(status,x+h.margin,y+h.margin+h.row);
+}
+
+fn arenaCrosshair(a) {
+    let h = a.view.hud;
+    let x = a.ui.width/2;
+    let y = a.ui.height/2;
+    let spread = h.spread;
+    if (a.key.aim) { spread = h.gap; }
+    if (a.fx.flash>a.clock) { spread = spread+h.line; }
+    for (let s=-1;s<=1;s=s+2) {
+        let offset = s*(spread+h.arm/2)-h.arm/2;
+        rect(x+offset-1,y-2,h.arm+2,h.line,a.ui.shade);
+        rect(x-2,y+offset-1,h.line,h.arm+2,a.ui.shade);
+        rect(x+offset,y-1,h.arm,2,a.ui.ink);
+        rect(x-1,y+offset,2,h.arm,a.ui.ink);
+        if (a.fx.feedback>a.clock) {
+            for (let i=h.spread;i<h.spread+h.arm;i++) {
+                rect(x+i*s-1,y+i-1,h.gap,h.gap,a.fx.hit);
+                rect(x+i*s-1,y-i-1,h.gap,h.gap,a.fx.hit);
+            }
+        }
+    }
+}
+
+fn arenaDamage(a) {
+    let h = a.view.hud;
+    if (a.state.shield<=0) {
+        rect(0,0,a.ui.width,h.edge,h.chill);
+        rect(0,a.ui.height-h.edge,a.ui.width,h.edge,h.chill);
+        rect(0,0,h.edge,a.ui.height,h.chill);
+        rect(a.ui.width-h.edge,0,h.edge,a.ui.height,h.chill);
+    }
+    if (a.fx.incoming<=a.clock) { return; }
+    for (let i=-h.arcHalf;i<=h.arcHalf;i++) {
+        let angle = a.fx.angle-a.yaw+i*h.arcStep;
+        let x = a.ui.width/2+math_sin(angle)*h.arcRadius;
+        let y = a.ui.height/2-math_cos(angle)*h.arcRadius;
+        rect(x-h.line,y-h.line,h.arm,h.arm,h.danger);
+    }
+}
+
+fn arenaReason(b) {
+    if (b.warning>0) { return "burst warning"; }
+    if (b.sees && b.token) { return "clear shot"; }
+    if (b.sees && b.alert>=1) { return "no token"; }
+    if (b.sees) { return "visible"; }
+    if (b.aware) { return "last sight"; }
+    return "no contact";
+}
+
+fn arenaLabel(a,cam,b) {
+    let h = a.view.hud;
+    let p = editorProject(cam,b.x,b.y+a.view.robot.labelHeight,b.z);
+    if (p==null || b.life<=0) { return; }
+    let x = p[0]*a.ui.width/love.graphics.getWidth()-h.labelWidth/2;
+    let y = p[1]*a.ui.height/love.graphics.getHeight()-h.labelRows*h.row;
+    if (!a.debug) {
+        rect(x,y,h.labelWidth,h.row,a.ui.menu);
+        label(a.ui,"PORTER    /    "+tointeger(b.life)+" HP",x+h.margin,y+h.gap);
+        return;
+    }
+    rect(x,y,h.labelWidth,h.row*h.labelRows,a.ui.menu);
+    let token = "no token";
+    if (b.token) { token = "token"; }
+    let contact = "hidden";
+    if (b.sees) { contact = "seen"; }
+    let alert = tointeger(b.alert*h.cells*h.cells);
+    label(a.ui,"#"+b.id+"   "+b.state+"   /   "+arenaReason(b),x+h.gap,y+h.gap);
+    label(a.ui,contact+"   "+alert+"%    /    "+token,x+h.gap,y+h.row+h.gap);
+    let target = "home";
+    if (b.aware || b.sees) { target = tointeger(b.goalX)+", "+tointeger(b.goalZ); }
+    label(a.ui,"Target    "+target,x+h.gap,y+2*h.row+h.gap);
+}
+
+fn arenaPrompt(a) {
+    let h = a.view.hud;
+    let text = "LMB  Fire       RMB  Aim       F  Scan       F9  Leave";
+    if (a.state.arc) { text = "Hold LMB  Charge      Release  Fire      F9  Leave"; }
+    if (arenaCanLift(a)) { text = "E    Ride lift to terrace"; }
+    if (a.lift>0) { text = "Station 07    /    Terrace"; }
+    if (a.fx.messageEnd>a.clock) { text = a.fx.message; }
+    let width = math_max(h.promptWidth,love.font.getWidth(text)+2*h.margin);
+    let y = a.ui.height-h.pad-h.row-h.margin;
+    rect((a.ui.width-width)/2,y,width,h.row+h.margin,a.ui.panel);
+    arenaCenter(a,text,y+h.line*2);
+}
+
+fn arenaResult(a) {
+    let h = a.view.hud;
+    let x = (a.ui.width-h.resultWidth)/2;
+    let y = (a.ui.height-h.resultHeight)/2;
+    let title = "STATION 07    /    YARD SECURED";
+    let detail = a.state.hits+" hits   /   "+a.state.fired+" shots    •    "+tointeger(a.clock)+" s";
+    let hint = "Enter    Play again          F9    Return to island";
+    let colour = a.ui.powered;
+    if (a.state.hp<=0) { title = "SUIT OFFLINE    /    PORTER BURST"; colour = h.danger; }
+    if (a.paused) {
+        title = "DUEL    /    PAUSED";
+        detail = "Q   Switch        R   Reload        E   Lift        F1   AI";
+        hint = "P    Resume          F9    Return to island";
+    }
+    rect(0,0,a.ui.width,a.ui.height,a.ui.veil);
+    rect(x,y,h.resultWidth,h.resultHeight,a.ui.menu);
+    rect(x,y,h.resultWidth,h.line,colour);
+    arenaCenter(a,title,y+h.pad);
+    arenaCenter(a,detail,y+h.pad+2*h.row);
+    arenaCenter(a,hint,y+h.pad+2*h.row*2);
+}
+
+fn arenaHud(a) {
+    let h = a.view.hud;
+    if (a.done || a.paused) { arenaResult(a); return; }
+    arenaDamage(a);
+    rect(h.pad,h.pad,h.panel,2*h.row+h.margin,a.ui.panel);
+    rect(h.pad,h.pad,h.line,2*h.row+h.margin,a.ui.accent);
+    label(a.ui,"AURELIA    /    STATION 07",h.pad+h.margin,h.pad+h.arm);
+    label(a.ui,"PORTERS LEFT    /    "+a.state.alive,h.pad+h.margin,h.pad+h.row+h.arm);
+    arenaRadar(a);
+    arenaVitals(a);
+    arenaWeaponPanel(a);
+    arenaPrompt(a);
+    arenaCrosshair(a);
+    if (a.debug || a.fx.scan>a.clock) {
+        let cam = {"x":a.p[0],"y":a.eye,"z":a.p[2],"yaw":a.yaw,"pitch":a.pitch};
+        for (let i=0;i<len(a.state.bots);i++) { arenaLabel(a,cam,a.state.bots[i]); }
+    }
+}

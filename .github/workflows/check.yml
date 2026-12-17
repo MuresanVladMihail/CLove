@@ -22,6 +22,41 @@ jobs:
       - uses: actions/checkout@v6
       - run: make -C src/3rdparty/FH -j2 CC="clang -D_DEFAULT_SOURCE" TARGETS=debug_san test-suite
 
+  station-07:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CLOVE_PR_BASE: ${{ github.event.pull_request.base.sha }}
+      SDL_AUDIODRIVER: dummy
+      SDL_VIDEODRIVER: x11
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Rebuild Sculta reference geometry and previews
+        run: sh art/sculta/check.sh
+      - name: Test offline terrace comparison
+        run: node tests/aurelia/check_gallery.js
+      - name: Install desktop and software OpenGL dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth python3-pil clang-format clang-tidy
+      - name: Verify the Sculta vehicle, industrial robots and weathering
+        run: python3 -B art/sculta/build.py --check
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
+      - name: Save seeded combat report
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-07-duels
+          path: build/check/duels.csv
+          if-no-files-found: error
+      - name: Check generated editor catalogues
+        run: |
+          python3 -B tools/Sublime/CLove/update_api.py
+          python3 -B src/3rdparty/FH/tools/gen_editor_support.py --check
+          git diff --exit-code -- tools/Sublime tools/VSCode tools/vim src/3rdparty/FH
+
   # Linux, gcc and clang: the whole engine built and the suite run under Xvfb
   # with Mesa's software OpenGL. GCC 14 rather than the image's default 13
   # because 14 is the first to refuse implicit declarations and int/pointer
@@ -65,7 +100,7 @@ jobs:
       - name: Install ${{ matrix.cc }} if the image lacks it
         run: command -v "$CC" || sudo apt-get install -y --no-install-recommends "$CC" "$CXX"
       - run: $CC --version
-      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh --2d
 
   # macOS on Apple Silicon and on Intel: Apple clang, Cocoa and the system
   # OpenGL framework, the whole suite in a real window.
@@ -81,7 +116,7 @@ jobs:
       SDL_AUDIODRIVER: dummy
     steps:
       - uses: actions/checkout@v6
-      - run: tools/check.sh
+      - run: tools/check.sh --2d
 
   # Windows, built natively with MSYS2's UCRT64 GCC and run there. Hosted
   # runners have no GPU and Windows' own opengl32.dll stops at GL 1.1, so
@@ -115,7 +150,7 @@ jobs:
           mkdir -p build/check
           cp "$MINGW_PREFIX/bin/opengl32.dll" build/check/
       - name: Build and test
-        run: tools/check.sh
+        run: tools/check.sh --2d
 
   # Cross-built from Linux with the MinGW-w64 toolchain file, as a Linux
   # developer would ship a Windows build; checks that clove.exe carries

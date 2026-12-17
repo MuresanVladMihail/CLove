@@ -1,0 +1,111 @@
+fn drawSkid(g,b) {
+    let m = g.workModels;
+    let job = b.order;
+    let rig = g.art.robot;
+    let w = g.rules.service;
+    let height = rig.lowForkM+b.lift*rig.liftM;
+    let op = currentTask(b);
+    if (job.carrier) { height = job.height+w.forkSeatM; }
+    elif (op=="lift" || op=="retrieve") { height = w.forkSeatM; }
+    let p = love.scene.position(b.id);
+    m.surveyor:setPosition(p[0],rig.bearingM,p[2]):setRotation(0,b.angle,0):draw();
+    m.carriage:setPosition(p[0],height,p[2]):setRotation(0,b.angle,0):draw();
+    m.pallet:setPosition(job.x,job.height,job.z):setRotation(0,job.yaw,0):draw();
+    love.scene.draw("contact",job.x,0,job.z,job.yaw,0,1,g.art.layer.world);
+    if (job.cell=="skid") {
+        m.cartridge:setPosition(job.x,job.height+w.cellHeightM,job.z):setRotation(0,job.yaw,0):draw();
+    }
+}
+
+fn drawCabinet(g,job) {
+    let m = g.workModels;
+    let spec = job.spec;
+    let w = g.rules.service;
+    let p = spec.cabinet;
+    let yaw = math_pi()/2;
+    m.dock:setPosition(spec.pickup[0],0,spec.pickup[2]):draw();
+    m.dock:setPosition(spec.dock[0],0,spec.dock[2]):draw();
+    m.cabinet:setPosition(p[0],0,p[2]):setRotation(0,yaw,0):draw();
+    let display = m.fault;
+    if (job.powered) { display = m.powered; }
+    display:setPosition(p[0],0,p[2]):setRotation(0,yaw,0):draw();
+    if (job.cell=="socket") {
+        let x = p[0]-w.standOffM+w.clawReachM;
+        m.cartridge:setPosition(x,w.cellHeightM,p[2]-w.clawSideM):setRotation(0,-yaw,0):draw();
+    }
+}
+
+fn drawGrapple(g,b,p) {
+    let w = g.rules.service;
+    let rig = g.art.robot;
+    let op = currentTask(b);
+    let s = math_sin(b.angle);
+    let c = math_cos(b.angle);
+    let held = b.order!=null && b.order.cell=="claw";
+    let curl = 0;
+    if (held) {
+        curl = -rig.curlRad;
+        let t = (1-math_cos(math_pi()*b.elapsed/w.gripS))/2;
+        if (op=="grip") { curl = curl*t; }
+        elif (op=="insert") { curl = curl*(1-t); }
+    }
+    # Rotate about the shoulder pin. Use the same transform for the cell
+    # centre so it follows the jaws through the entire turn.
+    let up = rig.pivotUpM;
+    let back = rig.pivotBackM;
+    let sy = math_sin(curl);
+    let cy = math_cos(curl);
+    let dy = up*(1-cy)-back*sy;
+    let dz = -back*(1-cy)-up*sy;
+    let x = p[0]-s*dz;
+    let y = rig.bearingM+dy;
+    let z = p[2]+c*dz;
+    g.workModels.grapple:setPosition(x,y,z):setRotation(curl,b.angle,0):draw();
+    if (held) {
+        let localY = w.cellHeightM-rig.bearingM;
+        let reach = w.clawReachM*cy+localY*sy;
+        let h = y+localY*cy-w.clawReachM*sy;
+        g.workModels.cartridge:setPosition(x+c*w.clawSideM-s*reach,h,z+s*w.clawSideM+c*reach)
+            :setRotation(curl,b.angle,0):draw();
+    }
+}
+
+fn drawRepair(g,b,p) {
+    let w = g.rules.service;
+    let parts = g.workModels;
+    let rig = g.art.robot;
+    let lamp = parts.lens_reef;
+    if (b.hold>0) { lamp = parts.lens_rubber; }
+    let y = rig.bearingM;
+    let yaw = b.angle;
+    parts.service_head:setPosition(p[0],y,p[2]):setRotation(0,yaw,0):draw();
+    lamp:setPosition(p[0],y,p[2]):setRotation(0,yaw,0):draw();
+    drawGrapple(g,b,p);
+    let stroke = 0;
+    let pitch = 0;
+    if (currentTask(b)=="repair") {
+        let phase = b.elapsed*math_pi()*w.pulseHz;
+        stroke = rig.bitStrokeM*(1-math_cos(phase*2))/2;
+        pitch = rig.bitSlopeRad*math_sin(phase);
+        if (b.hold<=0 && stroke>rig.bitStrokeM/2) {
+            let at = b.order.spec.cabinet;
+            let h = rig.toolHeightM-rig.toolReachM*math_sin(pitch);
+            parts.weld:setPosition(at[0]-w.panelDepthM,h,at[2]+rig.toolSideM)
+                :setRotation(0,yaw,math_cos(phase)):draw();
+        }
+    }
+    parts.nailer:setPosition(p[0]-math_sin(yaw)*stroke,y,p[2]+math_cos(yaw)*stroke)
+        :setRotation(pitch,yaw,0):draw();
+}
+
+fn drawRobot(g,b) {
+    let p = love.scene.position(b.id);
+    let floor = p[1]-g.layout.prefabs.patrol.half_extents[1];
+    love.scene.draw("contact",p[0],0,p[2],b.angle,0,1,g.art.layer.world);
+    g.tracks:setPosition(p[0],floor,p[2]):setRotation(0,b.angle,0):draw();
+    if (b.technician || b.order==null) { drawRepair(g,b,p); }
+    else {
+        drawCabinet(g,b.order);
+        drawSkid(g,b);
+    }
+}

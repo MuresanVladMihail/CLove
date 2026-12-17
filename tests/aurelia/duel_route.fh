@@ -1,0 +1,259 @@
+# Fixed inputs go through the same FH controller and Box3D world as F9.
+fn runSteps(a,count) {
+    for(let i=0;i<count && !a.done;i++) { arenaTick(a,1.0/a.rules.hz); }
+}
+fn approach(a) {
+    a.key.forward = 1;
+    runSteps(a,162);
+    a.key.forward = 0;
+    assert(math_abs(a.p[2]-13)<0.02,"Box3D walk speed or mixed FH division regressed");
+    a.pitch = -0.039;
+}
+fn fireRiveter(a) {
+    approach(a);
+    a.key.fire = true;
+    runSteps(a,20);
+    a.key.fire = false;
+    assert(a.state.hits>=2 && a.state.ammo==32,"Riveter should land through the middle lane");
+}
+fn firstShot(a,aiming) {
+    approach(a);
+    a.key.aim = aiming;
+    a.key.fire = true;
+    runSteps(a,1);
+}
+
+fn fireArc(g,a,frames=3) {
+    arenaKey(g,"q");
+    a.key.forward = 1;
+    runSteps(a,103);
+    a.key.fire = true;
+    runSteps(a,59);
+    a.key.forward = 0;
+    a.key.fire = false;
+    a.pitch = -0.058;
+    runSteps(a,frames);
+    assert(a.state.arc && a.state.heat==a.balance.arc.fullCost,"Charged release");
+}
+fn reachRoof(g,a) {
+    a.key.side = 1;
+    runSteps(a,108);
+    a.key.side = 0;
+    a.key.forward = 1;
+    runSteps(a,350);
+    a.key.forward = 0;
+    assert(arenaCanLift(a),"Lift must be reachable on foot");
+    arenaKey(g,"e");
+    runSteps(a,93);
+    assert(math_abs(a.p[1]-a.scene.lift.top[1])<0.04,"Lift arrival");
+    a.yaw = -2.35;
+    a.pitch = -0.43;
+}
+fn trackPorter(a,b) {
+    a.yaw = math_atan2(b.x-a.p[0],a.p[2]-b.z);
+    a.pitch = math_atan2(b.y-a.eye,distance(a.p,[b.x,b.y,b.z]));
+}
+fn flank(a,ticks,index,shots) {
+    a.key.forward = 1;
+    runSteps(a,ticks);
+    a.key.forward = 0;
+    a.key.fire = true;
+    for(let i=0;i<shots;i++) {
+        trackPorter(a,a.state.bots[index]);
+        runSteps(a,1);
+    }
+    assert(a.state.hits>0,"Flanking shot missed");
+}
+fn win(a) {
+    a.key.forward = 1;
+    runSteps(a,284);
+    a.key.forward = 0;
+    a.key.fire = true;
+    for(let tick=0;tick<600 && !a.done;tick++) {
+        for(let i=0;i<len(a.state.bots);i++) {
+            let b = a.state.bots[i];
+            if (b.life>0) {
+                trackPorter(a,b);
+                break;
+            }
+        }
+        runSteps(a,1);
+    }
+    assert(a.done && a.state.alive==0 && a.state.hp>0,"Victory");
+}
+fn lose(a,untilBreak) {
+    for(let t=0;t<5400 && !a.done;t++) {
+        runSteps(a,1);
+        if (untilBreak && a.state.shield<=0) { return; }
+    }
+    assert(a.done && a.state.hp==0,"Defeat");
+}
+fn returnFire(a) {
+    approach(a);
+    for(let i=0;i<240;i++) {
+        runSteps(a,1);
+        for(let j=0;j<len(a.state.shots);j++) {
+            let s = a.state.shots[j];
+            if (s.source!=a.state.id && s.z>a.p[2]-6 && s.z<a.p[2]-3) {
+                a.key.fire = true;
+                runSteps(a,2);
+                return;
+            }
+        }
+    }
+    assert(false,"No incoming projectiles");
+}
+fn checkLedge(g,a) {
+    let edge = a.scene.boxes[2];
+    let edgeZ = edge.p[2]+edge.half[2];
+    let y = a.scene.lift.top[1];
+    love.scene.place(a.player,a.scene.lift.top[0],y,edgeZ-0.04,0,1);
+    a.key.forward = -1;
+    runSteps(a,5);
+    assert(a.p[2]>edgeZ && a.p[1]<y);
+    arenaKey(g,"space");
+    runSteps(a,3);
+    assert(a.p[1]>y+0.1,"Late jump within ledge grace");
+    assert(!pcall(love.scene.move,a.player,0,0,0,0,-1).ok);
+    arenaReset(a);
+}
+fn checkRadar(a) {
+    let r = a.ui.radar;
+    let range = a.view.hud.range;
+    let origin = radarProject(r,0,0,0,range);
+    assert(origin[0]==r.x && origin[1]==r.y,"Zero-distance contact");
+    let ahead = radarProject(r,0,0,-range/4,range);
+    assert(ahead[0]==r.x && math_abs(ahead[1]-r.y+r.reach/2)<0.001,"Inner ring");
+    let north = radarProject(r,math_pi()/2,0,-range*2,range);
+    assert(math_abs(north[0]-r.x+r.reach)<0.001 && math_abs(north[1]-r.y)<0.001,"Heading and edge clamp");
+    let b = {"life":1,"state":"engage"};
+    assert(radarDetects(a,b,0,range) && !radarDetects(a,b,range,1),"Sensor boundary");
+    b.state = "suspicious";
+    assert(!radarDetects(a,b,0,0),"Hidden before scan");
+    a.fx.scan = a.clock+1;
+    assert(radarDetects(a,b,0,0),"Scan reveals contact");
+    b.life = 0;
+    assert(!radarDetects(a,b,0,0),"No destroyed contacts");
+    a.fx.scan = 0;
+}
+
+fn checkBarrel(g,a) {
+    let d = a.duel;
+    let tick = a.state.tick;
+    let step = love.arena.step;
+    assert(!pcall(step,d,0,1,0,1,0,0,false,false,false,false,false,false,false,1).ok);
+    assert(!pcall(step,d,0,1,0,1,0,0,false,false,false,false,false,false,false,1,1,-1).ok);
+    assert(!pcall(step,d,0,1,0,1,0,0,false,false,false,false,false,false,false,"x",1,1).ok);
+    assert(love.arena.state(d).tick==tick);
+    assert(step(d,0,1,0,1,0,0,false,false,false,false,false,false,false)==tick+1);
+    arenaReset(a);
+    a.key.fire = true;
+    a.key.crouch = true;
+    a.yaw = math_pi()/2;
+    runSteps(a,1);
+    let s = a.state.events[0];
+    assert(s.kind=="shot" && s.source==a.state.id);
+    let dims = a.view.gun;
+    let tip = a.view.riveterTip;
+    assert(math_abs(s.x-a.p[0]-(tip.depthM-dims.z))<0.001);
+    assert(math_abs(s.z-a.p[2]-dims.x)<0.001);
+    assert(math_abs(s.y-a.eye-(dims.y+tip.heightM))<0.001);
+    assert(a.state.shots[0].age==1 && a.state.shots[0].x>s.x);
+    arenaReset(a);
+    a.key.fire = true;
+    a.key.aim = true;
+    runSteps(a,1);
+    assert(math_abs(a.state.events[0].x-a.p[0]-dims.aimX)<0.001);
+    arenaReset(a);
+    fireArc(g,a,1);
+    let arc = a.state.events[0];
+    assert(arc.arc && arc.x>a.p[0] && arc.x<a.p[0]+dims.x);
+    assert(arc.y<a.eye && arc.z<a.p[2] && a.state.shots[0].age==1);
+    arenaReset(a);
+}
+
+fn arenaCheck(g,a) {
+    checkRadar(a);
+    checkBarrel(g,a);
+    let old = a.state.id;
+    arenaUpdate(a,1.0/g.rules.hz);
+    assert(a.state.tick==1);
+    arenaKey(g,"p");
+    runSteps(a,8);
+    assert(a.state.tick==1,"Paused simulation ticked");
+    arenaKey(g,"p");
+    assert(!pcall(love.arena.state,null).ok);
+    assert(!pcall(love.arena.step,a.duel).ok);
+    assert(!pcall(love.arena.new,"{}","{}","").ok);
+    assert(love.arena.reload(a.duel,"fn ai_decide(kind,s){return \"work\";}"));
+    runSteps(a,120);
+    assert(a.state.bots[1].state=="work","Test decision not in force");
+    arenaKey(g,"f5");
+    runSteps(a,12);
+    assert(a.state.bots[1].state=="engage","F5 did not restore porter decisions");
+    gc();
+    arenaReset(a);
+    assert(a.state.id!=old);
+    checkLedge(g,a);
+    fireRiveter(a);
+    arenaKey(g,"r");
+    runSteps(a,1);
+    assert(a.state.reload>0);
+    runSteps(a,120);
+    assert(a.state.ammo==a.balance.riveter.magazine);
+    arenaReset(a);
+    fireArc(g,a);
+    runSteps(a,10);
+    assert(a.state.hits>0);
+    arenaReset(a);
+    reachRoof(g,a);
+    arenaReset(a);
+    a.key.forward = 1;
+    runSteps(a,300);
+    let b = a.state.bots[1];
+    let gap = a.balance.player.half[0]+a.balance.porter.half[2];
+    assert(distance(a.p,[b.x,b.y,b.z])>gap-0.05,"Camera entered a living Porter");
+    arenaReset(a);
+    lose(a,false);
+    arenaKey(g,"return");
+    assert(!a.done && len(a.state.bots)==3 && a.state.hp==100 && a.state.tick==0);
+    win(a);
+    let saved = a.saved.player;
+    arenaKey(g,"f9");
+    assert(g.arena==null && distance(saved,love.scene.position(g.player))<0.001);
+    assert(g.stations[0].lit && g.online==1,"Lost beacon on return");
+    love_keypressed(["f9",0,false]);
+    arenaKey(g,"f9");
+    gc();
+    love_keypressed(["f7",0,false]);
+    assert(g.terrace!=null && g.terraceArt!=null,"F7 after F9");
+    love_keypressed(["f7",0,false]);
+}
+fn love_update(dt,g) {
+    if(g.tested) { return; }
+    g.tested = true;
+    let mode = os_getenv("DUEL_POSE");
+    g.stations[0].lit = true;
+    g.online = 1;
+    if (mode=="spawn") { assert(g.arena!=null,"Direct launch into duel"); }
+    else { love_keypressed(["f9",0,false]); }
+    let a = g.arena;
+    if (mode=="riveter") { fireRiveter(a); }
+    elif (mode=="muzzle") { firstShot(a,false); }
+    elif (mode=="sights") { firstShot(a,true); }
+    elif (mode=="release") { fireArc(g,a,1); }
+    elif (mode=="porter") { approach(a); arenaKey(g,"f1"); }
+    elif (mode=="arc") { fireArc(g,a); }
+    elif (mode=="terrace") { reachRoof(g,a); }
+    elif (mode=="shield") { lose(a,true); assert(a.state.shield==0); }
+    elif (mode=="defeat") { lose(a,false); }
+    elif (mode=="flank") { flank(a,218,0,9); }
+    elif (mode=="impact") { flank(a,230,1,26); assert(a.state.alive==2); }
+    elif (mode=="victory") { win(a); }
+    elif (mode=="return") { arenaCheck(g,a); }
+    elif (mode=="scan") { approach(a); arenaKey(g,"f"); runSteps(a,1); }
+    elif (mode=="crossfire") { returnFire(a); }
+    elif (mode=="spawn") { runSteps(a,1); }
+    else { assert(false,"Unknown pose"); }
+    print("DUEL_OK ",mode," ",a.state.tick," ticks, ",a.state.hits," hits, ",a.state.shield," shield, ",a.state.hp," hp\n");
+}

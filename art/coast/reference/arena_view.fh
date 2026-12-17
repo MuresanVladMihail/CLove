@@ -1,0 +1,83 @@
+fn arenaVisor(b) {
+    if (b.life<=0) { return "rubber"; }
+    if (b.warning>0) { return "flame"; }
+    if (b.state=="engage") { return "petals"; }
+    if (b.alert>0) { return "gold"; }
+    return "reef";
+}
+
+fn arenaRobots(a) {
+    let layer = a.art.layer.world;
+    let rig = a.view.robot;
+    for (let i=0;i<len(a.state.bots);i++) {
+        let b = a.state.bots[i];
+        let pitch = -rig.flinchRad*b.flinch/a.balance.porter.reaction;
+        let y = b.y;
+        if (b.life<=0) { y = rig.fallY; pitch = math_pi()/2; }
+        love.scene.draw("footprint",b.x,0,b.z,b.yaw,0,1,layer);
+        love.scene.draw("porter_"+arenaVisor(b),b.x,y,b.z,b.yaw,pitch,1,layer);
+    }
+}
+
+fn arenaTracers(a) {
+    let layer = a.art.layer.world;
+    for (let i=0;i<len(a.state.shots);i++) {
+        let s = a.state.shots[i];
+        let mesh = "bolt";
+        if (s.source==a.state.id) {
+            mesh = "nail";
+            if (s.arc) { mesh = "pulse"; }
+        }
+        love.scene.draw(mesh,s.x,s.y,s.z,s.yaw,s.pitch,1,layer);
+    }
+    for (let i=0;i<len(a.fx.impacts);i++) {
+        let e = a.fx.impacts[i];
+        if (e.end>a.clock) { love.scene.draw(e.spark,e.x,e.y,e.z,0,0,1,layer); }
+        if (e.kind=="wall") { love.scene.draw("mark",e.x,e.y,e.z,0,0,1,layer); }
+    }
+}
+
+fn arenaGun(a) {
+    let dims = a.view.gun;
+    let w = a.state;
+    let mesh = "riveter";
+    if (w.arc) {
+        let cells = math_floor(w.heat*dims.cells/a.balance.arc.maxHeat);
+        mesh = "arc"+tointeger(cells);
+    }
+    let flash = math_max(0,(a.fx.flash-a.clock)/a.balance.effects.muzzle);
+    if (flash>0) { mesh = mesh+"_fire"; }
+    let x = dims.x;
+    let y = dims.y+dims.bob*math_sin(a.walk);
+    let z = dims.z;
+    let yaw = 0;
+    let pitch = 0;
+    let scale = 1;
+    if (w.arc) {
+        let tool = a.art.scanner;
+        x = tool.x-dims.scannerInset;
+        y = tool.y+dims.scannerLift+tool.walkM*math_sin(a.walk);
+        z = tool.z;
+        yaw = tool.yaw;
+        pitch = tool.pitch;
+        scale = tool.scale;
+    }
+    if (a.key.aim) { x = dims.aimX; y = dims.aimY; yaw = 0; }
+    if (w.reload>0 || w.lock>0) { y = y-dims.lower; }
+    love.scene.draw(mesh,x,y,z+flash*dims.kick,yaw,pitch+flash*dims.pitch,scale,a.art.layer.tool);
+}
+
+fn drawArena(a) {
+    love.scene.begin(a.p[0],a.eye,a.p[2],a.yaw,a.pitch,a.clock);
+    lightTerrace(a);
+    love.scene.draw("sky",a.p[0],a.eye,a.p[2],0,0,1,a.art.layer.sky);
+    love.scene.draw("yard",0,0,0,0,0,1,a.art.layer.world);
+    arenaRobots(a);
+    arenaTracers(a);
+    if (a.state.hp>0) { arenaGun(a); }
+    love.scene.finish();
+    love.graphics.push();
+    love.graphics.scale(love.graphics.getWidth()*1.0/a.ui.width,love.graphics.getHeight()*1.0/a.ui.height);
+    arenaHud(a);
+    love.graphics.pop();
+}

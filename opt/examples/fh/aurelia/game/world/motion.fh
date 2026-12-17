@@ -1,0 +1,49 @@
+fn distance(a, b) {
+    let x = b[0] - a[0];
+    let z = b[2] - a[2];
+    return math_sqrt(x*x + z*z);
+}
+
+fn driveRover(g, forward, steer, boost, dt) {
+    let limit = g.rules.driveMps;
+    if (boost) { limit = g.rules.boostMps; }
+    g.speed = g.speed + (forward*limit - g.speed)*g.rules.accelerationBlend;
+    let turn = steer*g.rules.steeringRate*dt;
+    if (g.speed < 0) { turn = -turn; }
+    g.heading = g.heading + turn;
+    g.yaw = g.yaw + turn;
+    g.rover.move(g.speed*math_sin(g.heading), -g.speed*math_cos(g.heading), 0, g.heading);
+}
+
+fn walkPlayer(g, forward, strafe, sprint, dt) {
+    let speed = g.rules.walkMps;
+    if (sprint) { speed = g.rules.sprintMps; }
+    if (strafe != 0 && forward != 0) { speed = speed / math_sqrt(2); }
+    if (strafe != 0 || forward != 0) { g.walk = g.walk + speed*g.rules.stridePerMetre*dt; }
+    let x = math_sin(g.yaw)*forward + math_cos(g.yaw)*strafe;
+    let z = math_sin(g.yaw)*strafe - math_cos(g.yaw)*forward;
+    love.scene.move(g.player, x*speed, z*speed, g.jump, g.yaw);
+    g.jump = 0;
+    g.rover.move(0, 0, 0, g.heading);
+}
+
+fn tick(g, forward, strafe, boost) {
+    let dt = 1.0 / g.rules.hz;
+    g.clock = g.clock + dt;
+    g.phase = math_min(g.online,g.phase+dt/g.sky.transitionSeconds);
+    g.cool = math_max(0, g.cool - dt);
+    if (g.driving) { driveRover(g, forward, strafe, boost, dt); }
+    else { walkPlayer(g, forward, strafe, boost, dt); }
+    workShift(g,dt);
+    let start = null;
+    if (g.driving) { start = g.rover.position(); }
+    love.scene.step();
+    syncSkids(g);
+    if (g.driving) {
+        let p = g.rover.position();
+        let travel = (p[0]-start[0])*math_sin(g.heading)-(p[2]-start[2])*math_cos(g.heading);
+        g.wheelRoll = g.wheelRoll-travel/g.art.hauler.tyreRadiusM;
+    }
+    if (love.scene.position(g.player)[1] < g.rules.fallLimitM ||
+        love.scene.position(g.car)[1] < g.rules.fallLimitM) { reset(g); }
+}

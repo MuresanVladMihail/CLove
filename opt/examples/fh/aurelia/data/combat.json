@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "player": {
+    "health": 100, "shield": 100, "shieldDelay": 4.5, "shieldFill": 2.5,
+    "sprintLock": 0.2, "sprintSpeed": 7.5, "crouchSpeed": 2.5,
+    "half": [0.35,0.9,0.35], "eye": 0.68, "crouchDrop": 0.52,
+    "coyote": 0.1, "buffer": 0.12, "jumpHeight": 1.2, "gravity": 19
+  },
+  "riveter": {"damage":9,"shield":0.6,"hull":1,"fungus":0.6,"rate":10,"speed":120,"magazine":36,"reserve":180,"reload":2,"kick":0.003},
+  "arc": {"damage":14,"shield":2,"hull":0.5,"fungus":1.5,"rate":5,"speed":70,"charged":55,"charge":0.9,"cost":9,"fullCost":70,"maxHeat":100,"coolRate":35,"coolDelay":0.4,"jam":1.8,"kick":0.006},
+  "breaker": {"damage":120,"shield":0.8,"hull":1,"fungus":1,"rate":1.1},
+  "porter": {
+    "health":45,"speed":4.2,"half":[0.6,0.94,0.46],"damage":8,"boltSpeed":45,"rounds":3,
+    "interval":0.15,"pause":1.6,"warning":0.35,"accuracy":0.5,"tokens":2,
+    "vision":45,"coneDegrees":110,"crouchFactor":0.6,"investigate":0.4,
+    "detectSeconds":1.8,"searchSeconds":4,"hearShot":60,"hearScan":10,
+    "hearWalk":6,"hearSprint":14,"hearCrouch":1.5,"missOffset":1.6,
+    "arrival":0.16,"alertSpeed":0.65,"decisionHz":10,"reach":8,"patrolSpan":1.2,
+    "reaction":0.12,"aimSpread":0.16
+  },
+  "effects": {"muzzle":0.075,"impact":0.18,"mark":2.4,"feedback":0.23,"scan":2.5,"range":95,"pitchDamping":9,"tracer":0.5,"switchTime":0.18}
+}

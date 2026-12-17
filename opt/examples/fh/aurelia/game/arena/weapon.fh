@@ -1,0 +1,47 @@
+# Rendering and simulation share the shoulder pose. The firing pose is
+# sampled before the new kick, once the reload or sprint lock has lifted.
+fn weaponPose(a,firing) {
+    let dims = a.view.gun;
+    let w = a.state;
+    let flash = math_max(0,(a.fx.flash-a.clock)/a.balance.effects.muzzle);
+    let x = dims.x;
+    let y = dims.y+dims.bob*math_sin(a.walk);
+    let z = dims.z;
+    let yaw = 0;
+    let pitch = 0;
+    let scale = 1;
+    if (w.arc) {
+        let tool = a.art.scanner;
+        x = tool.x-dims.scannerInset;
+        y = tool.y+dims.scannerLift+tool.walkM*math_sin(a.walk);
+        z = tool.z;
+        yaw = tool.yaw;
+        pitch = tool.pitch;
+        scale = tool.scale;
+    }
+    if (a.key.aim) { x = dims.aimX; y = dims.aimY; yaw = 0; }
+    if (!firing && (w.reload>0 || w.lock>0)) { y = y-dims.lower; }
+    let pose = a.weapon;
+    pose.x = x;
+    pose.y = y;
+    pose.z = z+flash*dims.kick;
+    pose.pitch = pitch+flash*dims.pitch;
+    pose.yaw = yaw;
+    pose.scale = scale;
+    pose.flash = flash;
+    return pose;
+}
+
+fn arenaMuzzle(a) {
+    let pose = weaponPose(a,true);
+    let tip = a.view.riveterTip;
+    if (a.state.arc) { tip = a.view.arcTip; }
+    # The tool layer rotates about X and then negative Y. Forward is -Z.
+    let up = tip.heightM*pose.scale;
+    let depth = tip.depthM*pose.scale;
+    let forward = depth*math_cos(pose.pitch)-up*math_sin(pose.pitch);
+    pose.rightM = pose.x+math_sin(pose.yaw)*forward;
+    pose.upM = pose.y+math_cos(pose.pitch)*up+math_sin(pose.pitch)*depth;
+    pose.forwardM = -pose.z+math_cos(pose.yaw)*forward;
+    return pose;
+}

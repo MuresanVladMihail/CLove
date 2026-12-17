@@ -1,0 +1,93 @@
+# Static flank review only. Values come from the normal arena state.
+# The play build keeps its prompts, pause menu and full status panels.
+fn studyTitle(a) {
+    let hud = a.view.hud;
+    let x = hud.pad;
+    let y = hud.pad;
+    let accent = a.ui.accent;
+    let mark = hud.arm;
+    for (let i=0;i<2;i++) {
+        let start = x+i*(mark+hud.gap);
+        ink(accent);
+        love.geometry.polygon("fill",[start,y+mark*2,start+mark,y,
+            start+mark+hud.line,y,start+hud.line,y+mark*2]);
+    }
+    label(a.ui,"STATION  07",x+hud.row+hud.gap*2,y-1);
+    let extent = hud.panel/2+hud.row;
+    rect(x,y+hud.row,extent,1,a.ui.empty);
+    label(a.ui,"PORTERS   /   "+a.state.alive,x,y+hud.row+hud.gap*2);
+}
+
+fn visorVitals(a) {
+    let hud = a.view.hud;
+    let x = hud.pad;
+    let y = a.ui.height-hud.pad;
+    let width = hud.panel-hud.row;
+    let spacing = width/hud.cells;
+    let hp = tointeger(a.state.hp);
+    let shield = tointeger(a.state.shield);
+    let shieldBar = shield*width/a.balance.player.shield;
+    let hpBar = hp*width/a.balance.player.health;
+    rect(x-1,y-hud.arm-1,width+2,hud.arm+2,a.ui.shade);
+    rect(x,y-2,hpBar,2,a.ui.ink);
+    for(let i=0;i<hud.cells;i++){
+        let cell = math_min(spacing-hud.gap,shieldBar-i*spacing);
+        if(cell>0){rect(x+i*spacing,y-hud.arm,cell,hud.line,a.ui.powered);}
+    }
+    let top = y-hud.row-hud.margin;
+    let cross = hud.arm;
+    rect(x,top+cross-hud.line/2,2*cross,hud.line,a.ui.ink);
+    rect(x+cross-hud.line/2,top,hud.line,2*cross,a.ui.ink);
+    label(a.ui,""+hp,x+hud.row,top);
+    let armor = "SHIELD  "+shield;
+    label(a.ui,armor,x+width-love.font.getWidth(armor),top);
+}
+
+fn visorMagazine(a) {
+    let hud = a.view.hud;
+    let x = a.ui.width-hud.pad;
+    let y = a.ui.height-hud.pad;
+    let width = hud.panel/2+hud.row;
+    let ammo = ""+a.state.ammo;
+    let stock = " /  "+a.state.reserve;
+    let zoom = 2;
+    let right = x-love.font.getWidth(stock);
+    let left = right-zoom*love.font.getWidth(ammo)-hud.gap;
+    label(a.ui,stock,right,y-hud.row);
+    love.graphics.push();
+    love.graphics.scale(zoom,zoom);
+    label(a.ui,ammo,left/zoom,(y-hud.row-a.ui.fontPx)/zoom);
+    love.graphics.pop();
+    let ratio = a.state.ammo*1.0/a.balance.riveter.magazine;
+    rect(x-width,y,width,hud.line,a.ui.shade);
+    rect(x-width*ratio,y,width*ratio,hud.line,a.ui.accent);
+    let name = "RIVETER";
+    label(a.ui,name,x-love.font.getWidth(name),y-hud.row*2-a.ui.fontPx);
+}
+
+fn visorReticle(a) {
+    let x = a.ui.width/2;
+    let y = a.ui.height/2;
+    let h = a.view.hud;
+    let gap = h.spread+h.gap;
+    rect(x-1,y-1,2,2,a.ui.ink);
+    ink(a.ui.ink);
+    for (let s=-1;s<=1;s=s+2) {
+        let from = gap*s;
+        love.geometry.line([x+from,y,x+from+s*h.arm,y]);
+        love.geometry.line([x,y+from,x,y+from+s*h.arm]);
+        if (a.fx.feedback>a.clock) {
+            let outer = gap+h.line;
+            love.geometry.line([x+from,y+gap,x+outer*s,y+outer]);
+            love.geometry.line([x+from,y-gap,x+outer*s,y-outer]);
+        }
+    }
+}
+
+fn arenaHud(a) {
+    studyTitle(a);
+    arenaRadar(a);
+    visorVitals(a);
+    visorMagazine(a);
+    visorReticle(a);
+}

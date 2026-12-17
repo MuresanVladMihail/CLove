@@ -1,0 +1,21 @@
+# Recorded inputs are (fixed ticks, forward, right, sprint, jump).
+# Use the actual spawn, camera, fixed-step simulation and Box3D contacts.
+fn replayRoute(g) {
+    let inputs = [
+        [30, 0, 0, false, false],
+        [45, 1, 0, false, false],
+        [24, 1, 1, true, true],
+        [48, 0, 1, false, false],
+        [36, -1, 0, true, false],
+        [45, 0, 0, false, false]
+    ];
+    for (let i=0; i<len(inputs); i++) {
+        let input = inputs[i];
+        if (input[4]) { g.jump = g.rules.jumpMps; }
+        for (let j=0; j<input[0]; j++) {
+            tick(g, input[1], input[2], input[3]);
+        }
+        let p = love.scene.position(g.player);
+        print("ROUTE ", i, " ", p[0], " ", p[1], " ", p[2], " ", g.clock, "\n");
+    }
+}

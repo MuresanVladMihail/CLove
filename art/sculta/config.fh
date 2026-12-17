@@ -1,0 +1,6 @@
+fn love_config(c) {
+    c.window_title = "Station 07   /   Sculta inspection";
+    c.window_width = 1280;
+    c.window_height = 720;
+    c.window_vsync = false;
+}

@@ -1,0 +1,131 @@
+# Drive the actual editor input events. Each phase runs in a new process.
+fn routeKey(key) { love_keypressed([key,0,false]); }
+
+fn clickFloor(g,x,z) {
+    let at = editorProject(g.edit.camera,x,0,z);
+    assert(at!=null && !editorOverHud(g,at[1]),"Waypoint outside viewport");
+    love_mousepressed([at[0],at[1],"l"]);
+    love_mousereleased([at[0],at[1],"l"]);
+}
+
+fn editFreight(g) {
+    let ed = g.edit;
+    assert(ed.path=="e_0056" && len(ed.lane.points)==2);
+    clickFloor(g,-2.5,7);
+    routeKey("delete");
+    assert(ed.node==0 && !ed.dirty,"Pickup anchor must be fixed");
+    clickFloor(g,-5,5);
+    assert(!ed.dirty && len(ed.undo)==0,"Point inside beacon accepted");
+    assert(editorSegmentBlock(g,[-2,0,-8],[3,0,-8])!=null,"Wall crossed");
+    clickFloor(g,-3,2.5);
+    assert(ed.node==1 && ed.dirty && len(ed.undo)==1,ed.message);
+    let at = editorProject(ed.camera,-3,0,2.5);
+    love_mousepressed([at[0],at[1],"l"]);
+    let target = editorProject(ed.camera,-4,0,2.5);
+    editorDrag(g,target[0],target[1]);
+    love_mousereleased([target[0],target[1],"l"]);
+    assert(len(ed.undo)==2 && ed.lane.points[1][0]==-4,"Drag must be one gesture");
+    routeKey("right");
+    assert(ed.lane.points[1][0]==-3.75);
+    clickFloor(g,-4,0);
+    assert(ed.node==2 && len(ed.lane.points)==4,ed.message);
+    routeKey("backspace");
+    assert(len(ed.lane.points)==3);
+    routeKey("z");
+    assert(len(ed.lane.points)==4);
+    routeKey("y");
+    assert(len(ed.lane.points)==3);
+    routeKey("z");
+    assert(len(ed.doc_data.paths)==1 && len(g.layout.document.paths)==0);
+    routeKey("f8");
+    assert(!ed.active && ed.dirty && len(g.lanes["e_0056"].points)==4);
+    routeKey("f8");
+    routeKey("p");
+    clickFloor(g,-4,0);
+    assert(ed.node==2 && len(ed.undo)==4);
+    let broken = json_parse(json_stringify(ed.doc_data.paths));
+    broken[0].points[0][0]++;
+    assert(!pcall(serviceLanes,g.plan,g.rules.service,broken).ok,"Accepted displaced pickup");
+    clickFloor(g,-2.5,7);
+    clickFloor(g,-3,4);
+    assert(ed.node==1 && ed.lane.points[2][0]==-3.75,"Insert after A");
+    routeKey("z");
+    assert(len(ed.lane.points)==4);
+    clickFloor(g,-4,0);
+    routeKey("f6");
+    assert(!ed.dirty,ed.message);
+}
+
+fn editInspection(g) {
+    let ed = g.edit;
+    routeKey("tab");
+    assert(ed.path==g.plan.technician && len(ed.lane.points)==2);
+    clickFloor(g,-3.75,-10);
+    assert(ed.node==1 && len(ed.lane.points)==3,ed.message);
+    routeKey("f6");
+    assert(!ed.dirty,ed.message);
+    routeKey("p");
+    assert(ed.path==null && ed.selected==g.plan.technician);
+    routeKey("p");
+    assert(ed.node==1 && ed.path==g.plan.technician);
+}
+
+fn showCrossing(g) {
+    love.scene.place(g.player,-0.65,0.9,-1.47,0,1);
+    g.yaw = -1.98;
+    g.pitch = -0.19;
+}
+
+fn routeRestart(g) {
+    let order = g.shift.queue[0];
+    let techSeen = false;
+    let first = false;
+    let second = false;
+    let returned = false;
+    let back = false;
+    for (let i=0;i<60*110;i++) {
+        tick(g,0,0,false);
+        let tech = love.scene.position(g.bots[1].id);
+        if (sameMark(tech,[-3.75,0,-10],0.01)) { techSeen = true; }
+        let p = love.scene.position(g.bots[0].id);
+        if (order.stage=="outbound" && sameMark(p,[-3.75,0,2.5],0.01)) { first = true; }
+        if (order.stage=="outbound" && sameMark(p,[-4,0,0],0.01)) {
+            assert(first && order.carrier && techSeen);
+            if (g.test=="transit") {
+                showCrossing(g);
+                return;
+            }
+            second = true;
+        }
+        if (order.stage=="returning" && sameMark(p,[-4,0,0],0.01)) {
+            assert(order.carrier && order.cell!="skid" && second);
+            if (g.test=="empty") { showCrossing(g); return; }
+            returned = true;
+        }
+        if (order.stage=="returning" && sameMark(p,[-3.75,0,2.5],0.01)) {
+            assert(second && returned && techSeen && order.carrier);
+            back = true;
+        }
+        if (back && order.powered && order.stage=="parked") {
+            print("CLOVE_ROUTE_RETURN_OK\n");
+            return;
+        }
+    }
+    error("Worker missed a saved stop");
+}
+
+fn observeShift(g) {
+    if (g.test=="transit" || g.test=="empty" || g.test=="return") { routeRestart(g); }
+    else {
+        routeKey("f8");
+        routeKey("p");
+        if (g.test=="edit") { editFreight(g); }
+        elif (g.test=="tech") { editInspection(g); }
+        elif (g.test=="second") {
+            routeKey("tab");
+            routeKey("tab");
+            assert(g.edit.path=="e_0058" && len(g.edit.lane.points)==4);
+        }
+    }
+    print("CLOVE_ROUTE_OK\n");
+}

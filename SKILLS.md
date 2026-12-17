@@ -1,11 +1,102 @@
 # CLove scripting reference (FH)
 
-What you can build with CLove and the script API to do it. Functions are grouped
-by module; the authoritative, always-current list of each module's functions is
-the `c_funcs[]` table at the bottom of the matching `src/fhapi/<module>.c`.
+Before editing, read [AGENTS.md](AGENTS.md) and [the current milestone](docs/PROGRES.md).
+The source of truth is the registration table of each file in `src/fhapi/` and
+the optional desktop modules in `src/scene3d/`. Most examples below use the original
+flat spelling. Both forms call the same C function.
 
-Lua games use the same capabilities under the `love.*` namespace (see
-`src/luaapi/`); this document uses the FH `love_*` spelling.
+## Reusing the 3D guide
+
+Start with [clove-3d](.agents/skills/clove-3d/SKILL.md) for camera, collision,
+editor and frame pacing problems. Read the [CLove and FH notes](.agents/skills/clove-3d/references/clove-fh.md)
+for this repository. The [portable notes](.agents/skills/clove-3d/references/portable-3d.md)
+cover aspect ratios, HiDPI picking and a C# example using System.Numerics.
+To reuse it in another assistant, copy the whole `clove-3d` directory or
+supply `SKILL.md` together with the two reference files as Markdown.
+
+## FH namespaces, native resources and Orbit
+
+```fh
+let pixels = love.graphics.newImageData(32, 16);
+assert(love_image_getWidth(pixels) == love.image.getWidth(pixels));
+assert(pixels:getWidth() == 32);
+let width = love.image.getWidth;
+assert(width(pixels) == 32);
+```
+
+Keep a reference to a repeatedly used function in a local variable inside hot
+loops. Preserve compound names such as `love.ui.begin_window` and
+`love.graphics.batch.setTexture`. `love` is the engine map. Avoid shadowing it.
+Native methods use a colon. Only call module operations whose first argument is
+the correct resource type. FH closures in [Orbit](opt/packages/orbit/README.md)
+use the dot syntax and capture the receiver.
+
+```fh
+include "packages/orbit/orbit.fh"
+fn love_load() {
+    love.scene.load("models/aurelia.glb");
+    let group = OrbitGroup();
+    group.add(OrbitModel("station"));
+    group.add(OrbitModel("island"));
+    return group;
+}
+fn love_draw(group) {
+    love.scene.begin(0, 2, 6, 0, 0, 0);
+    group.draw();
+    love.scene.finish();
+}
+fn main() {}
+```
+
+This example uses the Aurelia game root and its shared Orbit package.
+Build with `-DUSE_FH=ON -DCLOVE_3D=ON` for the desktop example. See the
+[3D API](opt/examples/fh/aurelia/README.md) for units, transforms and constraints.
+Between `love.scene.begin` and the first draw call, optionally set
+`love.scene.lighting(a, b, blend, azimuth, elevation, radius, eclipse[, twilight])`.
+The optional array holds the parent planet’s azimuth, elevation and angular radius in radians, then grain strength. Omitting it keeps the original lighting.
+Each palette contains four `#RRGGBB` strings in sky, horizon, light and
+shadow order. See [the terrace pass](opt/examples/fh/aurelia/game/world/terrace.fh)
+for interpolation and the archived GLB on F7 → Tab. Use layer 4 for a
+camera-centred painted sky at the far plane. Layer 1 keeps the procedural
+sky. Layer 0 world meshes are culled conservatively using local bounding
+spheres. The [playable maps](docs/expedition/README.md) share the common
+`visor.fh` helpers. Keep both maps and the archive reproducible.
+Always use [Sculta](art/sculta/README.md) for 3D modelling, including prototypes
+and changes to existing assets. Blender sources are archival. Use strict
+evaluation and the CLove inspection fixture. Preserve the raw GLB and
+bake a separate library with game palette UVs before shipping. The active
+vehicles and robot assemblies live in `models/maintenance.glb`. Run `python3 -B
+art/sculta/build.py --check` to compare them with the Sculta sources.
+Use [the visual guide](opt/packages/orbit/index.html) for 2D and 3D examples.
+Run `tools/check.sh` after code changes. Regenerate editor catalogues using
+`python3 -B tools/Sublime/CLove/update_api.py` after a change to the API.
+
+## F9 duel bindings
+
+The 3D build exposes five functions in `love.arena`. The [controller](opt/examples/fh/aurelia/game/arena/arena.fh)
+uses one native handle per yard and a fresh snapshot after each 60 Hz step.
+Read [the event contract](docs/CONTRACTS.md#arena-f9) before extending it.
+
+```fh
+let duel = love.arena.new(combatJson, sceneJson, porterSource);
+love.arena.step(duel, x,y,z,eyeY,yaw,pitch,fire,sprint,crouch,reload,swap,moving,scan);
+let state = love.arena.state(duel);
+let accepted = love.arena.reload(duel, updatedPorterSource);
+love.arena.restart(duel);
+```
+
+Coordinates are metres, angles radians and controls booleans. Reload, swap and
+scan are single-tick requests. Fire is held for automatic fire or charging.
+
+The short call above fires along the eye line. Station 07 appends three arguments
+after `scan` to fire from the barrel. Pass all of `rightM, upM, forwardM` in
+camera metres from [the animated tool pose](opt/examples/fh/aurelia/game/arena/weapon.fh).
+Depth must be positive and the offset must fit within weapon range. Yaw and
+pitch rotate the offset into world space. Read the `shot` event for the launch
+position and `state.shots[i].age` for the number of simulation steps travelled.
+
+Use `python3 tools/profile_aurelia.py --arena --samples 1200` for frame times
+and their FPS equivalents. Keep the 60 Hz simulation independent of presentation.
 
 ## The shape of a game
 
@@ -877,3 +968,18 @@ front, so `fh_set_error("Expected ...")` / `"Illegal parameter, expected ..."`
 messages usually double as a spec — but treat that as guidance, not a
 guarantee, since some functions accept variable argument counts by design
 and a few may not validate everything.
+
+### Editing text documents
+
+`love.filesystem.saveDocument(path, originalText, nextText)` replaces an existing
+text document via a sibling temporary file and an atomic rename. Read the
+original with `love.filesystem.read(path)` and pass those exact bytes back.
+Use `pcall` and update your baseline only on success. A stale snapshot, invalid
+path, missing file or failed write raises an FH error. This detects external
+edits before replacement and does not provide multiwriter locking.
+
+By default the target is the project working directory. In a packaged app,
+call `love.filesystem.setIdentity("Aurelia", "CLove")` first and create target
+subdirectories with `love.filesystem.mkDir`. This mounts the app preferences
+directory above the bundle. The original one-argument form keeps its home
+directory semantics. Use relative paths underneath the chosen root.
