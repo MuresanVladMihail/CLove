@@ -29,18 +29,33 @@ fn fireArc(g,a) {
     assert(a.state.arc && a.state.heat==a.balance.arc.fullCost,"Charged release");
 }
 fn reachRoof(g,a) {
-    a.key.forward = 1;
-    runSteps(a,350);
-    a.key.forward = 0;
     a.key.side = 1;
     runSteps(a,108);
     a.key.side = 0;
+    a.key.forward = 1;
+    runSteps(a,350);
+    a.key.forward = 0;
     assert(arenaCanLift(a),"Lift must be reachable on foot");
     arenaKey(g,"e");
     runSteps(a,93);
     assert(math_abs(a.p[1]-a.scene.lift.top[1])<0.04,"Lift arrival");
     a.yaw = -2.35;
     a.pitch = -0.43;
+}
+fn trackPorter(a,b) {
+    a.yaw = math_atan2(b.x-a.p[0],a.p[2]-b.z);
+    a.pitch = math_atan2(b.y-a.eye,distance(a.p,[b.x,b.y,b.z]));
+}
+fn flank(a,ticks,index,shots) {
+    a.key.forward = 1;
+    runSteps(a,ticks);
+    a.key.forward = 0;
+    a.key.fire = true;
+    for(let i=0;i<shots;i++) {
+        trackPorter(a,a.state.bots[index]);
+        runSteps(a,1);
+    }
+    assert(a.state.hits>0,"Flanking shot missed");
 }
 fn win(a) {
     a.key.forward = 1;
@@ -51,8 +66,7 @@ fn win(a) {
         for(let i=0;i<len(a.state.bots);i++) {
             let b = a.state.bots[i];
             if (b.life>0) {
-                a.yaw = math_atan2(b.x-a.p[0],a.p[2]-b.z);
-                a.pitch = math_atan2(b.y-a.eye,distance(a.p,[b.x,b.y,b.z]));
+                trackPorter(a,b);
                 break;
             }
         }
@@ -66,6 +80,35 @@ fn lose(a,untilBreak) {
         if (untilBreak && a.state.shield<=0) { return; }
     }
     assert(a.done && a.state.hp==0,"Defeat");
+}
+fn returnFire(a) {
+    approach(a);
+    for(let i=0;i<240;i++) {
+        runSteps(a,1);
+        for(let j=0;j<len(a.state.shots);j++) {
+            let s = a.state.shots[j];
+            if (s.source!=a.state.id && s.z>a.p[2]-6 && s.z<a.p[2]-3) {
+                a.key.fire = true;
+                runSteps(a,2);
+                return;
+            }
+        }
+    }
+    assert(false,"No incoming projectiles");
+}
+fn checkLedge(g,a) {
+    let edge = a.scene.boxes[2];
+    let edgeZ = edge.p[2]+edge.half[2];
+    let y = a.scene.lift.top[1];
+    love.scene.place(a.player,a.scene.lift.top[0],y,edgeZ-0.04,0,1);
+    a.key.forward = -1;
+    runSteps(a,5);
+    assert(a.p[2]>edgeZ && a.p[1]<y);
+    arenaKey(g,"space");
+    runSteps(a,3);
+    assert(a.p[1]>y+0.1,"Late jump within ledge grace");
+    assert(!pcall(love.scene.move,a.player,0,0,0,0,-1).ok);
+    arenaReset(a);
 }
 fn arenaCheck(g,a) {
     let old = a.state.id;
@@ -87,6 +130,7 @@ fn arenaCheck(g,a) {
     gc();
     arenaReset(a);
     assert(a.state.id!=old);
+    checkLedge(g,a);
     fireRiveter(a);
     arenaKey(g,"r");
     runSteps(a,1);
@@ -99,6 +143,12 @@ fn arenaCheck(g,a) {
     assert(a.state.hits>0);
     arenaReset(a);
     reachRoof(g,a);
+    arenaReset(a);
+    a.key.forward = 1;
+    runSteps(a,300);
+    let b = a.state.bots[1];
+    let gap = a.balance.player.half[0]+a.balance.porter.half[2];
+    assert(distance(a.p,[b.x,b.y,b.z])>gap-0.05,"Camera entered a living Porter");
     arenaReset(a);
     lose(a,false);
     arenaKey(g,"return");
@@ -121,7 +171,8 @@ fn love_update(dt,g) {
     let mode = os_getenv("DUEL_POSE");
     g.stations[0].lit = true;
     g.online = 1;
-    love_keypressed(["f9",0,false]);
+    if (mode=="spawn") { assert(g.arena!=null,"Direct launch into duel"); }
+    else { love_keypressed(["f9",0,false]); }
     let a = g.arena;
     if (mode=="riveter") { fireRiveter(a); }
     elif (mode=="porter") { approach(a); arenaKey(g,"f1"); }
@@ -129,10 +180,12 @@ fn love_update(dt,g) {
     elif (mode=="terrace") { reachRoof(g,a); }
     elif (mode=="shield") { lose(a,true); assert(a.state.shield==0); }
     elif (mode=="defeat") { lose(a,false); }
+    elif (mode=="flank") { flank(a,218,0,9); }
+    elif (mode=="impact") { flank(a,230,1,26); assert(a.state.alive==2); }
     elif (mode=="victory") { win(a); }
     elif (mode=="return") { arenaCheck(g,a); }
     elif (mode=="scan") { approach(a); arenaKey(g,"f"); runSteps(a,1); }
-    elif (mode=="crossfire") { approach(a); runSteps(a,72); }
+    elif (mode=="crossfire") { returnFire(a); }
     elif (mode=="spawn") { runSteps(a,1); }
     else { assert(false,"Unknown pose"); }
     print("DUEL_OK ",mode," ",a.state.tick," ticks, ",a.state.hits," hits, ",a.state.shield," shield, ",a.state.hp," hp\n");

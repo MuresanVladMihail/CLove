@@ -45,6 +45,7 @@ fn love_load() {
     g.edit = createEditor(g);
     g.arena = null;
     terraceCapture(g);
+    if (g.terrace==null && g.test==null && os_getenv("AURELIA_ARENA")=="1") { arenaOpen(g); }
     g.simulate = fn(dt) { tick(g, g.forward, g.strafe, g.boost); };
     return g;
 }

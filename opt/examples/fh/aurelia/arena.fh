@@ -11,9 +11,20 @@ fn arenaBody(kind,p,half) {
     return love.scene.body(kind,p[0],p[1],p[2],half[0],half[1],half[2],0);
 }
 
+# Keep one kinematic body per roster slot. Reset reuses each body, even after death.
+fn arenaSolids(a) {
+    for (let i=0;i<len(a.state.bots);i++) {
+        let b = a.state.bots[i];
+        let active = 1;
+        if (b.life<=0) { active = 0; }
+        love.scene.place(a.solids[i],b.x,b.y,b.z,0,active);
+    }
+}
+
 fn arenaReset(a) {
     love.arena.restart(a.duel);
     a.state = love.arena.state(a.duel);
+    arenaSolids(a);
     a.p = a.scene.start;
     love.scene.place(a.player,a.p[0],a.p[1],a.p[2],0,1);
     a.yaw = a.scene.yaw;
@@ -23,7 +34,6 @@ fn arenaReset(a) {
     a.lift = 0;
     a.walk = 0;
     a.clock = 0;
-    a.lastGround = 0;
     a.jumpUntil = -1;
     a.fx = arenaEffects();
     a.key = {"fire":false,"swap":false,"reload":false,"scan":false,"aim":false,
@@ -82,6 +92,10 @@ fn arenaOpen(g) {
         arenaBody(kinds.wall,box.p,box.half);
     }
     a.player = arenaBody(kinds.player,a.scene.start,a.balance.player.half);
+    a.solids = [];
+    for (let i=0;i<len(a.scene.porters);i++) {
+        append(a.solids,arenaBody(kinds.patrol,a.scene.porters[i],a.balance.porter.half));
+    }
     a.sounds = arenaSounds(a.view.audio,g.scan);
     arenaReset(a);
     a.simulate = fn(dt) { arenaTick(a,dt); };
@@ -116,7 +130,7 @@ fn arenaWalk(a,dt) {
     let z = math_sin(a.yaw)*k.side-math_cos(a.yaw)*k.forward;
     let jump = 0;
     if (a.jumpUntil>=a.clock) { jump = math_sqrt(2*suit.gravity*suit.jumpHeight); }
-    love.scene.move(a.player,x*speed,z*speed,jump,a.yaw);
+    love.scene.move(a.player,x*speed,z*speed,jump,a.yaw,suit.coyote);
     love.scene.step();
     if (love.scene.position(a.player)[1]>a.p[1]+a.rules.floorGapM) { a.jumpUntil = -1; }
 }
@@ -139,6 +153,7 @@ fn arenaTick(a,dt) {
     k.swap = false;
     k.scan = false;
     a.state = love.arena.state(a.duel);
+    arenaSolids(a);
     arenaFeedback(a,dt);
     a.done = a.state.alive==0 || a.state.hp<=0;
     if (a.done) { love.scene.capture(0); }

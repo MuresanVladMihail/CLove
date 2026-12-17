@@ -169,11 +169,13 @@ static void memory(Duel *d) {
     assert((seen & (1 << SEARCH)) && (seen & (1 << RETURN)));
     d->rules = saved;
 }
-static Input aim(Duel *d, bool idle) {
+static Input aim(Duel *d, bool idle, unsigned seed) {
     Input in = {.player = d->rules.start, .eye = d->rules.start, .aim = {0, 0, -1}};
-    const float step = 4.f / HZ, left = -6, right = 11, eyeOffset = .68f;
+    const float left = -6, right = 11, eyeOffset = .68f;
+    enum { speedVariants = 9, quarterSteps = 4, minimumMps = 3 };
+    float speed = minimumMps + (float)(seed % speedVariants) / quarterSteps;
     if (!idle) {
-        float stride = fmodf(d->tick * step, 2 * (right - left));
+        float stride = fmodf(d->rules.start.x - left + d->tick * speed / HZ, 2 * (right - left));
         in.player.x = right - fabsf(stride - (right - left));
         in.moving = true;
     }
@@ -199,7 +201,7 @@ static uint64_t fight(Duel *d, unsigned seed, bool idle) {
     assert(!resolve(d, old) && d->alive == d->rules.count);
     uint64_t hash = 0;
     while (d->alive && d->player.health > 0 && d->tick < timeLimit) {
-        advance(d, aim(d, idle));
+        advance(d, aim(d, idle, seed));
         int tokens = 0;
         for (int i = 0; i < d->rules.count; i++)
             tokens += d->porters[i].token;
@@ -207,6 +209,7 @@ static uint64_t fight(Duel *d, unsigned seed, bool idle) {
         for (int i = 0; i < d->eventCount; i++) {
             Event e = d->events[i];
             hash = hash * prime + e.tick;
+            hash = hash * prime + e.sequence;
             hash = hash * prime + e.kind;
             hash = hash * prime + (e.source ? e.source - d->player.id + 1 : 0);
             hash = hash * prime + (e.target ? e.target - d->player.id + 1 : 0);

@@ -40,6 +40,23 @@ def compare_view(view, path):
         compare_samples(view, baseline, sample(path))
 
 
+def reference_route():
+    # Keep the original M4 fixture intact. Before c177d94, FH reinterpreted the
+    # sprint integer as a denormal when normalising a diagonal in place. The
+    # third leg jumped vertically. Compute the missing translation from recorded
+    # controls, independently of the VM and the current tuning file.
+    rows = json.loads((REFERENCE / "route.json").read_text())
+    jump = 2
+    assert rows[jump][1::2] == rows[jump - 1][1::2]
+    sprint_mps, ticks, hz, yaw_rad = 8, 24, 60, 0.07
+    distance = sprint_mps * ticks / hz
+    heading = yaw_rad + math.pi / 4
+    for row in rows[jump:]:
+        row[1] += distance * math.sin(heading)
+        row[3] -= distance * math.cos(heading)
+    return rows
+
+
 def route(binary, folder):
     # Instrument a scratch copy. Never add a test path to the shipping loop.
     for pattern in ("*.fh", "*.glb", "*.wav", "icon.png"):
@@ -70,7 +87,7 @@ def route(binary, folder):
             CLOVE_NO_ERROR_SCREEN="1",
         ),
     )
-    expected = json.loads((REFERENCE / "route.json").read_text())
+    expected = reference_route()
     actual = [
         list(map(float, s.split()[1:]))
         for s in result.stdout.splitlines()

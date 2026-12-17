@@ -1,56 +1,62 @@
 """Station 07 combat yard. Positions and dimensions are metres, forward is -Z."""
+
 import json
 from terrace import ROOT, Mesh, textures, export, deck, meadow, water, stack, cloudbank
 
 
 def facade(m, box):
-    x,y,z = box["p"]
-    w,h,d = box["half"]
-    front = z+d
-    m.box("porcelain",x,y,z,2*w,2*h,2*d)
-    for height, band, mat in ((.35,.7,"marine"),(1,.48,"flame"),(4.95,.35,"flame"),(5.42,.3,"marine")):
-        m.box(mat,x,height,z,2*w+.035,band,2*d+.04)
-    for col in (1.4,5.25,10,14.95):
-        m.box("deck",col,2.88,front,.32,5.23,.3)
-        m.box("porcelain",col,2.88,front+.16,.22,5.23,.04)
-    for col in (6.6,8.7,11.35,13.55):
-        m.box("marine",col,2.3,front,2.01,4.58,.15)
-        m.box("glass",col,3.8,front+.08,1.66,.94,.06)
-        m.box("deck",col,1.61,front+.08,1.61,2.87,.06)
-        m.box("flame",col,1,front+.126,1.6,.41,.044)
+    x, y, z = box["p"]
+    w, h, d = box["half"]
+    front = z + d
+    m.box("porcelain", x, y, z, 2 * w, 2 * h, 2 * d)
+    for height, band, mat in (
+        (0.35, 0.7, "marine"),
+        (1, 0.48, "flame"),
+        (4.95, 0.35, "flame"),
+        (5.42, 0.3, "marine"),
+    ):
+        m.box(mat, x, height, z, 2 * w + 0.035, band, 2 * d + 0.04)
+    for col in (1.4, 5.25, 10, 14.95):
+        m.box("deck", col, 2.88, front, 0.32, 5.23, 0.3)
+        m.box("porcelain", col, 2.88, front + 0.16, 0.22, 5.23, 0.04)
+    for col in (6.6, 8.7, 11.35, 13.55):
+        m.box("marine", col, 2.3, front, 2.01, 4.58, 0.15)
+        m.box("glass", col, 3.8, front + 0.08, 1.66, 0.94, 0.06)
+        m.box("deck", col, 1.61, front + 0.08, 1.61, 2.87, 0.06)
+        m.box("flame", col, 1, front + 0.126, 1.6, 0.41, 0.044)
         for vent in range(4):
-            m.box("marine",col,2.34+.14*vent,front+.12,1.13,.062,.032)
-        m.box("reef",col,4.5,front+.14,.77,.1,.13)
-    for row,line in enumerate(("1110111","1010001","1010010","1010010","1110010")):
-        for i,bit in enumerate(line):
-            if bit=="1":
-                m.box("marine",2.2+i*.4,3.85-row*.4,front+.05,.4,.4,.08)
-    m.patch("deck",8.5,.018,-2.5,15,5)
+            m.box("marine", col, 2.34 + 0.14 * vent, front + 0.12, 1.13, 0.062, 0.032)
+        m.box("reef", col, 4.5, front + 0.14, 0.77, 0.1, 0.13)
+    for row, line in enumerate(("1110111", "1010001", "1010010", "1010010", "1110010")):
+        for i, bit in enumerate(line):
+            if bit == "1":
+                m.box("marine", 2.2 + i * 0.4, 3.85 - row * 0.4, front + 0.05, 0.4, 0.4, 0.08)
+    m.patch("deck", 8.5, 0.018, -2.5, 15, 5)
     for i in range(14):
-        m.patch("flame",2+i,.023,-.4,.62,.18)
-    for x in (4,13.8):
-        m.box("marine",x,7.88,-13,.17,4,.17)
-        m.box("porcelain",x,9.25,-13,.18,.7,.18)
-        m.box("flame",x,9.87,-13,.23,.26,.23)
-        for y in (8,8.48):
-            m.box("deck",x,y,-13,1.55,.09,.13)
-    m.box("flame",5.2,9.2,-13,2.3,.99,.1)
-    m.box("porcelain",4.45,9.2,-12.94,.26,.98,.05)
+        m.patch("flame", 2 + i, 0.023, -0.4, 0.62, 0.18)
+    for x in (4, 13.8):
+        m.box("marine", x, 7.88, -13, 0.17, 4, 0.17)
+        m.box("porcelain", x, 9.25, -13, 0.18, 0.7, 0.18)
+        m.box("flame", x, 9.87, -13, 0.23, 0.26, 0.23)
+        for y in (8, 8.48):
+            m.box("deck", x, y, -13, 1.55, 0.09, 0.13)
+    m.box("flame", 5.2, 9.2, -13, 2.3, 0.99, 0.1)
+    m.box("porcelain", 4.45, 9.2, -12.94, 0.26, 0.98, 0.05)
 
 
 def crate(m, box):
-    x,h,z=box["p"]
-    a,_,b=box["half"]
-    m.patch("fern",x,.014,z,2*a+.42,2*b+.39,.71)
-    m.box("marine",x,h,z,2*a,2*h,2*b)
-    m.box("porcelain",x,h+.05,z,2*a-.22,2*h-.46,2*b+.05)
-    m.box("flame",x,h*1.41,z,2*a+.01,.33,2*b+.061)
-    for s in (-1,1):
-        m.box("deck",x+s*(a-.23),h,z,.19,2*h+.02,2*b+.093)
-        for side in (-1,1):
-            m.box("marine",x+s*.74,h*.78,z+side*b,.24,.18,.118)
+    x, h, z = box["p"]
+    a, _, b = box["half"]
+    m.patch("fern", x, 0.014, z, 2 * a + 0.42, 2 * b + 0.39, 0.71)
+    m.box("marine", x, h, z, 2 * a, 2 * h, 2 * b)
+    m.box("porcelain", x, h + 0.05, z, 2 * a - 0.22, 2 * h - 0.46, 2 * b + 0.05)
+    m.box("flame", x, h * 1.41, z, 2 * a + 0.01, 0.33, 2 * b + 0.061)
+    for s in (-1, 1):
+        m.box("deck", x + s * (a - 0.23), h, z, 0.19, 2 * h + 0.02, 2 * b + 0.093)
+        for side in (-1, 1):
+            m.box("marine", x + s * 0.74, h * 0.78, z + side * b, 0.24, 0.18, 0.118)
     for col in range(4):
-        m.box("marine",x-.37+col*.25,h*.66,z,.116,.065,2*b+.06)
+        m.box("marine", x - 0.37 + col * 0.25, h * 0.66, z, 0.116, 0.065, 2 * b + 0.06)
 
 
 def yard(m, scene):
@@ -60,148 +66,161 @@ def yard(m, scene):
     cloudbank(m)
     for box in scene["boxes"]:
         kind = box["kind"]
-        if kind=="wall":
-            facade(m,box)
-        elif kind=="cover":
-            crate(m,box)
-        elif kind=="ridge":
-            x,y,z=box["p"]
-            w,h,d=box["half"]
-            stack(m,x,z,2*w,2*d,h*2)
-    for rock in ((18,6,6,7,9),(20,13,9,10,11),(20,23,9,11,7),(-6,-18,8,7,8),
-                 (-12,-23,6,6,6),(5,-24,14,9,7),(-27,-9,7,8,5),(-23,-4,4,5,3),
-                 (-19,21,6,5,3),(-13,32,8,8,5),(11,38,10,11,8),(-1,37,8,9,7)):
-        stack(m,*rock)
-    for x,y,z in ((-19,13,-30),(-4,15,-51),(19,11,-32),(-30,9,9)):
-        for dx,dy,w,h in ((0,0,18,1),(-1,1,12,1.6),(-3,2,5,1.8),(9,-.6,9,.3)):
-            m.box("cloud",x+dx,y+dy,z,w,h,4)
-    x,_,z=scene["lift"]["foot"]
-    for mat,width,y in (("marine",3,.03),("gold",2.68,.04),("glass",2.44,.05)):
-        m.patch(mat,x,y,z,width,width)
-    for s in (-1,1):
-        m.box("gold",x+s*1.25,2.8,-4.75,.18,5.6,.24)
+        if kind == "wall":
+            facade(m, box)
+        elif kind == "cover":
+            crate(m, box)
+        elif kind == "ridge":
+            x, y, z = box["p"]
+            w, h, d = box["half"]
+            stack(m, x, z, 2 * w, 2 * d, h * 2)
+    for rock in (
+        (18, 6, 6, 7, 9),
+        (20, 13, 9, 10, 11),
+        (20, 23, 9, 11, 7),
+        (-6, -18, 8, 7, 8),
+        (-12, -23, 6, 6, 6),
+        (5, -24, 14, 9, 7),
+        (-27, -9, 7, 8, 5),
+        (-23, -4, 4, 5, 3),
+        (-19, 21, 6, 5, 3),
+        (-13, 32, 8, 8, 5),
+        (11, 38, 10, 11, 8),
+        (-1, 37, 8, 9, 7),
+    ):
+        stack(m, *rock)
+    for x, y, z in ((-19, 13, -30), (-4, 15, -51), (19, 11, -32), (-30, 9, 9)):
+        for dx, dy, w, h in ((0, 0, 18, 1), (-1, 1, 12, 1.6), (-3, 2, 5, 1.8), (9, -0.6, 9, 0.3)):
+            m.box("cloud", x + dx, y + dy, z, w, h, 4)
+    x, _, z = scene["lift"]["foot"]
+    for mat, width, y in (("marine", 3, 0.03), ("gold", 2.68, 0.04), ("glass", 2.44, 0.05)):
+        m.patch(mat, x, y, z, width, width)
+    for s in (-1, 1):
+        m.box("gold", x + s * 1.25, 2.8, -4.75, 0.18, 5.6, 0.24)
         for i in range(3):
-            m.patch("reef",x+s*.18*i,.06,z+.17*i,.21,.19)
+            m.patch("reef", x + s * 0.18 * i, 0.06, z + 0.17 * i, 0.21, 0.19)
     for i in range(4):
-        m.patch("sand",3,.012,23+i*3,2.5,3)
+        m.patch("sand", 3, 0.012, 23 + i * 3, 2.5, 3)
 
 
-def porter(m,visor):
+def porter(m, visor):
     # Chunky cargo frame with two raised hooks and a separate cannon.
-    m.box("rubber",0,.1,0,.78,.85,.58)
-    m.box("fern",0,.26,.03,.91,.7,.63)
-    m.box("fern",0,.72,.03,.77,.4,.57)
-    m.box("rubber",0,.709,.325,.69,.27,.11)
-    m.box(visor,0,.72,.391,.55,.124,.035)
-    m.box("porcelain",0,.91,.08,.56,.05,.38)
-    m.box("marine",0,.28,-.38,1.03,.22,.21)
-    for s in (-1,1):
-        m.box("flame",s*.43,.46,-.35,.093,1.04,.115)
-        m.box("marine",s*.43,.975,-.38,.13,.114,.28)
-        m.box("fern",s*.514,.31,0,.22,.35,.52)
-        m.box("rubber",s*.518,.05,.09,.152,.39,.39)
-        m.box("meadow",s*.56,.31,.265,.123,.114,.04)
-        m.box("marine",s*.227,-.46,0,.23,.56,.32)
-        m.box("fern",s*.227,-.625,.05,.29,.34,.45)
-        m.box("rubber",s*.227,-.851,.073,.33,.17,.56)
-        m.box("porcelain",s*.633,.35,.01,.013,.21,.057)
-    m.box("marine",-.51,.02,.43,.32,.32,.64)
-    m.box("rubber",-.51,.02,.75,.22,.23,.21)
-    m.box(visor,-.51,.02,.86,.116,.103,.02)
-    m.box("flame",0,.11,.342,.66,.14,.054)
-    m.box("porcelain",.15,.22,.37,.11,.26,.025)
+    m.box("rubber", 0, 0.1, 0, 0.78, 0.85, 0.58)
+    m.box("fern", 0, 0.26, 0.03, 0.91, 0.7, 0.63)
+    m.box("fern", 0, 0.72, 0.03, 0.77, 0.4, 0.57)
+    m.box("rubber", 0, 0.709, 0.325, 0.69, 0.27, 0.11)
+    m.box(visor, 0, 0.72, 0.391, 0.55, 0.124, 0.035)
+    m.box("porcelain", 0, 0.91, 0.08, 0.56, 0.05, 0.38)
+    m.box("marine", 0, 0.28, -0.38, 1.03, 0.22, 0.21)
+    for s in (-1, 1):
+        m.box("flame", s * 0.43, 0.46, -0.35, 0.093, 1.04, 0.115)
+        m.box("marine", s * 0.43, 0.975, -0.38, 0.13, 0.114, 0.28)
+        m.box("fern", s * 0.514, 0.31, 0, 0.22, 0.35, 0.52)
+        m.box("rubber", s * 0.518, 0.05, 0.09, 0.152, 0.39, 0.39)
+        m.box("meadow", s * 0.56, 0.31, 0.265, 0.123, 0.114, 0.04)
+        m.box("marine", s * 0.227, -0.46, 0, 0.23, 0.56, 0.32)
+        m.box("fern", s * 0.227, -0.625, 0.05, 0.29, 0.34, 0.45)
+        m.box("rubber", s * 0.227, -0.851, 0.073, 0.33, 0.17, 0.56)
+        m.box("porcelain", s * 0.633, 0.35, 0.01, 0.013, 0.21, 0.057)
+    m.box("marine", -0.51, 0.02, 0.43, 0.32, 0.32, 0.64)
+    m.box("rubber", -0.51, 0.02, 0.75, 0.22, 0.23, 0.21)
+    m.box(visor, -0.51, 0.02, 0.86, 0.116, 0.103, 0.02)
+    m.box("flame", 0, 0.11, 0.342, 0.66, 0.14, 0.054)
+    m.box("porcelain", 0.15, 0.22, 0.37, 0.11, 0.26, 0.025)
 
 
-def weapon(m,flash):
+def weapon(m, flash):
     # Origin at the shoulder. The muzzle runs along -Z.
-    coat="flame"
-    m.box("rubber",0,0,-.52,.138,.152,.59)
-    m.box("marine",0,.054,-.52,.156,.085,.425)
-    m.box(coat,0,.038,-.54,.169,.103,.302)
-    m.box("deck",0,-.044,-.52,.142,.054,.349)
-    m.box("marine",0,.015,-.365,.174,.159,.059)
-    m.box("rubber",0,.058,-.359,.119,.122,.085)
-    m.box("glass",0,.067,-.313,.097,.067,.014)
+    coat = "flame"
+    m.box("rubber", 0, 0, -0.52, 0.138, 0.152, 0.59)
+    m.box("marine", 0, 0.054, -0.52, 0.156, 0.085, 0.425)
+    m.box(coat, 0, 0.038, -0.54, 0.169, 0.103, 0.302)
+    m.box("deck", 0, -0.044, -0.52, 0.142, 0.054, 0.349)
+    m.box("marine", 0, 0.015, -0.365, 0.174, 0.159, 0.059)
+    m.box("rubber", 0, 0.058, -0.359, 0.119, 0.122, 0.085)
+    m.box("glass", 0, 0.067, -0.313, 0.097, 0.067, 0.014)
     for i in range(4):
-        mat="reef"
-        m.box(mat,-.032+i*.021,.066,-.304,.014,.038,.006)
-        m.box("marine",-.086,.042,-.627+i*.043,.013,.033,.02)
-    for s in (-1,1):
-        m.box("marine",s*.053,.114,-.434,.023,.072,.054)
-        m.box("reef",s*.053,.137,-.405,.012,.017,.007)
-        m.box("deck",s*.056,.015,-.774,.032,.105,.147)
-    m.box("rubber",0,.1,-.622,.046,.032,.206)
-    m.box("marine",0,.12,-.725,.038,.075,.033)
-    m.box("gold",0,.153,-.707,.023,.018,.01)
-    m.box("marine",0,.018,-.878,.089,.092,.183)
-    m.box(coat,0,.019,-.921,.114,.114,.039)
-    m.box("rubber",-.054,-.09,-.663,.109,.115,.18)
-    m.box("porcelain",-.076,-.131,-.636,.1,.096,.159)
+        mat = "reef"
+        m.box(mat, -0.032 + i * 0.021, 0.066, -0.304, 0.014, 0.038, 0.006)
+        m.box("marine", -0.086, 0.042, -0.627 + i * 0.043, 0.013, 0.033, 0.02)
+    for s in (-1, 1):
+        m.box("marine", s * 0.053, 0.114, -0.434, 0.023, 0.072, 0.054)
+        m.box("reef", s * 0.053, 0.137, -0.405, 0.012, 0.017, 0.007)
+        m.box("deck", s * 0.056, 0.015, -0.774, 0.032, 0.105, 0.147)
+    m.box("rubber", 0, 0.1, -0.622, 0.046, 0.032, 0.206)
+    m.box("marine", 0, 0.12, -0.725, 0.038, 0.075, 0.033)
+    m.box("gold", 0, 0.153, -0.707, 0.023, 0.018, 0.01)
+    m.box("marine", 0, 0.018, -0.878, 0.089, 0.092, 0.183)
+    m.box(coat, 0, 0.019, -0.921, 0.114, 0.114, 0.039)
+    m.box("rubber", -0.054, -0.09, -0.663, 0.109, 0.115, 0.18)
+    m.box("porcelain", -0.076, -0.131, -0.636, 0.1, 0.096, 0.159)
     if flash:
-        glow="gold"
-        m.box(glow,0,.018,-1.056,.14,.15,.192)
+        glow = "gold"
+        m.box(glow, 0, 0.018, -1.056, 0.14, 0.15, 0.192)
         for i in range(3):
-            m.box(glow,-.055*i,.071+i*.05,-1.08,.069,.075,.06)
-        m.box("foam",-.06,.078,-.99,.1,.104,.062)
+            m.box(glow, -0.055 * i, 0.071 + i * 0.05, -1.08, 0.069, 0.075, 0.06)
+        m.box("foam", -0.06, 0.078, -0.99, 0.1, 0.104, 0.062)
 
 
-def scanner(m,heat,flash):
+def scanner(m, heat, flash):
     """Same scanner dimensions as generate.py, with the approved palette and four heat cells."""
-    m.box("marine",0,-.04,.02,.22,.21,.43)
-    m.box("porcelain",0,.035,.01,.228,.151,.41)
-    m.box("flame",0,.052,-.15,.236,.153,.092)
-    m.box("flame",0,.074,.152,.246,.174,.159)
-    m.box("rubber",0,.165,.184,.128,.021,.055)
-    for x in (-.092,.092):
-        m.box("deck",x,.157,.186,.035,.022,.097)
-    m.box("rubber",0,.08,.24,.191,.129,.054)
-    m.box("glass",0,.08,.269,.153,.076,.013)
+    m.box("marine", 0, -0.04, 0.02, 0.22, 0.21, 0.43)
+    m.box("porcelain", 0, 0.035, 0.01, 0.228, 0.151, 0.41)
+    m.box("flame", 0, 0.052, -0.15, 0.236, 0.153, 0.092)
+    m.box("flame", 0, 0.074, 0.152, 0.246, 0.174, 0.159)
+    m.box("rubber", 0, 0.165, 0.184, 0.128, 0.021, 0.055)
+    for x in (-0.092, 0.092):
+        m.box("deck", x, 0.157, 0.186, 0.035, 0.022, 0.097)
+    m.box("rubber", 0, 0.08, 0.24, 0.191, 0.129, 0.054)
+    m.box("glass", 0, 0.08, 0.269, 0.153, 0.076, 0.013)
     for i in range(4):
-        m.box("gold" if i<heat else "reef",-.05+.034*i,.08,.278,.021,.041,.013)
-    m.box("deck",-.12,.021,0,.019,.035,.14)
+        m.box("gold" if i < heat else "reef", -0.05 + 0.034 * i, 0.08, 0.278, 0.021, 0.041, 0.013)
+    m.box("deck", -0.12, 0.021, 0, 0.019, 0.035, 0.14)
     for i in range(3):
-        m.box("deck",0,.117,-.049+i*.038,.168,.026,.016)
-    m.box("rubber",0,.109,.002,.112,.021,.18)
-    m.box("reef",0,.123,.002,.046,.01,.125)
-    m.box("rubber",0,-.14,.209,.179,.182,.123)
-    m.box("porcelain",0,-.225,.249,.217,.132,.148)
-    m.box("flame",0,-.307,.275,.223,.142,.159)
+        m.box("deck", 0, 0.117, -0.049 + i * 0.038, 0.168, 0.026, 0.016)
+    m.box("rubber", 0, 0.109, 0.002, 0.112, 0.021, 0.18)
+    m.box("reef", 0, 0.123, 0.002, 0.046, 0.01, 0.125)
+    m.box("rubber", 0, -0.14, 0.209, 0.179, 0.182, 0.123)
+    m.box("porcelain", 0, -0.225, 0.249, 0.217, 0.132, 0.148)
+    m.box("flame", 0, -0.307, 0.275, 0.223, 0.142, 0.159)
     if flash:
         for i in range(4):
-            m.box("reef",0,.08+i*.045,-.225-i*.051,.18-i*.04,.094,.088)
-        m.box("foam",-.043,.12,-.221,.084,.093,.075)
+            m.box("reef", 0, 0.08 + i * 0.045, -0.225 - i * 0.051, 0.18 - i * 0.04, 0.094, 0.088)
+        m.box("foam", -0.043, 0.12, -0.221, 0.084, 0.093, 0.075)
 
 
 def generate():
-    palette=json.loads((ROOT/"data/palette.json").read_text())
-    scene=json.loads((ROOT/"data/scenes/arena.json").read_text())
-    images=textures(palette)
-    meshes={}
+    palette = json.loads((ROOT / "data/palette.json").read_text())
+    scene = json.loads((ROOT / "data/scenes/arena.json").read_text())
+    images = textures(palette)
+    meshes = {}
+
     def new(key):
-        mesh=Mesh(images,palette["texelsPerMeter"])
-        meshes[key]=mesh.batches
+        mesh = Mesh(images, palette["texelsPerMeter"])
+        meshes[key] = mesh.batches
         return mesh
-    yard(new("yard"),scene)
-    new("sky").box("cloud",0,0,0,203,203,203)
-    for visor in ("reef","gold","petals","flame","rubber"):
-        porter(new("porter_"+visor),visor)
-    for flash in (True,False):
+
+    yard(new("yard"), scene)
+    new("sky").box("cloud", 0, 0, 0, 203, 203, 203)
+    for visor in ("reef", "gold", "petals", "flame", "rubber"):
+        porter(new("porter_" + visor), visor)
+    for flash in (True, False):
         suffix = "_fire" if flash else ""
-        weapon(new("riveter"+suffix),flash)
+        weapon(new("riveter" + suffix), flash)
         for heat in range(5):
-            scanner(new("arc"+str(heat)+suffix),heat,flash)
-    for name,mat in (("bolt","flame"),("nail","gold"),("pulse","reef")):
-        m=new(name)
-        m.box(mat,0,0,0,.075,.075,.68)
-        m.box("foam",0,0,-.25,.092,.092,.18)
-    for name,mat in (("spark","gold"),("splash","reef"),("dust","sandstone")):
-        m=new(name)
+            scanner(new("arc" + str(heat) + suffix), heat, flash)
+    for name, mat in (("bolt", "flame"), ("nail", "gold"), ("pulse", "reef")):
+        m = new(name)
+        m.box(mat, 0, 0, 0, 0.075, 0.075, 0.68)
+        m.box("foam", 0, 0, -0.25, 0.092, 0.092, 0.18)
+    for name, mat in (("spark", "gold"), ("splash", "reef"), ("dust", "sandstone")):
+        m = new(name)
         for i in range(6):
-            m.box(mat,((i*3)%7-3)*.08,(i*.08),.09*(i%3),.062,.116,.062)
-    new("mark").box("rubber",0,0,0,.09,.09,.09)
-    new("footprint").patch("fern",0,.022,0,1.19,.85,.57)
-    export(ROOT,meshes,images,filename="arena.glb",pixel_art=True)
+            m.box(mat, ((i * 3) % 7 - 3) * 0.08, (i * 0.08), 0.09 * (i % 3), 0.062, 0.116, 0.062)
+    new("mark").box("rubber", 0, 0, 0, 0.09, 0.09, 0.09)
+    new("footprint").patch("fern", 0, 0.022, 0, 1.19, 0.85, 0.57)
+    export(ROOT, meshes, images, filename="arena.glb", pixel_art=True)
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     generate()

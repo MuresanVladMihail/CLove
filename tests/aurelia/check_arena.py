@@ -1,4 +1,5 @@
 """Reproduce the combat gallery with actual FH controls on a disposable copy."""
+
 import os
 from pathlib import Path
 import subprocess
@@ -11,18 +12,44 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from profile_aurelia import stage
 
-POSES = ("spawn", "riveter", "arc", "porter", "terrace", "shield", "defeat",
-         "victory", "scan", "crossfire", "return")
+POSES = (
+    "spawn",
+    "riveter",
+    "arc",
+    "porter",
+    "terrace",
+    "shield",
+    "defeat",
+    "victory",
+    "scan",
+    "crossfire",
+    "flank",
+    "impact",
+    "return",
+)
 
 
 def render(binary, folder, pose, output):
     path = output / f"{pose}.png"
-    env = dict(os.environ, DUEL_POSE=pose, CLOVE_SCREENSHOT=str(path),
-               CLOVE_SCREENSHOT_FRAME="4", CLOVE_NO_ERROR_SCREEN="1")
+    env = dict(
+        os.environ,
+        DUEL_POSE=pose,
+        AURELIA_ARENA="1" if pose=="spawn" else "0",
+        CLOVE_SCREENSHOT=str(path),
+        CLOVE_SCREENSHOT_FRAME="4",
+        CLOVE_NO_ERROR_SCREEN="1",
+    )
     for option in ("AURELIA_TEST", "AURELIA_TERRACE", "CLOVE_TEST_INPUT"):
         env.pop(option, None)
-    result = subprocess.run([binary], cwd=folder, env=env, text=True, timeout=60,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    result = subprocess.run(
+        [binary],
+        cwd=folder,
+        env=env,
+        text=True,
+        timeout=60,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
     success = [line for line in result.stdout.splitlines() if line.startswith(f"DUEL_OK {pose} ")]
     if result.returncode or not success or "ERROR:" in result.stdout or not path.is_file():
         raise SystemExit(f"{pose} failed ({result.returncode})\n{result.stdout}")

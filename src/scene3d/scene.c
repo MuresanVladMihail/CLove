@@ -21,6 +21,7 @@ typedef struct {
     b3BoxHull hull; // the shape references this data until world teardown
     int kind;
     float halfHeight;
+    uint64_t jumpDeadline;
 } Actor;
 
 static struct Scene {
@@ -30,6 +31,7 @@ static struct Scene {
     int count;
     bool drawing, captured, frameReady;
     Uint64 lastFrame;
+    uint64_t physicsTick;
 } scene;
 
 uint64_t scene_revision(void) { return B3_IS_NON_NULL(scene.world) ? scene.revision : 0; }
@@ -82,11 +84,18 @@ static bool grounded(Actor *a) {
     return hit.hit && hit.normal.y > minGroundNormalY;
 }
 
-static void drive(Actor *a, float x, float z, float jump, float yaw) {
+static void drive(Actor *a, float x, float z, float jump, float yaw, float graceSeconds) {
     b3Vec3 vel = b3Body_GetLinearVelocity(a->id);
     vel.x = x;
     vel.z = z;
-    if (jump > 0 && grounded(a)) vel.y = jump;
+    // A buffered press can use the last supported tick once. A teleport clears it.
+    if (graceSeconds > 0 && vel.y <= 0 && grounded(a))
+        a->jumpDeadline = scene.physicsTick + (uint64_t)lroundf(graceSeconds * PHYSICS_HZ);
+    bool grace = graceSeconds > 0 && a->jumpDeadline && scene.physicsTick <= a->jumpDeadline;
+    if (jump > 0 && (grace || grounded(a))) {
+        vel.y = jump;
+        a->jumpDeadline = 0;
+    }
     if (a->kind == ROVER || a->kind == PATROL)
         b3Body_SetTransform(a->id, b3Body_GetPosition(a->id),
                             b3MakeQuatFromAxisAngle((b3Vec3){0, 1, 0}, -yaw));
@@ -159,14 +168,21 @@ FN(body) {
 }
 FN(step) {
     CHECK("");
+    scene.physicsTick++;
     b3World_Step(scene.world, 1.f / PHYSICS_HZ, SUBSTEPS);
     return 0;
 }
 FN(move) {
-    CHECK("innnn");
+    enum { graceIndex = 5, withGrace };
+    const char *spec = n == withGrace ? "innnnn" : "innnn";
+    CHECK(spec);
+    float grace = n == withGrace ? NUM(graceIndex) : 0;
+    if (grace < 0 || grace > 1)
+        FAIL("Expected jump grace in seconds from zero to one");
     ACTOR();
-    if (a->kind == STATIC || a->kind == CARGO) FAIL("Expected a controllable body");
-    drive(a, NUM(1), NUM(2), NUM(3), NUM(4));
+    if (a->kind == STATIC || a->kind == CARGO)
+        FAIL("Expected a controllable body");
+    drive(a, NUM(1), NUM(2), NUM(3), NUM(4), grace);
     return 0;
 }
 FN(position) {
@@ -178,6 +194,7 @@ FN(position) {
 FN(place) {
     CHECK("innnnn");
     ACTOR();
+    a->jumpDeadline = 0;
     if (NUM(5) == 0)
         b3Body_Disable(a->id);
     else {
