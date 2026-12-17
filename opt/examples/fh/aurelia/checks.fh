@@ -58,6 +58,8 @@ fn check_scene(g,which){
         advance(g,30,0,0);
         i=i+1;
     }
+    # Three seconds of simulation must only begin the first light transition.
+    assert(g.phase>0 && math_abs(g.phase-g.clock/g.sky.transitionSeconds)<0.001);
     assert(promptFor(g, love.scene.position(g.player), g.rover.position()) ==
            "Station 07 online    /    R to restart");
     print("PASS  3/3 single activations\n");
@@ -70,6 +72,6 @@ fn check_scene(g,which){
     if(which=="complete"){ return; }
     reset(g);
     advance(g,600,0,0);
-    assert(g.online==0 && g.clock>9);
+    assert(g.online==0 && g.phase==0 && g.clock>9);
     print("PASS  restart and 600 steps\n");
 }

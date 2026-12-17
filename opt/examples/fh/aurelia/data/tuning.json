@@ -40,24 +40,17 @@
       "pointerMiddle": {"top": -2, "width": 7, "height": 4},
       "pointerBase": {"top": 2, "width": 12, "height": 3}
     },
-    "mission": {
-      "x": 31, "y": 30, "width": 256, "height": 62, "barWidth": 4,
-      "titleX": 48, "titleY": 39, "countX": 146, "countY": 65,
-      "ledX": 49, "ledY": 72, "ledPitch": 29, "ledWidth": 24, "ledHeight": 6
-    },
-    "scanner": {
-      "gap": 6, "armLength": 7, "lineWidth": 2, "centerSize": 4,
-      "cellX": 38, "cellY": 632, "cellPitch": 28, "cellWidth": 23, "cellHeight": 9
-    },
+    "mission": {"x":30, "y":30, "width":138, "row":24, "gap":3, "arm":8, "barWidth":4},
+    "scanner": {"gap":6, "armLength":7, "cellPitch":28, "cellWidth":25, "cellHeight":7},
     "pause": {
       "x": 410, "y": 180, "width": 460, "height": 360, "barHeight": 4,
       "textX": 444, "titleY": 211, "controlsY": 255, "lineHeight": 30,
       "hintY": 387, "hintLineHeight": 21, "restartY": 451, "resumeY": 491
     },
-    "prompt": {"x": 31, "y": 656, "width": 386, "height": 34, "textX": 46, "textY": 664},
+    "prompt": {"textY": 666},
     "ink": [241,251,255,255], "shade": [4,17,25,210], "panel": [7,28,40,198],
     "accent": [251,137,57,255], "powered": [75,247,246,255], "empty": [148,174,186,181],
     "grid": [145,250,255,86], "reticle": [255,255,255,249], "outline": [10,39,45,177],
-    "veil": [6,17,29,127], "menu": [7,28,40,241]
+    "veil": [6,17,29,94], "menu": [7,28,40,241]
   }
 }

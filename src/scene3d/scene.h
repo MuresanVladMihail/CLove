@@ -2,6 +2,7 @@
 #include "../3rdparty/FH/src/fh.h"
 #include <box3d/box3d.h>
 
+enum { LAYER_WORLD, LAYER_SKY, LAYER_WATER, LAYER_TOOL, LAYER_BACKDROP };
 enum { FH_SCENE_MODEL = 20, FH_ARENA = 21 };
 void scene_register(struct fh_program *prog);
 void scene_close(void);

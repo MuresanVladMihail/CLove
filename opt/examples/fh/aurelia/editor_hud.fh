@@ -96,8 +96,8 @@ fn drawEditorHud(g) {
 fn drawEditor(g) {
     let c = g.edit.camera;
     love.scene.begin(c.x,c.y,c.z,c.yaw,c.pitch,g.clock);
-    love.scene.draw("sky",c.x,c.y,c.z,0,0,1,g.art.layer.sky);
-    love.scene.draw("ocean",0,0,0,0,0,1,g.art.layer.water);
+    lightTerrace(g);
+    drawWeather(g,c.x,c.y,c.z,g.art);
     drawObjects(g,g.rover.position());
     love.scene.finish();
     drawEditorStart(g);

@@ -8,7 +8,7 @@ Modificările trec prin Arhitect.
 ## 1. Interfața de azi
 
 - F5 validează configurația înainte să schimbe starea. F8 editează poziții în planul XZ. F6 scrie scena prin `love.filesystem.saveDocument(path, originalText, nextText)` și refuză o versiune originală depășită. Salvarea progresului din secțiunea 6 rămâne o propunere.
-- F7 suspendă simularea pentru [cadrul-etalon](terrace/README.md). `love.scene.lighting` se apelează după `begin` și înainte de desenare. Paletele se aplică numai în cadrul curent. Modelul secundar `terrace.glb` nu adaugă corpuri fizice.
+- F7 suspendă simularea pentru [terasa actuală](expedition/README.md). Tab comută la [cadrul-etalon V0-07](terrace/README.md). `love.scene.lighting` se apelează după `begin` și înainte de desenare. Paletele se aplică numai în cadrul curent. Modelul secundar `terrace.glb` nu adaugă corpuri fizice.
 
 - Coordonate carteziene dreptace. Unitatea scenei este metrul. +X spre dreapta, +Y în sus, −Z înainte la orientare zero. Unghiurile din API sunt în radiani, timpul în secunde, vitezele în m/s. Yaw pozitiv virează spre dreapta, pitch pozitiv ridică privirea. Culorile HUD folosesc canale RGBA în intervalul 0–255.
 - Poziția unui corp Box3D este centrul. Hx, hy, hz sunt semidimensiuni. Pentru o capsulă hx este raza. `rover` și `cargo` au originea în centrul fizic. Pentru actori noi originea vizuală va fi între tălpi. Un decalaj local din prefab aliniază cele două origini.
@@ -131,7 +131,14 @@ Valorile de joc se grupează după domeniu, fiecare cu versiune, tip, unitate
 densitatea comună de 16 texeli/m. `sky.json` conține patru stări cu top,
 horizon, light și shadow. Interpolarea durează 20–30 s. Valorile istorice
 din secțiunea 2 a brief-ului păstrează reproductibile capturile F7 și F9.
-Vlad a confirmat instalarea Blender. [Proba de coastă](coast/README.md)
+Jocul folosește [sursele Blender](../art/expedition/) și vizorul comun.
+F7 citește `terrace_sky.json` și `terrace_palette.json` pentru arhivă.
+`scene.draw` acceptă straturile 0 (lume), 1 (cer procedural), 2 (apă),
+3 (armă) și 4 (cer pictat centrat pe cameră, la adâncimea maximă).
+Sfera fiecărui model din stratul 0 include scara la desenare. Se omit
+doar obiectele complet în afara câmpului vizual.
+
+[Proba de coastă](coast/README.md)
 folosește `art/coast/data` și un GLB separat. Se înlocuiesc doar cerul și
 biblioteca de modele într-o copie temporară a jocului. Captura după schimbare
 trebuie să reproducă toate transformările primului cadru.

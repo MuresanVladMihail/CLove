@@ -15,7 +15,7 @@ These are unretouched 1920 × 1080 frames from CLove on an Apple M4 using OpenGL
 - The [reflection pass](../../art/coast/storm/mirror.py) traces rays in Blender against the dock and the Porters at their recorded positions. The wet ground stores the result in vertex colors. The rain, sky and reflections are static and specific to this view.
 - The [visor](../../art/coast/storm/visor.fh) reads the same combat state as the normal HUD. It covers only the held shot. Menus and prompts remain in the playable build.
 
-The study stays outside the playable assets. The game receives the updated radar and its listener stays muted across launches. The island, F7 and F9 keep their original art.
+The proposal was approved. This page preserves the fixed shot. See [the playable coast](../expedition/README.md) for the island, F7 and F9, the shared visor and new measurements. All game audio remains muted.
 
 ### Reproduce
 

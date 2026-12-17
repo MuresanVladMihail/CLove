@@ -51,19 +51,20 @@ To start directly in the yard, run `AURELIA_ARENA=1 ../../../../build/clove`
 from this directory. The macOS application accepts the same environment variable.
 The yard uses [arena.fh](arena.fh) for controls, [arena_effects.fh](arena_effects.fh)
 for hit feedback and sound, [arena_view.fh](arena_view.fh) for rendering and
-[arena_hud.fh](arena_hud.fh) for the interface.
+[arena_hud.fh](arena_hud.fh) for combat readouts. [visor.fh](visor.fh)
+shares the visor across combat, exploration and the rover.
 
 ### Compare the terrace
 
 Press F7 during play. The preview starts at the current beacon count. Tab
-switches between the original and the study with the same camera and light.
+switches between the current coast and the archived Wave 0 terrace at the same camera position and beacon count.
 Keys 1–4 jump to daylight, sunset, dusk and eclipse. The left and right arrows
 fade between neighbouring states over 24 seconds. The controls disappear after
 three seconds. F7 resumes the game with the same progress and island.
 
-Open the [offline comparison](../../../../docs/terrace/index.html) from a
-local checkout for eight full-size captures. Run `python3 tools/check_art.py`
-from the repository root to verify the GLB against [palette.json](data/palette.json).
+Compare the [playable coast](../../../../docs/expedition/README.md) with the
+[Wave 0 gallery](../../../../docs/terrace/index.html). Run `python3 tools/check_art.py`
+from the repository root to verify both active libraries and the archive.
 Use `python3 tools/profile_aurelia.py --terrace 0` for the animated preview at
 1080p. Repeat with 1, 2 and 3 for the other lighting states.
 
@@ -129,7 +130,7 @@ Units are metres, seconds and radians. Y is up. At zero yaw and pitch, the camer
 | `love_scene_mouse()` | Return relative motion `[dx, dy]` since the previous read. |
 | `love_scene_begin(x, y, z, yaw, pitch, time)` | Set the camera, clear depth and start the 3D pass. Time drives the ocean texture. |
 | `love_scene_lighting(a, b, blend, azimuth, elevation, radius, eclipse)` | Set lighting for this pass before drawing. Each palette is an array of four `#RRGGBB` strings ordered by sky top, horizon, light and shadow. Blend and eclipse are fractions in [0, 1]. The sun angles use radians with a radius in [0, 1]. |
-| `love_scene_draw(mesh, x, y, z, yaw, pitch, scale, layer)` | Draw a named GLB mesh. Layers are 0 world, 1 sky, 2 water and 3 first-person overlay. Draw the overlay last because it clears depth. |
+| `love_scene_draw(mesh, x, y, z, yaw, pitch, scale, layer)` | Draw a named GLB mesh. Layers are 0 world, 1 procedural sky, 2 water, 3 first-person overlay and 4 painted sky at the far plane. Draw the overlay last because it clears depth. |
 | `love_scene_drawBody(id, mesh)` | Draw the mesh at the body's current position and rotation. |
 | `love_scene_finish()` | Restore 2D render state for the HUD. |
 
@@ -176,7 +177,8 @@ The tests position the player at the start of each scenario. They cover jumping,
 - [tuning.fh](tuning.fh) validates live settings. [level.fh](level.fh) builds bodies from the [scene and prefabs](data/README.md).
 - [display.fh](display.fh) draws the scene and [hud.fh](hud.fh) draws the overlay. [checks.fh](checks.fh) replays the mission tests.
 - From the repository root, `tools/check.sh` exercises both runtimes. After building the release executable, run `python3 tools/profile_aurelia.py` for a 1080p sample without changing your game files.
-- `generate.py` and `export.py` build the mesh library, textures, sounds and icon. The generator leaves level placements and colliders in `data/scenes/nivel_01.json` untouched. Regenerating with Python 3 and Pillow 11.3 overwrites those files. Save any manual edits separately. The game runs without Python.
+- Use the [Sculta workflow](../../../../art/sculta/README.md) for new models and standalone previews. It runs without Blender.
+- To reproduce the archived source geometry, `python3 -B art/expedition/build.py` at the repository root builds both original playable GLBs with Blender and Pillow. Use `--only arena` or `--only aurelia` to rebuild one map. Each validated library replaces its GLB. The editable scenes go to `build/expedition`. The legacy `generate.py` and `arena.py` write to `build/legacy-island` and `build/legacy-arena`. The game runs without Blender or Python.
 - `aurelia.glb` stores local-space meshes. In Blender, select one object and press Numpad / to isolate it. Moving parts share an origin until FH positions them. Keep mesh names and apply transforms on export. The renderer reads triangles, positions, UVs, vertex colours and embedded base-colour textures. It ignores glTF scene hierarchies and skeletal animations. External textures are unsupported.
 - `src/scene3d/render.c` uploads geometry to the GPU. The scene module calls Box3D directly in C. FH receives scene IDs and never handles native pointers.
 - The playable surface is flat. Walls, large rocks and the rover have simplified colliders. Plants, distant rocks and the ocean are scenery. The rover has a single rigid body with controlled rotation and no per-wheel suspension. Robots patrol with procedural animation. Lighting is baked into vertex colours.

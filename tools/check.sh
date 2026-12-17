@@ -4,6 +4,9 @@ set -eu
 cd "$(dirname "$0")/.."
 build="${CHECK_BUILD:-build/check}"
 sh tools/check_duel.sh
+mkdir -p "$build"
+cc -std=c17 -Isrc/3rdparty/box3d/include tests/aurelia/frustum.c -lm -o "$build/test_frustum"
+"$build/test_frustum"
 python3 -B tests/aurelia/test_gates.py
 python3 -B tools/check_game.py
 python3 -B tests/aurelia/test_art.py

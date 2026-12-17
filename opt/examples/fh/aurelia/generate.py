@@ -1,4 +1,5 @@
-"""Rebuild the GLB library (metres, Y-up) and synthetic sounds.
+"""Rebuild the legacy island and sounds under build/legacy-island.
+For playable meshes run python3 -B art/expedition/build.py from the repo root.
 Collider placements belong to data/scenes/nivel_01.json.
 Run with Python 3 and Pillow. No asset pipeline or Python is needed at runtime.
 """
@@ -9,7 +10,8 @@ from PIL import Image, ImageDraw
 from random import Random
 import struct, wave
 
-root = Path(__file__).resolve().parent
+root = Path(__file__).resolve().parents[4] / "build/legacy-island"
+root.mkdir(parents=True, exist_ok=True)
 rng = Random(107)
 rnd = rng.uniform
 tau = 2*pi

@@ -18,7 +18,7 @@ POSITION = re.compile(
 )
 # Constants in these declarations describe file validation or engine contracts.
 TECHNICAL = {
-    "tuning.fh": {"rover", "patrol", "physicsHz", "toolLayer", "channels", "channelMax"},
+    "tuning.fh": {"rover", "patrol", "physicsHz", "toolLayer", "backdropLayer", "channels", "channelMax"},
     "editor_view.fh": {"verticalLens"},
     "terrace.fh": {
         "minSeconds",

@@ -1,6 +1,6 @@
 # Static flank review only. Values come from the normal arena state.
 # The play build keeps its prompts, pause menu and full status panels.
-fn visorTitle(a) {
+fn studyTitle(a) {
     let hud = a.view.hud;
     let x = hud.pad;
     let y = hud.pad;
@@ -85,7 +85,7 @@ fn visorReticle(a) {
 }
 
 fn arenaHud(a) {
-    visorTitle(a);
+    studyTitle(a);
     arenaRadar(a);
     visorVitals(a);
     visorMagazine(a);

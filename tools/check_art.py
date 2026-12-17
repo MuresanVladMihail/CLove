@@ -1,4 +1,4 @@
-"""Inspect the terrace GLB exported by Aurelia. The rest of the island is unchanged."""
+"""Validate the playable island, arena and the archived terrace."""
 
 import io
 import json
@@ -173,8 +173,9 @@ def inspect(glb, binary, palette):
 
 
 def check(game):
-    palette = document((game / "data/palette.json").read_text())
-    for name in ("terrace.glb", "arena.glb"):
+    for name in ("aurelia.glb", "arena.glb", "terrace.glb"):
+        profile = "terrace_palette.json" if name == "terrace.glb" else "palette.json"
+        palette = document((game / "data" / profile).read_text())
         glb, binary = read_glb(game / name)
         materials, triangles = inspect(glb, binary, palette)
         print(f"{name}: {materials} materials, {triangles} triangles at {TEXELS_PER_METRE} texels/m")

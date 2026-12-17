@@ -27,8 +27,11 @@ identity, validation and serialization.
 F9 loads [scenes/arena.json](scenes/arena.json) independently of the editor.
 The seed, start, three homes, lift endpoints and collision boxes are in metres,
 with yaw and pitch in radians. Regenerate the yard mesh after changing geometry
-by running `python3 -B arena.py` from the game directory with Pillow installed.
-It uses the terrace palette and 16 texels per metre. Run `python3 -B arena_audio.py`
+by running `python3 -B art/expedition/build.py --only arena` at the repository
+root with Blender and Pillow installed. Both maps use `palette.json` at 16
+texels per metre and `sky.json` for rain and lighting. The archive uses
+`terrace_palette.json` and `terrace_sky.json`. Run `python3 -B arena_audio.py`
+from the game directory
 to rebuild the mono WAV effects. Both asset sets ship prebuilt.
 
 [combat.json](combat.json) contains health, damage multipliers, perception,

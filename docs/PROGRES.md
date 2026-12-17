@@ -12,8 +12,9 @@ Aceste decizii sunt consemnate pentru campanie. Buildul jucabil rămâne cel din
 - [Direcția vizuală](../BRIEF_AURELIA_V3.md#direcția-artistică) este low-poly, industrială și sumbră încă din timpul coborârii. Ce s-a întâmplat pe insulă se descoperă treptat. Aprobarea F7 și F9 rămâne valabilă pentru materialele istorice.
 - [Radarul comun](radar/index.html) este în joc pe insulă și în F9. Nordul se rotește pe exterior, inamicii cu drept de atac apar ca romburi roșii, iar contactele apropiate sunt mai ușor de separat. Inelul interior corespunde la 8 m pe insulă și la 10 m în arenă. Raza de detecție și scanarea rămân la fel.
 - **Tot sunetul este oprit** la fiecare pornire. Păstrăm fișierele audio și evenimentele. Reactivăm muzica și efectele doar când Vlad cere explicit.
-- Vlad a apreciat [prima probă în Blender](coast/README.md) și a cerut o variantă mai sumbră din același unghi. [Furtuna de pe chei](storm/index.html) folosește trei cadre CLove la pasul 227. Debifează vizorul simplificat pentru a păstra HUD-ul jocului. Așteptăm evaluarea înainte de extindere. F7, F9 și insula își păstrează decorul jucabil.
-- [Măsurătorile pe M4](storm/README.md#frame-pacing) privesc cadrul fix la 1080p. [Primul raport](coast/README.md#frame-pacing) rămâne disponibil pentru comparație.
+- Vlad a aprobat [Furtuna de pe chei](storm/index.html) și vizorul pentru întregul joc. [Capturile actuale](expedition/README.md) acoperă insula, interiorul stației, roverul, F7 și F9. Sursele Blender sunt în `art/expedition`, iar vizorul comun în `visor.fh`.
+- Toate modelele noi pornesc în [Sculta](../art/sculta/README.md). În exemplul de flanșă, exporturile GLB, PNG și SVG se reproduc exact. CLove încarcă atât fișierul brut, cât și varianta adaptată la paletă. Modelele deja realizate rămân intacte.
+- [Măsurătorile actuale pe M4](expedition/README.md#frame-pacing) acoperă jocul și cadrul fix la 1080p. Motorul exclude obiecte complet în afara cadrului. Păstrăm în raport intervalele lente, inclusiv cele din prezentare și evenimente.
 
 ## Starea proiectului
 
@@ -49,17 +50,16 @@ a anulat 100 de mutări și a regăsit trei obiecte după o relansare. Editorul
 introduc voit o coordonată, un număr magic și o funcție prea lungă.
 
 V0-07 are [opt capturi la 1080p și timpii pe M4](terrace/README.md).
-Deschide [galeria interactivă](terrace/index.html) local sau apasă F7 în joc.
-Tab comută între variante, 1–4 aleg lumina, iar săgețile schimbă lumina
-treptat. Previzualizarea folosește un GLB separat. Insula jucabilă a rămas
-neschimbată. Vlad a aprobat acest studiu pentru arena Valului 1.
+[Galeria istorică](terrace/index.html) păstrează ambele variante V0-07.
+F7 pornește acum cu insula actuală. Tab readuce versiunea aprobată la finalul
+Valului 0. Tastele 1–4 aleg lumina, iar săgețile o schimbă treptat.
 
 ## Probe de performanță și editor
 
 - [x] După includerea evenimentelor și sunetului în bugetul limitatorului,
   9.600 de intervale la 1080p pe M4 au rămas sub 16,6 ms (60,2 FPS), maxim 11,255 ms (88,8 FPS).
   Vârful de 32,180 ms (31,1 FPS) nu s-a repetat nici în cele 7.200 de intervale de control.
-  Cauza lui exactă rămâne neconfirmată. Profilarea separă acum cele cinci etape.
+  Cauza lui exactă rămâne neconfirmată. Profilarea separă acum șase etape, cu interogarea SDL și tratarea evenimentelor măsurate separat.
 - [x] Vlad a acceptat pe 17 decembrie testul automat de mutare, salvare și
   repornire pentru încheierea Valului 0. Păstrează plasările lui Vlad.
 

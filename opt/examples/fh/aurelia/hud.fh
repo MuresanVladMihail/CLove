@@ -27,61 +27,61 @@ fn label(ui, str, x, y) {
 }
 
 include "radar.fh"
+include "visor.fh"
 
 fn missionPanel(g) {
     let ui = g.ui;
-    let total = len(g.stations);
-    let count = g.online;
     let m = ui.mission;
-    rect(m.x, m.y, m.width, m.height, ui.panel);
-    rect(m.x, m.y, m.barWidth, m.height, ui.accent);
-    label(ui, "AURELIA    /    STATION 07", m.titleX, m.titleY);
-    for (let i=0; i<total; i++) {
-        let color = ui.empty;
-        if (i < count) { color = ui.powered; }
-        rect(m.ledX+m.ledPitch*i, m.ledY, m.ledWidth, m.ledHeight, color);
-    }
-    label(ui, "BEACONS  ${count} / ${total}", m.countX, m.countY);
+    let subtitle = "BEACONS   "+g.online+"   /   "+len(g.stations);
+    visorTitle(ui,m.x,m.y,m.row,m.gap,m.barWidth,m.arm,m.width,subtitle);
 }
 
 fn scannerPanel(g) {
     let ui = g.ui;
-    let x = ui.width/2;
-    let y = ui.height/2;
     let s = ui.scanner;
-    let offset = s.gap + s.armLength;
-    let half = s.lineWidth/2;
-    rect(x-half, y-offset, s.lineWidth, s.armLength, ui.reticle);
-    rect(x-half, y+s.gap, s.lineWidth, s.armLength, ui.reticle);
-    rect(x-offset, y-half, s.armLength, s.lineWidth, ui.reticle);
-    rect(x+s.gap, y-half, s.armLength, s.lineWidth, ui.reticle);
-    rect(x-s.centerSize/2, y-s.centerSize/2, s.centerSize, s.centerSize, ui.powered);
+    let m = ui.mission;
+    visorSight(ui,s.gap,s.armLength,null,m.barWidth);
     let available = ui.cells*(1 - g.cool/g.rules.rechargeSeconds);
-    for (let i=0; i<ui.cells; i++) {
-        let left = s.cellX+s.cellPitch*i;
-        rect(left, s.cellY, s.cellWidth, s.cellHeight, ui.outline);
-        if (i < available) { rect(left+1, s.cellY+1, s.cellWidth-2, s.cellHeight-2, ui.powered); }
+    let x = m.x;
+    let y = ui.height-m.y;
+    label(ui,"SCANNER",x,y-m.row-ui.fontPx);
+    for (let i=0;i<ui.cells;i++) {
+        let left = x+s.cellPitch*i;
+        rect(left,y-s.cellHeight,s.cellWidth,s.cellHeight,ui.shade);
+        let fraction = math_max(0,math_min(1,available-i));
+        if (fraction>0) {
+            rect(left+1,y-s.cellHeight+1,(s.cellWidth-2)*fraction,s.cellHeight-2,ui.powered);
+        }
     }
 }
 
+fn roverPanel(g) {
+    let ui = g.ui;
+    let m = ui.mission;
+    let kmhPerMps = 3.6;
+    let speed = math_abs(g.speed);
+    let value = ""+tointeger(math_floor(speed*kmhPerMps));
+    let x = ui.width-m.x;
+    let y = ui.height-m.y;
+    visorValue(ui,x,y,m.row,value,"KM/H","ROVER");
+    visorMeter(ui,x,y,m.width,m.barWidth,speed/g.rules.boostMps,ui.accent);
+}
+
 fn promptFor(g, player, car) {
-    if (g.driving) {
-        let kmhPerMps = 3.6;
-        let speed = math_floor(math_abs(g.speed)*kmhPerMps);
-        return "ROVER    ${speed} km/h      E   /   Exit rover";
-    }
+    if (g.driving) { return "E    Exit rover"; }
     if (g.online == len(g.stations)) { return "Station 07 online    /    R to restart"; }
     if (g.clock < g.noticeEnd) { return g.notice; }
-    if (distance(player, car) < g.rules.entryRangeM) { return "E   /   Enter rover"; }
-    if (g.clock < g.rules.introSeconds) { return "Click or F   /   Scan the orange beacons"; }
-    return "P   /   Controls";
+    if (distance(player, car) < g.rules.entryRangeM) { return "E    Enter rover"; }
+    if (g.clock < g.rules.introSeconds) { return "Click or F    Scan the orange beacons"; }
+    return null;
 }
 
 fn pausePanel(ui) {
     rect(0, 0, ui.width, ui.height, ui.veil);
     let p = ui.pause;
     rect(p.x, p.y, p.width, p.height, ui.menu);
-    rect(p.x, p.y, p.width, p.barHeight, ui.accent);
+    rect(p.x,p.y,p.width,1,ui.accent);
+    rect(p.x,p.y,ui.mission.width,p.barHeight,ui.accent);
     label(ui, "A U R E L I A      /      PAUSED", p.textX, p.titleY);
     let y = p.controlsY;
     label(ui, "WASD    Move or drive       Shift    Sprint or boost", p.textX, y);
@@ -97,15 +97,14 @@ fn pausePanel(ui) {
 }
 
 fn hud(g, player, car) {
-    if (g.driving) { radar(g, car, car); }
+    if (g.paused) { pausePanel(g.ui); return; }
+    if (g.driving) { radar(g, car, car); roverPanel(g); }
     else { radar(g, player, car); scannerPanel(g); }
     missionPanel(g);
     let prompt = g.ui.prompt;
-    rect(prompt.x, prompt.y, prompt.width, prompt.height, g.ui.panel);
-    label(g.ui, promptFor(g, player, car), prompt.textX, prompt.textY);
-    if (g.paused) { pausePanel(g.ui); }
+    let text = promptFor(g,player,car);
     if (g.tuningStatus != null && os_monotonic() < g.tuningStatus.expires) {
-        rect(prompt.x, prompt.y, g.ui.width-prompt.x, prompt.height, g.ui.menu);
-        label(g.ui, g.tuningStatus.text, prompt.textX, prompt.textY);
+        text = g.tuningStatus.text;
     }
+    if (text!=null) { visorHint(g.ui,prompt.textY,text,g.ui.empty); }
 }

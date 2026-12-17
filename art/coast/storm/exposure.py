@@ -11,7 +11,7 @@ from weather import color
 COOL = color("94C2DC")
 SKYLIGHT = Vector((-0.58, 0.78, 0.23)).normalized()
 METAL = {"iron", "nickel", "brass", "black", "steel", "enamel", "ochre", "orange", "olive", "oxide"}
-EQUIPMENT = {"porter", "riveter_fire"}
+EQUIPMENT = {"porter", "riveter_fire", "riveter"}
 
 
 def wet_steel(name, mat, n, p, tree, lamps):
@@ -79,6 +79,6 @@ def salt_chips(part, seed, scale):
 def weather(parts):
     for seed, part in enumerate(parts):
         if part.model in EQUIPMENT:
-            salt_chips(part, seed, 0.057 if part.model == "riveter_fire" else 0.19)
+            salt_chips(part, seed, 0.057 if part.model.startswith("riveter") else 0.19)
         elif part.model == "yard" and part.name.startswith(("Cargo", "07", "Gantry", "Tide sensor")):
             salt_chips(part, seed, 0.37)

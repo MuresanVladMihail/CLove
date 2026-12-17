@@ -296,7 +296,7 @@ FN(lighting) {
 
 FN(draw) {
     CHECK("snnnnnnn");
-    if (NUM(7) < 0 || NUM(7) > 3 || floorf(NUM(7)) != NUM(7) || NUM(6) <= 0)
+    if (NUM(7) < 0 || NUM(7) > LAYER_BACKDROP || floorf(NUM(7)) != NUM(7) || NUM(6) <= 0)
         FAIL("Invalid draw layer or scale");
     b3Quat yaw = b3MakeQuatFromAxisAngle((b3Vec3){0, 1, 0}, -NUM(4));
     b3Quat pitch = b3MakeQuatFromAxisAngle((b3Vec3){1, 0, 0}, NUM(5));

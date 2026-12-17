@@ -63,6 +63,7 @@ fn reset(g) {
     g.walk = 0;
     g.clock = 0;
     g.online = 0;
+    g.phase = 0;
     g.cool = 0;
     g.notice = "";
     g.noticeEnd = 0;

@@ -44,6 +44,7 @@ fn patrol(g, dt) {
 fn tick(g, forward, strafe, boost) {
     let dt = 1.0 / g.rules.hz;
     g.clock = g.clock + dt;
+    g.phase = math_min(g.online,g.phase+dt/g.sky.transitionSeconds);
     g.cool = math_max(0, g.cool - dt);
     if (g.driving) { driveRover(g, forward, strafe, boost, dt); }
     else { walkPlayer(g, forward, strafe, boost, dt); }

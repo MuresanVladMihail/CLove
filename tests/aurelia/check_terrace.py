@@ -70,7 +70,7 @@ def different(a, b):
 
 
 def review(binary, output):
-    if output.resolve() == GALLERY.resolve():
+    if output.resolve() in (GALLERY.resolve(), (ROOT / "docs/expedition").resolve()):
         raise SystemExit("Capture to a separate directory to preserve the review images")
     output.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -81,7 +81,8 @@ def review(binary, output):
             pair = {}
             for mode in ("before", "after"):
                 pair[mode] = render(binary, folder, output, phase, mode)
-                reference = GALLERY / f"{mode}-{phase}.png"
+                gallery = GALLERY if mode == "before" else ROOT / "docs/expedition"
+                reference = gallery / f"after-{phase}.png"
                 compare_samples(reference.name, sample(reference, CAPTURE_SIZE), pair[mode])
                 if phase:
                     different(previous[mode], pair[mode])

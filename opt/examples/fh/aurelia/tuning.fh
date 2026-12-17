@@ -57,15 +57,12 @@ fn hudBounds() {
                  "pointerBase":pointer, "ticks":[minTicks,maxTicks,true],
                  "segments":[minTicks,maxSegments,true], "tickLength":size, "northRadius":size,
                  "halfAngle":[0,math_pi()/2], "background":"rgba", "rim":"rgba", "sector":"rgba"},
-        "mission":{"x":coord, "y":coord, "width":size, "height":size, "barWidth":size,
-                   "titleX":coord, "titleY":coord, "countX":coord, "countY":coord,
-                   "ledX":coord, "ledY":coord, "ledPitch":size, "ledWidth":size, "ledHeight":size},
-        "scanner":{"gap":coord, "armLength":size, "lineWidth":size, "centerSize":size,
-                   "cellX":coord, "cellY":coord, "cellPitch":size, "cellWidth":size, "cellHeight":size},
+        "mission":{"x":coord, "y":coord, "width":size, "row":size, "gap":size, "arm":size, "barWidth":size},
+        "scanner":{"gap":coord, "armLength":size, "cellPitch":size, "cellWidth":size, "cellHeight":size},
         "pause":{"x":coord, "y":coord, "width":size, "height":size, "barHeight":size,
                  "textX":coord, "titleY":coord, "controlsY":coord, "lineHeight":size,
                  "hintY":coord, "hintLineHeight":size, "restartY":coord, "resumeY":coord},
-        "prompt":{"x":coord, "y":coord, "width":size, "height":size, "textX":coord, "textY":coord},
+        "prompt":{"textY":coord},
         "ink":"rgba", "shade":"rgba", "panel":"rgba", "accent":"rgba", "powered":"rgba",
         "empty":"rgba", "grid":"rgba", "reticle":"rgba", "outline":"rgba", "veil":"rgba",
         "menu":"rgba"
@@ -137,7 +134,7 @@ fn checkTuningRelations(data) {
     requireTuning(radar.pulseAmplitude < radar.pulseRadius, "ui.radar.pulseAmplitude must be below pulseRadius");
     requireTuning(data.ui.scanner.cellWidth > 2, "ui.scanner.cellWidth must allow for the outline");
     requireTuning(data.ui.scanner.cellHeight > 2, "ui.scanner.cellHeight must allow for the outline");
-    requireTuning(data.ui.prompt.x < data.ui.width, "ui.prompt.x exceeds ui.width");
+    requireTuning(data.ui.prompt.textY < data.ui.height, "ui.prompt.textY exceeds ui.height");
 }
 
 fn readTuning(path) {
@@ -145,7 +142,8 @@ fn readTuning(path) {
     checkTuningField("tuning", data, tuningBounds());
     checkTuningRelations(data);
     let toolLayer = 3;
-    data.art.layer = {"world":0, "sky":1, "water":2, "tool":toolLayer};
+    let backdropLayer = 4;
+    data.art.layer = {"world":0, "sky":1, "water":2, "tool":toolLayer, "backdrop":backdropLayer};
     return data;
 }
 

@@ -1,5 +1,6 @@
 // Desktop OpenGL pass for static GLB meshes. Keeps the 2D CLove pipeline independent.
 #include "scene.h"
+#include "frustum.h"
 #include "../include/graphics.h"
 #include "../include/filesystem.h"
 #include "../include/stb_image.c"
@@ -20,6 +21,7 @@ struct SceneMesh {
     char *name;
     int count;
     Part *parts;
+    float radius;
     GLuint vao;
 };
 typedef struct Library {
@@ -37,10 +39,12 @@ static struct {
     GLint program, buffer, array, active, tex, depthFunc;
     GLboolean depth, mask;
     bool drawing;
+    SceneFrustum view;
+    GLint basis, eye, clockTime, lens;
     GLint offset, rotation, size, tint, layer, lit, sky, sun, eclipse;
 } v;
 
-// Layers: 0 world, 1 sky, 2 moving water, 3 first-person view model.
+// Layers: 0 world, 1 sky, 2 moving water, 3 view model, 4 painted sky.
 static const char *vs =
     "#version 330 core\n"
     "layout(location=0) in vec3 p; layout(location=1) in vec2 uv; layout(location=2) in vec4 rgb;"
@@ -52,9 +56,10 @@ static const char *vs =
     " vec3 world=offset+a+2.*cross(b,cross(b,a)+rotation.w*a);"
     " vec3 q=layer==3 ? vec3(world.xy,-world.z) : basis*(world-eye);"
     " gl_Position=vec4(q.xy*lens,q.z*1.0004-0.080016,q.z);"
+    " if(layer==4) gl_Position.z=gl_Position.w;"
     " st=uv; if(layer==2) st+=clockTime*vec2(.014,.028);"
     " ray=world-eye;"
-    " paint=rgb; mist=layer==1 ? 0. : smoothstep(18.,115.,length(q))*.87;"
+    " paint=rgb; mist=layer==1 ? 0. : smoothstep(18.,115.,layer==4 ? 50. : length(q))*.87;"
     "}";
 static const char *fs =
     "#version 330 core\n"
@@ -80,6 +85,7 @@ static const char *fs =
     "   vec3 shade=mix(sky[3],sky[2],.27+.73*exposure);"
     "   c.rgb=c.rgb*shade + sky[3]*(.13-.09*exposure);"
     "   haze=sky[1];"
+    "   if(layer==4) c.rgb=mix(c.rgb,sky[0],eclipse*.54);"
     " }"
     " color=vec4(mix(c.rgb,haze,mist),c.a);}";
 
@@ -121,6 +127,10 @@ static bool setup(void) {
         fprintf(stderr, "CLove 3D: %s\n", log);
         return false;
     }
+    v.basis = U(basis);
+    v.eye = U(eye);
+    v.clockTime = U(clockTime);
+    v.lens = U(lens);
     v.offset = U(offset);
     v.rotation = U(rotation);
     v.size = U(size);
@@ -218,6 +228,7 @@ static bool upload(cgltf_data *d, Library *lib) {
         if (!model->name) goto done;
         model->parts = &lib->parts[part];
         model->count = (int)mesh->primitives_count;
+        float radiusSquared = 0;
         for (size_t j = 0; j < mesh->primitives_count; j++) {
             cgltf_primitive *p = &mesh->primitives[j];
             const cgltf_accessor *pos = cgltf_find_accessor(p, cgltf_attribute_type_position, 0);
@@ -241,8 +252,12 @@ static bool upload(cgltf_data *d, Library *lib) {
                     (uv && !cgltf_accessor_read_float(uv, idx, a->uv, 2)) ||
                     (color && !cgltf_accessor_read_float(color, idx, a->rgb, 4)))
                     goto done;
+                b3Vec3 local = {a->xyz[0], a->xyz[1], a->xyz[2]};
+                radiusSquared = fmaxf(radiusSquared, b3LengthSquared(local));
             }
         }
+        // About the local origin so any rotation leaves the bound unchanged.
+        model->radius = sqrtf(radiusSquared);
     }
     glGenVertexArrays(1, &lib->vao);
     glBindVertexArray(lib->vao);
@@ -338,11 +353,15 @@ void view_begin(b3Vec3 eye, float yaw, float pitch, float time) {
     glBindVertexArray(v.bound);
     float c = cosf(yaw), s = sinf(yaw), u = cosf(pitch), t = sinf(pitch);
     float basis[] = {c, -s * t, s * u, 0, u, t, s, c * t, -c * u};
-    glUniformMatrix3fv(U(basis), 1, GL_FALSE, basis);
-    glUniform3f(U(eye), eye.x, eye.y, eye.z);
+    glUniformMatrix3fv(v.basis, 1, GL_FALSE, basis);
+    glUniform3f(v.eye, eye.x, eye.y, eye.z);
     glUniform1i(v.lit, GL_FALSE);
-    glUniform1f(U(clockTime), time);
-    glUniform2f(U(lens), 1.6f * graphics_getHeight() / fmaxf(1, graphics_getWidth()), 1.6f);
+    glUniform1f(v.clockTime, time);
+    const float lensY = 1.6f;
+    float lensX = lensY * graphics_getHeight() / fmaxf(1, graphics_getWidth());
+    glUniform2f(v.lens, lensX, lensY);
+    v.view = scene_frustum(eye, (b3Vec3){c, 0, s}, (b3Vec3){-s * t, u, c * t},
+                           (b3Vec3){s * u, t, -c * u}, lensX, lensY);
 }
 
 void view_lighting(const SceneLighting *light) {
@@ -357,12 +376,16 @@ bool view_draw(const char *name, b3Vec3 pos, b3Quat q, float scale, int layer) {
 }
 
 bool view_draw_mesh(const SceneMesh *m, b3Vec3 pos, b3Quat q, float scale, int layer) {
-    if (!m || !v.drawing) return false;
+    if (!m || !v.drawing)
+        return false;
+    if (layer == LAYER_WORLD && scene_outside(&v.view, pos, m->radius * scale))
+        return true;
     if (v.bound != m->vao) {
         v.bound = m->vao;
         glBindVertexArray(v.bound);
     }
-    if (layer == 3) glClear(GL_DEPTH_BUFFER_BIT);
+    if (layer == LAYER_TOOL)
+        glClear(GL_DEPTH_BUFFER_BIT);
     glUniform1i(v.layer, layer);
     glUniform1f(v.size, scale);
     glUniform3f(v.offset, pos.x, pos.y, pos.z);
@@ -377,8 +400,10 @@ bool view_draw_mesh(const SceneMesh *m, b3Vec3 pos, b3Quat q, float scale, int l
 }
 
 void view_end(void) {
-    if (!v.drawing) return;
-    if (!v.depth) glDisable(GL_DEPTH_TEST);
+    if (!v.drawing)
+        return;
+    if (!v.depth)
+        glDisable(GL_DEPTH_TEST);
     glDepthMask(v.mask);
     glDepthFunc(v.depthFunc);
     glBindTexture(GL_TEXTURE_2D, v.tex);

@@ -1,4 +1,6 @@
-"""Station 07 combat yard. Positions and dimensions are metres, forward is -Z."""
+"""Reconstruct the archived Wave 1 yard outside the playable demo.
+For playable meshes run python3 -B art/expedition/build.py from the repo root.
+"""
 
 import json
 from terrace import ROOT, Mesh, textures, export, deck, meadow, water, stack, cloudbank
@@ -190,7 +192,7 @@ def scanner(m, heat, flash):
 
 
 def generate():
-    palette = json.loads((ROOT / "data/palette.json").read_text())
+    palette = json.loads((ROOT / "data/terrace_palette.json").read_text())
     scene = json.loads((ROOT / "data/scenes/arena.json").read_text())
     images = textures(palette)
     meshes = {}
@@ -219,7 +221,9 @@ def generate():
             m.box(mat, ((i * 3) % 7 - 3) * 0.08, (i * 0.08), 0.09 * (i % 3), 0.062, 0.116, 0.062)
     new("mark").box("rubber", 0, 0, 0, 0.09, 0.09, 0.09)
     new("footprint").patch("fern", 0, 0.022, 0, 1.19, 0.85, 0.57)
-    export(ROOT, meshes, images, filename="arena.glb", pixel_art=True)
+    archive = ROOT.parents[3] / "build/legacy-arena"
+    archive.mkdir(parents=True, exist_ok=True)
+    export(archive, meshes, images, filename="arena.glb", pixel_art=True)
 
 
 if __name__ == "__main__":

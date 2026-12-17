@@ -1,11 +1,40 @@
 {
   "version": 1,
   "transitionSeconds": 24,
-  "sun": {"azimuthRad": -2.135, "elevationRad": 0.175, "radiusRad": 0.048},
+  "rain": {"fps": 8, "frames": 4},
+  "sun": {
+    "azimuthRad": -2.135,
+    "elevationRad": 0.175,
+    "radiusRad": 0.048
+  },
   "phases": [
-    {"top":"#4C8DD6","horizon":"#BFE6EC","light":"#FFF3D6","shadow":"#4A6FA5","coverage":0},
-    {"top":"#6C7FC4","horizon":"#FFD09A","light":"#FFC078","shadow":"#6B5B95","coverage":0.20},
-    {"top":"#5A4E8C","horizon":"#F29A8E","light":"#F0A08A","shadow":"#4B3F72","coverage":0.55},
-    {"top":"#17153A","horizon":"#8E5BA6","light":"#A58BD6","shadow":"#1F4A5C","coverage":1}
+    {
+      "top": "#172237",
+      "horizon": "#859CA5",
+      "light": "#FFFDFA",
+      "shadow": "#374965",
+      "coverage": 0
+    },
+    {
+      "top": "#6C7FC4",
+      "horizon": "#FFD09A",
+      "light": "#FFC078",
+      "shadow": "#6B5B95",
+      "coverage": 0.2
+    },
+    {
+      "top": "#5A4E8C",
+      "horizon": "#F29A8E",
+      "light": "#F0A08A",
+      "shadow": "#4B3F72",
+      "coverage": 0.55
+    },
+    {
+      "top": "#17153A",
+      "horizon": "#8E5BA6",
+      "light": "#A58BD6",
+      "shadow": "#1F4A5C",
+      "coverage": 1
+    }
   ]
 }

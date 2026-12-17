@@ -229,6 +229,17 @@ static void screenshot_tick(void) {
 
 static Uint64 trace_clock(void) { return loopData.trace_frames ? SDL_GetTicksNS() : 0; }
 
+/* Attribute the platform event pump separately from handlers. The final
+ * poll can block in the window system even when the queue stays empty. */
+static bool poll_event(SDL_Event *event, Uint64 *poll_ns) {
+    if (!loopData.trace_frames)
+        return SDL_PollEvent(event);
+    Uint64 start = SDL_GetTicksNS();
+    bool ready = SDL_PollEvent(event);
+    *poll_ns += SDL_GetTicksNS() - start;
+    return ready;
+}
+
 void fh_main_loop(int argc, char **argv) {
     Uint64 start = trace_clock();
     timer_step();
@@ -271,7 +282,8 @@ void fh_main_loop(int argc, char **argv) {
     Uint64 dispatch = trace_clock();
 
     SDL_Event event;
-    while (SDL_PollEvent(&event)) {
+    Uint64 poll_ns = 0;
+    while (poll_event(&event, &poll_ns)) {
         /* SDL3 gave every window event its own type instead of packing them
          * into one SDL_WINDOWEVENT with a sub-field, so these sit alongside
          * the key and mouse cases rather than in a switch of their own. */
@@ -402,9 +414,10 @@ void fh_main_loop(int argc, char **argv) {
     scene_pace_frame();
 #endif
     if (loopData.trace_frames) {
-        printf("PHASE_NS %llu %llu %llu %llu %llu\n", (unsigned long long)(present - start),
-               (unsigned long long)(dispatch - present), (unsigned long long)(audio - dispatch),
-               (unsigned long long)(pace - audio), (unsigned long long)(SDL_GetTicksNS() - pace));
+        printf("PHASE_NS %llu %llu %llu %llu %llu %llu\n", (unsigned long long)(present - start),
+               (unsigned long long)(dispatch - present), (unsigned long long)poll_ns,
+               (unsigned long long)(audio - dispatch - poll_ns), (unsigned long long)(pace - audio),
+               (unsigned long long)(SDL_GetTicksNS() - pace));
     }
 }
 

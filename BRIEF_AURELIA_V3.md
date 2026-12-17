@@ -6,7 +6,7 @@ FPS sci-fi single-player construit pe CLove + FH + Box3D. Ia acțiunea deschisă
 
 **Decizii creative · 17 decembrie 2026.** Ilinca este AI-ul din casca lui Sava și singura lui interlocutoare. Sava nu are replici. Jocul este integral în engleză. Direcția vizuală devine industrială, sobră și low-poly. Secțiunile 2, 3, 7 și 10 descriu experiența pe care o construim.
 
-**Stadiu.** Valul 1 se poate juca pe F9, cu radarul actualizat și tot sunetul oprit la cererea lui Vlad. [A doua comparație pe coastă](docs/storm/README.md) așteaptă evaluarea lui. Păstrăm jocul, editorul, amplasările și capturile de referință. Proba de zece minute a arenei rămâne condiția separată pentru Valul 2.
+**Stadiu.** Valul 1 se poate juca pe F9, cu radarul actualizat și tot sunetul oprit la cererea lui Vlad. Vlad a aprobat [furtuna și vizorul](docs/storm/README.md) pentru [întregul joc actual](docs/expedition/README.md). Păstrăm jocul, editorul, amplasările și capturile de referință. Proba de zece minute a arenei rămâne condiția separată pentru Valul 2.
 
 ---
 
@@ -25,8 +25,9 @@ Citește AGENTS.md, docs/PROGRES.md și docs/CONTRACTS.md. Reia de la ultima
 etapă verificată. Păstrează sistemele funcționale și modificările locale.
 Lucrează singur după Valul 0, conform indicației lui Vlad.
 
-Blender este instalat. Vezi comparația din docs/storm.
-Păstrează ambele studii separate până când Vlad evaluează noul cadru.
+Modelele noi se fac în Sculta. Vezi art/sculta/README.md. Păstrează arhiva Blender.
+Furtuna și vizorul sunt aprobate și integrate.
+Vezi docs/expedition și art/expedition. Păstrează studiile istorice în art/coast.
 Păstrează tot sunetul oprit până când Vlad cere explicit să revină.
 Verifică separat condițiile de trecere între valuri din secțiunea 15.
 Fiecare commit respectă secțiunea 12.
@@ -116,7 +117,7 @@ Ce lipsește ca demonstratorul să devină joc:
 | Alb-gri | `#E6E4DC` | stație, text |
 | Bleumarin | `#141C28` | panouri HUD, umbre |
 
-Tabelul păstrează semnificațiile și reperele cromatice ale demonstratorului. Nuanțele pentru noul cadru se evaluează împreună, în lumină și la umbră. Nicio valoare nouă de paletă nu este aprobată încă.
+Tabelul păstrează semnificațiile și reperele cromatice ale demonstratorului. Nuanțele materialelor din joc se găsesc în `data/palette.json`. Verificăm lizibilitatea în toate cele patru lumini.
 
 **Florile roz** sunt plasate din primul minut: pe stânci, pe pervaz, pe spatele animalelor. Reguli fixe, pe care jucătorul le poate descoperi:
 
@@ -138,17 +139,21 @@ Tabelul păstrează semnificațiile și reperele cromatice ale demonstratorului.
 
 Tehnic: patru seturi de parametri pentru cer, soare, ceață și apă, interpolate în 20-30 s.
 
+#### Modelare curentă
+
+Lucrăm în [Sculta](art/sculta/README.md) pentru modelele noi. Păstrăm sursa, exportul GLB și imaginile PNG și SVG, apoi verificăm piesa în CLove cu paleta comună. Scenele și sursele realizate anterior rămân disponibile.
+
 #### Prima comparație după confirmarea instalării Blender
 
 **17 decembrie 2026.** Vlad a confirmat instalarea Blender. Am refăcut [flancul dinspre plajă](docs/coast/README.md) în Blender 5.3.1 și am capturat ambele variante în CLove la 1920 × 1080. Poziția camerei, unghiurile, câmpul vizual, reculul și momentul loviturii sunt aceleași.
 
-În [comparația interactivă](docs/coast/index.html) urmărim greutatea mecanică a Hamalului, lizibilitatea armei și a vizorului, scara instalațiilor, materialele și atmosfera coastei. Studiul rămâne separat până la evaluarea lui Vlad. Păstrăm referințele F7 și F9 și facem capturi reale în CLove la fiecare pas 3D important.
+În [comparația interactivă](docs/coast/index.html) urmărim greutatea mecanică a Hamalului, lizibilitatea armei și a vizorului, scara instalațiilor, materialele și atmosfera coastei. Prima probă rămâne în arhivă pentru comparație. Păstrăm referințele F7 și F9 și facem capturi reale în CLove la fiecare pas 3D important.
 
 #### Furtuna de pe chei
 
 Vlad a apreciat primul studiu și a cerut o atmosferă mai sumbră înainte de extindere. În [a doua comparație](docs/storm/index.html) păstrăm pasul 227, unghiul de pe plajă, pozițiile Hamalilor și reculul Nituitorului. Lumina rămasă pe mare scoate în evidență cablurile instalației. Pe chei, metalul ud și lămpile de lucru ghidează privirea spre amenințări. Ploaia și reflexiile sunt pregătite pentru această vedere fixă.
 
-Vizorul simplificat poate fi dezactivat în comparație. Așteptăm evaluarea lui Vlad înainte de a extinde stilul sau vizorul. Radarul comun insulei și arenei este deja în joc. Nordul se mișcă pe margine, iar contactele apropiate ocupă mai mult loc. Distanțele de detecție și regulile scanării se păstrează.
+Vlad a aprobat extinderea pe 17 decembrie. [Jocul actual](docs/expedition/README.md) folosește un cer complet, ploaie animată, reflexii statice pe metal și vizorul comun pe jos, în rover și în luptă. Tab în F7 readuce studiul V0-07 pentru comparație. Radarul comun insulei și arenei este deja în joc. Nordul se mișcă pe margine, iar contactele apropiate ocupă mai mult loc. Distanțele de detecție și regulile scanării se păstrează.
 
 #### Continuitate tehnică și referințe istorice
 
@@ -162,7 +167,7 @@ V0-07 a rezolvat în cadrul de studiu nepotrivirea dintre stația cubică și zg
 - Texeli clari, mipmap-uri și MSAA pentru stabilitate în depărtare. Totul trebuie să ruleze pe OpenGL 4.1 pe macOS.
 - Fără lens flare, bloom puternic, aberație cromatică sau granulație.
 
-**Referință V0-07.** Acestea sunt valorile actuale din `data/sky.json`, păstrate pentru reproducerea capturilor. Viitoarea probă de lumină va folosi o variantă separată. Trecerea dintre stări rămâne de 20–30 s.
+**Referință V0-07.** Aceste valori se păstrează în `data/terrace_sky.json`. Jocul folosește `data/sky.json`, cu treceri de 24 s și nori de furtună.
 
 | Balize | Cer sus | Orizont | Lumină | Umbră |
 |---|---|---|---|---|
@@ -1122,7 +1127,7 @@ Condițiile verificate la încheierea studiului au fost următoarele.
 
 - Există patru perechi de capturi înainte/după din același punct și cu aceeași orientare, câte una pentru fiecare lumină.
 - Cadrul rămâne sub 16,6 ms (peste 60,2 FPS) pe Mac-ul cu Apple M4, în condițiile din secțiunea 11.
-- Vlad a aprobat cadrul pentru Valul 1. Următoarea direcție se evaluează separat.
+- Vlad a aprobat cadrul pentru Valul 1 și, ulterior, direcția industrială pentru întregul joc.
 
 ### Valul 1
 

@@ -15,7 +15,7 @@ BINARY = (ROOT / "build/clove").resolve()
 COLD_FRAMES = 60
 SAMPLES = 600
 FRAME_BUDGET_MS = 16.6
-PHASES = ("render", "present", "events", "audio", "limiter")
+PHASES = ("render", "present", "poll", "dispatch", "audio", "limiter")
 
 CALLBACKS = """
 let profile = {"frame":0, "physics":0, "wait":0, "stepCount":0};

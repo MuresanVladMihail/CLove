@@ -181,7 +181,7 @@ def water(mesh):
 
 
 def generate():
-    palette = json.loads((ROOT / "data/palette.json").read_text())
+    palette = json.loads((ROOT / "data/terrace_palette.json").read_text())
     images = textures(palette)
     meshes = {}
     for key, builders in (

@@ -45,7 +45,14 @@ Between `love.scene.begin` and the first draw call, optionally set
 `love.scene.lighting(a, b, blend, azimuth, elevation, radius, eclipse)`.
 Each palette contains four `#RRGGBB` strings in sky, horizon, light and
 shadow order. See [the terrace pass](opt/examples/fh/aurelia/terrace.fh)
-for the interpolation and the separate GLB used only in F7.
+for interpolation and the archived GLB on F7 → Tab. Use layer 4 for a
+camera-centred painted sky at the far plane. Layer 1 keeps the procedural
+sky. Layer 0 world meshes are culled conservatively using local bounding
+spheres. The [playable maps](docs/expedition/README.md) share the common
+`visor.fh` helpers. Keep both maps and the archive reproducible.
+For new 3D assets, start in [Sculta](art/sculta/README.md). Use strict
+evaluation and the CLove inspection fixture. Preserve the raw GLB and
+bake a separate library with game palette UVs before shipping.
 Use [the visual guide](opt/packages/orbit/index.html) for 2D and 3D examples.
 Run `tools/check.sh` after code changes. Regenerate editor catalogues using
 `python3 -B tools/Sublime/CLove/update_api.py` after a change to the API.

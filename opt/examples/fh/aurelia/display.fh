@@ -1,3 +1,11 @@
+fn drawWeather(t,x,y,z,art) {
+    love.scene.draw("sky",x,y,z,0,0,1,art.layer.backdrop);
+    love.scene.draw("ocean",0,0,0,0,0,1,art.layer.water);
+    let rain = t.sky.rain;
+    let frame = tointeger(math_floor(t.clock*rain.fps))%rain.frames;
+    love.scene.draw("rain"+frame,0,0,0,0,0,1,art.layer.world);
+}
+
 fn drawRobot(bot, rig, layer) {
     let p = love.scene.position(bot.id);
     let stride = math_sin(bot.phase*rig.cycles)*rig.strideRadians;
@@ -62,9 +70,10 @@ fn drawWorld(g, player, car) {
         z = car[2] + dz*t;
     }
     love.scene.begin(x, y, z, g.yaw, g.pitch, g.clock);
-    love.scene.draw("sky", x, y, z, 0, 0, 1, g.art.layer.sky);
-    love.scene.draw("ocean", 0, 0, 0, 0, 0, 1, g.art.layer.water);
+    lightTerrace(g);
+    drawWeather(g,x,y,z,g.art);
     drawObjects(g, car);
+    drawLife(g,null);
     if (!g.driving) { drawScanner(g, x, y, z); }
     love.scene.finish();
 }

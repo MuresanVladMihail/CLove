@@ -55,7 +55,9 @@ def mirrors(parts, frame):
         if part.model == "porter":
             for transform in actor_matrices(frame["draws"]):
                 add(part, transform)
-        if part.model == "yard" and part.name.startswith(("07", "Gantry", "Cargo", "Tide sensor")):
+        if part.model in ("yard", "station") and part.name.startswith(
+            ("07", "Gantry", "Cargo", "Tide sensor")
+        ):
             add(part, Matrix.Identity(4))
     return BVHTree.FromPolygons(vertices, faces), albedo
 

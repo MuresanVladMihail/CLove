@@ -36,6 +36,8 @@ fn love_load() {
         assert(fs.mkDir("data/scenes"), "Cannot create the scene folder");
     }
     loadTuning(g);
+    g.sky = readSky();
+    g.view = readTerrace();
     g.layout = demoLayout();
     g.input = controls();
     buildLevel(g);

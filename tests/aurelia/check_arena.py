@@ -7,6 +7,7 @@ import sys
 import tempfile
 
 from PIL import Image, ImageStat
+from compare import compare_samples, sample
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -77,6 +78,10 @@ def render(binary, folder, pose, output):
         raise SystemExit(f"{pose} failed ({result.returncode})\n{result.stdout}")
     with Image.open(path) as frame:
         assert frame.size == (1920, 1080) and max(ImageStat.Stat(frame).stddev) > 20
+    if pose == "flank":
+        size = (1920, 1080)
+        baseline = ROOT / "docs/expedition/flank.png"
+        compare_samples(pose, sample(baseline, size), sample(path, size))
     print(success[0], flush=True)
 
 

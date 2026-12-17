@@ -70,7 +70,7 @@ fn arenaGun(a) {
 fn drawArena(a) {
     love.scene.begin(a.p[0],a.eye,a.p[2],a.yaw,a.pitch,a.clock);
     lightTerrace(a);
-    love.scene.draw("sky",a.p[0],a.eye,a.p[2],0,0,1,a.art.layer.sky);
+    drawWeather(a,a.p[0],a.eye,a.p[2],a.art);
     love.scene.draw("yard",0,0,0,0,0,1,a.art.layer.world);
     arenaRobots(a);
     arenaTracers(a);

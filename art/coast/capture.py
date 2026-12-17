@@ -152,14 +152,29 @@ def compare_images(output):
 def install(folder, study):
     validate_study(study)
     shutil.copyfile(study / "coast.glb", folder / "arena.glb")
-    shutil.copyfile(study / "data/sky.json", folder / "data/sky.json")
+    profile = json.loads((study / "data/sky.json").read_text())
+    profile["rain"] = {"fps": 8, "frames": 4}
+    (folder / "data/sky.json").write_text(json.dumps(profile))
 
 
-def capture(binary, output, samples, reference_only, storm):
+def capture(binary, output, samples, reference_only, storm, playable=False):
     output.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         prepare(folder)
+        if playable:
+            render(binary, folder, output / "playable.png", samples)
+            return
+        # Replay the archived Wave 1 yard, even after the playable art changes.
+        for name in ("arena.glb", "arena_view.fh", "arena_hud.fh"):
+            shutil.copyfile(HERE / "reference" / name, folder / name)
+        for name in ("sky.json", "duel_view.json"):
+            shutil.copyfile(HERE / "reference" / name, folder / "data" / name)
+        # The archive has no rain meshes. Its camera never submits weather.
+        weather = folder / "data/sky.json"
+        weather.write_text(
+            json.dumps({**json.loads(weather.read_text()), "rain": {"fps": 8, "frames": 4}})
+        )
         if storm:
             install(folder, HERE)
         before = render(binary, folder, output / "before.png", samples)
@@ -188,8 +203,18 @@ if __name__ == "__main__":
     )
     parser.add_argument("--samples", type=int, default=0)
     parser.add_argument("--reference-only", action="store_true")
+    parser.add_argument(
+        "--playable", action="store_true", help="Hold the live combat library at tick 227"
+    )
     args = parser.parse_args()
     if args.samples and args.samples < 2:
         parser.error("--samples needs at least two intervals")
     output = args.output or ROOT / "build" / ("storm" if args.storm else "coast")
-    capture(args.binary.resolve(), output.resolve(), args.samples, args.reference_only, args.storm)
+    capture(
+        args.binary.resolve(),
+        output.resolve(),
+        args.samples,
+        args.reference_only,
+        args.storm,
+        args.playable,
+    )
