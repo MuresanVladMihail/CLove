@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
+      CLOVE_PR_BASE: ${{ github.event.pull_request.base.sha }}
       CFLAGS: -D_DEFAULT_SOURCE
       SDL_AUDIODRIVER: dummy
       SDL_VIDEODRIVER: x11

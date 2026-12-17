@@ -8,10 +8,11 @@ import subprocess
 import sys
 
 BASE = os.environ.get("CLOVE_CHECK_BASE", "19bc98b3df51f2fc5019ce903418773b54f17e75")
-# #31, #34 and #35 changed the decoder, font and vendored interpreter on
-# master. Check further edits there against the integrated upstream versions.
-UPSTREAM = os.environ.get("CLOVE_CHECK_BASE", "723d0b3b4cfe9b54dfd2f88f4fd2105c51eb786f")
-SYNCED = ("src/3rdparty/FH", "src/audio/vorbis_decoder.c", "src/graphics/font.c", "src/include/font.h")
+# Only the original 3D demo predates the audit. Everything else, including
+# FH and new files on master, is reviewed against the actual target tree.
+PROTOTYPE = ("src/main.c", "src/scene3d")
+INTEGRATED = "ca92355274f9fe5596909183fc54e56aaf144ca6"
+UPSTREAM = os.environ.get("CLOVE_CHECK_BASE") or os.environ.get("CLOVE_PR_BASE") or INTEGRATED
 ROOTS = ("src", "native", "tests")
 HUNK = re.compile(r"^@@ [^ ]+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 
@@ -33,8 +34,8 @@ def changed_lines(base=BASE, upstream=UPSTREAM):
     # git diff against a commit includes staged and unstaged edits. Untracked
     # files need an explicit pass so new modules get checked before git add.
     dirty = {}
-    engine = (*ROOTS, *(f":(exclude){path}" for path in SYNCED))
-    for revision, paths in [(base, engine), (upstream, SYNCED)]:
+    engine = (*ROOTS, *(f":(exclude){path}" for path in PROTOTYPE))
+    for revision, paths in [(base, PROTOTYPE), (upstream, engine)]:
         if subprocess.run(["git", "cat-file", "-e", revision]).returncode:
             raise SystemExit(
                 f"Missing native check baseline. Fetch commit {revision} or set CLOVE_CHECK_BASE to the last reviewed commit."

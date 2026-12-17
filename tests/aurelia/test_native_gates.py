@@ -12,19 +12,26 @@ from check_native import changed_lines, check, git
 
 def check_review_boundaries():
     # Simulate the upstream FH sync while a separate engine change is pending.
-    engine = Path("src/engine.c")
+    engine = Path("src/main.c")
+    font = Path("src/font.c")
     runtime = Path("src/3rdparty/FH/src/compiler.c")
     runtime.parent.mkdir(parents=True)
     git("init", "-q")
     engine.write_text("int original;\n")
     runtime.write_text("int original;\n")
+    font.write_text("int oldFont;\n")
     git("add", "src")
     base = git("write-tree").strip()
     runtime.write_text("int upstream;\n")
+    font.write_text("int retainedFont;\n")
     engine.write_text("int game;\n")
     git("add", "src")
     upstream = git("write-tree").strip()
     assert dict(changed_lines(base, upstream)) == {str(engine): [[1, 1]]}
+    # Even freshly merged engine files must reject a new local change.
+    font.write_text("int retainedFont;\nint localEdit;\n")
+    assert dict(changed_lines(base, upstream)) == {str(engine): [[1, 1]], str(font): [[2, 2]]}
+    font.write_text("int retainedFont;\n")
     # Reverting an upstream line is still a new change on the game branch.
     runtime.write_text("int original;\n")
     assert dict(changed_lines(base, upstream)) == {

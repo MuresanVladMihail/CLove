@@ -74,7 +74,7 @@ src/
   filesystem/, timer/, net/, tools/, ui/   supporting modules
   include/             CLove's own headers, plus vendored stb_image.c,
                        stb_image_write.h and stb_vorbis.c/.h
-  3rdparty/            vendored deps: FH, SDL2, box2d, mojoAL, microtar, slre,
+  3rdparty/            vendored deps: FH, SDL3, box2d, mojoAL, microtar, slre,
                        microui, physfs, glew, noise, CMath
 ```
 
