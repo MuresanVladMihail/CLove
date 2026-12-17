@@ -303,8 +303,7 @@ FN(finish) {
 }
 
 void scene_pace_frame(void) {
-    // Let the driver present the whole frame (including 2D overlays) before
-    // sleeping. Charge the time spent in the swap against this same budget.
+    // A single deadline covers all passes, presentation and event delivery.
     if (!scene.frameReady)
         return;
     scene.frameReady = false;

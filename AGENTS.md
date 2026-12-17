@@ -8,9 +8,9 @@ The architecture owner resolves contract changes before implementation.
 
 ## Current gates
 
-- Vlad approved Wave 0 after the audit. Keep the two human checks in docs/PROGRES.md open until he confirms them.
+- Vlad approved the terrace direction and requested Wave 1. Keep the manual editor check recorded separately.
 - No new combat before the file-backed scene and in-game editor. Keep the current demo playable. Preserve English in the demo. Capture a real frame for every meaningful 3D change, including primitive rendering.
-- Keep the original island intact. V0-07 is limited to the terrace facing the beach. Compare the same camera before/after in each of four light states and measure at 1080p on M4. Wait for explicit approval before applying the style elsewhere.
+- Keep the original island intact. V0-07 is limited to the terrace facing the beach. Compare the same camera before/after in each of four light states and measure at 1080p on M4. The terrace direction is approved for the new arena. Preserve the reference views.
 - After Vlad edits the layout, keep existing placements unchanged unless asked. Protect all local work. No reset, clean or stash deletion. Push or merge only as explicitly authorised. The current two review branches belong to the requested PRs. Keep the reference tag local.
 - Use the existing stack. CLove and Box3D use C. FH owns orchestration. Orbit is the shared package. Keep the 2D editor working. Review [the reuse plan](docs/EDITOR.md) before touching editor code.
 

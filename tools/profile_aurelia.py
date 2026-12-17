@@ -15,6 +15,7 @@ BINARY = (ROOT / "build/clove").resolve()
 COLD_FRAMES = 60
 SAMPLES = 600
 FRAME_BUDGET_MS = 16.6
+PHASES = ("render", "present", "events", "audio", "limiter")
 
 CALLBACKS = """
 let profile = {"frame":0, "physics":0, "wait":0, "stepCount":0};
@@ -95,6 +96,7 @@ def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES):
             CLOVE_SCREENSHOT=str(output),
             CLOVE_SCREENSHOT_FRAME=str(warmup + samples + 1),
             CLOVE_NO_ERROR_SCREEN="1",
+            CLOVE_FRAME_TRACE="1",
         )
         for key in ("AURELIA_TEST", "AURELIA_TERRACE", "AURELIA_PHASE"):
             env.pop(key, None)
@@ -119,6 +121,16 @@ def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES):
         warmup:
     ]
     assert len(rows) == samples
+    # The last frame saves the PNG. Its work belongs to the interval after the
+    # final update, outside the measured sample. Never filter slow frames.
+    timings = [line.split()[1:] for line in lines if line.startswith("PHASE_NS ")]
+    assert len(timings) == warmup + samples + 1, len(timings)
+    for i, parts in enumerate(timings[warmup:-1]):
+        assert len(parts) == len(PHASES)
+        phases = {key: int(ns) / 1_000_000 for key, ns in zip(PHASES, parts)}
+        assert min(phases.values()) >= 0
+        if rows[i][0] * 1000 >= FRAME_BUDGET_MS or i == 0:
+            print(f"Native sample {i + 1} (ms)", " ".join(f"{k}={v:.3f}" for k, v in phases.items()))
     return rows
 
 
@@ -153,5 +165,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", nargs="?", type=Path, default=ROOT / "build/profile.png")
     parser.add_argument("--terrace", choices=("0", "1", "2", "3"), help="Beacon count")
+    parser.add_argument("--samples", type=int, default=SAMPLES)
     args = parser.parse_args()
-    report(measure(BINARY, args.output.resolve(), args.terrace))
+    if args.samples < 2:
+        parser.error("--samples requires at least two intervals")
+    report(measure(BINARY, args.output.resolve(), args.terrace, samples=args.samples))
