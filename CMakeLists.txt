@@ -305,3 +305,41 @@ if(CLOVE_TEST_INPUT)
     target_sources(clove PRIVATE tests/input/events.c)
     target_compile_definitions(clove PRIVATE CLOVE_TEST_INPUT)
 endif()
+
+# ----------------------------------------------------------------------------
+# Portability checks (CI turns this on for every job)
+#
+# Each of these warnings is what a platform mismatch usually looks like on the
+# platform that has it wrong: a function another OS's headers declare and this
+# one's don't (or hide behind a feature-test macro), an #ifdef branch that
+# hands a pointer to an int or a handle of the wrong type, a function that
+# falls off the end on one side of an #ifdef. Warnings scroll past; as errors
+# they stop the build on the runner of the platform that broke.
+#
+# Only CLove's own sources get them. `clove` and `love` also compile vendored
+# code (FH, PhysFS, mojoAL, microui, stb, ...), which is fixed upstream rather
+# than here, so the flags go on source files, not on the targets.
+# ----------------------------------------------------------------------------
+option(CLOVE_STRICT_PORTABILITY
+    "Make portability warnings errors in CLove's own sources" OFF)
+if(CLOVE_STRICT_PORTABILITY)
+    if(MSVC)
+        message(WARNING "CLOVE_STRICT_PORTABILITY knows only GCC/Clang flags; ignored for MSVC")
+    else()
+        set(CLOVE_OWN_SOURCES ${SOURCE_FILES} ${SOURCE_FH_FILES} ${SOURCE_LUA_FILES})
+        if(CLOVE_TEST_INPUT)
+            list(APPEND CLOVE_OWN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/input/events.c)
+        endif()
+        list(FILTER CLOVE_OWN_SOURCES INCLUDE REGEX "\\.c$")
+        list(FILTER CLOVE_OWN_SOURCES EXCLUDE REGEX "/src/3rdparty/")
+        list(FILTER CLOVE_OWN_SOURCES EXCLUDE REGEX "/src/include/stb_[^/]*\\.c$")
+        set_property(SOURCE ${CLOVE_OWN_SOURCES} APPEND PROPERTY COMPILE_OPTIONS
+            -Werror=implicit-function-declaration
+            -Werror=implicit-int
+            -Werror=int-conversion
+            -Werror=incompatible-pointer-types
+            -Werror=return-type)
+        list(LENGTH CLOVE_OWN_SOURCES CLOVE_OWN_SOURCE_COUNT)
+        message(STATUS "CLOVE_STRICT_PORTABILITY: portability warnings are errors in ${CLOVE_OWN_SOURCE_COUNT} CLove sources")
+    endif()
+endif()
