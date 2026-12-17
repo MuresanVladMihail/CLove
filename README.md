@@ -10,7 +10,10 @@ or in Lua.
 The bundled FH interpreter (vendored under `src/3rdparty/FH`) ships with a
 register-based VM, separate integer/float types, fused loop opcodes, an
 adaptive garbage collector and a small-object allocator — on the bundled
-benchmarks it outruns Lua 5.4, Python and Ruby.
+benchmarks it outruns Lua 5.4, Python and Ruby. Scripts can call the engine
+as `love.graphics.draw(...)` or `love_graphics_draw(...)`, and FH's own
+library as `math.sin(...)` or `math_sin(...)`. In each pair, both spellings
+call the same function.
 
 There is a level editor, a particle system, Box2D 3 physics, tweening, SVG
 that stays sharp as you scale it, image loading on worker threads, and a
@@ -25,11 +28,10 @@ How to build
 On Linux and OS X:
 - Download and install cmake, gcc, g++ (optional git). On OSX you can install these using brew.
 - Go inside CLove/ and call `./build_linux.sh` or `./build_osx.sh`
-- On Debian based you must have installed:
+- On Debian and Ubuntu, install the X11, OpenGL and ALSA headers. This is what
+  CI installs on Ubuntu 24.04; SDL3 and the rest are built from `src/3rdparty`:
   ```
-  sudo apt-get install freeglut3 freeglut3-dev libglew-dev
-  libglu1-mesa libglu1-mesa-dev libgl1-mesa-glx libgl1-mesa-dev libasound2-dev
-  libaudio-dev libesd0-dev libpulse-dev libroar-dev
+  sudo apt-get install xorg-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev
   ```
 - On Redhat: mesa-libGL mesa-libGL-devel and stable/devel versions of mesa glu
 
@@ -71,9 +73,26 @@ Run `clove` from the directory that contains your `main.fh` (and optionally
 `config.fh`), or pass a packaged game: `clove mygame.love`. See `opt/examples/fh`
 for ready-to-run FH examples and `opt/examples/lua` for the Lua ones.
 
+Testing
+=======
+```sh
+./tests/run_tests.sh   # every case in tests/fh, run through the real engine
+tools/check.sh         # a separate test build, the cases, the SDL input fixture and the API bench
+```
+`tests/run_tests.sh` exits with 0 only if every case passes. `tools/check.sh`
+uses a build of its own with an SDL input injector, so the injector never
+reaches a shipped binary.
+
+GitHub Actions runs on every push and pull request. One job runs FH's own
+test suite under ASan and UBSan. Another runs `tools/check.sh` on Ubuntu with
+software OpenGL. `tests/README.md` explains how the cases are written.
+
 Features
 ========
 - Scripting languages: FH and Lua
+- The FH API in two spellings, `love.graphics.draw` and `love_graphics_draw`,
+  with the module functions also available as methods on resources
+  (`image:draw(x, y)`).
 - Can be used as a shared or static library.
 - Native C support.
 - Easy to learn and use api.
@@ -113,19 +132,21 @@ The state returned by `love_load` is passed back to `love_update` and
 `love_draw`. Callbacks like `love_keypressed`, `love_focus` or `love_quit`
 are optional — define only the ones you need.
 
+`love.graphics.draw(...)` and `love_graphics_draw(...)` are the same function.
+A resource also takes its module's functions as methods, so `image:draw(x, y)`
+is `love.graphics.draw(image, x, y)`. In a hot loop, copy the function into a
+local first (`let draw = love.graphics.draw;`). That is as fast as the flat
+name; looking `love.graphics.draw` up on every call costs more.
+
 ~~~php
 # Example of drawing an image
 fn love_load() {
-    let self = {};
-    self.image = love_graphics_newImage("image.png");
-    return self;
-}
-
-fn love_update(dt, self) {
+    return {"image": love.graphics.newImage("image.png")};
 }
 
 fn love_draw(self) {
-    love_graphics_draw(self.image, 200, 200);
+    love.graphics.draw(self.image, 200, 200);
+    self.image:draw(20, 20, 0, 0.25, 0.25);   # the same function, as a method
 }
 
 fn main() {}
@@ -134,10 +155,10 @@ fn main() {}
 ~~~php
 # Example of drawing some primitives
 fn love_draw() {
-    love_graphics_rectangle("fill", 100, 100, 32, 16);
-    love_graphics_rectangle("line", 200, 200, 32, 32);
-    love_graphics_circle("fill", 270, 200, 32, 16);
-    love_graphics_circle("line", 300, 100, 32, 8);
+    love.geometry.rectangle("fill", 100, 100, 32, 16);
+    love.geometry.rectangle("line", 200, 200, 32, 32);
+    love.geometry.circle("fill", 270, 200, 32, 16);
+    love.geometry.circle("line", 300, 100, 32, 8);
 }
 
 fn main() {}
@@ -146,10 +167,9 @@ fn main() {}
 ~~~php
 # Example of playing music
 fn love_load() {
-    let self = {};
-    self.ogg_music = love_audio_newSource("music.ogg", "stream");
-    love_audio_play(self.ogg_music);
-    return self;
+    let music = love.audio.newSource("music.ogg", "stream");
+    music:play();
+    return {"music": music};
 }
 
 fn main() {}
@@ -187,11 +207,17 @@ end
 Editor support
 --------------
 
-`tools/Sublime/CLove` is a Sublime Text package for CLove games: highlighting of
-the whole `love_*` API, completions for every binding and `config.fh` key, and
-a build system that runs `clove`. It builds on the FH package
-(`tools/Sublime/FH` in the [FH repository](https://github.com/MuresanVladMihail/FH)),
-which is required -- see `tools/Sublime/CLove/README.md`.
+- **Sublime Text:** `tools/Sublime/CLove` is a package for CLove games. It
+  highlights the whole `love_*` API, completes every binding and `config.fh`
+  key, and has a build system that runs `clove`. It builds on the FH package
+  in `src/3rdparty/FH/tools/Sublime/FH`, which must be installed too; see
+  `tools/Sublime/CLove/README.md`. The FH package adds FH's built-ins in both
+  spellings, completions after `math.`, `string.` and the other namespaces,
+  and each built-in's documentation on hover.
+- **VS Code and Cursor:** the FH extension in
+  `src/3rdparty/FH/tools/VSCode/extensions/gwl.fh-0.1.0` covers FH itself:
+  highlighting, completions and hover documentation for its built-ins. It
+  does not know the `love` API yet.
 
 Contact
 -------
@@ -293,8 +319,8 @@ CLove on the web build, on Linux and on OS X:
 ![Linux](opt/data/2.png?raw=true "Linux")
 ![Os X](opt/data/3.png?raw=true "Os X")
 
-Contribuitors
--------------
+Contributors
+------------
 1. MasterGeek
 
 
