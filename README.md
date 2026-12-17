@@ -392,8 +392,9 @@ Editor support
 --------------
 
 - **Sublime Text:** `tools/Sublime/CLove` is a package for CLove games. It
-  highlights the whole `love_*` API, completes every binding and `config.fh`
-  key, and has a build system that runs `clove`. It builds on the FH package
+  highlights and completes every binding in the flat `love_*` spelling (the
+  dotted `love.*` one is not in it yet) and every `config.fh` key, and has a
+  build system that runs `clove`. It builds on the FH package
   in `src/3rdparty/FH/tools/Sublime/FH`, which must be installed too; see
   `tools/Sublime/CLove/README.md`. The FH package adds FH's built-ins in both
   spellings, completions after `math.`, `string.` and the other namespaces,
@@ -487,9 +488,9 @@ Scripts can catch failures themselves with `pcall`, which works on CLove's own
 bindings too:
 
 ~~~php
-let r = pcall(love_graphics_newImage, "level3/bg.png");
+let r = pcall(love.graphics.newImage, "level3/bg.png");
 if (r.ok) { self.bg = r.value; }
-else      { self.bg = love_graphics_newImage("art/missing.png"); }
+else      { self.bg = love.graphics.newImage("art/missing.png"); }
 ~~~
 
 Set `error_screen = false` in `config.fh` for a game that would rather draw its
