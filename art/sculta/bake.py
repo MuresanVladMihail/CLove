@@ -3,7 +3,7 @@
 import argparse
 from collections import defaultdict
 import json
-from math import hypot
+from math import sqrt
 from pathlib import Path
 import struct
 import sys
@@ -41,10 +41,21 @@ def indices(doc, data, part, count):
     return values
 
 
+def dot(a, b):
+    # Keep the order fixed for byte-identical UVs across Python versions.
+    x, y, z = a
+    i, j, k = b
+    return x * i + y * j + z * k
+
+
 def unit(vector):
-    length = hypot(*vector)
-    if not length:
+    # Scale before squaring so both tiny bevels and long cables stay in range.
+    # math.hypot changed its rounding in Python 3.10.
+    scale = max(map(abs, vector))
+    if not scale:
         raise ValueError("Degenerate face")
+    scaled = tuple(value / scale for value in vector)
+    length = scale * sqrt(dot(scaled, scaled))
     return tuple(value / length for value in vector)
 
 
@@ -58,7 +69,7 @@ def project(points, repeats, material):
     normal = unit((y * k - z * j, z * i - x * k, x * j - y * i))
     a, b, c = normal
     across = (b * z - c * y, c * x - a * z, a * y - b * x)
-    sun = max(0, sum(n * l for n, l in zip(normal, KEY_LIGHT)))
+    sun = max(0, dot(normal, KEY_LIGHT))
     top = max(0, normal[1])
     shade = (
         0.45 + sun * 0.53 + top * 0.18,
@@ -69,7 +80,7 @@ def project(points, repeats, material):
     if material in ("cyan", "amber", "alarm", "lamp", "signal"):
         color = [255, 255, 255]
     for point in points:
-        uv = [sum(x * y for x, y in zip(point, axis)) * repeats for axis in (u, across)]
+        uv = [dot(point, axis) * repeats for axis in (u, across)]
         yield (*point, *uv, *color, 255)
 
 

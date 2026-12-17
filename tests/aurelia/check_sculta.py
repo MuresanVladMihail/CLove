@@ -12,10 +12,28 @@ from compare import compare_samples, sample
 ROOT = Path(__file__).resolve().parents[2]
 KIT = ROOT / "art/sculta"
 sys.path.insert(0, str(KIT))
-from bake import convert, indices, read_glb, transform
+from bake import convert, indices, project, read_glb, transform, unit
+
+
+def check_projection():
+    # The hauler roof has a centre-crossing diagonal. Changing normalization
+    # or dot-product order can shift the texture seam by one float bit.
+    roof = ((-0.8, 1.3, 2.8), (0.8, 1.3, -2.8), (-0.8, 1.3, -2.8))
+    left, right, corner = project(roof, 0.5, "iron")
+    assert left[4] == right[4] == 0.0
+    assert left[3] == -right[3] and corner[4] > 0
+    for scale in (1e-200, 1e200):
+        assert unit((0, scale, 0)) == (0, 1, 0)
+    try:
+        list(project((roof[0], roof[0], roof[2]), 0.5, "iron"))
+    except ValueError as error:
+        assert str(error) == "Degenerate face"
+    else:
+        raise AssertionError("A zero-length edge was accepted")
 
 
 def check(binary, folder):
+    check_projection()
     # Repeated exports carry glTF instance transforms. Check scale before
     # rotation and translation, with a vector that is off the rotation axis.
     node = {"scale": [2, 3, 4], "rotation": [0, 1, 0, 0], "translation": [1, 2, -1]}
