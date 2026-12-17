@@ -1,5 +1,17 @@
 version 0.8.0 not yet released
 ========================
+* changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
+	PR #22). Still unpatched, so it stays a plain copy -- see CLAUDE.md.
+	The garbage collector now keeps collecting under sustained allocation.
+	Before, after the first automatic collection that left anything alive,
+	no automatic collection ran again, so a game creating temporary strings,
+	arrays or maps every frame kept growing. In FH's own benchmarks
+	allocation-heavy code runs about twice as fast and peaks at a few MB
+	instead of hundreds. FH's standard library can now also be written
+	with a dot -- math.sin, string.split, io.tar.open, os.time, json.parse --
+	the same functions as math_sin and friends. json_parse rejects trailing
+	data. FH's editor support (tools/) completes these names and shows
+	their documentation on hover in VS Code, Cursor and Sublime Text.
 * made the framework compile and run on Mac OSX M1 (not using OpenGL ES 2.0 but Metal!)
 * cleaned the code
 * added: config.fh, a file separated from main.fh which is used for

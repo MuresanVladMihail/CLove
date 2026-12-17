@@ -48,11 +48,17 @@ that are not CLove games can stay on **FH**.
   archive, and run the engine's own `tests/run_tests.sh`.
   If `clove` is not on your `PATH`, edit `shell_cmd`.
 - **`CLove.sublime-settings`** -- 4-space soft tabs, no completions inside
-  strings or comments.
+  strings or comments, and the completion list opens after `.`.
 
 Comment toggling, indentation rules and the symbol list come from the FH
 package: their selectors target `source.fh`, and CLove's `source.fh.clove`
-matches it.
+matches it. The FH package also brings FH's standard library in both
+spellings. `math_sin` and `math.sin` are both highlighted, the completion list
+after `math.`, `string.`, `io.`, `os.` or `json.` holds that namespace's
+functions, and hovering over a built-in shows its documentation. Those come
+from the FH package's `fh_builtins.py` and work in CLove files too. When you
+update the FH package, copy the whole `tools/Sublime/FH` directory so that
+plugin comes along.
 
 ## A note on the input callbacks
 

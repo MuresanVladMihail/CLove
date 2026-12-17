@@ -92,10 +92,20 @@ for d in src tests docs tools; do
   rsync -a --exclude='*.o' --exclude='.DS_Store' --exclude='build/' \
         .../FH/$d/ src/3rdparty/FH/$d/
 done
+for f in .gitignore LICENSE Makefile README.md run_tests perf_report.sh perf_test.sh; do
+  cp .../FH/$f src/3rdparty/FH/$f
+done
 ```
 
-Afterwards `diff -rq --exclude='*.o' .../FH/src/ src/3rdparty/FH/src/` should
-come back empty. (`TODO` is the one file here that upstream no longer has.)
+Afterwards `diff -rq --exclude='*.o' .../FH/$d src/3rdparty/FH/$d` should come
+back empty for each of the four directories. A file that upstream deleted stays
+behind after `rsync -a`; that diff shows it, so delete it by hand. (`TODO` is
+the one file here that upstream no longer has.) Copy `.gitignore` too. An old
+copy had an unanchored `fh` line, and on macOS's case-insensitive file system
+that silently ignored every new file under `tools/Sublime/FH`. Then
+`python3 src/3rdparty/FH/tools/gen_editor_support.py --check` should pass. It
+confirms that the editor support in `tools/` matches the interpreter it came
+with.
 
 What those fixes were, because they explain behaviour you may remember: the
 `c_funcs` name map held pointers into an array that reallocs, and CLove
@@ -118,6 +128,13 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
   `FH/src/tar`; FH's `mtar_*` calls link against CLove's own
   `src/3rdparty/microtar` (the two microtar headers must stay identical —
   check that after every re-sync).
+- A string, array or map a binding creates with `fh_new_string`/
+  `fh_new_array`/`fh_new_map` stays reachable until that binding returns
+  (`prog->c_roots`). To keep one longer, store it somewhere the collector
+  sees (a global, a map the script holds) or pin it.
+- `math`, `io`, `string`, `os` and `json` are FH globals: maps that expose
+  FH's standard library as `math.sin` etc. (see SKILLS.md). Don't register a
+  CLove global under one of those names.
 - `pcall(f [, args...])` works on CLove's bindings, not only on script
   functions, so a failed `love_graphics_newImage()` is recoverable rather
   than fatal. See SKILLS.md; `tests/fh/test_pcall.fh` locks it in and doubles
