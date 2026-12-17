@@ -20,6 +20,16 @@ POSITION = re.compile(
 TECHNICAL = {
     "tuning.fh": {"rover", "patrol", "physicsHz", "toolLayer", "channels", "channelMax"},
     "editor_view.fh": {"verticalLens"},
+    "terrace.fh": {
+        "minSeconds",
+        "maxSeconds",
+        "phases",
+        "minFrames",
+        "maxFrames",
+        "fps",
+        "hint",
+        "eclipse",
+    },
     "hud.fh": {"alphaIndex", "kmhPerMps"},
     "scene_data.fh": {"dimensions", "components", "unitTolerance", "wIndex"},
 }

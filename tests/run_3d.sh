@@ -20,6 +20,7 @@ grep CLOVE_TEST_OK "$out/orbit.log"
 (cd opt/packages/orbit/examples/3d && ORBIT_TEST=1 CLOVE_SCREENSHOT="$out/harbor.png" "$bin") > "$out/harbor.log"
 grep ORBIT_3D_OK "$out/harbor.log"
 for demo in sunskip harbor; do test -s "$out/$demo.png"; done
+python3 -B tests/aurelia/check_terrace.py "$bin" "$out/terrace"
 root="$PWD"
 cd opt/examples/fh/aurelia
 for state in all drive inside complete pause; do

@@ -93,7 +93,10 @@ fn testPlay(g) {
     assert(!ed.active && ed.dirty);
     assert(math_abs(love.scene.position(g.car)[0]-movedX)<0.0001);
     advance(g,30,0,0);
+    pressEditorKey("f7");
+    assert(g.terrace != null);
     pressEditorKey("escape");
+    assert(g.terrace == null && ed.quitPrompt, "Terrace must reveal the unsaved work prompt");
     assert(ed.active && ed.dirty, "Escape should return to unsaved work");
     assert(g.layout.car[0]==movedX);
     let roles = ["beacon","patrol"];
