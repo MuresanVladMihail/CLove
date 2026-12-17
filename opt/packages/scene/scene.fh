@@ -713,10 +713,19 @@ fn Scene(source) {
 		return out;
 	};
 
+	# The same question for one cell, without listing them all.
 	scene.nav_is_blocked = fn(cx, cy) {
-		let cells = scene.nav_blocked_cells();
-		for (let i = 0; i < len(cells); i++) {
-			if (cells[i][0] == cx && cells[i][1] == cy) { return true; }
+		let nav = scene.nav();
+		if (contains_key(nav.blocked, "" + cx + "," + cy)) { return true; }
+		if (!nav.solid) { return false; }
+		let layers = scene.tile_layers();
+		for (let i = 0; i < len(layers); i++) {
+			let t = scene.tile_at(layers[i], cx, cy);
+			if (t == null) { continue; }
+			let cell = [cx, cy, t[0], t[1], t[2]];
+			if (scene.tile_cell_is_solid(layers[i], cell) && !scene.tile_physics(cell).sensor) {
+				return true;
+			}
 		}
 		return false;
 	};

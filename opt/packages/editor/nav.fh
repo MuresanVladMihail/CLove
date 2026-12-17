@@ -97,6 +97,10 @@ fn nav_migrate(parsed) {
 		if (!contains_key(nav, k)) { nav[k] = filled[k]; }
 		k = next_key(filled, k);
 	}
+	if (type(nav.blocked) != "map") { nav.blocked = {}; }
+	if (type(nav.routes) != "array") { nav.routes = []; }
+	nav.diagonal = nav.diagonal == true;
+	nav.solid = nav.solid != false;
 	for (let r = 0; r < len(nav.routes); r++) {
 		let route = nav.routes[r];
 		if (!contains_key(route, "id")) { route.id = r + 1; }

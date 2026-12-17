@@ -235,6 +235,10 @@ fn run(ed) {
         "\"nav\": {\"routes\": [{\"points\": [[1, 2], \"x\", [3], [4, 5]]}]}}"));
     check(len(messy.nav.routes[0].points) == 2 && messy.nav.routes[0].name == "Route 1",
           "what cannot be a waypoint is dropped, what is missing filled in");
+    let wrong = doc_migrate(ed, json_parse("{\"version\": 2, \"entities\": [], " +
+        "\"nav\": {\"blocked\": [1, 2], \"routes\": 7, \"diagonal\": \"yes\"}}"));
+    check(type(wrong.nav.blocked) == "map" && type(wrong.nav.routes) == "array" &&
+          wrong.nav.diagonal == false, "and fields of the wrong kind are reset");
 
     # --- what a game reads -------------------------------------------------
     let scene = Scene(editor_document(ed));
