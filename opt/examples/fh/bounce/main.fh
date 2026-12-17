@@ -1,0 +1,51 @@
+# A hundred balls poured onto two ramps. Box2D moves them; bodies, fixtures and
+# the world are objects, so their functions can be called as methods.
+#
+#   cd opt/examples/fh/bounce && ../../../../build/clove
+
+let COLOURS = [[255, 118, 92], [255, 196, 84], [102, 204, 255], [150, 230, 140]];
+
+fn wall(world, x, y, w, h, angle) {
+	let body = love.physics.newBody(world, x, y, "static");
+	body:setAngle(angle);
+	love.physics.newFixture(body, love.physics.newRectangleShape(w, h), 1);
+	return {"body": body, "w": w, "h": h};
+}
+
+fn love_load() {
+	math.randomseed(3);
+	let world = love.physics.newWorld(0, 900);
+	let walls = [wall(world, 270, 230, 460, 16, 0.3), wall(world, 560, 400, 460, 16, -0.3),
+		wall(world, 400, 592, 800, 16, 0), wall(world, 8, 430, 16, 340, 0),
+		wall(world, 792, 400, 16, 400, 0)];
+	let balls = [];
+	for (let i = 0; i < 100; i++) {
+		let body = love.physics.newBody(world, 90 + math.random(0, 100), 0 - i * 16, "dynamic");
+		let fixture = love.physics.newFixture(body, love.physics.newCircleShape(10), 1);
+		fixture:setRestitution(0.3);
+		append(balls, {"body": body, "colour": COLOURS[i % 4]});
+	}
+	return {"world": world, "walls": walls, "balls": balls};
+}
+
+fn love_update(dt, self) {
+	self.world:update(1.0 / 60.0);
+	if (love.keyboard.isDown("escape")) { love.event.quit(); }
+}
+
+fn love_draw(self) {
+	love.graphics.setBackgroundColor(18, 20, 28);
+	love.graphics.setColor(84, 92, 112);
+	for (let i = 0; i < len(self.walls); i++) {
+		let w = self.walls[i];
+		love.geometry.rectangle("fill", w.body:getX(), w.body:getY(), w.w, w.h,
+			w.body:getAngle(), 1, 1, w.w / 2, w.h / 2);
+	}
+	for (let i = 0; i < len(self.balls); i++) {
+		let b = self.balls[i];
+		love.graphics.setColor(b.colour[0], b.colour[1], b.colour[2]);
+		love.geometry.circle("fill", b.body:getX(), b.body:getY(), 10, 24);
+	}
+}
+
+fn main() {}

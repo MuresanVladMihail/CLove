@@ -49,6 +49,9 @@ shoot() {
 }
 
 echo "Taking example screenshots into opt/data/"
+shoot sunset     30
+shoot bounce     250
+shoot sunflower  60
 shoot particles  180
 shoot physics    95
 shoot shaders    90
