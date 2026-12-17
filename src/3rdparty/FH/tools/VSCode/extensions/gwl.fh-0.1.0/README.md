@@ -5,8 +5,6 @@ It works in VS Code and in editors built on it, such as Cursor.
 
 ## Features
 
-- Highlight CLove callbacks, both CLove API spellings, native methods and Orbit constructors.
-
 - **Syntax highlighting** for keywords, strings with `${...}` interpolation,
   numbers, comments and every built-in function.
 - **Standard library namespaces:** `math.sin`, `string.split`, `io.open`,
@@ -24,15 +22,15 @@ The descriptions come from the FH reference, `docs/doc.mkd`.
 
 ## Install
 
-The packaged extension is `fh-0.2.1.vsix`, next to this README.
+The packaged extension is `fh-0.2.0.vsix`, next to this README.
 
 - **VS Code:** Extensions view → `...` → **Install from VSIX...**, then pick
   the file. From a terminal:
-  `code --install-extension tools/VSCode/extensions/gwl.fh-0.1.0/fh-0.2.1.vsix`.
+  `code --install-extension tools/VSCode/extensions/gwl.fh-0.1.0/fh-0.2.0.vsix`.
 - **Cursor:** the same menu entry, or
-  `cursor --install-extension tools/VSCode/extensions/gwl.fh-0.1.0/fh-0.2.1.vsix`.
+  `cursor --install-extension tools/VSCode/extensions/gwl.fh-0.1.0/fh-0.2.0.vsix`.
 
-Version 0.2.1 replaces an installed `murii.fh` 0.1.0. If an older copy of
+Version 0.2.0 replaces an installed `murii.fh` 0.1.0. If an older copy of
 the extension is installed under another publisher, such as `gwl.fh`,
 uninstall it first so that two grammars don't both claim `.fh`.
 

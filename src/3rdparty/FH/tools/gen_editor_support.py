@@ -310,10 +310,10 @@ def vsix():
     manifest = vsix_manifest(pkg)
     emit(os.path.join(VSCODE, '.vsixmanifest'), manifest)
     buf = io.BytesIO()
-    # Keep the checked-in VSIX identical across Apple and Linux zlib versions.
-    with zipfile.ZipFile(buf, 'w') as z:
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
         def add(name, data):
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             z.writestr(info, data)
         add('extension.vsixmanifest', manifest)

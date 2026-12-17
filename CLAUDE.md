@@ -23,7 +23,8 @@ scripting surface.
 ./build_osx.sh        # macOS  (cmake + make in build/)
 ./build_linux.sh      # Linux
 ./build_web.sh        # emscripten
-# Windows: see README.md (MinGW + CMake)
+# Windows: see README.md (MinGW + CMake), or cross-build from Linux:
+cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=mingw-w64.toolchain.cmake
 ```
 
 Or directly:
@@ -341,6 +342,16 @@ on a 2.9 MB, 1029-path cairo drawing it is ~5% of the rasterization time.
   files (`src/3rdparty/glew/build/cmake/`, `src/3rdparty/SDL2/src/core/**`), so
   a fresh clone wouldn't configure. When adding to `.gitignore`, anchor the
   pattern and check `git status --ignored` afterwards.
+- **Windows (MinGW-w64):** the CI job `windows-mingw` cross-builds
+  `clove.exe` with Ubuntu's MinGW (`mingw-w64.toolchain.cmake`) and fails if
+  the exe imports a DLL of its own (`lib*`, SDL, glew, FreeType, OpenAL). What
+  that build needs and is easy to undo: the MSVC flags stay inside
+  `if(MSVC)`; `AL_LIBTYPE_STATIC` (mojoAL is compiled in, not an OpenAL DLL);
+  `BUILD_SHARED_LIBS` is set OFF as a normal variable before freetype, because
+  glew's `option(BUILD_SHARED_LIBS ... ON)` otherwise turns freetype into a
+  shared library from the second configure on, on every platform; and no
+  `<tgmath.h>` before SDL's headers (its `ceil` macro breaks MinGW's
+  `intrin.h`).
 - Every vendored dependency under `src/3rdparty/` is tracked as plain files —
   no submodules, no `.gitmodules` (microui used to be a stray gitlink and came
   out empty on a clone).

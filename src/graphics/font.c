@@ -12,7 +12,6 @@
 
 #define _POSIX_SOURCE
 #include <string.h>
-#include <tgmath.h>
 #include <math.h>
 #include <stdlib.h>
 
@@ -31,12 +30,17 @@
 
 static const int GlyphTexturePadding = 1;
 
+/* One draw batch per glyph texture page, shared by every TTF font.
+ * batchcapacity is how many batches have been created so far, batchcount how
+ * many the current print uses (the current font's page count). They differ as
+ * soon as fonts with different page counts take turns: the batches past
+ * batchcount stay alive for the next font that needs them. */
 static struct {
     FT_Library ft;
     int wordcount;
     graphics_Batch *batches;
     int batchcount;
-    size_t batchsize;
+    int batchcapacity;
 } moduleData;
 
 
@@ -45,8 +49,8 @@ void graphics_font_init() {
         clove_error("Error, could not initialize freetype! \n");
     }
     moduleData.batchcount = 0;
+    moduleData.batchcapacity = 0;
     moduleData.batches = NULL;
-    moduleData.batchsize = 0;
 }
 
 static void graphics_GlyphMap_newTexture(graphics_GlyphMap *map) {
@@ -221,7 +225,6 @@ int graphics_Font_new(graphics_Font *dst, char const *filename, int ptsize) {
     //The descender is the vertical distance from the horizontal baseline to the lowest ‘character’ coordinate in a font face.
     dst->descent = dst->face->size->metrics.descender >> 6;
     dst->lineHeight = 1.0f;
-    dst->batchsize = 1;
 
     return 0;
 }
@@ -236,54 +239,68 @@ int graphics_Font_getWrap(graphics_Font *font, char const *line, int wraplimit, 
     return graphics_wrapText(line, wraplimit, font_advance, font, wrappedtext);
 }
 
-static void prepareBatches(graphics_Font *font, size_t chars) {
-    size_t newSize = max(chars, moduleData.batchsize);
+/* Load every glyph `text` uses. Loading one can open a new texture page, and a
+ * page needs a batch, so this has to happen before prepareBatches() counts the
+ * pages -- not while the glyphs are being added to the batches. */
+static void loadGlyphs(graphics_Font *font, char const *text) {
+    uint32_t cp;
+    while ((cp = utf8_scan(&text))) {
+        graphics_Font_findGlyph(font, cp);
+    }
+}
 
-    /*
-     * This will be called only once to set up the only texture used for batch which will contain
-     * all the text from print and printf functions.
-     */
-    if (font->glyphs.numTextures > moduleData.batchcount) {
-        graphics_Batch *newData = realloc(moduleData.batches, font->glyphs.numTextures * sizeof(graphics_Batch));
+/* Ready one empty batch per page of `font`, each with room for `chars` quads.
+ * Batches are created once and reused afterwards, whichever font asks; one is
+ * only reallocated when a longer text than it can hold comes along. Returns
+ * false if memory ran out, and then nothing may be drawn. */
+static bool prepareBatches(graphics_Font *font, size_t chars) {
+    int pages = font->glyphs.numTextures;
+    int quads = chars > 0 ? (int) chars : 1;
+
+    if (pages > moduleData.batchcapacity) {
+        graphics_Batch *newData = realloc(moduleData.batches, pages * sizeof(graphics_Batch));
         if (!newData) {
             clove_error("Error reallocating memory for font batches!\n");
-            return;
+            return false;
         }
         moduleData.batches = newData;
-        for (int i = moduleData.batchcount; i < font->glyphs.numTextures; ++i) {
-            /* Only texID/width/height are filled in here, so the rest (the
+        for (int i = moduleData.batchcapacity; i < pages; ++i) {
+            /* Only texID/width/height are filled in (below), so the rest (the
              * vector-art fields among them) has to start out zeroed. */
             graphics_Image *img = calloc(1, sizeof(graphics_Image));
-            img->texID = font->glyphs.textures[i];
-            img->width = font->glyphs.textureWidth;
-            img->height = font->glyphs.textureHeight;
-            graphics_Batch_new(&moduleData.batches[i], img, newSize, graphics_BatchUsage_stream);
-            graphics_Batch_bind(&moduleData.batches[i]);
+            if (!img) {
+                clove_error("Error allocating memory for a font batch!\n");
+                return false;
+            }
+            graphics_Batch_new(&moduleData.batches[i], img, quads, graphics_BatchUsage_stream);
+            moduleData.batchcapacity = i + 1;
         }
     }
 
-    for (int i = 0; i < moduleData.batchcount; ++i) {
-        graphics_Batch_bind(&moduleData.batches[i]);
-        if (font->batchsize < newSize) {
-            // If batchsize is smaller than the size of the text we want to print then we
-            // need to increase the size of the batch and update the rest of components
-            graphics_Batch_changeBufferSize(&moduleData.batches[i], newSize);
+    for (int i = 0; i < pages; ++i) {
+        graphics_Batch *batch = &moduleData.batches[i];
+        graphics_Batch_bind(batch);
+        if (batch->maxCount < quads) {
+            graphics_Batch_changeBufferSize(batch, max(quads, 2 * batch->maxCount));
         } else {
-            // In case we do not need to increase the size of the batch we just update the components
-            graphics_Batch_clear(&moduleData.batches[i]);
+            graphics_Batch_clear(batch);
         }
-        ((graphics_Image *) moduleData.batches[i].texture)->texID = font->glyphs.textures[i];
-        ((graphics_Image *) moduleData.batches[i].texture)->width = font->glyphs.textureWidth;
-        ((graphics_Image *) moduleData.batches[i].texture)->height = font->glyphs.textureHeight;
+        graphics_Image *img = (graphics_Image *) batch->texture;
+        img->texID = font->glyphs.textures[i];
+        img->width = font->glyphs.textureWidth;
+        img->height = font->glyphs.textureHeight;
     }
 
-    moduleData.batchcount = font->glyphs.numTextures;
-    moduleData.batchsize = newSize;
+    moduleData.batchcount = pages;
+    return true;
 }
 
 void graphics_Font_render(graphics_Font *font, char const *text, int px, int py, float r, float sx, float sy, float ox,
                           float oy, float kx, float ky) {
-    prepareBatches(font, strlen(text));
+    loadGlyphs(font, text);
+    if (!prepareBatches(font, strlen(text))) {
+        return;
+    }
     uint32_t cp;
     float x = 0;
     float y = font->ascent;
@@ -330,7 +347,11 @@ void graphics_Font_printf(graphics_Font *font, char const *text, int px, int py,
         return;
     }
 
-    prepareBatches(font, strlen(wrapped));
+    loadGlyphs(font, wrapped);
+    if (!prepareBatches(font, strlen(wrapped))) {
+        free(wrapped);
+        return;
+    }
 
     float lineStep = floorf(font->height * font->lineHeight + 0.5f);
     float y = (float) font->ascent;

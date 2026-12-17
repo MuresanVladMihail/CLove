@@ -1,9 +1,5 @@
 # Change Log
 
-## 0.2.1
-
-- Highlight CLove and Orbit alongside the FH standard library.
-
 ## 0.2.0
 
 - Highlight the standard library namespaces: `math.sin`, `string.split`,

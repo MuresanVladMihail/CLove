@@ -40,8 +40,10 @@ int audio_vorbis_load(ALuint buffer, char const *filename, float *outSeconds) {
   return 1;
 }
 
+/* Returns 0 once the stream is open, nonzero otherwise. stb_vorbis writes
+ * `err` only when opening fails, so the success path must not return it. */
 int audio_vorbis_loadStream(audio_vorbis_DecoderData* data, char const *filename) {
-  int err;
+  int err = 0;
   data->vorbis = stb_vorbis_open_filename(filename, &err, NULL);
   if (!data->vorbis)
     return err ? err : -1;
@@ -51,7 +53,7 @@ int audio_vorbis_loadStream(audio_vorbis_DecoderData* data, char const *filename
   data->readBufferSize    = data->info.channels * data->info.sample_rate + 4069;
   data->readBuffer        = malloc(sizeof(ALshort) * data->readBufferSize);
   data->preloadedSamples  = 0;
-  return err;
+  return 0;
 }
 
 void audio_vorbis_closeStream(audio_vorbis_DecoderData *data) {

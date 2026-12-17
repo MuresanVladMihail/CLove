@@ -103,8 +103,9 @@ format. With both packages installed, open it and choose
 `Tools > Build With… > Syntax Tests`.
 
 
-The generator also writes the FH built-in catalogue, VS Code grammar and
-VSIX, and Vim syntax under `src/3rdparty/FH/tools`. Flat and dotted calls,
+The generator also writes the VS Code injection and VSIX in
+`tools/VSCode/clove` and Vim syntax in `tools/vim/after/syntax/fh.vim`.
+FH's built-in catalogue and language packages stay upstream. Flat and dotted calls,
 resource methods and Orbit constructors share a source list. Run
 `python3 -B tests/check_api.py build/clove` with a 3D-enabled build to
 compare each registered alias in the VM with the editor list.

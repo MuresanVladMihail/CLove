@@ -26,6 +26,8 @@ Roughly in the order they are worth reading.
 | [`hello`](hello) | the smallest complete program: `love_load`, `love_update(dt, state)`, `love_draw(state)`, and how `state` gets from one to the others |
 | [`config`](config) | `config.fh`, the window settings CLove reads before it opens a window — the file next to `main.fh` lists every key |
 | [`draw_image`](draw_image) | `love_graphics_draw`: position, rotation about an origin, scale, shear, tint, flip, and drawing part of an image through a Quad |
+| [`sunset`](sunset) | a whole scene from `love.geometry` shapes: sky bands, stars, a sun and two mountain ridges, in about 50 lines |
+| [`sunflower`](sunflower) | 1500 circles a frame at the golden angle, and why a hot loop copies `math.sin` and `love.geometry.circle` into locals first |
 | [`shapes`](shapes) | `love.geometry`: circles, rectangles, points and polygons, filled or outlined |
 | [`input`](input) | keyboard, mouse and gamepad — and the difference between polling (`isDown`) and events (`love_keypressed`), which is the thing that trips people up |
 | [`font`](font) | the built-in font, a TTF at a chosen size, a bitmap font, and the metric calls (`getWidth`, `getWrap`, ascent/descent) |
@@ -42,6 +44,7 @@ Roughly in the order they are worth reading.
 | [`noise`](noise) | `love_math_noise` in one and two dimensions, animated on a third, summed into octaves — plus `love_math_isConvex` |
 | [`vector_art`](vector_art) | `.svg` loaded like any other image, re-rasterized as it is drawn bigger |
 | [`physics`](physics) | Box2D through `love.physics`: a world, bodies, fixtures, and a mouse joint to drag them |
+| [`bounce`](bounce) | a hundred balls poured onto two ramps: `love.physics` in about 50 lines, with bodies, fixtures and the world called as methods |
 | [`joints`](joints) | every joint kind CLove has — revolute, prismatic, wheel, distance, rope, weld, friction, motor — each doing the thing it is for |
 | [`ui`](ui) | the microui widget set: windows, buttons, sliders, tree nodes, popups |
 | [`editor`](editor) | the 2D level editor built on `opt/packages/editor` — a real application, not a demo |

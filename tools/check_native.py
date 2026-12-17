@@ -8,10 +8,10 @@ import subprocess
 import sys
 
 BASE = os.environ.get("CLOVE_CHECK_BASE", "19bc98b3df51f2fc5019ce903418773b54f17e75")
-# Upstream #29 replaced the bundled interpreter after Wave 0 branched.
-# Compare FH to that reviewed copy and the engine to the original audit.
-FH_BASE = os.environ.get("CLOVE_CHECK_BASE", "db797dfe44db97f17f29392efd523e11fe7716bc")
-FH = "src/3rdparty/FH"
+# #31, #34 and #35 changed the decoder, font and vendored interpreter on
+# master. Check further edits there against the integrated upstream versions.
+UPSTREAM = os.environ.get("CLOVE_CHECK_BASE", "723d0b3b4cfe9b54dfd2f88f4fd2105c51eb786f")
+SYNCED = ("src/3rdparty/FH", "src/audio/vorbis_decoder.c", "src/graphics/font.c", "src/include/font.h")
 ROOTS = ("src", "native", "tests")
 HUNK = re.compile(r"^@@ [^ ]+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 
@@ -24,16 +24,17 @@ def owned(path):
     if path.suffix not in (".c", ".h", ".cpp", ".hpp"):
         return False
     if "3rdparty" in path.parts:
-        # FH's own interpreter is maintained here. Exclude its nested vendors.
+        # Detect accidental local patches to the interpreter itself.
         return path.parent == Path("src/3rdparty/FH/src") and path.stem != "cJSON"
     return not path.name.startswith("stb_")
 
 
-def changed_lines(base=BASE, fh_base=FH_BASE):
+def changed_lines(base=BASE, upstream=UPSTREAM):
     # git diff against a commit includes staged and unstaged edits. Untracked
     # files need an explicit pass so new modules get checked before git add.
     dirty = {}
-    for revision, paths in [(base, (*ROOTS, f":(exclude){FH}")), (fh_base, (FH,))]:
+    engine = (*ROOTS, *(f":(exclude){path}" for path in SYNCED))
+    for revision, paths in [(base, engine), (upstream, SYNCED)]:
         if subprocess.run(["git", "cat-file", "-e", revision]).returncode:
             raise SystemExit(
                 f"Missing native check baseline. Fetch commit {revision} or set CLOVE_CHECK_BASE to the last reviewed commit."

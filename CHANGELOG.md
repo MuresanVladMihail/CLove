@@ -1,5 +1,49 @@
 version 0.8.0 not yet released
 ========================
+* fixed: CLove did not build with MinGW-w64. The Windows branch of
+	CMakeLists.txt passed MSVC flags (/W1 /Ox /MD, /EHsc /GR ...) to gcc,
+	which took them for file names; they now apply to MSVC only. mojoAL's
+	AL/al.h declared every al*/alc* function dllimport, so the link looked
+	for an OpenAL DLL; AL_LIBTYPE_STATIC is now defined on Windows.
+	src/graphics/font.c included <tgmath.h>, whose ceil() macro broke
+	MinGW's intrin.h; it only called floor() on floats, so <math.h> does.
+	clove.exe now also links FreeType and the MinGW runtime statically:
+	from the second CMake configure on, glew's BUILD_SHARED_LIBS=ON cache
+	entry had made FreeType a shared library on every platform
+	(libfreetype.dll, .so or .dylib next to clove). mingw-w64.toolchain.cmake
+	cross-builds clove.exe from Linux, and CI does so on every push.
+* changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
+	PR #26), still a plain copy. FH builds with MinGW-w64 now: the
+	Mersenne Twister header no longer redefines `inline` for every Windows
+	compiler or leaks macros named N and M into the Windows headers, two
+	`#elif FH_OS_WINDOWS` became `#elif defined(...)`, io_filetype()'s
+	_stat() call compiles with GCC 14, and FH's Makefile links without
+	-ldl for a MinGW target.
+* fixed: printing with a TTF font crashed when a glyph seen for the first
+	time needed a new 128x128 glyph page in the middle of the text. Batches
+	were sized for the pages that existed before the print, and the glyph
+	was then added to a batch past the end of the array: a segfault in
+	graphics_Batch_add/m3x3_mulV2, or a corrupted heap that crashed later
+	inside the GL driver. Big font sizes hit it within a few characters.
+	print and printf now load every glyph of the text first. Switching
+	between TTF fonts with different page counts also stopped recreating
+	(and leaking) the text batches on every switch -- alternating two
+	fonts for 3000 frames peaked at 527 MB, now 103 MB -- and a batch is no
+	longer reallocated on every print. tests/fh/test_font_pages_mid_print.fh
+	prints fresh glyphs at 120 and 160 px across alternating fonts.
+* changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
+	PR #25), still a plain copy. Two interpreter bugs are fixed. A division
+	whose result went back into its own dividend (`speed = speed / stride`
+	with an integer speed) returned a denormal instead of the quotient. A
+	taken `elif` in a chain with no final `else` fell through into the next
+	`elif`, evaluating its condition and possibly running a second body.
+* fixed: streaming an Ogg Vorbis file (love_audio_newSource(path, "stream"))
+	failed with "file does not exist" for a file that was there.
+	stb_vorbis writes its error code only when opening fails, and
+	audio_vorbis_loadStream() returned that variable uninitialised after a
+	successful open, so the stream was rejected whenever the stack slot was
+	not zero -- in a release build, every time. Both FH and Lua stream
+	through it. tests/fh/test_audio_ogg_stream.fh streams a short Ogg.
 * changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
 	PR #22). Still unpatched, so it stays a plain copy -- see CLAUDE.md.
 	The garbage collector now keeps collecting under sustained allocation.

@@ -54,8 +54,6 @@ typedef struct {
     int descent;
     int ascent;
     float lineHeight;
-    int batchsize;
-    int batchcount;
     int ptsize;
 } graphics_Font;
 

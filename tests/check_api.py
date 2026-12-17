@@ -50,17 +50,33 @@ def check_editors(names):
         for file in (path, "package.json", "extension.js", "builtins.json"):
             assert archive.read("extension/" + file) == (extension / file).read_bytes(), file
     grammar = json.loads((extension / path).read_text())
-    for section in ("clove", "namespaces", "builtins"):
+    assert "clove" not in grammar["repository"]
+    for section in ("namespaces", "builtins"):
         assert {"include": "#" + section} in grammar["patterns"], section
     namespaces = grammar["repository"]["namespaces"]["patterns"]
     for builtin in ("math.sin", "io.tar.open", "json.parse"):
         assert any(re.fullmatch(entry["match"], builtin) for entry in namespaces), builtin
-    regex = re.compile(grammar["repository"]["clove"]["patterns"][0]["match"])
+    extension = ROOT / "tools/VSCode/clove"
+    package = json.loads((extension / "package.json").read_text())
+    (injection,) = package["contributes"]["grammars"]
+    assert injection["injectTo"] == [grammar["scopeName"]]
+    path = Path(injection["path"])
+    with ZipFile(extension / f"clove-{package['version']}.vsix") as archive:
+        for file in ("package.json", str(path)):
+            assert archive.read("extension/" + file) == (extension / file).read_bytes()
+    injected = json.loads((extension / path).read_text())
+    assert injection["scopeName"] == injected["scopeName"]
+    assert injected["injectionSelector"] == "L:source.fh -comment -string"
+    regex = re.compile(injected["patterns"][0]["match"])
+    methods = re.compile(injected["patterns"][1]["match"])
+    assert methods.search("mesh:setPosition(") and not methods.search("setPosition(")
+    vim = (ROOT / "tools/vim/after/syntax/fh.vim").read_text()
     sublime = json.loads(Path(api.COMPLETIONS).read_text())
     triggers = {item["trigger"] for item in sublime["completions"]}
     expected = names + [api.dotted(name) for name in names] + list(api.orbit_names())
     for name in expected:
         assert name in triggers and regex.fullmatch(name), name
+        assert re.escape(name) in vim, name
     assert "love_model_new" in names and "love_scene_drawBody" in names
     assert not regex.fullmatch("love.scene.bogus")
 

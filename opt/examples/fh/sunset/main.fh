@@ -1,0 +1,54 @@
+# A sunset drawn only from shapes: bands of sky, stars, a sun and two ridges.
+#
+#   cd opt/examples/fh/sunset && ../../../../build/clove
+
+let W = 800;
+let H = 600;
+
+fn love_load() {
+	love.graphics.setFont(love.graphics.newFont(28));
+	math.randomseed(7);
+	let stars = [];
+	for (let i = 0; i < 160; i++) {
+		append(stars, math.random(0, W));
+		append(stars, math.random(0, 280));
+	}
+	return {"stars": stars, "t": 0.0};
+}
+
+fn love_update(dt, self) {
+	self.t = self.t + dt;
+	if (love.keyboard.isDown("escape")) { love.event.quit(); }
+}
+
+fn ridge_y(x, base, height, phase) {
+	return base - height * math.abs(math.sin(x * 0.009 + phase)) - 14 * math.sin(x * 0.07 + phase);
+}
+
+# One convex quad per step, so the fill never has to handle a concave outline.
+fn ridge(base, height, phase) {
+	for (let x = 0; x < W; x = x + 16) {
+		love.geometry.polygon("fill", [x, H, x, ridge_y(x, base, height, phase),
+			x + 16, ridge_y(x + 16, base, height, phase), x + 16, H]);
+	}
+}
+
+fn love_draw(self) {
+	for (let i = 0; i < 19; i++) {          # navy at the top, orange at the horizon
+		let k = i / 18;
+		love.graphics.setColor(24 + 226 * k, 22 + 128 * k, 72 + 18 * k);
+		love.geometry.rectangle("fill", 0, i * 32, W, 33);
+	}
+	love.graphics.setColor(255, 250, 235);
+	love.geometry.points(self.stars);
+	love.graphics.setColor(255, 200, 112);
+	love.geometry.circle("fill", 540, 350 + 8 * math.sin(self.t), 84, 64);
+	love.graphics.setColor(104, 56, 96);
+	ridge(440, 140, 0.0);
+	love.graphics.setColor(42, 26, 54);
+	ridge(510, 84, 2.1);
+	love.graphics.setColor(255, 238, 220);
+	love.graphics.print("A sunset, drawn from shapes", 24, 20);
+}
+
+fn main() {}

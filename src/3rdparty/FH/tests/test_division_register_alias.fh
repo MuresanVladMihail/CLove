@@ -15,4 +15,5 @@ fn main() {
     assert(normalise(rules.walkMps,2)==2.5);
     assert(normalise(-5,2.0)==-2.5);
     assert(inverse(5.0,2)==2.5);
+    print("ok\n");
 }

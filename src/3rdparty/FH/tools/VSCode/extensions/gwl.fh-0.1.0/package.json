@@ -2,7 +2,7 @@
   "name": "fh",
   "displayName": "FH Script Language",
   "description": "FH syntax highlighting, completions and hover documentation for the built-ins, including the math., string., io., os. and json. namespaces.",
-  "version": "0.2.1",
+  "version": "0.2.0",
   "publisher": "murii",
   "engines": {
     "vscode": "^1.80.0"

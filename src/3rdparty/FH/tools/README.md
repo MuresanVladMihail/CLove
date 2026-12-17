@@ -15,7 +15,7 @@ the signature and description from `docs/doc.mkd`.
 ## Install
 
 - **VS Code:** Extensions view → `...` → **Install from VSIX...**, then pick
-  `VSCode/extensions/gwl.fh-0.1.0/fh-0.2.1.vsix`. The extension's
+  `VSCode/extensions/gwl.fh-0.1.0/fh-0.2.0.vsix`. The extension's
   [README](VSCode/extensions/gwl.fh-0.1.0/README.md) lists the features.
 - **Cursor:** the same menu entry and the same `.vsix` file.
 - **Sublime Text:** copy `Sublime/FH` into Sublime's `Packages` directory. See

@@ -10,7 +10,10 @@ or in Lua.
 The bundled FH interpreter (vendored under `src/3rdparty/FH`) ships with a
 register-based VM, separate integer/float types, fused loop opcodes, an
 adaptive garbage collector and a small-object allocator — on the bundled
-benchmarks it outruns Lua 5.4, Python and Ruby.
+benchmarks it outruns Lua 5.4, Python and Ruby. Scripts can call the engine
+as `love.graphics.draw(...)` or `love_graphics_draw(...)`, and FH's own
+library as `math.sin(...)` or `math_sin(...)`. In each pair, both spellings
+call the same function.
 
 There is a level editor, a particle system, Box2D 3 physics, tweening, SVG
 that stays sharp as you scale it, image loading on worker threads, and a
@@ -18,6 +21,13 @@ that stays sharp as you scale it, image loading on worker threads, and a
 player. Everything below is a screenshot of something in
 [`opt/examples/fh`](opt/examples/fh) — run any of them yourself in two
 commands.
+
+<p align="center">
+  <a href="#complete-programs"><img src="opt/data/example_sunset.png?raw=true" width="32%" alt="A sunset drawn from shapes"></a>
+  <a href="#complete-programs"><img src="opt/data/example_bounce.png?raw=true" width="32%" alt="A hundred balls on two ramps, with Box2D"></a>
+  <a href="#complete-programs"><img src="opt/data/example_sunflower.png?raw=true" width="32%" alt="1500 seeds at the golden angle"></a>
+</p>
+<p align="center"><sub>Three complete programs of 37 to 54 lines each, with their code <a href="#complete-programs">below</a>.</sub></p>
 
 ### Orbit for FH
 
@@ -43,11 +53,10 @@ How to build
 On Linux and OS X:
 - Download and install cmake, gcc, g++ (optional git). On OSX you can install these using brew.
 - Go inside CLove/ and call `./build_linux.sh` or `./build_osx.sh`
-- On Debian based you must have installed:
+- On Debian and Ubuntu, install the X11, OpenGL and ALSA headers. This is what
+  CI installs on Ubuntu 24.04; SDL3 and the rest are built from `src/3rdparty`:
   ```
-  sudo apt-get install freeglut3 freeglut3-dev libglew-dev
-  libglu1-mesa libglu1-mesa-dev libgl1-mesa-glx libgl1-mesa-dev libasound2-dev
-  libaudio-dev libesd0-dev libpulse-dev libroar-dev
+  sudo apt-get install xorg-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev
   ```
 - On Redhat: mesa-libGL mesa-libGL-devel and stable/devel versions of mesa glu
 
@@ -67,8 +76,13 @@ On Windows:
   `copy c:\MinGW\bin\mingw32-make.exe c:\MinGW\bin\make.exe`)
 - Download DX SDK 2010 only if you get errors from SDL when building:
   http://www.microsoft.com/en-us/download/details.aspx?id=6812
-- SDL3 and audio (MojoAL) are built and linked statically into `clove.exe`, so
-  there are no `.dll` files to copy next to it after building.
+- SDL3, FreeType, audio (MojoAL) and the MinGW runtime are built and linked
+  statically into `clove.exe`, so there are no `.dll` files to copy next to it
+  after building.
+- Or cross-compile `clove.exe` from Linux with MinGW-w64 (`apt install mingw-w64`
+  on Ubuntu):
+  `cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=mingw-w64.toolchain.cmake -DCMAKE_BUILD_TYPE=Release`,
+  then `cmake --build build-win --target clove`. CI runs this build on every push.
 
 For Web:
 - Install emscripten (1.38.15, commit 7a0e27441eda6cb0e3f1210e6837cae4b080ab4c) and add it to your path.
@@ -89,9 +103,26 @@ Run `clove` from the directory that contains your `main.fh` (and optionally
 `config.fh`), or pass a packaged game: `clove mygame.love`. See `opt/examples/fh`
 for ready-to-run FH examples and `opt/examples/lua` for the Lua ones.
 
+## Testing
+
+```sh
+./tests/run_tests.sh   # every case in tests/fh, run through the real engine
+tools/check.sh         # a separate test build, the cases, the SDL input fixture and the API bench
+```
+`tests/run_tests.sh` exits with 0 only if every case passes. `tools/check.sh`
+uses a build of its own with an SDL input injector, so the injector never
+reaches a shipped binary.
+
+GitHub Actions runs on every push and pull request. One job runs FH's own
+test suite under ASan and UBSan. Another runs `tools/check.sh` on Ubuntu with
+software OpenGL. `tests/README.md` explains how the cases are written.
+
 Features
 ========
 - Scripting languages: FH and Lua
+- The FH API in two spellings, `love.graphics.draw` and `love_graphics_draw`,
+  with the module functions also available as methods on resources
+  (`image:draw(x, y)`).
 - Can be used as a shared or static library.
 - Native C support.
 - Easy to learn and use api.
@@ -131,19 +162,21 @@ The state returned by `love_load` is passed back to `love_update` and
 `love_draw`. Callbacks like `love_keypressed`, `love_focus` or `love_quit`
 are optional — define only the ones you need.
 
+`love.graphics.draw(...)` and `love_graphics_draw(...)` are the same function.
+A resource also takes its module's functions as methods, so `image:draw(x, y)`
+is `love.graphics.draw(image, x, y)`. In a hot loop, copy the function into a
+local first (`let draw = love.graphics.draw;`). That is as fast as the flat
+name; looking `love.graphics.draw` up on every call costs more.
+
 ~~~php
 # Example of drawing an image
 fn love_load() {
-    let self = {};
-    self.image = love_graphics_newImage("image.png");
-    return self;
-}
-
-fn love_update(dt, self) {
+    return {"image": love.graphics.newImage("image.png")};
 }
 
 fn love_draw(self) {
-    love_graphics_draw(self.image, 200, 200);
+    love.graphics.draw(self.image, 200, 200);
+    self.image:draw(20, 20, 0, 0.25, 0.25);   # the same function, as a method
 }
 
 fn main() {}
@@ -152,10 +185,10 @@ fn main() {}
 ~~~php
 # Example of drawing some primitives
 fn love_draw() {
-    love_graphics_rectangle("fill", 100, 100, 32, 16);
-    love_graphics_rectangle("line", 200, 200, 32, 32);
-    love_graphics_circle("fill", 270, 200, 32, 16);
-    love_graphics_circle("line", 300, 100, 32, 8);
+    love.geometry.rectangle("fill", 100, 100, 32, 16);
+    love.geometry.rectangle("line", 200, 200, 32, 32);
+    love.geometry.circle("fill", 270, 200, 32, 16);
+    love.geometry.circle("line", 300, 100, 32, 8);
 }
 
 fn main() {}
@@ -164,10 +197,9 @@ fn main() {}
 ~~~php
 # Example of playing music
 fn love_load() {
-    let self = {};
-    self.ogg_music = love_audio_newSource("music.ogg", "stream");
-    love_audio_play(self.ogg_music);
-    return self;
+    let music = love.audio.newSource("music.ogg", "stream");
+    music:play();
+    return {"music": music};
 }
 
 fn main() {}
@@ -202,14 +234,195 @@ function love.load()
 end
 ~~~
 
+### Complete programs
+
+Each of these is a whole program in [`opt/examples/fh`](opt/examples/fh), and
+the picture under it is one of its frames, taken by `tools/make_screenshots.sh`.
+
+#### A sunset from shapes — [`sunset`](opt/examples/fh/sunset)
+
+Sky bands, stars, a sun and two ridges, all from `love.geometry`.
+
+~~~php
+# A sunset drawn only from shapes: bands of sky, stars, a sun and two ridges.
+#
+#   cd opt/examples/fh/sunset && ../../../../build/clove
+
+let W = 800;
+let H = 600;
+
+fn love_load() {
+	love.graphics.setFont(love.graphics.newFont(28));
+	math.randomseed(7);
+	let stars = [];
+	for (let i = 0; i < 160; i++) {
+		append(stars, math.random(0, W));
+		append(stars, math.random(0, 280));
+	}
+	return {"stars": stars, "t": 0.0};
+}
+
+fn love_update(dt, self) {
+	self.t = self.t + dt;
+	if (love.keyboard.isDown("escape")) { love.event.quit(); }
+}
+
+fn ridge_y(x, base, height, phase) {
+	return base - height * math.abs(math.sin(x * 0.009 + phase)) - 14 * math.sin(x * 0.07 + phase);
+}
+
+# One convex quad per step, so the fill never has to handle a concave outline.
+fn ridge(base, height, phase) {
+	for (let x = 0; x < W; x = x + 16) {
+		love.geometry.polygon("fill", [x, H, x, ridge_y(x, base, height, phase),
+			x + 16, ridge_y(x + 16, base, height, phase), x + 16, H]);
+	}
+}
+
+fn love_draw(self) {
+	for (let i = 0; i < 19; i++) {          # navy at the top, orange at the horizon
+		let k = i / 18;
+		love.graphics.setColor(24 + 226 * k, 22 + 128 * k, 72 + 18 * k);
+		love.geometry.rectangle("fill", 0, i * 32, W, 33);
+	}
+	love.graphics.setColor(255, 250, 235);
+	love.geometry.points(self.stars);
+	love.graphics.setColor(255, 200, 112);
+	love.geometry.circle("fill", 540, 350 + 8 * math.sin(self.t), 84, 64);
+	love.graphics.setColor(104, 56, 96);
+	ridge(440, 140, 0.0);
+	love.graphics.setColor(42, 26, 54);
+	ridge(510, 84, 2.1);
+	love.graphics.setColor(255, 238, 220);
+	love.graphics.print("A sunset, drawn from shapes", 24, 20);
+}
+
+fn main() {}
+~~~
+
+![A sunset drawn from shapes](opt/data/example_sunset.png?raw=true "opt/examples/fh/sunset")
+
+#### A hundred balls on two ramps — [`bounce`](opt/examples/fh/bounce)
+
+Box2D through `love.physics`. Bodies, fixtures and the world are objects, so
+`fixture:setRestitution(0.3)` and `world:update(dt)` work as methods.
+
+~~~php
+# A hundred balls poured onto two ramps. Box2D moves them; bodies, fixtures and
+# the world are objects, so their functions can be called as methods.
+#
+#   cd opt/examples/fh/bounce && ../../../../build/clove
+
+let COLOURS = [[255, 118, 92], [255, 196, 84], [102, 204, 255], [150, 230, 140]];
+
+fn wall(world, x, y, w, h, angle) {
+	let body = love.physics.newBody(world, x, y, "static");
+	body:setAngle(angle);
+	love.physics.newFixture(body, love.physics.newRectangleShape(w, h), 1);
+	return {"body": body, "w": w, "h": h};
+}
+
+fn love_load() {
+	math.randomseed(3);
+	let world = love.physics.newWorld(0, 900);
+	let walls = [wall(world, 270, 230, 460, 16, 0.3), wall(world, 560, 400, 460, 16, -0.3),
+		wall(world, 400, 592, 800, 16, 0), wall(world, 8, 430, 16, 340, 0),
+		wall(world, 792, 400, 16, 400, 0)];
+	let balls = [];
+	for (let i = 0; i < 100; i++) {
+		let body = love.physics.newBody(world, 90 + math.random(0, 100), 0 - i * 16, "dynamic");
+		let fixture = love.physics.newFixture(body, love.physics.newCircleShape(10), 1);
+		fixture:setRestitution(0.3);
+		append(balls, {"body": body, "colour": COLOURS[i % 4]});
+	}
+	return {"world": world, "walls": walls, "balls": balls};
+}
+
+fn love_update(dt, self) {
+	self.world:update(1.0 / 60.0);
+	if (love.keyboard.isDown("escape")) { love.event.quit(); }
+}
+
+fn love_draw(self) {
+	love.graphics.setBackgroundColor(18, 20, 28);
+	love.graphics.setColor(84, 92, 112);
+	for (let i = 0; i < len(self.walls); i++) {
+		let w = self.walls[i];
+		love.geometry.rectangle("fill", w.body:getX(), w.body:getY(), w.w, w.h,
+			w.body:getAngle(), 1, 1, w.w / 2, w.h / 2);
+	}
+	for (let i = 0; i < len(self.balls); i++) {
+		let b = self.balls[i];
+		love.graphics.setColor(b.colour[0], b.colour[1], b.colour[2]);
+		love.geometry.circle("fill", b.body:getX(), b.body:getY(), 10, 24);
+	}
+}
+
+fn main() {}
+~~~
+
+![A hundred balls poured onto two ramps](opt/data/example_bounce.png?raw=true "opt/examples/fh/bounce")
+
+#### A sunflower head — [`sunflower`](opt/examples/fh/sunflower)
+
+1500 seeds, each turned by the golden angle from the one before, redrawn every
+frame. The functions are copied into locals before the loop, which makes each
+call as cheap as the flat `love_geometry_circle`.
+
+~~~php
+# A sunflower head: 1500 seeds, each turned by the golden angle from the one
+# before, redrawn every frame as the head slowly spins.
+#
+#   cd opt/examples/fh/sunflower && ../../../../build/clove
+
+let SEEDS = 1500;
+let GOLDEN = 2.39996;
+
+fn love_load() {
+	return {"t": 0.0};
+}
+
+fn love_update(dt, self) {
+	self.t = self.t + dt;
+	if (love.keyboard.isDown("escape")) { love.event.quit(); }
+}
+
+fn love_draw(self) {
+	love.graphics.setBackgroundColor(10, 10, 18);
+	# Copied into locals, these are called as cheaply as math_sin and
+	# love_geometry_circle. Writing love.geometry.circle(...) in the loop would
+	# look the function up in a map on every call (see tests/bench_api).
+	let sin = math.sin;
+	let cos = math.cos;
+	let sqrt = math.sqrt;
+	let colour = love.graphics.setColor;
+	let circle = love.geometry.circle;
+	for (let i = 1; i <= SEEDS; i++) {
+		let k = i / SEEDS;
+		let a = i * GOLDEN + self.t * 0.15;
+		let r = sqrt(i) * 7.2;
+		colour(255 * k, 110 + 110 * sin(i * 0.02 + self.t), 230 - 190 * k);
+		circle("fill", 400 + r * cos(a), 300 + r * sin(a), 1.5 + 3.5 * k, 12);
+	}
+}
+
+fn main() {}
+~~~
+
+![1500 seeds at the golden angle](opt/data/example_sunflower.png?raw=true "opt/examples/fh/sunflower")
+
 Editor support
 --------------
 
-`tools/Sublime/CLove` is a Sublime Text package for CLove games: highlighting of
-the whole `love_*` API, completions for every binding and `config.fh` key, and
-a build system that runs `clove`. It builds on the FH package
-(`tools/Sublime/FH` in the [FH repository](https://github.com/MuresanVladMihail/FH)),
-which is required -- see `tools/Sublime/CLove/README.md`.
+Install the [FH editor package](src/3rdparty/FH/tools) for your editor first.
+CLove provides additional highlighting for flat bindings, dotted calls, resource methods and Orbit.
+
+- **Sublime Text** uses [the CLove package](tools/Sublime/CLove/README.md)
+  for syntax, completions, config keys and a build command.
+- **VS Code and Cursor** use the [CLove grammar injection](tools/VSCode/clove).
+  Install the FH VSIX followed by the CLove VSIX.
+- **Vim** loads [fh.vim](tools/vim/after/syntax/fh.vim) from
+  `~/.vim/after/syntax/` after the FH syntax file.
 
 Contact
 -------
@@ -295,9 +508,9 @@ Scripts can catch failures themselves with `pcall`, which works on CLove's own
 bindings too:
 
 ~~~php
-let r = pcall(love_graphics_newImage, "level3/bg.png");
+let r = pcall(love.graphics.newImage, "level3/bg.png");
 if (r.ok) { self.bg = r.value; }
-else      { self.bg = love_graphics_newImage("art/missing.png"); }
+else      { self.bg = love.graphics.newImage("art/missing.png"); }
 ~~~
 
 Set `error_screen = false` in `config.fh` for a game that would rather draw its
@@ -311,8 +524,8 @@ CLove on the web build, on Linux and on OS X:
 ![Linux](opt/data/2.png?raw=true "Linux")
 ![Os X](opt/data/3.png?raw=true "Os X")
 
-Contribuitors
--------------
+Contributors
+------------
 1. MasterGeek
 
 

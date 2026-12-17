@@ -1,0 +1,24 @@
+{
+  "name": "clove",
+  "publisher": "murii",
+  "version": "0.1.0",
+  "displayName": "CLove and Orbit for FH",
+  "description": "Highlights CLove API calls and Orbit constructors in FH scripts.",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "grammars": [
+      {
+        "scopeName": "clove.injection",
+        "path": "./syntaxes/clove.tmLanguage.json",
+        "injectTo": [
+          "source.fh"
+        ]
+      }
+    ]
+  }
+}
