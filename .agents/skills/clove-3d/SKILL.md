@@ -1,11 +1,15 @@
 ---
 name: clove-3d
-description: Debug and verify real-time 3D games across native C, FH scripts and C# ports. Use for first-person aiming, camera and viewport math, GLB and collision alignment, scene editing, replay and frame pacing. Includes CLove and Box3D examples. Skip ordinary 2D and documentation-only tasks.
+description: Debug and verify real-time 3D games across native C, FH scripts and C# ports. Use for first-person aiming, camera and viewport math, Sculta modelling, GLB and collision alignment, scene editing, replay and frame pacing. Includes CLove and Box3D examples. Skip ordinary 2D and documentation-only tasks.
 ---
 
 # Trace a 3D bug from input to the rendered frame
 
 Start with the user's reported view and the smallest repeatable input. Record the build, map, camera, tick, resolution, scale factor and renderer. Save a frame **before** changing the project. Make a separate copy of the scene for editor and conversion tests. Preserve existing save data, mute settings and project-specific art direction.
+
+## Model assets
+
+Always use **Sculta** to create or revise 3D models, including prototypes. Preserve the editable source, evaluate with `--strict`, inspect the GLB and PNG/SVG previews, then check scale, pivot and collision in the game. Keep legacy Blender files as archives. For CLove commands see [the modelling workflow](references/clove-fh.md#sculta-modelling).
 
 ## Locate the boundary
 

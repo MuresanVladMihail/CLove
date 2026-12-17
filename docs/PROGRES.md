@@ -16,7 +16,7 @@
 
 - [Secvența din joc](shift/README.md) acoperă două livrări, transferul cartușelor, repararea circuitelor și returul paleților. `service.fh` ține starea, `service_routes.fh` formează comenzile din [plan](../opt/examples/fh/aurelia/data/scenes/service.json) și `service_view.fh` animă piesele. O tură are resurse finite. R o reia. F9 păstrează progresul.
 - [Trasee în editor](EDITOR.md#trasee-de-lucru) pe F8 → P, Tab alege robotul, click adaugă, F6 salvează, F8 pornește tura. Testul din `tests/aurelia/check_paths.py` trece printr-o repornire și verifică ambele sensuri și inspecția. [Capturi înainte și după](shift/README.md#draw-a-service-route).
-- Roboții se opresc la obstacole și reiau lucrul după eliberarea culoarului. [Proiectul A*](astar/README.md) a intrat ca documentație prin [#39](https://github.com/MuresanVladMihail/CLove/pull/39). Roboții folosesc traseele desenate în editor. Implementarea A* rămâne separată.
+- Roboții se opresc la obstacole și reiau lucrul după eliberarea culoarului. Motorul include [A* pentru grile 2D și grafuri 3D](astar/README.md) prin [#44](https://github.com/MuresanVladMihail/CLove/pull/44). Roboții din Stația 07 continuă să urmeze traseele desenate în F8.
 - **Înainte de Valul 2** rămâne proba F9 de zece minute a lui Vlad. Urmărim dacă se citește atacul, dacă alternarea armelor și retragerea după acoperire merită și dacă reluarea te invită să încerci iar. Reglăm duelul dacă este cazul. Proba automată acoperă corectitudinea.
 - **Valul 2** începe după acceptarea luptei. Scriem întâi tichetele cu criterii de acceptare, testăm navigația și lucrăm la roluri, jetoane de atac, confuzie, arsenal și HUD.
 - **Valul 3** leagă coborârea și Ilinca de insulă, turmă, munca roboților și decizia jucătorului de a reporni panoul principal. Circuitele locale reparate azi nu pot porni lupta în locul jucătorului. Urmează Depozitul și eclipsa, apoi fuga, finalul și stabilizarea.
@@ -36,7 +36,7 @@ Aceste decizii sunt consemnate pentru campanie. Buildul jucabil rămâne cel din
 
 ## Starea proiectului
 
-- [#28](https://github.com/MuresanVladMihail/CLove/pull/28) rămâne la versiunea cu trasee `dbc0dba`. Predarea include și actualizările din `origin/master` până la `8ef021f`. Copia FH este identică celei din acel commit.
+- Predarea pentru [#28](https://github.com/MuresanVladMihail/CLove/pull/28) include actualizările din `origin/master` până la `4d6b14f`, inclusiv `love.nav` și testele de navigație. Copia FH este identică celei din acel commit.
 - Comanda `python3 -B tools/Sublime/CLove/update_api.py` generează resursele CLove și Orbit în `tools/Sublime`, `tools/VSCode/clove` și `tools/vim/after/syntax`.
 - Au trecut verificările locale descrise în audit. Folosește `tools/check.sh` pentru repetare. Buildul de test are un injectător SDL separat. Pentru joc, urmează [README-ul Aurelia](../opt/examples/fh/aurelia/README.md).
 - Jocul și editorul F8 folosesc aceeași [scenă](../opt/examples/fh/aurelia/data/README.md). Istoricul editărilor este comun cu editorul 2D. Auditul descrie starea de la începutul proiectului.

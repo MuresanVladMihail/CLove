@@ -173,3 +173,20 @@ jobs:
         run: |
           x86_64-w64-mingw32-objdump -p build-win/clove.exe | sed -n 's/.*DLL Name: //p' | tee dlls.txt
           ! grep -iE '^(lib|sdl|glew|freetype|openal)' dlls.txt
+
+  # The A* core (src/nav) on its own: plain C99 with no engine and no FH, so it
+  # runs under AddressSanitizer, UndefinedBehaviorSanitizer and, on Linux,
+  # LeakSanitizer. Every search in it is checked against a Dijkstra oracle. The
+  # FH side (tests/fh/test_nav_*) runs in every desktop job above.
+  nav:
+    name: nav core (${{ matrix.cc }}, asan+ubsan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc-14, clang]
+    steps:
+      - uses: actions/checkout@v6
+      - run: ${{ matrix.cc }} --version
+      - run: CC=${{ matrix.cc }} sh tests/nav/run.sh

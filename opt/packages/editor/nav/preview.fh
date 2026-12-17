@@ -1,0 +1,146 @@
+# ============================================================================
+#  nav/preview.fh -- NavPreview: the A* path between waypoints, on screen
+# ----------------------------------------------------------------------------
+#  For every leg of every route -- each waypoint to the next, and the last back
+#  to the first on a looping route -- one love.nav query on a grid made from
+#  the level as it is. The queries are stepped a frame at a time with a shared
+#  budget, so a large map spreads its searches over a few frames instead of
+#  stalling one, and they are thrown away and started again whenever the
+#  document moves (app.revision).
+#
+#  None of it is document data. The legs, their paths and costs live here, on
+#  the editor's session, and the saved level holds only the waypoints: a path
+#  is something a game asks for with the map as it is when it runs.
+#
+#      preview.sync(app)       restart if the level changed; true if it did
+#      preview.step(budget)    spend up to `budget` expansions on the legs
+#      preview.finish()        run every leg to the end (tests, a host)
+#      preview.legs()          [{ route, index, from, to, query, state }]
+#      preview.summary(id)     what one route's legs came to
+# ============================================================================
+
+fn NavPreview() {
+	let preview = {};
+	# One private map rather than three locals: the vendored FH compiler
+	# merges inner functions whose code and constants are identical without
+	# comparing what they capture, so `fn() { return legs; }` and
+	# `fn() { return level; }` side by side would both answer `level`. A
+	# getter that reads a key of `my` carries the key as a constant, which
+	# keeps each one distinct.
+	let my = { "revision": -1, "level": null, "legs": [] };
+
+	let stop = fn() {
+		for (let i = 0; i < len(my.legs); i++) {
+			if (my.legs[i].query != null) { my.legs[i].query:cancel(); }
+		}
+		my.legs = [];
+		return 0;
+	};
+
+	preview.sync = fn(app) {
+		if (my.level != null && my.revision == app.revision) { return false; }
+		stop();
+		my.revision = app.revision;
+		my.level = NavLevel(app);
+		let grid = my.level.grid();
+
+		let routes = nav_routes(app);
+		for (let r = 0; r < len(routes); r++) {
+			let route = routes[r];
+			let n = len(route.points);
+			let count = n - 1;
+			if (route.loop && n > 2) { count = n; }
+			for (let k = 0; k < count; k++) {
+				let a = route.points[k];
+				let b = route.points[(k + 1) % n];
+				let leg = { "route": route.id, "index": r, "leg": k,
+				            "from": [a[0], a[1]], "to": [b[0], b[1]],
+				            "query": null, "state": "no grid", "points": null };
+				if (grid != null && my.level.contains(a) && my.level.contains(b)) {
+					let ga = my.level.to_grid(a);
+					let gb = my.level.to_grid(b);
+					leg.query = grid:request(ga[0], ga[1], gb[0], gb[1]);
+					leg.state = leg.query:getState();
+				}
+				append(my.legs, leg);
+			}
+		}
+		return true;
+	};
+
+	preview.pending = fn() {
+		let n = 0;
+		for (let i = 0; i < len(my.legs); i++) {
+			if (my.legs[i].state == "pending") { n++; }
+		}
+		return n;
+	};
+
+	# Equal shares, the way love_nav_update() divides its budget -- but only
+	# over the preview's own queries, so an editor hosted in a game never
+	# spends the game's searches.
+	preview.step = fn(budget) {
+		let waiting = preview.pending();
+		if (waiting == 0) { return 0; }
+		let share = math_max(1, math_floor(budget / waiting));
+		let spent = 0;
+		for (let i = 0; i < len(my.legs); i++) {
+			let leg = my.legs[i];
+			if (leg.state != "pending") { continue; }
+			let before = leg.query:getExpansions();
+			leg.state = leg.query:step(share);
+			spent = spent + leg.query:getExpansions() - before;
+		}
+		return spent;
+	};
+
+	preview.finish = fn() {
+		while (preview.pending() > 0) { preview.step(1000000); }
+		return 0;
+	};
+
+	preview.legs = fn() { return my.legs; };
+	preview.level = fn() { return my.level; };
+	preview.revision = fn() { return my.revision; };
+
+	# The leg's path as world points through the cell centres, flat
+	# [x0, y0, x1, y1, ...] for love_geometry_line(); worked out once.
+	preview.points = fn(app, leg) {
+		if (leg.points != null) { return leg.points; }
+		if (leg.state != "found") { return null; }
+		let m = tiles_map(app);
+		let out = [];
+		let path = leg.query:getPath();
+		for (let i = 0; i < len(path); i++) {
+			let c = my.level.from_grid(path[i]);
+			append(out, (c[0] + 0.5) * m.tile_w);
+			append(out, (c[1] + 0.5) * m.tile_h);
+		}
+		leg.points = out;
+		return out;
+	};
+
+	# { legs, found, unreachable, pending, cost, cells, expanded } for a route
+	preview.summary = fn(route_id) {
+		let s = { "legs": 0, "found": 0, "unreachable": 0, "pending": 0,
+		          "cost": 0, "cells": 0, "expanded": 0 };
+		for (let i = 0; i < len(my.legs); i++) {
+			let leg = my.legs[i];
+			if (leg.route != route_id) { continue; }
+			s.legs = s.legs + 1;
+			if (leg.query != null) { s.expanded = s.expanded + leg.query:getExpansions(); }
+			if (leg.state == "found") {
+				s.found = s.found + 1;
+				s.cost = s.cost + leg.query:getCost();
+				s.cells = s.cells + len(leg.query:getPath()) - 1;
+			} elif (leg.state == "pending") {
+				s.pending = s.pending + 1;
+			} else {
+				s.unreachable = s.unreachable + 1;
+			}
+		}
+		return s;
+	};
+
+	return preview;
+}

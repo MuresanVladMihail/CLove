@@ -3588,6 +3588,303 @@
       "details": "src/fhapi/physics.c"
     },
     {
+      "trigger": "love_nav_cancel",
+      "contents": "love_nav_cancel($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getCellCost",
+      "contents": "love_nav_getCellCost($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getCost",
+      "contents": "love_nav_getCost($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getExpansions",
+      "contents": "love_nav_getExpansions($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getHeight",
+      "contents": "love_nav_getHeight($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getHeuristic",
+      "contents": "love_nav_getHeuristic($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getLinkCost",
+      "contents": "love_nav_getLinkCost($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getLinkCount",
+      "contents": "love_nav_getLinkCount($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getMap",
+      "contents": "love_nav_getMap($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getNode",
+      "contents": "love_nav_getNode($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getNodeCount",
+      "contents": "love_nav_getNodeCount($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getPath",
+      "contents": "love_nav_getPath($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getPendingCount",
+      "contents": "love_nav_getPendingCount($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getRevision",
+      "contents": "love_nav_getRevision($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getState",
+      "contents": "love_nav_getState($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_getWidth",
+      "contents": "love_nav_getWidth($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_isBlocked",
+      "contents": "love_nav_isBlocked($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_isLinkEnabled",
+      "contents": "love_nav_isLinkEnabled($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_newGraph",
+      "contents": "love_nav_newGraph($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_newGrid",
+      "contents": "love_nav_newGrid($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_request",
+      "contents": "love_nav_request($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_setBlocked",
+      "contents": "love_nav_setBlocked($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_setCellCost",
+      "contents": "love_nav_setCellCost($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_setLinkCost",
+      "contents": "love_nav_setLinkCost($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_setLinkEnabled",
+      "contents": "love_nav_setLinkEnabled($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_step",
+      "contents": "love_nav_step($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
+      "trigger": "love_nav_update",
+      "contents": "love_nav_update($0)",
+      "annotation": "nav",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/nav.c"
+    },
+    {
       "trigger": "love_particleSystem_clone",
       "contents": "love_particleSystem_clone($0)",
       "annotation": "particleSystem",
@@ -8138,6 +8435,141 @@
     {
       "trigger": "love.mousejoint.setTarget",
       "contents": "love.mousejoint.setTarget($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.cancel",
+      "contents": "love.nav.cancel($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getCellCost",
+      "contents": "love.nav.getCellCost($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getCost",
+      "contents": "love.nav.getCost($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getExpansions",
+      "contents": "love.nav.getExpansions($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getHeight",
+      "contents": "love.nav.getHeight($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getHeuristic",
+      "contents": "love.nav.getHeuristic($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getLinkCost",
+      "contents": "love.nav.getLinkCost($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getLinkCount",
+      "contents": "love.nav.getLinkCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getMap",
+      "contents": "love.nav.getMap($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getNode",
+      "contents": "love.nav.getNode($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getNodeCount",
+      "contents": "love.nav.getNodeCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getPath",
+      "contents": "love.nav.getPath($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getPendingCount",
+      "contents": "love.nav.getPendingCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getRevision",
+      "contents": "love.nav.getRevision($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getState",
+      "contents": "love.nav.getState($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.getWidth",
+      "contents": "love.nav.getWidth($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.isBlocked",
+      "contents": "love.nav.isBlocked($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.isLinkEnabled",
+      "contents": "love.nav.isLinkEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.newGraph",
+      "contents": "love.nav.newGraph($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.newGrid",
+      "contents": "love.nav.newGrid($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.request",
+      "contents": "love.nav.request($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.setBlocked",
+      "contents": "love.nav.setBlocked($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.setCellCost",
+      "contents": "love.nav.setCellCost($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.setLinkCost",
+      "contents": "love.nav.setLinkCost($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.setLinkEnabled",
+      "contents": "love.nav.setLinkEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.step",
+      "contents": "love.nav.step($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.nav.update",
+      "contents": "love.nav.update($0)",
       "annotation": "CLove"
     },
     {

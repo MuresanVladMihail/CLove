@@ -13,6 +13,12 @@ Paths below start at the CLove repository root. Read its current AGENTS.md, SKIL
 | Editor projection, picking and route history | `game/editor/`, `game/world/scene_data.fh`, `opt/packages/editor/history.fh` |
 | Deployment parity | `tools/stage_aurelia.sh`, `tools/package_aurelia.sh`, `tools/profile_aurelia.py` |
 
+## Sculta modelling
+
+Use Sculta for every model and revision. Keep `.sculta` files or the source modules that generate them. Use the repository's `art/sculta/README.md` for the strict CLI invocation and the FH inspection scene. Keep the raw GLB separate from the palette conversion. Check Z-up to Y-up conversion, metres, pivots, named parts and attachments in CLove. Compare the same camera and tick before and after each change. Keep the historical Blender sources intact.
+
+Run `sh art/sculta/check.sh` to reproduce the flange and `python3 -B art/sculta/build.py --check` to compare the production assemblies without installing them. Use `python3 -B tools/check_art.py` for the game libraries.
+
 ## Work with the actual runtime
 
 - Use FH to orchestrate input, settings, jobs and display. Keep repeated collision queries, bounded numerical work and authoritative hit resolution in C. Measure the cost of crossing the VM boundary before redesigning bindings. A namespace and its flat alias can call the same C function.

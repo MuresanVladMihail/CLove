@@ -27,7 +27,7 @@ Citește AGENTS.md, docs/PROGRES.md și docs/CONTRACTS.md. Reia de la ultima
 etapă verificată. Păstrează sistemele funcționale și modificările locale.
 Lucrează singur după Valul 0, conform indicației lui Vlad.
 
-Modelele noi se fac în Sculta. Vezi art/sculta/README.md. Păstrează arhiva Blender.
+Pentru orice model 3D, inclusiv prototipuri și modificări, folosește întotdeauna [Sculta](art/sculta/README.md). Sursele Blender rămân în arhivă.
 Furtuna și vizorul sunt aprobate și integrate.
 Vezi docs/expedition și art/expedition. Păstrează studiile istorice în art/coast.
 Jocul pornește cu sunetul activ. Testele automate folosesc ieșirea audio simulată.
@@ -153,7 +153,7 @@ Tehnic: patru seturi de parametri pentru cer, soare, ceață și apă, interpola
 
 #### Modelare curentă
 
-Lucrăm în [Sculta](art/sculta/README.md) pentru modelele noi. Păstrăm sursa, exportul GLB și imaginile PNG și SVG, apoi verificăm piesa în CLove cu paleta comună. Scenele și sursele realizate anterior rămân disponibile.
+Creăm și modificăm toate modelele în [Sculta](art/sculta/README.md). Păstrăm sursa, exportul GLB și imaginile PNG și SVG, apoi verificăm piesa în CLove cu paleta comună. Scenele și sursele realizate anterior rămân disponibile.
 
 #### Prima comparație după confirmarea instalării Blender
 
@@ -932,7 +932,7 @@ Răspunsul la întrebarea „cine pune pozițiile?”: **nimeni, în cod.** Le p
 
 | Unealtă | Face | Nu face |
 |---|---|---|
-| **Blender** | forme: teren, clădiri, stânci, creaturi, animații | nu plasează inamici și nu conține logică |
+| **Sculta** | modele de teren, clădiri, stânci, creaturi, utilaje și piese articulate | nu plasează inamici și nu conține logică de joc |
 | **Editorul 3D** | așezare: obiecte, inamici, zone, căi, balize, lumină | nu modelează și nu sculptează terenul |
 | **FH** | reguli: ce se întâmplă când intri într-o zonă | nu conține coordonate |
 
@@ -1003,9 +1003,9 @@ Dacă nucleul 2D este prea legat de hărți cu pătrate, se extrage doar ce se p
 
 ## 14. Asset-uri
 
-Pentru prototipuri se pot folosi forme simple cu dimensiunile corecte. Prima probă artistică din secțiunea 2 se regenerează cu `python3 -B art/coast/build.py`.
+Pentru prototipuri folosim forme simple în Sculta, cu dimensiunile corecte. [Prima probă artistică](docs/coast/README.md) rămâne în arhivă.
 
-- **Blender face formele, editorul face așezarea** (secțiunea 13). Pentru prima probă folosim piese denumite, proporții la scară și export GLB cu texturi incluse. Verificarea se face în CLove. Importatorul curent citește geometrie statică. Mișcările picioarelor, reculul și reîncărcarea se pot testa cu piese rigide articulate. Importul animațiilor scheletale, al coliziunilor (`col_`) și al punctelor de prindere (`socket_`) se verifică separat înainte să depindem de ele. Numele necunoscute se semnalează.
+- **Modelăm în Sculta și așezăm obiectele în editor** (secțiunea 13). Folosim piese denumite, proporții la scară și export GLB cu texturi incluse. Verificarea se face în CLove. Importatorul curent citește geometrie statică. Mișcările picioarelor, reculul și reîncărcarea se pot testa cu piese rigide articulate. Importul animațiilor scheletale, al coliziunilor (`col_`) și al punctelor de prindere (`socket_`) se verifică separat înainte să depindem de ele. Numele necunoscute se semnalează.
 - Refolosește roboții animați existenți: întâi scalare, culori și accesorii diferite, apoi modele dedicate.
 - Animații minime pe robot: `idle`, `walk`, `run`, `aim`, `fire`, `hit`, `death`, plus cea specifică: `work`, `confused`, `order`, `bash`. Creaturi: `idle`, `graze`, `walk`, `run`, `sniff`, `frozen`, `bloom`, `hit`, `down`, `rise`. Înfloritul folosește modelul și scheletul molcomului, cu flori atașate. Puiul are proporții proprii, nu este adultul micșorat. Dacă una lipsește, se folosește `idle` și se scrie în jurnal.
 - 1 unitate = 1 metru. Originea între tălpi. Axa „înainte” se documentează o singură dată, în CONTRACTS.md.

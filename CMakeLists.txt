@@ -149,6 +149,7 @@ file(GLOB SOURCE_FILES CONFIGURE_DEPENDS
     src/svg/*.c           src/svg/*.h
     src/tools/*.c         src/tools/*.h
     src/math/*.c          src/math/*.h
+    src/nav/*.c           src/nav/*.h
     src/timer/*.c         src/timer/*.h
     src/tween/*.c         src/tween/*.h
     src/net/*.c           src/net/*.h

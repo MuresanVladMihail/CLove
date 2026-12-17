@@ -14,6 +14,7 @@
 #include "graphics_quad.h"
 #include "graphics_shader.h"
 #include "image.h"
+#include "nav.h"
 #include "physics.h"
 #include "tween.h"
 #include "ui.h"
@@ -112,6 +113,7 @@ int fh_namespace_register(struct fh_program *prog) {
         {FH_PHYSICS_WORLD, "world"}, {FH_PHYSICS_BODY, "body"},
         {FH_PHYSICS_SHAPE, "shape"}, {FH_PHYSICS_FIXTURE, "fixture"},
         {FH_PHYSICS_CONTACT, "contact"}, {FH_PHYSICS_JOINT, "joint"},
+        {FH_NAV_GRID, "nav"}, {FH_NAV_GRAPH, "nav"}, {FH_NAV_QUERY, "nav"},
 #ifdef CLOVE_3D
         {FH_SCENE_MODEL, "model"},
 #endif

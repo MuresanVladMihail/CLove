@@ -77,7 +77,14 @@ def check_editors(names):
     for name in expected:
         assert name in triggers and regex.fullmatch(name), name
         assert re.escape(name) in vim, name
-    assert "love_model_new" in names and "love_scene_drawBody" in names
+    # A catalogue generated without either set of bindings can agree with itself.
+    syntax = Path(api.SYNTAX).read_text()
+    for name in ("love_nav_newGrid", "love_nav_newGraph", "love_model_new",
+                 "love_scene_drawBody", "love_arena_step"):
+        assert name in names, name
+        area = "clove_" + api.area_of(name)
+        assert "{{" + area + "}}" in syntax, area
+        assert re.escape(api.dotted(name)) in syntax, name
     assert not regex.fullmatch("love.scene.bogus")
 
 

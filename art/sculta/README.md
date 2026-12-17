@@ -1,6 +1,6 @@
 # Sculta → Station 07
 
-Use Sculta for new models. The authoring source is a text file. The runtime reads the resulting GLB. The existing [coast libraries](../../docs/expedition/README.md) remain available for reuse. Neither building a new Sculta part nor running the game requires Blender.
+Always use Sculta for 3D modelling, including prototypes and changes to existing models. The authoring source is a text file. The runtime reads the resulting GLB. The existing [coast libraries](../../docs/expedition/README.md) remain available for reuse. Neither building a new Sculta part nor running the game requires Blender.
 
 ## Production assemblies
 

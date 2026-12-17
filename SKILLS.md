@@ -61,7 +61,8 @@ camera-centred painted sky at the far plane. Layer 1 keeps the procedural
 sky. Layer 0 world meshes are culled conservatively using local bounding
 spheres. The [playable maps](docs/expedition/README.md) share the common
 `visor.fh` helpers. Keep both maps and the archive reproducible.
-For new 3D assets, start in [Sculta](art/sculta/README.md). Use strict
+Always use [Sculta](art/sculta/README.md) for 3D modelling, including prototypes
+and changes to existing assets. Blender sources are archival. Use strict
 evaluation and the CLove inspection fixture. Preserve the raw GLB and
 bake a separate library with game palette UVs before shipping. The active
 vehicles and robot assemblies live in `models/maintenance.glb`. Run `python3 -B
@@ -655,6 +656,75 @@ Where this differs from LÖVE 11, and why:
 
 Runnable example: `opt/examples/fh/physics` (a heap of falling shapes you can
 drag around with a mouse joint).
+
+## Path finding (A*) — `src/fhapi/nav.c`
+
+CLove's own A* (`src/nav/nav.c`, plain C99): a **grid** of cells or a **graph**
+of 3D points joined by **directed** links, searched in slices. LÖVE has no
+`love.nav`. Every function is `love_nav_*` / `love.nav.*`, and grids, graphs and
+queries take their methods from `love.nav`, so `grid:setBlocked(x, y, true)` is
+`love_nav_setBlocked(grid, x, y, true)`. Indices are zero-based.
+
+```fh
+let floor = love.nav.newGrid(64, 64);            # newGrid(w, h, true): diagonals
+floor:setBlocked(10, 8, true);
+floor:setCellCost(11, 8, 4);                     # stepping into it costs 4
+let walk = floor:request(2, 8, 30, 8);           # start x, y, goal x, y
+if (walk:step(500) == "found") {                 # expand at most 500 nodes now
+    let cells = walk:getPath();                  # [[2, 8], ..., [30, 8]]
+}
+
+let decks = love.nav.newGraph([[0, 0, 0], [4, 0, 0], [4, 3, 1]],
+                              [[0, 1], [1, 0], [1, 2, 6]]);   # 1 -> 2 one way, cost 6
+let climb = decks:request(0, 2);
+love.nav.update(2000);       # every pending query shares 2000 expansions
+```
+
+- **Grids:** `newGrid(w, h [, diagonal])`, `getWidth`, `getHeight`,
+  `getNodeCount`, `setBlocked(grid, x, y, b)` / `isBlocked(grid, x, y)`,
+  `setCellCost(grid, x, y, cost)` / `getCellCost`. A step costs the cell it
+  enters (`sqrt(2)` times that diagonally); a diagonal never cuts past a blocked
+  cell. Heuristic: Manhattan, or octile with diagonals, scaled by the cheapest
+  cell.
+- **Graphs:** `newGraph(nodes, links)` with nodes `[x, y]` or `[x, y, z]` and
+  links `[from, to]` (costs its length) or `[from, to, cost]`; a two-way
+  connection is two links. `getNode(graph, id)` -> `[x, y, z]`,
+  `getNodeCount`, `getLinkCount`, `setBlocked(graph, node, b)` / `isBlocked`,
+  `setLinkEnabled(graph, from, to, b)` / `isLinkEnabled` (`null`: no such link),
+  `setLinkCost(graph, from, to, cost)` (`null` puts it back to its length) /
+  `getLinkCost`. Heuristic: Euclidean while every link costs at least its
+  length, none (`"zero"`) once one costs less.
+- **Queries:** `request(grid, sx, sy, gx, gy)` or `request(graph, start, goal)`;
+  `step(query, budget)` expands at most `budget` nodes and returns the state:
+  `"pending"`, `"found"`, `"unreachable"`, `"invalidated"` (the map changed
+  while it was pending) or `"cancelled"`. `getState`, `getPath` (`[[x, y], ...]`
+  or `[node, ...]`, both ends included; `null` unless found), `getCost`,
+  `getExpansions`, `cancel` (true if it was pending), `getMap`.
+  `getRevision(map)` moves on every real change; `getRevision(query)` is the one
+  the query started on, so a found path can tell it is stale.
+  `getHeuristic(map or query)`.
+- **One budget for all:** `update(budget)` spreads `budget` expansions over
+  every pending query, round robin, and returns what it spent;
+  `getPendingCount()`.
+
+Details worth knowing:
+
+- start == goal is found at once with a one-node path; a blocked start or goal
+  is unreachable at once.
+- Ties break on f, then h, then node id: the same path every run, and the same
+  path, cost and expansion count however a query is sliced.
+- **A query keeps its map alive**, and `getMap()` is the map you made. A query
+  you stop referencing is collected and drops out of `update()`'s queue.
+- `getPath()` makes its arrays once and returns the same array after that:
+  copy it before you change it.
+- Bad arguments are script errors (catchable with `pcall`): wrong handles, cells
+  or nodes off the map, numbers that are not finite or not whole, costs outside
+  (0, 1e9], invalid links, budgets below 1, wrong argument counts.
+
+The editor's Navigation tool authors blocked cells and routes on a level, and
+the scene package reads them back (`scene.nav_area()`, `nav_blocked_cells()`,
+`nav_route(name)`, `nav_routes()`, `nav_diagonal()`). See
+`docs/astar/README.md`.
 
 ## Filesystem — `src/fhapi/filesystem.c`
 
