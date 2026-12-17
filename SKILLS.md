@@ -50,6 +50,25 @@ Use [the visual guide](opt/packages/orbit/index.html) for 2D and 3D examples.
 Run `tools/check.sh` after code changes. Regenerate editor catalogues using
 `python3 -B tools/Sublime/CLove/update_api.py` after a change to the API.
 
+## F9 duel bindings
+
+The 3D build exposes five functions in `love.arena`. The [controller](opt/examples/fh/aurelia/arena.fh)
+uses one native handle per yard and a fresh snapshot after each 60 Hz step.
+Read [the event contract](docs/CONTRACTS.md#arena-f9) before extending it.
+
+```fh
+let duel = love.arena.new(combatJson, sceneJson, porterSource);
+love.arena.step(duel, x,y,z,eyeY,yaw,pitch,fire,sprint,crouch,reload,swap,moving,scan);
+let state = love.arena.state(duel);
+let accepted = love.arena.reload(duel, updatedPorterSource);
+love.arena.restart(duel);
+```
+
+Coordinates are metres, angles radians and controls booleans. Reload, swap and
+scan are single-tick requests. Fire is held for automatic fire or charging.
+Use `python3 tools/profile_aurelia.py --arena --samples 1200` for frame times
+and their FPS equivalents. Keep the 60 Hz simulation independent of presentation.
+
 ## The shape of a game
 
 ```php

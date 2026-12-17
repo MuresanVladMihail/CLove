@@ -22,6 +22,10 @@ let profile = {"frame":0, "physics":0, "wait":0, "stepCount":0};
 fn love_load() {
     let start = os_monotonic();
     let state = demo_load();
+    if (os_getenv("PROFILE_DUEL")!=null) {
+        love_keypressed(["f9",0,false]);
+        print("DUEL active\\n");
+    }
     if (state.terrace != null) {
         # Profile actual animation. Only the screenshot harness holds time still.
         state.terrace.capture = false;
@@ -48,7 +52,21 @@ fn love_update(dt, state) {
     profile.wait = 0;
     profile.stepCount = 0;
     profile.start = os_monotonic();
-    demo_update(dt, state);
+    if (state.arena!=null) {
+        # Walk the center lane, then fire short bursts and reload.
+        let a = state.arena;
+        let walkTicks = 162;
+        let burstTicks = 24;
+        if (a.state.tick<walkTicks) { a.key.forward = 1; }
+        else {
+            a.key.forward = 0;
+            a.pitch = -0.05;
+            a.key.fire = (a.state.tick % a.rules.hz)<burstTicks;
+        }
+        a.timer.update(dt,a.simulate);
+        if (a.done) { arenaReset(a); }
+    }
+    else { demo_update(dt, state); }
 }
 fn love_draw(state) {
     demo_draw(state);
@@ -89,7 +107,7 @@ def stage(folder, profile=True):
     main.write_text(code + CALLBACKS)
 
 
-def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES):
+def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES, arena=False):
     with tempfile.TemporaryDirectory() as tmp:
         stage(Path(tmp))
         env = dict(
@@ -99,8 +117,10 @@ def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES):
             CLOVE_NO_ERROR_SCREEN="1",
             CLOVE_FRAME_TRACE="1",
         )
-        for key in ("AURELIA_TEST", "AURELIA_TERRACE", "AURELIA_PHASE"):
+        for key in ("AURELIA_TEST", "AURELIA_TERRACE", "AURELIA_PHASE", "AURELIA_ARENA", "PROFILE_DUEL"):
             env.pop(key, None)
+        if arena:
+            env["PROFILE_DUEL"] = "1"
         if phase is not None:
             env.update(AURELIA_TERRACE="after", AURELIA_PHASE=phase)
         start = time.monotonic()
@@ -114,6 +134,8 @@ def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES):
             print(line)
     if phase is not None:
         assert "TERRACE after " + phase in lines
+    if arena:
+        assert "DUEL active" in lines
     from PIL import Image
 
     with Image.open(output) as frame:
@@ -131,33 +153,48 @@ def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES):
         phases = {key: int(ns) / 1_000_000 for key, ns in zip(PHASES, parts)}
         assert min(phases.values()) >= 0
         if rows[i][0] * 1000 >= FRAME_BUDGET_MS or i == 0:
-            print(f"Native sample {i + 1} (ms)", " ".join(f"{k}={v:.3f}" for k, v in phases.items()))
+            print(
+                f"Native sample {i + 1} (µs)",
+                " ".join(f"{k}={v*1000:.1f}" for k, v in phases.items()),
+            )
     return rows
 
 
+def frame_time(ms):
+    """Reciprocal of a complete interval. Phase costs are not frame rates."""
+    if ms <= 0:
+        raise ValueError("Frame duration must be positive")
+    return f"{ms:.4f} ms ({1000 / ms:.1f} FPS)"
+
+
 def report(rows):
-    for i, label in enumerate(
-        ("Frame", "FH + native calls excluding step/finish", "Box3D per frame")
-    ):
-        values = [row[i] * 1000 for row in rows]
-        print(
-            label,
-            "median %.4f ms, p95 %.4f ms"
-            % (statistics.median(values), statistics.quantiles(values, n=100)[94]),
-        )
     intervals = [row[0] * 1000 for row in rows]
     print(
-        f"Frame max {max(intervals):.4f} ms, "
-        f"{sum(t >= FRAME_BUDGET_MS for t in intervals)}/{len(intervals)} intervals >= {FRAME_BUDGET_MS} ms"
+        "Frame median",
+        frame_time(statistics.median(intervals)),
+        "p95",
+        frame_time(statistics.quantiles(intervals, n=100)[94]),
+    )
+    print("Mean throughput %.1f FPS" % (1000 / statistics.mean(intervals)))
+    for i, label in enumerate(("FH + native calls excluding step/finish", "Box3D per frame"), 1):
+        values = [row[i] * 1_000_000 for row in rows]
+        print(
+            label,
+            "median %.1f µs, p95 %.1f µs"
+            % (statistics.median(values), statistics.quantiles(values, n=100)[94]),
+        )
+    print(
+        f"Frame max {frame_time(max(intervals))}, "
+        f"{sum(t >= FRAME_BUDGET_MS for t in intervals)}/{len(intervals)} intervals >= {frame_time(FRAME_BUDGET_MS)}"
     )
     slowest = max(range(len(rows)), key=intervals.__getitem__)
     for i, duration in enumerate(intervals):
         if i == slowest or duration >= FRAME_BUDGET_MS:
             callbacks = rows[i][4] * 1000
             print(
-                f"Sample {i + 1} of {len(rows)}: {duration:.4f} ms total, "
-                f"{callbacks:.4f} ms update through draw, "
-                f"{duration - callbacks:.4f} ms outside those callbacks"
+                f"Sample {i + 1} of {len(rows)}: {frame_time(duration)} total, "
+                f"{callbacks*1000:.1f} µs update through draw, "
+                f"{(duration - callbacks)*1000:.1f} µs outside those callbacks"
             )
     print("Total simulation ticks", sum(row[3] for row in rows))
 
@@ -165,9 +202,13 @@ def report(rows):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", nargs="?", type=Path, default=ROOT / "build/profile.png")
-    parser.add_argument("--terrace", choices=("0", "1", "2", "3"), help="Beacon count")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--arena", action="store_true", help="Profile live combat in the yard")
+    mode.add_argument("--terrace", choices=("0", "1", "2", "3"), help="Beacon count")
     parser.add_argument("--samples", type=int, default=SAMPLES)
     args = parser.parse_args()
     if args.samples < 2:
         parser.error("--samples requires at least two intervals")
-    report(measure(BINARY, args.output.resolve(), args.terrace, samples=args.samples))
+    report(
+        measure(BINARY, args.output.resolve(), args.terrace, samples=args.samples, arena=args.arena)
+    )

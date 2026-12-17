@@ -1,6 +1,6 @@
 # Station 07 · contracte pentru integrare
 
-**Valul 0.** Secțiunea 1 descrie interfața executabilă. Secțiunile
+**Valurile 0 și 1.** Secțiunea 1 descrie interfața executabilă. Secțiunile
 2–6 păstrează și propunerile pentru valurile următoare. Pentru limitele
 actuale ale documentelor consultă [formatul scenei](../opt/examples/fh/aurelia/data/README.md).
 Modificările trec prin Arhitect.
@@ -17,6 +17,21 @@ Modificările trec prin Arhitect.
 - `love.model.new(mesh)` rezolvă un nume în biblioteca principală. `new(file, mesh)` încarcă o bibliotecă secundară în aceeași scenă. `new(file)` cere un singur mesh denumit. Modelele împrumută datele GL ale scenei. Reîncărcarea invalidează instanțele și ID-urile de corp. `model:setRotation(pitch, yaw, roll)` și `scene.draw(..., yaw, pitch, scale, layer)` au ordini diferite. Preferă instanțe pentru transformări persistente.
 - Toate funcțiile native rămân accesibile și în forma `love_*`. Un obiect nativ primește implicit receptorul prin `:`. Un obiect Orbit leagă receptorul într-o închidere și folosește punctul. Nu expune adrese C în scripturi. Pentru resurse grafice folosește doar obiecte opace verificate.
 - OrbitClock acumulează cel mult șase pași de 1/60 s pe cadru. Box3D avansează în patru subpași. În jocul de azi ceasul nu interpolează încă randarea. `scene.finish()` restaurează starea 2D. După afișare, motorul limitează cadrele cu randare 3D la circa 120 cadre/s. Timpul de prezentare intră în buget o singură dată, inclusiv când un cadru are mai multe treceri 3D.
+
+### Arena F9
+
+`love.arena.new(combatJson, sceneJson, source)` construiește o simulare
+independentă și întoarce un obiect opac. Colectorul FH eliberează obiectul
+și interpretorul separat al deciziilor. Fiecare apel `step` avansează un pas
+de 1/60 s. `state` copiază valorile și evenimentele acelui pas.
+Consumă evenimentele o dată pe pas. Un eveniment conține `tick`, `seq`,
+`kind`, `source`, `target`, `x`, `y`, `z`, `arc` și `shield`.
+ID-urile sunt locale instanței. `restart` schimbă generația tuturor
+sloturilor. `reload` păstrează programul anterior dacă verificarea
+candidatului eșuează. O excepție în luptă este înregistrată cu linia
+și ID-ul robotului, iar roboții se pun la adăpost până la următorul F5.
+Vezi [controlerul FH](../opt/examples/fh/aurelia/arena.fh) și
+[testele fără fereastră](../tests/aurelia/duel.c).
 
 ## 2. Identitate și durată de viață
 

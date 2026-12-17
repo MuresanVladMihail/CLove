@@ -21,3 +21,18 @@ editing positions so bodies enter Box3D in the same order as the reference.
 
 See the [technical contracts](../../../../../docs/CONTRACTS.md) for units,
 identity, validation and serialization.
+
+## Duel data
+
+F9 loads [scenes/arena.json](scenes/arena.json) independently of the editor.
+The seed, start, three homes, lift endpoints and collision boxes are in metres,
+with yaw and pitch in radians. Regenerate the yard mesh after changing geometry
+by running `python3 -B arena.py` from the game directory with Pillow installed.
+It uses the terrace palette and 16 texels per metre. Run `python3 -B arena_audio.py`
+to rebuild the mono WAV effects. Both asset sets ship prebuilt.
+
+[combat.json](combat.json) contains health, damage multipliers, perception,
+rates and timers. [duel_view.json](duel_view.json) holds first-person offsets,
+HUD measurements in the 1280 × 720 reference space and audio keys. Enter the
+yard again to load changed data. F5 in the yard reloads only the FH decision
+script. A rejected candidate leaves the previous script in place.

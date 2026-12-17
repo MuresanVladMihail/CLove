@@ -8,7 +8,7 @@ The architecture owner resolves contract changes before implementation.
 
 ## Current gates
 
-- Vlad approved the terrace direction and requested Wave 1. Keep the manual editor check recorded separately.
+- Vlad approved the terrace direction and requested Wave 1. Vlad accepted the three-object restart test in place of manual editor verification. Wave 2 waits for his ten-minute F9 playtest.
 - No new combat before the file-backed scene and in-game editor. Keep the current demo playable. Preserve English in the demo. Capture a real frame for every meaningful 3D change, including primitive rendering.
 - Keep the original island intact. V0-07 is limited to the terrace facing the beach. Compare the same camera before/after in each of four light states and measure at 1080p on M4. The terrace direction is approved for the new arena. Preserve the reference views.
 - After Vlad edits the layout, keep existing placements unchanged unless asked. Protect all local work. No reset, clean or stash deletion. Push or merge only as explicitly authorised. The current two review branches belong to the requested PRs. Keep the reference tag local.
@@ -23,6 +23,8 @@ The architecture owner resolves contract changes before implementation.
 5. Native resources that hold FH values must trace them for GC. Keep C roots alive across nested callbacks. Never keep raw VM stack addresses across calls that can resize it. Document pin ownership and test forced collection.
 6. Write comments for reasoning and ownership. Remove dead code. Avoid parallel APIs for the same operation, speculative abstractions, placeholder behaviour, untracked TODOs and broad reformatting of existing code.
 7. Make failures reproducible. Repair a defect where it originates, add an observable regression test and run it in GitHub Actions. Never suppress tests to get a green build. Every reported result must state what ran and what remains unverified.
+
+Always pair full frame times with the equivalent FPS (1000 / milliseconds), including percentiles and isolated spikes. Identify a reciprocal of a single interval separately from mean throughput. Report partial CPU/GPU timings as stage costs.
 
 ## Verification
 

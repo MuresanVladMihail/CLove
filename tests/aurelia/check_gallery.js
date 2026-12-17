@@ -33,6 +33,10 @@ vm.runInNewContext(script, { document }, { filename: "docs/terrace/index.html" }
 
 for (const index of [0, 3, 1, 2, 0]) {
     buttons[index].click();
+    const timing = elements.get("timing").textContent;
+    const intervals = [...timing.matchAll(/([\d.]+) ms \(([\d.]+) FPS\)/g)];
+    assert.equal(intervals.length, 2);
+    for (const [, ms, fps] of intervals) assert.equal(fps, (1000 / Number(ms)).toFixed(1));
     const active = buttons.filter(button => button["aria-pressed"] === "true");
     assert.deepEqual(active, [buttons[index]]);
     for (const [image, link] of [["before", "original"], ["after", "study"]]) {
@@ -47,3 +51,36 @@ for (const value of ["0", "43", "100"]) {
     assert.equal(elements.get("frame").style["--split"], value + "%");
 }
 console.log("Terrace gallery controls and local links passed");
+
+function checkDuelGallery() {
+    const dir = path.join(gallery, "../duel");
+    const page = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+    const frames = [...page.matchAll(/<a href="([^"]+)" data-caption="([^"]+)">([^<]+)/g)]
+        .map(([, href, caption, textContent]) => ({
+            ...control(), href, dataset: { caption }, textContent,
+            prepend(image) { assert.equal(image.src, href); },
+        }));
+    const ids = new Map([...page.matchAll(/ id="(\w+)"/g)].map(([, id]) => [id, control()]));
+    const doc = {
+        ...control(), getElementById: id => ids.get(id), createElement: control,
+        querySelectorAll: selector => selector === "nav a" ? frames : [],
+    };
+    for (const [, file] of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
+        assert.ok(fs.statSync(path.join(dir, file)).isFile(), file);
+    }
+    assert.equal(new Set(frames.map(frame => frame.href)).size, 12);
+    vm.runInNewContext(page.match(/<script>([\s\S]+?)<\/script>/)[1], { document: doc });
+    for (const frame of frames) {
+        frame.click({ preventDefault() {} });
+        assert.equal(ids.get("frame").src, frame.href);
+        assert.equal(ids.get("caption").textContent, frame.dataset.caption);
+    }
+    ids.get("next").onclick();
+    assert.equal(ids.get("open").href, frames[0].href);
+    doc.keydown({ key: "ArrowLeft" });
+    assert.equal(ids.get("frame").src, frames.at(-1).href);
+    const report = fs.readFileSync(path.join(dir, "duels.csv"), "utf8").trim().split("\n");
+    assert.equal(report.length, 101);
+    console.log("Combat gallery, keyboard controls, local links and report passed");
+}
+checkDuelGallery();

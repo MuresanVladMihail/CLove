@@ -59,7 +59,7 @@ details{margin-top:26px}summary{cursor:pointer;color:var(--accent);margin-bottom
 </figure>
 <footer><div><strong id="phase" aria-live="polite">Daylight</strong><p id="description"></p></div><div class="metric" id="timing"></div></footer>
 <p>Same camera and light on both sides. The study uses 22 materials at 16 texels per metre, with vertex shading, mipmaps and 4× MSAA. The playable island retains its original artwork.</p>
-<p>Two consecutive runs measured 1,200 intervals each per light after warm-up at 1920 × 1080. Ambient animation runs at 8 poses per second while gameplay is suspended. All 9,600 measured intervals stayed below 16.6 ms. <a href="README.md">Measurement details</a></p>
+<p>Two consecutive runs measured 1,200 intervals each per light after warm-up at 1920 × 1080. Ambient animation runs at 8 poses per second while gameplay is suspended. All 9,600 measured intervals stayed below 16.6 ms (60.2 FPS equivalent). <a href="README.md">Measurement details</a></p>
 <details><summary>Open the scene editor</summary><img src="editor.png" alt="F8 editor showing the selected rover and controls">
 <p>F8 opens the editor. Drag an object or nudge it with the arrow keys. Press Z to undo, Y to redo and F6 to save. F8 starts a playtest from spawn.</p></details>
 </main>
@@ -72,6 +72,9 @@ const phases=[
   ['Eclipse','The last gull and even the steam are gone.',8.350,8.423,0]
 ];
 const buttons=[...document.querySelectorAll('nav button')];
+function timing(ms){
+  return ms.toFixed(3)+' ms ('+(1000/ms).toFixed(1)+' FPS)';
+}
 function select(index){
   const [name,description,worstP95,peak,overBudget]=phases[index];
   buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
@@ -81,7 +84,7 @@ function select(index){
   }
   byId('phase').textContent=name;
   byId('description').textContent=description;
-  byId('timing').textContent='Higher p95 '+worstP95.toFixed(2)+' ms · Peak '+peak.toFixed(2)+' ms · '+overBudget+'/2400 over budget';
+  byId('timing').textContent='Higher p95 '+timing(worstP95)+' · Peak '+timing(peak)+' · '+overBudget+'/2400 over budget';
 }
 buttons.forEach((button,i)=>button.addEventListener('click',()=>select(i)));
 const slider=document.querySelector('input');

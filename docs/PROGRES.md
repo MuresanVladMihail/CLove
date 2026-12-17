@@ -1,6 +1,6 @@
 # Stația 07 · punct de reluare
 
-**Vlad a aprobat direcția vizuală și a cerut Valul 1.** Referință jucabilă `d924586`, tag local `aurelia-phase0-reference`.
+**Valul 1 este jucabil pe F9. Urmează proba lui Vlad de zece minute înainte de Valul 2.** Referință jucabilă `d924586`, tag local `aurelia-phase0-reference`.
 [AUDIT](AUDIT.md) · [CONTRACTS](CONTRACTS.md) · [EDITOR](EDITOR.md) ·
 [brief și tichete](../BRIEF_AURELIA_V3.md) · [reguli de lucru](../AGENTS.md).
 
@@ -44,8 +44,32 @@ neschimbată. Vlad a aprobat direcția vizuală pe 17 decembrie 2026.
 ## Probe de performanță și editor
 
 - [x] După includerea evenimentelor și sunetului în bugetul limitatorului,
-  9.600 de intervale la 1080p pe M4 au rămas sub 16,6 ms, maxim 11,255 ms.
-  Vârful de 32,180 ms nu s-a repetat nici în cele 7.200 de intervale de control.
+  9.600 de intervale la 1080p pe M4 au rămas sub 16,6 ms (60,2 FPS), maxim 11,255 ms (88,8 FPS).
+  Vârful de 32,180 ms (31,1 FPS) nu s-a repetat nici în cele 7.200 de intervale de control.
   Cauza lui exactă rămâne neconfirmată. Profilarea separă acum cele cinci etape.
-- [ ] Verificarea manuală a celor trei mutări după salvare și repornire
-  rămâne distinctă de proba automată. Păstrează plasările lui Vlad.
+- [x] Vlad a acceptat pe 17 decembrie testul automat de mutare, salvare și
+  repornire pentru încheierea Valului 0. Păstrează plasările lui Vlad.
+
+## Valul 1 • Duelul
+
+[Galerie cu 12 capturi](duel/README.md) · [Raportul celor 100 de lupte](duel/duels.csv)
+· [Comenzi F9](../opt/examples/fh/aurelia/README.md#play-the-duel)
+
+- V1-01 și V1-02 folosesc `native/aurelia/`, `src/scene3d/arena.c` și
+  `scripts/porter.fh`. La fiecare reluare se schimbă generația ID-urilor.
+  Deciziile FH rulează protejat la 10 Hz. F5 validează scriptul înainte de schimb.
+- V1-03 și V1-04 acoperă avaria, refacerea scutului după 4,5 s,
+  Nituitorul și Arcul. Testele folosesc tabelul din brief și un zid de 2 cm.
+- V1-05 și V1-06 verifică vizibilitatea, ultima observație, căutarea,
+  întoarcerea și limita de doi trăgători. F1 afișează aceste decizii.
+- V1-07 și V1-08 includ trei acoperiri, liftul, reluarea cu Enter, revenirea
+  pe insulă, 20 de morți deliberate și 80 de lupte cu mișcare laterală.
+  Fiecare sămânță este reluată cu verificarea ordinii evenimentelor.
+- Corecția FH din c177d94 face sprintul diagonal să avanseze 3,2 m în
+  24 de pași. Traseul păstrează fișierul original și adaugă deplasarea
+  calculată independent, cu toleranța inițială de 1 cm.
+- Pe M4, în ultima probă la 1080p cu 4× MSAA, 1.200 de intervale în luptă
+  au dat 120 FPS în medie și un maxim de 8,804 ms (113,6 FPS).
+- Proba umană de zece minute decide dacă ajustăm ritmul și armele sau
+  deschidem Valul 2. Cele 15 lovituri perfecte din captura de victorie
+  provin din testul cu ochire automată.

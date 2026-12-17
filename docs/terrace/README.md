@@ -20,16 +20,18 @@ Select any image for the 1920 × 1080 capture.
 Release build, OpenGL 4.1, 4× MSAA, 1920 × 1080, VSync off, 120 Hz cap.
 Each of the two consecutive runs skips 60 warm-up intervals per light and
 records 1,200 intervals between updates. Ambient animation runs while the game simulation is suspended.
-These results apply to the fixed terrace view only.
+These results apply to the fixed terrace view only. Each cell shows the frame
+time in milliseconds and the equivalent FPS in parentheses for both runs.
+FPS here is 1,000 divided by the interval in ms, rounded to one decimal.
 
-| Beacons | Median A / B (ms) | p95 A / B (ms) | Longest A / B (ms) | ≥ 16.6 ms |
+| Beacons | Median A / B (ms and FPS) | p95 A / B (ms and FPS) | Longest A / B (ms and FPS) | ≥ 16.6 ms (60.2 FPS) |
 |---|---:|---:|---:|---:|
-| 0 | 8.334 / 8.334 | 8.352 / 8.347 | 8.382 / 8.419 | 0/2400 |
-| 1 | 8.334 / 8.334 | 8.344 / 8.344 | 8.360 / 8.363 | 0/2400 |
-| 2 | 8.334 / 8.334 | 8.346 / 8.350 | 11.255 / 8.450 | 0/2400 |
-| 3 | 8.334 / 8.334 | 8.350 / 8.348 | 8.423 / 8.375 | 0/2400 |
+| 0 | 8.334 (120.0) / 8.334 (120.0) | 8.352 (119.7) / 8.347 (119.8) | 8.382 (119.3) / 8.419 (118.8) | 0/2400 |
+| 1 | 8.334 (120.0) / 8.334 (120.0) | 8.344 (119.8) / 8.344 (119.8) | 8.360 (119.6) / 8.363 (119.6) | 0/2400 |
+| 2 | 8.334 (120.0) / 8.334 (120.0) | 8.346 (119.8) / 8.350 (119.8) | 11.255 (88.8) / 8.450 (118.3) | 0/2400 |
+| 3 | 8.334 (120.0) / 8.334 (120.0) | 8.350 (119.8) / 8.348 (119.8) | 8.423 (118.7) / 8.375 (119.4) | 0/2400 |
 
-The original sunset spike measured 32.180 ms, with 0.473 ms between update and
+The original sunset spike measured 32.180 ms (31.1 FPS), with 473 µs between update and
 draw. A 7,200-interval control run also stayed within budget, so the exact cause
 remains unconfirmed. Pacing now includes SDL event handling and audio. The
 profiler reports rendering, presentation, events, audio and waiting separately

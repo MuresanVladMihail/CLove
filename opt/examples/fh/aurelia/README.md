@@ -14,8 +14,32 @@ Find the three orange beacons on the shore, inside the hangar and by the tower. 
 | R | Restart the mission |
 | F5 | Reload movement, view and HUD settings from [tuning.json](data/tuning.json) |
 | F7 | Enter or leave the terrace preview during play |
+| F9 | Enter the combat yard or return to the island |
 | F8 | Open the scene editor or play from the authored start |
 | Esc | Quit, with a warning for unsaved edits |
+
+### Play the duel
+
+Press **F9** while playing, outside F7 and F8. Save any outstanding editor
+changes first. F9 suspends the island and opens a separate yard with three
+Porters. F9 restores the island positions and connected beacons. Dynamic bodies
+resume at rest. The arena uses its own authored layout. See the [12 screenshots](../../../../docs/duel/README.md).
+
+| Action | Controls |
+|---|---|
+| Run, crouch, jump | WASD + Shift, Ctrl, Space |
+| Aim, fire | Right mouse, left mouse |
+| Riveter | Hold to fire. R reloads from reserve. |
+| Arc | Q or mouse wheel switches weapons. Tap and release to fire. Hold for 0.9 seconds for a charged shot. Watch the four heat cells. |
+| Scan, take the lift | F shows remaining hull. E rides the yellow lift on the right. |
+| Inspect AI, reload AI | F1 displays perception, state, attack token and current target. F5 reloads [porter.fh](scripts/porter.fh). |
+| Pause, replay, quit | P pauses. Enter restarts after victory or defeat. Esc quits the game. |
+
+To start directly in the yard, run `AURELIA_ARENA=1 ../../../../build/clove`
+from this directory. The macOS application accepts the same environment variable.
+The yard uses [arena.fh](arena.fh) for controls, [arena_effects.fh](arena_effects.fh)
+for hit feedback and sound, [arena_view.fh](arena_view.fh) for rendering and
+[arena_hud.fh](arena_hud.fh) for the interface.
 
 ### Compare the terrace
 
@@ -86,7 +110,7 @@ Units are metres, seconds and radians. Y is up. At zero yaw and pitch, the camer
 | `love_scene_body(kind, x, y, z, hx, hy, hz, yaw)` | Return an integer ID. Supply the centre and half-extents. Kinds are 0 static, 1 player capsule, 2 dynamic cargo, 3 rover and 4 kinematic patrol. For a capsule, hx is the radius and hy is half the total height. |
 | `love_scene_position(id)` | Return an array `[x, y, z]` containing the body centre. |
 | `love_scene_place(id, x, y, z, yaw, enabled)` | Use 0 to disable the body. Use 1 to enable it, teleport it and zero its velocities. |
-| `love_scene_move(id, vx, vz, jump, yaw)` | Set horizontal velocity. A positive jump sets vertical speed if grounded. Yaw turns rovers and patrols. The player's view turns separately. |
+| `love_scene_move(id, vx, vz, jump, yaw[, graceSeconds])` | Set horizontal velocity. A positive jump sets vertical speed if grounded or within the optional ledge grace period (0–1 s). Yaw turns rovers and patrols. The player's view turns separately. |
 | `love_scene_step()` | Advance Box3D by 1/60 s in four substeps. Accumulate elapsed time as in `minimal.fh`. |
 | `love_scene_trace(x, y, z, dx, dy, dz, skip, impulse)` | Cast a segment from the origin along the displacement. Return `[id, fraction]`, or `[0, 1]` on a miss. Skip bits are 1 for static, 2 player, 4 cargo, 8 rover and 16 patrol. Use 0 impulse for a read-only query. A positive impulse pushes hit cargo. |
 | `love_scene_capture(enabled)` | Use 1 to capture the mouse or 0 to release it. Screenshot mode keeps it free. |
