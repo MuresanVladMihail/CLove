@@ -1,0 +1,86 @@
+# Aurelia · Station 07
+
+Find the three orange beacons on the shore, inside the hangar and by the tower. Stand within 16 metres, point the scanner at a beacon and click. Connected beacons turn cyan. You can keep exploring once Station 07 comes online.
+
+| Control | Action |
+|---|---|
+| WASD, Shift | Move, sprint or boost the rover |
+| Mouse or arrow keys | Look around |
+| Space | Jump |
+| Click or F | Scan a beacon, pause a robot for four seconds or push a crate |
+| E | Enter a nearby rover or exit on a clear side |
+| W/S and A/D | Drive forward or reverse and steer |
+| P | Pause, show controls and release the cursor |
+| R | Restart the mission |
+| Esc | Quit |
+
+## Build from the CLove root
+
+Use CMake 3.22 or later, a C17 compiler and desktop OpenGL 3.3 core. The 3D module is optional and available in the FH executable. The default build stays 2D.
+
+```sh
+cmake -S . -B build -DCLOVE_3D=ON -DUSE_FH=ON -DSTATIC_LIB=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target clove -j 6
+(cd opt/examples/fh/aurelia && ../../../../build/clove)
+tools/package_aurelia.sh
+```
+
+On macOS, double-click `build/Aurelia.app` in Finder. The local bundle is ad-hoc signed. Edit the sources in the repository and repackage after changes.
+
+## A minimal 3D scene in FH
+
+[Read the complete example](minimal.fh). To run it without replacing the game, use a separate directory from the CLove root.
+
+```sh
+mkdir -p build/aurelia-mini
+cp opt/examples/fh/aurelia/minimal.fh build/aurelia-mini/main.fh
+cp opt/examples/fh/aurelia/{config.fh,icon.png,aurelia.glb} build/aurelia-mini/
+(cd build/aurelia-mini && ../clove)
+```
+
+The example drops a one-metre cube from three metres up. The static box provides a floor. The island mesh supplies the visible surface. Adding a mesh alone does not create collision geometry.
+
+### FH scene API
+
+Units are metres, seconds and radians. Y is up. At zero yaw and pitch, the camera looks along negative Z. Positive yaw turns right. Run the fixed-step simulation in `love_update`, then render in `love_draw`. All functions below are registered in `src/scene3d/scene.c`.
+
+| Call | Result or effect |
+|---|---|
+| `love_scene_load(file)` | Load a self-contained GLB and create a fresh physics world. Previous body IDs expire. |
+| `love_scene_body(kind, x, y, z, hx, hy, hz, yaw)` | Return an integer ID. Supply the centre and half-extents. Kinds are 0 static, 1 player capsule, 2 dynamic cargo, 3 rover and 4 kinematic patrol. For a capsule, hx is the radius and hy is half the total height. |
+| `love_scene_position(id)` | Return an array `[x, y, z]` containing the body centre. |
+| `love_scene_place(id, x, y, z, yaw, enabled)` | Use 0 to disable the body. Use 1 to enable it, teleport it and zero its velocities. |
+| `love_scene_move(id, vx, vz, jump, yaw)` | Set horizontal velocity. A positive jump sets vertical speed if grounded. Yaw turns rovers and patrols. The player's view turns separately. |
+| `love_scene_step()` | Advance Box3D by 1/60 s in four substeps. Accumulate elapsed time as in `minimal.fh`. |
+| `love_scene_trace(x, y, z, dx, dy, dz, skip, impulse)` | Cast a segment from the origin along the displacement. Return `[id, fraction]`, or `[0, 1]` on a miss. Skip bits are 1 for static, 2 player, 4 cargo, 8 rover and 16 patrol. Use 0 impulse for a read-only query. A positive impulse pushes hit cargo. |
+| `love_scene_capture(enabled)` | Use 1 to capture the mouse or 0 to release it. Screenshot mode keeps it free. |
+| `love_scene_mouse()` | Return relative motion `[dx, dy]` since the previous read. |
+| `love_scene_begin(x, y, z, yaw, pitch, time)` | Set the camera, clear depth and start the 3D pass. Time drives the ocean texture. |
+| `love_scene_draw(mesh, x, y, z, yaw, pitch, scale, layer)` | Draw a named GLB mesh. Layers are 0 world, 1 sky, 2 water and 3 first-person overlay. Draw the overlay last because it clears depth. |
+| `love_scene_drawBody(id, mesh)` | Draw the mesh at the body's current position and rotation. |
+| `love_scene_finish()` | Restore 2D render state for the HUD. |
+
+## Tests and screenshots
+
+Run this from the example directory with a display available. Replace `all` with `inside`, `drive`, `complete` or `pause` to capture a specific state. Unset AURELIA_TEST for interactive play.
+
+```sh
+AURELIA_TEST=all CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=4 CLOVE_SCREENSHOT="$PWD/test.png" ../../../../build/clove
+```
+
+The tests position the player at the start of each scenario. They cover jumping, landing, wall collisions, visibility, driving, crate impulses, single beacon activations and restart. They do not measure input latency.
+
+## Assets and limitations
+
+- [main.fh](main.fh) defines the mission, controls and patrols. [display.fh](display.fh) draws the scene, animations and HUD. [checks.fh](checks.fh) contains the tests.
+- `generate.py` and `export.py` build the mesh library, textures, static colliders in `terrain.fh`, sounds and icon. Regenerating with Python 3 and Pillow 11.3 overwrites those files. Save any manual edits separately. The game runs without Python.
+- `aurelia.glb` stores local-space meshes. In Blender, select one object and press Numpad / to isolate it. Moving parts share an origin until FH positions them. Keep mesh names and apply transforms on export. The renderer reads triangles, positions, UVs, vertex colours and embedded base-colour textures. It ignores glTF scene hierarchies and skeletal animations. External textures are unsupported.
+- `src/scene3d/render.c` uploads geometry to the GPU. The scene module calls Box3D directly in C. FH receives scene IDs and never handles native pointers.
+- The playable surface is flat. Walls, large rocks and the rover have simplified colliders. Plants, distant rocks and the ocean are scenery. The rover has a single rigid body with controlled rotation and no per-wheel suspension. Robots patrol with procedural animation. Lighting is baked into vertex colours.
+- The HUD uses Arial Bold on macOS and falls back to CLove's embedded font.
+
+## Credits
+
+CLove and FH by Mureșan Vlad Mihail, muresanvladmihail@gmail.com. This demo extends CLove revision `bec85dd` and uses its bundled FH interpreter.
+
+Box3D by Erin Catto, C sources and headers from [804557e](https://github.com/erincatto/box3d/tree/804557eb957ae77454c33f09b34a23bd4ffb0708). GLB import via cgltf by Johannes Kuhlmann, [85cd623](https://github.com/jkuhlmann/cgltf/tree/85cd62382dfea638278962690cf515023f33ed00). Licences accompany the sources and the macOS bundle.

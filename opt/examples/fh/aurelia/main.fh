@@ -1,0 +1,271 @@
+# AURELIA / Station 07. The native scene owns graphics and physical objects.
+# The mission, fixed-step controls and animation all live here in FH.
+include "terrain.fh"
+let G = {};
+
+fn axis(up,down) {
+    let v=0;
+    if(love_keyboard_isDown(up)){ v=v+1; }
+    if(love_keyboard_isDown(down)){ v=v-1; }
+    return v;
+}
+
+fn distance(a,b) {
+    let x=b[0]-a[0];
+    let z=b[2]-a[2];
+    return math_sqrt(x*x+z*z);
+}
+
+fn reset(g) {
+    g.yaw=0.07;
+    g.pitch=0.096;
+    g.heading=-0.86;
+    g.speed=0;
+    g.driving=false;
+    g.paused=false;
+    g.jump=0;
+    g.walk=0;
+    g.clock=0;
+    g.acc=0;
+    g.online=0;
+    g.cool=0;
+    g.notice="";
+    g.noticeEnd=0;
+    love_scene_place(g.player,-2,0.905,16,0,1);
+    love_scene_place(g.car,2.5,0.85,5,g.heading,1);
+    let i=0;
+    while(i<len(g.stations)){
+        g.stations[i].lit=false;
+        i=i+1;
+    }
+    i=0;
+    while(i<len(g.cargo)){
+        let a=g.cargo[i];
+        love_scene_place(a.id,a.x,a.y,a.z,a.r,1);
+        i=i+1;
+    }
+    i=0;
+    while(i<len(g.bots)){
+        let b=g.bots[i];
+        b.hold=0;
+        b.angle=3.54;
+        b.phase=0;
+        love_scene_place(b.id,b.x,0.92,b.z,b.angle,1);
+        i=i+1;
+    }
+    love_scene_capture(1);
+}
+
+fn love_load() {
+    love_window_setVsync(false);
+    love_scene_load("aurelia.glb");
+    let g=G;
+    let walls=terrain_boxes();
+    let i=0;
+    while(i<len(walls)){
+        let w=walls[i];
+        love_scene_body(0,w[0],w[1],w[2],w[3],w[4],w[5],0);
+        i=i+1;
+    }
+    g.player=love_scene_body(1,-2,0.905,16,0.35,0.90,0.35,0);
+    g.car=love_scene_body(3,2.5,0.85,5,1.20,0.84,1.75,-0.86);
+    g.stations=[];
+    let points=[[-5,5],[7.5,-13],[-2,-26]];
+    i=0;
+    while(i<len(points)){
+        let p=points[i];
+        let id=love_scene_body(0,p[0],1.14,p[1],0.42,1.14,0.42,0);
+        append(g.stations,{"id":id,"pos":[p[0],0.9,p[1]],"lit":false});
+        i=i+1;
+    }
+    g.cargo=[];
+    let boxes=[[3,-2,0.1,0.51],[3,-2,0.21,1.55],[1.7,-2,-0.19,0.51],
+               [11,-8,0.23,0.51],[10.9,-8,0.02,1.55],[9.6,-9,-0.27,0.51],
+               [-3,-18,0.22,0.51],[1,-28,0.44,0.51],[3,24,0,0.51]];
+    i=0;
+    while(i<len(boxes)){
+        let a=boxes[i];
+        let id=love_scene_body(2,a[0],a[3],a[1],0.5,0.5,0.5,a[2]);
+        append(g.cargo,{"id":id,"x":a[0],"y":a[3],"z":a[1],"r":a[2]});
+        i=i+1;
+    }
+    g.bots=[];
+    let patrols=[[-2.5,7],[-2,-11],[7,23]];
+    i=0;
+    while(i<len(patrols)){
+        let p=patrols[i];
+        let id=love_scene_body(4,p[0],0.92,p[1],0.64,0.9,0.43,3.54);
+        append(g.bots,{"id":id,"x":p[0],"z":p[1]});
+        i=i+1;
+    }
+    let font=pcall(love_graphics_newFont,"/System/Library/Fonts/Supplemental/Arial Bold.ttf",16);
+    if(font.ok){ g.font=font.value; }
+    else { g.font=love_graphics_newFont(16); }
+    love_graphics_setFont(g.font);
+    g.tested=false;
+    g.scan=love_audio_newSource("scan.wav","static");
+    g.link=love_audio_newSource("link.wav","static");
+    reset(g);
+    return g;
+}
+
+fn say(g,text) {
+    g.notice=text;
+    g.noticeEnd=g.clock+2;
+}
+
+fn car_toggle(g) {
+    let p=love_scene_position(g.car);
+    if(!g.driving) {
+        if(distance(love_scene_position(g.player),p)>3.8){ say(g,"Move closer to the rover"); return; }
+        love_scene_place(g.player,0,0,0,0,0);
+        g.driving=true;
+        g.yaw=g.heading;
+        g.pitch=-0.22;
+        g.jump=0;
+    } else {
+        # Pick an unobstructed side of the rover to dismount.
+        let side=1;
+        while(side>=-1){
+            let x=2.16*math_cos(g.heading)*side;
+            let z=2.16*math_sin(g.heading)*side;
+            let hit=love_scene_trace(p[0],0.8,p[2],x*1.22,0,z*1.22,10,0);
+            let floorHit=love_scene_trace(p[0]+x,0.7,p[2]+z,0,-1,0,10,0);
+            if(hit[0]==0 && floorHit[0]!=0){
+                love_scene_place(g.player,p[0]+x,0.93,p[2]+z,g.heading,1);
+                g.driving=false;
+                g.speed=0;
+                g.pitch=0;
+                return;
+            }
+            side=side-2;
+        }
+        say(g,"No room to exit. Move the rover.");
+    }
+}
+
+fn pulse(g) {
+    if(g.cool>0 || g.driving || g.paused){ return; }
+    g.cool=0.36;
+    let p=love_scene_position(g.player);
+    let dx=16*math_cos(g.pitch)*math_sin(g.yaw);
+    let dy=16*math_sin(g.pitch);
+    let dz=-16*math_cos(g.pitch)*math_cos(g.yaw);
+    let hit=love_scene_trace(p[0],p[1]+0.78,p[2],dx,dy,dz,2,47);
+    g.impactX=p[0]+dx*hit[1];
+    g.impactY=p[1]+0.78+dy*hit[1];
+    g.impactZ=p[2]+dz*hit[1];
+    let i=0;
+    while(i<len(g.stations)){
+        let s=g.stations[i];
+        if(hit[0]==s.id && !s.lit){
+            s.lit=true;
+            g.online=g.online+1;
+            say(g,"Beacon online");
+            love_audio_play(g.link);
+            return;
+        }
+        i=i+1;
+    }
+    i=0;
+    while(i<len(g.bots)){
+        if(g.bots[i].id==hit[0]){
+            g.bots[i].hold=4;
+            say(g,"Robot offline    /    4 s");
+        }
+        i=i+1;
+    }
+    love_audio_play(g.scan);
+}
+
+fn tick(g,forward,strafe,boost) {
+    g.clock=g.clock+1.0/60;
+    g.cool=math_max(0,g.cool-1.0/60);
+    if(g.driving){
+        let maxspeed=10;
+        if(boost){ maxspeed=16; }
+        g.speed=g.speed+(forward*maxspeed-g.speed)*0.07;
+        let turn=strafe*0.029;
+        if(g.speed<0){ turn=-turn; }
+        g.heading=g.heading+turn;
+        g.yaw=g.yaw+turn;
+        love_scene_move(g.car,g.speed*math_sin(g.heading),-g.speed*math_cos(g.heading),0,g.heading);
+    } else {
+        let speed=5;
+        if(boost){ speed=8; }
+        if(strafe!=0 && forward!=0){ speed=speed*0.707107; }
+        if(strafe!=0 || forward!=0){ g.walk=g.walk+speed*0.037; }
+        let x=math_sin(g.yaw)*forward+math_cos(g.yaw)*strafe;
+        let z=math_sin(g.yaw)*strafe-math_cos(g.yaw)*forward;
+        love_scene_move(g.player,x*speed,z*speed,g.jump,g.yaw);
+        g.jump=0;
+        love_scene_move(g.car,0,0,0,g.heading);
+    }
+    let i=0;
+    while(i<len(g.bots)){
+        let b=g.bots[i];
+        let v=0;
+        if(b.hold>0){ b.hold=b.hold-1.0/60; }
+        else {
+            b.phase=b.phase+0.009;
+            v=1.24*math_cos(b.phase);
+            b.angle=math_atan2(v,-0.79);
+        }
+        love_scene_move(b.id,v,0,0,b.angle);
+        i=i+1;
+    }
+    love_scene_step();
+    let p=love_scene_position(g.player);
+    let r=love_scene_position(g.car);
+    if(p[1]<-3 || r[1]<-3){ reset(g); }
+}
+
+include "checks.fh"
+fn love_update(dt,g) {
+    let test=os_getenv("AURELIA_TEST");
+    if(test!=null){
+        if(!g.tested){ check_scene(g,test); g.tested=true; }
+        return;
+    }
+    if(g.paused){ return; }
+    let mouse=love_scene_mouse();
+    g.yaw=g.yaw+mouse[0]*0.0026+axis("right","left")*1.8*dt;
+    g.pitch=math_max(-1.32,math_min(1.32,g.pitch-mouse[1]*0.0026+axis("up","down")*1.45*dt));
+    if(g.driving){
+        g.pitch=math_max(-0.74,math_min(0.13,g.pitch));
+        if(mouse[0]==0){ g.yaw=g.yaw+(g.heading-g.yaw)*math_min(1,dt*3); }
+    }
+    g.acc=g.acc+math_min(dt,0.1);
+    let f=axis("w","s");
+    let a=axis("d","a");
+    let boost=love_keyboard_isDown("lshift","rshift");
+    while(g.acc>=1.0/60){
+        tick(g,f,a,boost);
+        g.acc=g.acc-1.0/60;
+    }
+}
+
+fn pause_game(g,paused){
+    g.paused=paused;
+    if(paused){ love_scene_capture(0); }
+    else { love_scene_capture(1); }
+}
+fn love_focus(active){
+    if(!active && os_getenv("CLOVE_SCREENSHOT")==null){ pause_game(G,true); }
+}
+fn love_mousepressed(m){
+    if(G.paused){ pause_game(G,false); }
+    else { pulse(G); }
+}
+fn love_keypressed(k) {
+    if(k[0]=="escape"){ love_event_quit(); }
+    elif(k[0]=="p"){ pause_game(G,!G.paused); }
+    elif(k[0]=="r"){ reset(G); }
+    elif(!G.paused){
+        if(k[0]=="e"){ car_toggle(G); }
+        elif(k[0]=="space"){ G.jump=7.1; }
+        elif(k[0]=="f"){ pulse(G); }
+    }
+}
+include "display.fh"
+fn main(){}

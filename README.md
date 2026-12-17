@@ -19,6 +19,16 @@ player. Everything below is a screenshot of something in
 [`opt/examples/fh`](opt/examples/fh) — run any of them yourself in two
 commands.
 
+### Optional desktop 3D demo
+
+[Aurelia · Station 07](opt/examples/fh/aurelia/README.md) is a first-person FH
+sandbox with native Box3D physics, an explorable station, a driveable rover and
+a GLB mesh library. Configure with `-DCLOVE_3D=ON` (CMake 3.22+). The default
+build stays 2D. See [the demo](opt/examples/fh/aurelia) for build, test and
+macOS packaging instructions.
+
+![Aurelia running in CLove on Apple Silicon](opt/data/example_aurelia.png)
+
 How to build
 ============
 
