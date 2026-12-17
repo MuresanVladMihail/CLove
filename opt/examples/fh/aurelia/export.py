@@ -1,9 +1,11 @@
 """Pack named meshes with embedded textures and per-vertex lighting into a GLB."""
 import struct, io, json
 
-def export(root,meshes,textures):
+def export(root,meshes,textures, *, filename="aurelia.glb", pixel_art=False):
     doc={"asset":{"version":"2.0","generator":"Aurelia"},"scene":0,"scenes":[{"nodes":[]}],
          "meshes":[],"nodes":[],"buffers":[],"bufferViews":[],"accessors":[],"materials":[],"textures":[],"images":[]}
+    if pixel_art:
+        doc["samplers"]=[{"magFilter":9728,"minFilter":9986}]
     binary=bytearray()
     def view(buf,stride=0):
         index=len(doc["bufferViews"])
@@ -17,7 +19,10 @@ def export(root,meshes,textures):
         blob=io.BytesIO()
         img.save(blob,"PNG")
         doc["images"].append({"bufferView":view(blob.getvalue()),"mimeType":"image/png","name":tag})
-        doc["textures"].append({"source":i})
+        texture={"source":i}
+        if pixel_art:
+            texture["sampler"]=0
+        doc["textures"].append(texture)
         doc["materials"].append({"name":tag,"doubleSided":True,"pbrMetallicRoughness":{"baseColorTexture":{"index":i},"metallicFactor":0}})
     for name,batches in meshes.items():
         prim=[]
@@ -41,4 +46,4 @@ def export(root,meshes,textures):
     data=json.dumps(doc,separators=(',',':')).encode()
     data+=b' '*(-len(data)%4)
     header=struct.pack("<4sIIII",b'glTF',2,28+len(data)+len(binary),len(data),0x4e4f534a)
-    (root/'aurelia.glb').write_bytes(header+data+struct.pack("<I4s",len(binary),b'BIN\0')+binary)
+    (root/filename).write_bytes(header+data+struct.pack("<I4s",len(binary),b'BIN\0')+binary)
