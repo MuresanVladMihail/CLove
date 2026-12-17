@@ -306,6 +306,25 @@ below; in SKILLS.md only the subsection named in its brief. Nobody edits
 | ios-runtime | `claude/ios-runtime` | src/fh_mainactivity.c, src/main.c, src/platform/**, src/filesystem/**, src/audio/**, src/mouse.c, src/keyboard.c, src/system.c, new src/touch.c + src/include/touch.h, src/fhapi/{mouse,filesystem,system,event,config,audio,touch}.c(+.h), tests/fh (new tests), the FH upstream PR |
 | game-mobile | (no commits) | the StuckInTheBox folder |
 
+Each worker has its own simulator and bundle id, so installs, launches and
+screenshots never pick up another worker's app. Boot yours if it is not
+booted and shut it down when you are done; the iPhone 17 Pro was already
+booted and stays so.
+
+| Worker | Simulator (UDID) | Bundle id |
+|---|---|---|
+| ios-build | iPhone Air (1345021A-8A78-4AB0-BF7B-C96274CA05B7) | org.clove.build |
+| ios-render | iPhone 17 Pro Max (BE762781-CCFF-4C79-B479-8EF45E7C07B8) | org.clove.render |
+| ios-runtime | iPhone 17 (AC4F5FA7-A2B2-4071-9FD8-FE99C1AACD00) | org.clove.runtime |
+| game-mobile | iPhone 17 Pro (1277909B-D49B-45B6-A5D7-C9CF9CB5EBC8) | org.clove.stuckinthebox |
+
+Integration: the three engine branches touch disjoint files, so they merge
+into `claude/ios-port` in any order (suggested: build, render, runtime);
+SKILLS.md and this file only conflict if someone edits outside their
+section. The game only uses engine API that is already on `claude/ios-port`
+or that the engine calls back (`love_touch*`, `love_visible`), so it loads
+on every one of those branches.
+
 ### Status
 
 #### ios-build
