@@ -22,6 +22,13 @@ player. Everything below is a screenshot of something in
 [`opt/examples/fh`](opt/examples/fh) — run any of them yourself in two
 commands.
 
+<p align="center">
+  <a href="#complete-programs"><img src="opt/data/example_sunset.png?raw=true" width="32%" alt="A sunset drawn from shapes"></a>
+  <a href="#complete-programs"><img src="opt/data/example_bounce.png?raw=true" width="32%" alt="A hundred balls on two ramps, with Box2D"></a>
+  <a href="#complete-programs"><img src="opt/data/example_sunflower.png?raw=true" width="32%" alt="1500 seeds at the golden angle"></a>
+</p>
+<p align="center"><sub>Three complete programs of 37 to 54 lines each, with their code <a href="#complete-programs">below</a>.</sub></p>
+
 How to build
 ============
 
@@ -203,6 +210,183 @@ function love.load()
     ogg_music:play()
 end
 ~~~
+
+### Complete programs
+
+Each of these is a whole program in [`opt/examples/fh`](opt/examples/fh), and
+the picture under it is one of its frames, taken by `tools/make_screenshots.sh`.
+
+#### A sunset from shapes — [`sunset`](opt/examples/fh/sunset)
+
+Sky bands, stars, a sun and two ridges, all from `love.geometry`.
+
+~~~php
+# A sunset drawn only from shapes: bands of sky, stars, a sun and two ridges.
+#
+#   cd opt/examples/fh/sunset && ../../../../build/clove
+
+let W = 800;
+let H = 600;
+
+fn love_load() {
+	love.graphics.setFont(love.graphics.newFont(28));
+	math.randomseed(7);
+	let stars = [];
+	for (let i = 0; i < 160; i++) {
+		append(stars, math.random(0, W));
+		append(stars, math.random(0, 280));
+	}
+	return {"stars": stars, "t": 0.0};
+}
+
+fn love_update(dt, self) {
+	self.t = self.t + dt;
+	if (love.keyboard.isDown("escape")) { love.event.quit(); }
+}
+
+fn ridge_y(x, base, height, phase) {
+	return base - height * math.abs(math.sin(x * 0.009 + phase)) - 14 * math.sin(x * 0.07 + phase);
+}
+
+# One convex quad per step, so the fill never has to handle a concave outline.
+fn ridge(base, height, phase) {
+	for (let x = 0; x < W; x = x + 16) {
+		love.geometry.polygon("fill", [x, H, x, ridge_y(x, base, height, phase),
+			x + 16, ridge_y(x + 16, base, height, phase), x + 16, H]);
+	}
+}
+
+fn love_draw(self) {
+	for (let i = 0; i < 19; i++) {          # navy at the top, orange at the horizon
+		let k = i / 18;
+		love.graphics.setColor(24 + 226 * k, 22 + 128 * k, 72 + 18 * k);
+		love.geometry.rectangle("fill", 0, i * 32, W, 33);
+	}
+	love.graphics.setColor(255, 250, 235);
+	love.geometry.points(self.stars);
+	love.graphics.setColor(255, 200, 112);
+	love.geometry.circle("fill", 540, 350 + 8 * math.sin(self.t), 84, 64);
+	love.graphics.setColor(104, 56, 96);
+	ridge(440, 140, 0.0);
+	love.graphics.setColor(42, 26, 54);
+	ridge(510, 84, 2.1);
+	love.graphics.setColor(255, 238, 220);
+	love.graphics.print("A sunset, drawn from shapes", 24, 20);
+}
+
+fn main() {}
+~~~
+
+![A sunset drawn from shapes](opt/data/example_sunset.png?raw=true "opt/examples/fh/sunset")
+
+#### A hundred balls on two ramps — [`bounce`](opt/examples/fh/bounce)
+
+Box2D through `love.physics`. Bodies, fixtures and the world are objects, so
+`fixture:setRestitution(0.3)` and `world:update(dt)` work as methods.
+
+~~~php
+# A hundred balls poured onto two ramps. Box2D moves them; bodies, fixtures and
+# the world are objects, so their functions can be called as methods.
+#
+#   cd opt/examples/fh/bounce && ../../../../build/clove
+
+let COLOURS = [[255, 118, 92], [255, 196, 84], [102, 204, 255], [150, 230, 140]];
+
+fn wall(world, x, y, w, h, angle) {
+	let body = love.physics.newBody(world, x, y, "static");
+	body:setAngle(angle);
+	love.physics.newFixture(body, love.physics.newRectangleShape(w, h), 1);
+	return {"body": body, "w": w, "h": h};
+}
+
+fn love_load() {
+	math.randomseed(3);
+	let world = love.physics.newWorld(0, 900);
+	let walls = [wall(world, 270, 230, 460, 16, 0.3), wall(world, 560, 400, 460, 16, -0.3),
+		wall(world, 400, 592, 800, 16, 0), wall(world, 8, 430, 16, 340, 0),
+		wall(world, 792, 400, 16, 400, 0)];
+	let balls = [];
+	for (let i = 0; i < 100; i++) {
+		let body = love.physics.newBody(world, 90 + math.random(0, 100), 0 - i * 16, "dynamic");
+		let fixture = love.physics.newFixture(body, love.physics.newCircleShape(10), 1);
+		fixture:setRestitution(0.3);
+		append(balls, {"body": body, "colour": COLOURS[i % 4]});
+	}
+	return {"world": world, "walls": walls, "balls": balls};
+}
+
+fn love_update(dt, self) {
+	self.world:update(1.0 / 60.0);
+	if (love.keyboard.isDown("escape")) { love.event.quit(); }
+}
+
+fn love_draw(self) {
+	love.graphics.setBackgroundColor(18, 20, 28);
+	love.graphics.setColor(84, 92, 112);
+	for (let i = 0; i < len(self.walls); i++) {
+		let w = self.walls[i];
+		love.geometry.rectangle("fill", w.body:getX(), w.body:getY(), w.w, w.h,
+			w.body:getAngle(), 1, 1, w.w / 2, w.h / 2);
+	}
+	for (let i = 0; i < len(self.balls); i++) {
+		let b = self.balls[i];
+		love.graphics.setColor(b.colour[0], b.colour[1], b.colour[2]);
+		love.geometry.circle("fill", b.body:getX(), b.body:getY(), 10, 24);
+	}
+}
+
+fn main() {}
+~~~
+
+![A hundred balls poured onto two ramps](opt/data/example_bounce.png?raw=true "opt/examples/fh/bounce")
+
+#### A sunflower head — [`sunflower`](opt/examples/fh/sunflower)
+
+1500 seeds, each turned by the golden angle from the one before, redrawn every
+frame. The functions are copied into locals before the loop, which makes each
+call as cheap as the flat `love_geometry_circle`.
+
+~~~php
+# A sunflower head: 1500 seeds, each turned by the golden angle from the one
+# before, redrawn every frame as the head slowly spins.
+#
+#   cd opt/examples/fh/sunflower && ../../../../build/clove
+
+let SEEDS = 1500;
+let GOLDEN = 2.39996;
+
+fn love_load() {
+	return {"t": 0.0};
+}
+
+fn love_update(dt, self) {
+	self.t = self.t + dt;
+	if (love.keyboard.isDown("escape")) { love.event.quit(); }
+}
+
+fn love_draw(self) {
+	love.graphics.setBackgroundColor(10, 10, 18);
+	# Copied into locals, these are called as cheaply as math_sin and
+	# love_geometry_circle. Writing love.geometry.circle(...) in the loop would
+	# look the function up in a map on every call (see tests/bench_api).
+	let sin = math.sin;
+	let cos = math.cos;
+	let sqrt = math.sqrt;
+	let colour = love.graphics.setColor;
+	let circle = love.geometry.circle;
+	for (let i = 1; i <= SEEDS; i++) {
+		let k = i / SEEDS;
+		let a = i * GOLDEN + self.t * 0.15;
+		let r = sqrt(i) * 7.2;
+		colour(255 * k, 110 + 110 * sin(i * 0.02 + self.t), 230 - 190 * k);
+		circle("fill", 400 + r * cos(a), 300 + r * sin(a), 1.5 + 3.5 * k, 12);
+	}
+}
+
+fn main() {}
+~~~
+
+![1500 seeds at the golden angle](opt/data/example_sunflower.png?raw=true "opt/examples/fh/sunflower")
 
 Editor support
 --------------

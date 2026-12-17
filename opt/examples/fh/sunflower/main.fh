@@ -1,0 +1,37 @@
+# A sunflower head: 1500 seeds, each turned by the golden angle from the one
+# before, redrawn every frame as the head slowly spins.
+#
+#   cd opt/examples/fh/sunflower && ../../../../build/clove
+
+let SEEDS = 1500;
+let GOLDEN = 2.39996;
+
+fn love_load() {
+	return {"t": 0.0};
+}
+
+fn love_update(dt, self) {
+	self.t = self.t + dt;
+	if (love.keyboard.isDown("escape")) { love.event.quit(); }
+}
+
+fn love_draw(self) {
+	love.graphics.setBackgroundColor(10, 10, 18);
+	# Copied into locals, these are called as cheaply as math_sin and
+	# love_geometry_circle. Writing love.geometry.circle(...) in the loop would
+	# look the function up in a map on every call (see tests/bench_api).
+	let sin = math.sin;
+	let cos = math.cos;
+	let sqrt = math.sqrt;
+	let colour = love.graphics.setColor;
+	let circle = love.geometry.circle;
+	for (let i = 1; i <= SEEDS; i++) {
+		let k = i / SEEDS;
+		let a = i * GOLDEN + self.t * 0.15;
+		let r = sqrt(i) * 7.2;
+		colour(255 * k, 110 + 110 * sin(i * 0.02 + self.t), 230 - 190 * k);
+		circle("fill", 400 + r * cos(a), 300 + r * sin(a), 1.5 + 3.5 * k, 12);
+	}
+}
+
+fn main() {}
