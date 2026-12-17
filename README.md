@@ -509,6 +509,10 @@ CLove on the web build, on Linux and on OS X:
 ![Linux](opt/data/2.png?raw=true "Linux")
 ![Os X](opt/data/3.png?raw=true "Os X")
 
+### Proposed navigation API
+
+[Native A* for 2D and 3D](docs/astar/README.md) covers the proposed FH interface, search budgets, pursuit limits and a reproducible standalone benchmark. This feature is still in design.
+
 Contributors
 ------------
 1. MasterGeek
