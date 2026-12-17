@@ -18,7 +18,7 @@ The [shared visor](../../opt/examples/fh/aurelia/visor.fh) presents scanner char
 |---|---|---|
 | [![Hauler](tractor.png)](tractor.png) | [![Pallet](loads.png)](loads.png) | [![Loader](claw.png)](claw.png) |
 
-The hauler’s Box3D volume is 3.00 × 2.70 × 6.08 m. The floor stays aligned with the previous document using a vertical origin offset. The forklift moves its own load with the carriage. The freight case is a visual part of that machine. The Porter chassis follows travel while its working head tracks the player. The existing hit volumes approximate the bodies and omit the tips of the moving tools.
+The hauler’s Box3D volume is 3.00 × 2.70 × 6.08 m. The floor stays aligned with the previous document using a vertical origin offset. These captures predate [the maintenance shift](../shift/README.md). The current freight case travels on a separate Box3D skid and its cartridge transfers to a technician. The Porter chassis follows travel while its working head tracks the player. The existing hit volumes approximate the bodies and omit the tips of the moving tools.
 
 ## Terrace
 
@@ -33,7 +33,7 @@ F7 pauses play. Tab switches between the archived V0-07 view and the current coa
 
 ## Assets
 
-The original [expedition models](../../art/expedition/) were built with Blender 5.3.1. All new modelling work uses [Sculta](../../art/sculta/README.md). The additional 13 meshes in `maintenance.glb` contain 28,772 triangles. The current vehicle and robot assemblies replace their predecessors at draw time. CLove loads the prebuilt GLBs, including 30 named meshes for the island and 32 for combat. The sky wraps around the camera. Wet surfaces use baked reflections of static structures. Moving actors cast contact shadows. Reflections do not track moving actors or the camera. The authored terrain, player spawn and object positions have been preserved.
+The original [expedition models](../../art/expedition/) were built with Blender 5.3.1. All new modelling work uses [Sculta](../../art/sculta/README.md). The current `maintenance.glb` includes the service equipment and contains 34,588 triangles. The current vehicle and robot assemblies replace their predecessors at draw time. CLove loads the prebuilt GLBs, including 30 named meshes for the island and 32 for combat. The sky wraps around the camera. Wet surfaces use baked reflections of static structures. Moving actors cast contact shadows. Reflections do not track moving actors or the camera. The authored terrain, player spawn and object positions have been preserved.
 
 The [historic captures](../../art/coast/capture.py) use copies of the old yard under `art/coast/reference`. The current libraries keep geometry for free exploration. The renderer caches shader uniform locations and computes a bounding sphere when loading each mesh. It skips fully offscreen world meshes before submitting draw calls. The held flank, both weapons and island views matched with culling on and off.
 

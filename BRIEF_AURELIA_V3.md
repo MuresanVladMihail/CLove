@@ -571,6 +571,7 @@ Sub nori apar coasta, turnul și turma care trece pe plajă. Titlurile se reflec
 
 - Pe plajă se aud păsările peste vânt și valuri. Înveți mișcarea, săritura, ghemuitul și F, scanând capsula. Turma de molcomi trece pe lângă tine. Pământul vibrează. Unul coboară capul și te miroase. Ilinca se oprește din verificări ca să-l vadă și ea. Nu apare niciun obiectiv peste scenă. Subtitrările rămân disponibile.
 - Roboții te văd și **își văd de treabă**. Unul tunde flori roz. Unul pune degetul la vizor.
+- În demonstrator, două stivuitoare duc cartușe de alimentare pe paleți la peretele dinspre mare. Un mecanic își întrerupe rondul doar după ce șoferul automat a eliberat locul. Ridică piesa în clește, o montează și fixează contactele cu nituitorul. Alimentarea revine numai la panoul reparat. Pe urmă verifică iar ambele circuite. Paleții se întorc cu lăzile goale. Munca continuă fără ordin nou, deși nimeni nu mai vine la schimb. [Capturi din joc](docs/shift/README.md).
 - În stație găsești nouă căni aburinde și nouă farfurii. Un robot înlocuiește cafeaua rece cu una caldă. Ilinca remarcă nepotrivirea după ce ai văzut masa.
 - În prima înregistrare, doctorița Vlaicu e încântată de felul în care florile par să asculte muzică.
 - Scanezi panoul principal, care scoate un țiuit. Toți roboții se opresc. Unul duce degetul la vizor și întrerupe alimentarea. Ilinca te roagă să repornești panoul.

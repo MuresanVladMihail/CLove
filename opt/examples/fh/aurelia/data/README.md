@@ -39,3 +39,18 @@ rates and timers. [duel_view.json](duel_view.json) holds first-person offsets,
 HUD measurements in the 1280 × 720 reference space and audio keys. Enter the
 yard again to load changed data. F5 in the yard reloads only the FH decision
 script. A rejected candidate leaves the previous script in place.
+
+### Service shift
+
+[service.json](scenes/service.json) adds work orders to the island. Each driver
+and the technician refer to an existing patrol ID. Coordinates use world XYZ
+in metres on the fixed yard floor. The first turning point aligns with the
+pickup, the last with the receiving mark. The two cabinets face west.
+F8 still owns the start positions. Reset builds fresh jobs from those starts.
+The editor does not write simulated loads, paths or panel states into the level.
+
+In [tuning.json](tuning.json), F5 can change travel and docking speeds,
+turn rate, braking clearance and pulse frequency. Restart when changing
+physical dimensions, grip or lift times, or the service plan. Re-enter F9
+to rebuild the yard. Returning to the island rebinds the loads to fresh
+Box3D handles and keeps each job's progress.

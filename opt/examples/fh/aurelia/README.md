@@ -56,7 +56,14 @@ shares the visor across combat, exploration and the rover.
 
 ### Service vehicles
 
-A tracked forklift carries a strapped pallet along the shore. In the yard, tracked Porters have a hydraulic grapple and a powered nailer. Their optical bars signal the same combat states as before. The 6×6 hauler has a longer chase camera. Enter and leave with E. Line it up with the bay before driving in. Its wheels spin using actual ground travel.
+From spawn, follow the nearest forklift past the rover. Two machines deliver
+cartridges on separate pallets to the west wall. Watch the orange cartridge
+move into the technician's claw and then into a cabinet. The light changes
+after the contacts are secure. Scan a cabinet to read its status. These two
+repairs leave the beacon count unchanged. Stand clear to let a blocked driver
+resume, or press R to replay the shift. [Screenshots](../../../../docs/shift/README.md).
+
+In the yard, tracked Porters have a hydraulic grapple and a powered nailer. Their optical bars signal the same combat states as before. The 6×6 hauler has a longer chase camera. Enter and leave with E. Line it up with the bay before driving in. Its wheels spin using actual ground travel.
 
 ### Compare the terrace
 

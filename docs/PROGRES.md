@@ -4,6 +4,14 @@
 [AUDIT](AUDIT.md) · [CONTRACTS](CONTRACTS.md) · [EDITOR](EDITOR.md) ·
 [brief și tichete](../BRIEF_AURELIA_V3.md) · [reguli de lucru](../AGENTS.md).
 
+## Tura de mentenanță și pașii următori
+
+- [Secvența din joc](shift/README.md) acoperă două livrări, transferul cartușelor, repararea circuitelor și returul paleților. `service.fh` ține starea, `service_routes.fh` formează comenzile din [plan](../opt/examples/fh/aurelia/data/scenes/service.json) și `service_view.fh` animă piesele. O tură are resurse finite. R o reia. F9 păstrează progresul.
+- Traseele actuale se opresc la obstacole. Pentru ocoliri, [propunerea de navigație](NAVIGATIE.md) descrie proba unui A* în C pentru grilă 2D și graf 3D. Nu am adăugat o dependență.
+- **Înainte de Valul 2** rămâne proba F9 de zece minute a lui Vlad. Urmărim dacă se citește atacul, dacă alternarea armelor și retragerea după acoperire merită și dacă reluarea te invită să încerci iar. Reglăm duelul dacă este cazul. Proba automată acoperă corectitudinea.
+- **Valul 2** începe după acceptarea luptei. Scriem întâi tichetele cu criterii de acceptare, testăm navigația și lucrăm la roluri, jetoane de atac, confuzie, arsenal și HUD. Păstrăm sunetul oprit până la cererea lui Vlad.
+- **Valul 3** leagă coborârea și Ilinca de insulă, turmă, munca roboților și decizia jucătorului de a reporni panoul principal. Circuitele locale reparate azi nu pot porni lupta în locul jucătorului. Urmează Depozitul și eclipsa, apoi fuga, finalul și stabilizarea.
+
 ## Decizii de producție · 17 decembrie 2026
 
 Aceste decizii sunt consemnate pentru campanie. Buildul jucabil rămâne cel din Valul 1.

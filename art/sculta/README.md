@@ -7,7 +7,8 @@ Use Sculta for new models. The authoring source is a text file. The runtime read
 `python3 -B art/sculta/build.py` from the repository root runs strict Sculta evaluation for all named parts. Each source module describes the assembly in metres. [plates.py](plates.py) emits the Sculta language in Z-up axes and reads the game palette. The GLB is Y-up. [build.py](build.py) leaves the human-readable `maintenance.sculta`, raw GLB and inspection log in `build/sculta`. The converted `maintenance.glb` replaces its game copy only after density and palette validation. Add `--check` to rebuild without installing and compare geometry with the checked-in library. The GitHub workflow runs this on every push and pull request.
 
 - [Hauler](hauler.py) supplies the cabin, equipment bed, spare, ladder, winch and a reusable tyre. FH moves the six instances from axle offsets and observed Box3D displacement.
-- [Machinery](machinery.py) supplies the tracked drive, lift mast, loaded forks, grapple and riveter. The five optical signals are separate meshes. The drive stays on the deck during recoil.
+- [Machinery](machinery.py) supplies the tracked drive, lift mast, grapple and riveter. The five optical signals are separate meshes. The drive stays on the deck during recoil.
+- [Service equipment](service.py) supplies separate fork, pallet, cartridge, socket, fault, power and contact-spark meshes. [The shift](../../docs/shift/README.md) shows the pieces working together.
 - [Derelict site](derelict.py) supplies shutter damage, salt streaks, a dead console, broken services, weeds and the remains of the last shift. Structural collisions remain in the authored level.
 
 ## Flange inspection

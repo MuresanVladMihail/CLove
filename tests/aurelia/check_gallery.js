@@ -132,3 +132,45 @@ for (const [, target, file] of radarFrames) {
 assert.deepEqual(fs.readFileSync(path.join(radarDir, "before.png")),
     fs.readFileSync(path.join(gallery, "../duel/flank.png")));
 console.log("Radar comparison, original shot and gameplay links passed");
+
+function checkShiftGallery() {
+    const dir = path.resolve(gallery, "../shift");
+    const page = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+    const controls = Object.fromEntries([...page.matchAll(/id="([^"]+)"/g)].map(m=>[m[1], control()]));
+    const targets = [...page.matchAll(/data-frame="([^"]+)"/g)].map(m=>({dataset:{frame:m[1]}}));
+    const thumbs = [];
+    controls.strip.append = b=>thumbs.push(b);
+    const doc = {...control(), getElementById:id=>controls[id], querySelectorAll:()=>targets,
+                 createElement:()=>({...control(), append(){}})};
+    let advance;
+    vm.runInNewContext(page.split("<script>")[1].split("</script>")[0], {
+        document:doc, setInterval(fn){ advance=fn; return 1; }, clearInterval(){ advance=null; }
+    });
+    assert.equal(thumbs.length,15);
+    const images = new Set();
+    for (const thumb of thumbs) {
+        thumb.onclick();
+        const file = controls.scene.src;
+        assert.equal(file,controls.full.href);
+        assert.equal(thumb["aria-pressed"],"true");
+        assert.ok(fs.statSync(path.join(dir,file)).isFile());
+        images.add(file);
+    }
+    assert.equal(images.size,thumbs.length);
+    controls.play.onclick();
+    assert.equal(controls.scene.src,"01-pickup.jpg");
+    for (let i=1;i<thumbs.length;i++) advance();
+    assert.equal(advance,null);
+    assert.equal(controls.scene.src,"13-rounds.jpg");
+    doc.keydown({key:"ArrowRight"});
+    assert.equal(controls.scene.src,"01-pickup.jpg");
+    controls.prev.onclick();
+    assert.equal(controls.scene.src,"13-rounds.jpg");
+    assert.equal(targets.length,3);
+    for (const target of targets) {
+        target.onclick();
+        assert.equal(controls.scene.src,target.dataset.frame+".jpg");
+    }
+    console.log("Shift gallery, playback, comparison and links passed");
+}
+checkShiftGallery();
