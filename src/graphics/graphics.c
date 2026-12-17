@@ -764,6 +764,32 @@ double graphics_getDPIScale() {
     return (double) pixelHeight / (double) graphics_getHeight();
 }
 
+bool graphics_getSafeArea(int *x, int *y, int *w, int *h) {
+    *x = 0;
+    *y = 0;
+    *w = graphics_getWidth();
+    *h = graphics_getHeight();
+    if (!moduleData.hasWindow) {
+        return false;
+    }
+#ifdef CLOVE_IOS
+    /* SDL answers in points; the window is reported in pixels here. */
+    SDL_Rect r;
+    if (!SDL_GetWindowSafeArea(moduleData.window, &r)) {
+        return false;
+    }
+    float d = SDL_GetWindowPixelDensity(moduleData.window);
+    if (d <= 0.0f) {
+        d = 1.0f;
+    }
+    *x = (int) SDL_ceilf(r.x * d);
+    *y = (int) SDL_ceilf(r.y * d);
+    *w = (int) SDL_floorf((r.x + r.w) * d) - *x;
+    *h = (int) SDL_floorf((r.y + r.h) * d) - *y;
+#endif
+    return true;
+}
+
 int graphics_captureScreenshot(const char *path) {
     /* Reads the framebuffer that was just drawn, so call it after the frame is
      * on screen. GL hands rows back bottom-up, so they are flipped on the way

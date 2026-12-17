@@ -191,6 +191,37 @@ int fn_love_window_setMode(struct fh_program *prog, struct fh_value *ret, struct
     return 0;
 }
 
+/* love_window_getSafeArea() -> [x, y, w, h]: the part of the window that no
+ * system UI covers (notch / Dynamic Island, rounded corners, home indicator),
+ * in the same units as love_graphics_getWidth() -- pixels on iOS. On desktop
+ * it is the whole window, [0, 0, w, h]. LOVE has love.window.getSafeArea. */
+int fn_love_window_getSafeArea(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
+    (void) args;
+    if (n_args != 0)
+        return fh_set_error(prog, "love_window_getSafeArea(): expected no arguments, got %d", n_args);
+
+    int x, y, w, h;
+    graphics_getSafeArea(&x, &y, &w, &h);
+
+    int pin_state = fh_get_pin_state(prog);
+    struct fh_array *ret_arr = fh_make_array(prog, true);
+    if (!fh_grow_array_object(prog, ret_arr, 4)) {
+        fh_restore_pin_state(prog, pin_state);
+        return fh_set_error(prog, "out of memory");
+    }
+
+    struct fh_value new_val = fh_new_array(prog);
+    ret_arr->items[0] = fh_new_number(x);
+    ret_arr->items[1] = fh_new_number(y);
+    ret_arr->items[2] = fh_new_number(w);
+    ret_arr->items[3] = fh_new_number(h);
+
+    fh_restore_pin_state(prog, pin_state);
+    new_val.data.obj = ret_arr;
+    *ret = new_val;
+    return 0;
+}
+
 #define DEF_FN(name) { #name, fn_##name }
 static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_window_getWidth),
@@ -210,6 +241,7 @@ static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_window_hasMouseFocus),
     DEF_FN(love_window_setMode),
     DEF_FN(love_window_setVsync),
+    DEF_FN(love_window_getSafeArea),
 };
 
 
