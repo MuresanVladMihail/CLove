@@ -1,0 +1,69 @@
+name: CLove iOS
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+# Same grouping as check.yml: a newer push cancels the run it supersedes,
+# master keeps one run per commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/master' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+# The iOS port (docs/IOS_PORT.md): the engine built as an iOS app with the
+# Xcode generator, for the simulator and, unsigned, for devices; the FH test
+# suite run inside the simulator; a screenshot of the demo as an artifact.
+jobs:
+  ios:
+    name: ios (simulator + unsigned device build)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          cmake --version | head -1
+          xcrun simctl list runtimes available
+
+      # Simulator app with the demo game. Build only: the simulator is
+      # picked below.
+      - name: Build for the simulator (demo)
+        run: platform/ios/build_ios.sh --no-run --bundle-id org.clove.ci
+
+      # arm64 iphoneos, compiled and linked with code signing off: catches
+      # device-only compile and link errors without an Apple account.
+      - name: Build for devices (unsigned)
+        run: platform/ios/build_ios.sh --sdk iphoneos --bundle-id org.clove.ci
+
+      - name: Simulator
+        id: sim
+        run: |
+          udid=$(platform/ios/ci_simulator.sh)
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+
+      - name: FH test suite on the simulator
+        run: platform/ios/run_tests_sim.sh --device "${{ steps.sim.outputs.udid }}" --bundle-id org.clove.ci.tests
+
+      - name: Demo screenshot
+        run: |
+          platform/ios/build_ios.sh --device "${{ steps.sim.outputs.udid }}" --bundle-id org.clove.ci
+          sleep 10
+          mkdir -p ios-artifacts
+          xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot ios-artifacts/demo.png
+
+      - name: Upload screenshot and test logs
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ios-simulator
+          path: |
+            ios-artifacts/
+            build-ios-sim/tests-logs/
+          if-no-files-found: warn
+
+      - name: Shut the simulator down
+        if: always() && steps.sim.outputs.udid != ''
+        run: xcrun simctl shutdown "${{ steps.sim.outputs.udid }}" || true
