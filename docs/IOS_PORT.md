@@ -398,7 +398,8 @@ swap interval on iOS. Note: `CLOVE_SCREENSHOT` runs turn vsync off
   Software Renderer", max texture 4096, max samples 9.
 - **Tests inside the app**: all 85 engine tests (80 old + 5 new
   `test_render_*`) pass in the app at 3x with `CLOVE_GL_DEBUG=1`, no GL
-  errors, run one by one with `CLOVE_IOS_GAME=t/<test>`.
+  errors, run one by one with `CLOVE_IOS_GAME=t/<test>`; the graphics ones
+  also at 1x (`CLOVE_IOS_LOW_DPI=1`) and with `CLOVE_IOS_MSAA=4`.
 
 **3. MSAA: off**, decided. Measured on the game (arena autoplay, unpaced):
 3x 9.1 -> 2.3 fps with 4x MSAA, 1x 72 -> 19 fps (-75% both). The simulator's
