@@ -1,4 +1,5 @@
-"""Rebuild the GLB library (metres, Y-up), collider list and synthetic sounds.
+"""Rebuild the GLB library (metres, Y-up) and synthetic sounds.
+Collider placements belong to data/scenes/nivel_01.json.
 Run with Python 3 and Pillow. No asset pipeline or Python is needed at runtime.
 """
 from collections import defaultdict
@@ -14,7 +15,6 @@ rnd = rng.uniform
 tau = 2*pi
 meshes = defaultdict(lambda: defaultdict(list))
 textures = {}
-walls = []
 name = "island"
 
 def clamp(x):
@@ -136,8 +136,7 @@ def face(v,c,mat="",uv=None):
 def quad(a,b,c,d,paint,mat="",sx=1,sy=1):
     face([a,b,c,d],paint,mat,[(0,sy),(sx,sy),(sx,0),(0,0)])
 
-def box(x,y,z,w,h,d,c,mat="",tile=2,solid=False):
-    if solid: walls.append([x,y,z,w*.5,h*.5,d*.5])
+def box(x,y,z,w,h,d,c,mat="",tile=2):
     ring=[(x+u*w*.5,z+v*d*.5) for u,v in [(-1,1),(1,1),(1,-1),(-1,-1)]]
     lo=[(a,y-h*.5,b) for a,b in ring]
     hi=[(a,y+h*.5,b) for a,b in ring]
@@ -226,7 +225,6 @@ for x in range(-5,25,5):
     rock(x,39,rnd(5,11),rnd(5,15),-1,True)
 for x,z,r,h in [(16,6,5,8),(17,8,4,10),(16,-23,5,13),(13,26,6,7),(-5,-35,7,10),(-17,-18,3,4),(-22,-23,4,7),(-6,29,3,4)]:
     rock(x,z,r,h,-.5,True)
-    if x>=0: walls.append([x,3,z,r*.72,3,r*.72])
 # The main footpath meanders through the grass. Vary colour per vertex.
 def ground(x,z):
     dist=abs(x-1.6*sin(z*.23))
@@ -246,7 +244,6 @@ for z in range(-40,36):
     q1=-9.16+.244*sin((z+1)*.73)
     quad((q0,-.565,z),(q1,-.565,z+1),(q1-.16-.10*cos(z+1),-.565,z+1),(q0-.16-.10*cos(z),-.565,z),"cff9f9","grit")
     quad((-8,0,z),(-8,0,z+1),(-10+.42*sin((z+1)*.73),-1,z+1),(edge,-1,z),"f6d5aa","grit")
-walls.extend([[6,-.65,-2,14,.65,38],[19,4,-2,1,4,38],[5,4,-38,14,4,1],[5,4,34,14,4,1]])
 for i in range(116):
     rock(rnd(-10,-8.7),rnd(-40,36),rnd(.24,1.45),rnd(.24,1.24),-.6)
 # Shore plants in small groups along the cliffs and sandy edge.
@@ -309,39 +306,38 @@ box(0,.48,0,.69,.05,.42,orange)
 name="contact"
 shadow(0,0,.78,.62,.01)
 
-# Station 07. The same wall specification builds the visual and the Box3D hulls.
+# Station 07.
 name="station"
 def wall(x,z,w,d):
     for y,h,col in [(.42,.84,iron),(1.72,1.76,white),(2.94,.68,orange),(4.34,2.12,white),(5.5,.20,dark)]:
         box(x,y,z,w,h,d,col,"hull")
-    walls.append([x,2.8,z,w/2,2.8,d/2])
 wall(3.0,-5,4,.65)
 wall(13,-5,6,.65)
 wall(8.5,-17,15,.65)
 wall(15.7,-11,.6,12)
 wall(1.3,-6.2,.6,2.4)
 wall(1.3,-15.8,.6,2.4)
-box(1.3,.51,-11,.6,1.02,7.2,iron,"hull",solid=True)
-box(1.3,4.4,-11,.6,2.4,7.2,white,"hull",solid=True)
+box(1.3,.51,-11,.6,1.02,7.2,iron,"hull")
+box(1.3,4.4,-11,.6,2.4,7.2,white,"hull")
 box(1.3,3.35,-11,.67,.24,7.2,orange)
 for z in [-14.6,-11,-7.4]:
     box(1.3,2,z,.62,2.4,.15,dark)
-box(7.5,4.75,-5,5,1.7,.65,white,"hull",solid=True)
-box(8.5,5.7,-11,15.6,.38,12.7,iron,"hull",solid=True)
+box(7.5,4.75,-5,5,1.7,.65,white,"hull")
+box(8.5,5.7,-11,15.6,.38,12.7,iron,"hull")
 box(8.5,.005,-11,14.4,.07,12,"8998a5","hull")
 box(7.5,.007,-4.55,5,.066,1.1,iron,"hull")
 for x in [5,10]:
-    box(x,2,-4.78,.44,4,.9,dark,"hull",solid=True)
+    box(x,2,-4.78,.44,4,.9,dark,"hull")
     box(x,2,-4.29,.21,4,.11,orange)
     box(x,1,-4.20,.28,.8,.10,orange,"stripe")
     box(x,2.74,-4.19,.1,.79,.07,blue)
     box(x,.049,-10,.095,.01,9.4,orange)
-box(7.5,3.96,-4.57,5.5,.6,1.3,dark,solid=True)
+box(7.5,3.96,-4.57,5.5,.6,1.3,dark)
 box(7.5,4.36,-4.37,5.7,.2,1.8,orange)
 box(7.5,3.94,-3.9,1.48,.11,.08,"afffff")
 for x in [1.32,4.24,10.8,15.5]:
     box(x,2.65,-4.6,.58,5.5,.87,"b4bfbe","hull")
-    box(x,.91,-4.3,.76,1.82,.8,iron,solid=True)
+    box(x,.91,-4.3,.76,1.82,.8,iron)
     box(x,2.94,-4.14,.58,.68,.12,orange)
     box(x,4.77,-4.13,.22,.85,.11,dark)
 for z in [-6,-10,-14]:
@@ -349,11 +345,11 @@ for z in [-6,-10,-14]:
     for x in [3.7,8.5,13.3]:
         box(x,4.54,z,2.55,.09,.38,"cbffff")
     for x in [4.3,12.7]:
-        box(x,1.8,z,.5,3.8,.77,iron,"hull",solid=True)
+        box(x,1.8,z,.5,3.8,.77,iron,"hull")
         box(x,2,z,.57,.53,.81,orange)
 # Power racks on the back wall.
 for x in [3,5,10,12,14]:
-    box(x,1.7,-16.2,1.8,3.4,.92,dark,"hull",solid=True)
+    box(x,1.7,-16.2,1.8,3.4,.92,dark,"hull")
     for y in [.6,1.2,1.8,2.4,3.0]:
         box(x,y,-15.71,1.56,.36,.1,iron)
         box(x-.46,y,-15.64,.32,.067,.05,blue)
@@ -395,7 +391,7 @@ for i in range(6):
     for x in [5.5,9.5]: box(x,.019,-3.2+i*.93,.13,.015,.61,"fff3bc")
 for x in [-4.3,4.5]:
     for z in [-22,-28]:
-        box(x,.48,z,.32,.96,.32,dark,solid=True)
+        box(x,.48,z,.32,.96,.32,dark)
         box(x,.73,z,.34,.18,.34,orange)
         box(x,1.01,z,.3,.16,.3,blue)
 drum(-1,2,-32,2.2,4,iron,8,1,1.2)
@@ -403,7 +399,6 @@ drum(-1,4.3,-32,1.7,.6,orange)
 drum(-1,8.2,-32,.37,7.6,white,8,1,.13)
 drum(-1,10.1,-32,.5,.5,orange)
 drum(-1,12,-32,.18,.3,"ff5420")
-walls.append([-1,2,-32,1.6,2,1.6])
 
 # Rover. The physics centre is 0.84m above the ground. Local forward is -Z.
 name="rover"
@@ -492,7 +487,7 @@ box(0,-.225,.249,.217,.132,.148,white)
 box(0,-.307,.275,.223,.142,.159,orange)
 
 from export import export
-export(root,meshes,textures,walls)
+export(root,meshes,textures)
 
 def tone(filename,freq,duration):
     with wave.open(str(root/filename),'wb') as out:
