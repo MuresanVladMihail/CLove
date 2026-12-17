@@ -15,6 +15,11 @@ Build CLove first (`./build_osx.sh` or `./build_linux.sh`), then:
 
 Exit code is 0 only if every test passes, so it drops straight into CI.
 
+`CLOVE_TEST_SKIP="test_a test_b"` leaves the named tests out (reported as
+`SKIP`). It is for a failure that is understood, tracked elsewhere and specific
+to one platform; set it next to a comment that says which and why, as the
+Windows CI job does. A name that matches no test is an error.
+
 A short-lived window appears per test. To try a windowless run (only the
 non-GL tests are guaranteed to work) set `CLOVE_HEADLESS=1` — it forces SDL's
 dummy video driver.

@@ -39,7 +39,7 @@ When an API changes, run `python3 -B tools/Sublime/CLove/update_api.py`, check g
 diffs and test the aliases with `python3 -B tests/check_api.py build/clove`.
 Use Python 3.9+ with Pillow, clang-format and clang-tidy 18. The check script
 runs negative probes, validates game data, and checks changed native lines
-against the PR target (integrated master ca92355 locally). The original
+against the PR target (integrated master 822946c locally). The original
 3D prototype in src/main.c and src/scene3d keeps its pre-migration baseline
 19bc98b. Keep vendored FH identical to master. Generate CLove support in
 tools/ only. After a squash merge, supply the reviewed base via

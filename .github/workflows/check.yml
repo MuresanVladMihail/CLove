@@ -2,6 +2,18 @@ name: CLove checks
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+
+# A newer push to a branch (or PR) cancels the run it supersedes. master is
+# grouped by commit instead, so every merge keeps its own complete run and a
+# break can be pinned to the commit that made it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/master' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+# Every job that builds the engine goes through CMake with
+# CLOVE_STRICT_PORTABILITY=ON (tools/check.sh sets it), so an undeclared
+# function, a pointer passed as an int or a function that falls off the end on
+# one side of an #ifdef stops the build on the platform that has it wrong.
 jobs:
   fh:
     runs-on: ubuntu-24.04
@@ -9,12 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: make -C src/3rdparty/FH -j2 CC="clang -D_DEFAULT_SOURCE" TARGETS=debug_san test-suite
-  desktop:
+
+  station-07:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       CLOVE_PR_BASE: ${{ github.event.pull_request.base.sha }}
-      CFLAGS: -D_DEFAULT_SOURCE
       SDL_AUDIODRIVER: dummy
       SDL_VIDEODRIVER: x11
       LIBGL_ALWAYS_SOFTWARE: "1"
@@ -44,6 +56,104 @@ jobs:
           python3 -B tools/Sublime/CLove/update_api.py
           python3 -B src/3rdparty/FH/tools/gen_editor_support.py --check
           git diff --exit-code -- tools/Sublime tools/VSCode tools/vim src/3rdparty/FH
+
+  # Linux, gcc and clang: the whole engine built and the suite run under Xvfb
+  # with Mesa's software OpenGL. GCC 14 rather than the image's default 13
+  # because 14 is the first to refuse implicit declarations and int/pointer
+  # mix-ups by default, everywhere -- vendored code too -- as distributions
+  # with a current GCC (Fedora, Arch, ...) build it.
+  desktop:
+    name: desktop (linux, ${{ matrix.cc }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cc: gcc-14
+            cxx: g++-14
+          - cc: clang
+            cxx: clang++
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      SDL_AUDIODRIVER: dummy
+      SDL_VIDEODRIVER: x11
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install desktop and software OpenGL dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
+      - run: $CC --version
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh --2d
+
+  # macOS on Apple Silicon and on Intel: Apple clang, Cocoa and the system
+  # OpenGL framework, the whole suite in a real window.
+  macos:
+    name: macos (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    env:
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v6
+      - run: tools/check.sh --2d
+
+  # Windows, built natively with MSYS2's UCRT64 GCC and run there. Hosted
+  # runners have no GPU and Windows' own opengl32.dll stops at GL 1.1, so
+  # Mesa's (llvmpipe, software) goes next to clove.exe, where the loader looks
+  # first.
+  windows:
+    name: windows (msys2 ucrt64)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      SDL_AUDIODRIVER: dummy
+      GALLIUM_DRIVER: llvmpipe
+      CMAKE_GENERATOR: Ninja
+    steps:
+      - uses: actions/checkout@v6
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-mesa
+      - run: gcc --version
+      - name: Put Mesa's software opengl32.dll where clove.exe will be
+        run: |
+          mkdir -p build/check
+          cp "$MINGW_PREFIX/bin/opengl32.dll" build/check/
+      - name: Build and test
+        # Two tests are skipped here, and only here, for one FH bug. Each
+        # writes a multi-line file with io_open(path, "w") -- the editor its
+        # level, test_scene_package a pretty-printed scene -- and on Windows a
+        # text-mode handle writes every \n as CRLF. FH's io_read() sizes the
+        # file with ftell() and then reads it through the "r" (text-mode)
+        # handle, which turns CRLF back into LF, so fread() returns fewer
+        # bytes than the size and io_read() fails with "couldn't read the
+        # file" (at packages/editor/doc.fh:723 and packages/scene/scene.fh:52
+        # respectively). The fix belongs in FH upstream (src/3rdparty/FH stays
+        # an unpatched copy); drop both skips once a re-sync brings it in.
+        env:
+          CLOVE_TEST_SKIP: test_editor_tiles test_scene_package
+        run: tools/check.sh --2d
+
+  # Cross-built from Linux with the MinGW-w64 toolchain file, as a Linux
+  # developer would ship a Windows build; checks that clove.exe carries
+  # everything it needs inside it.
   windows-mingw:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -56,7 +166,7 @@ jobs:
       - name: Cross-build clove.exe
         run: |
           cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=mingw-w64.toolchain.cmake \
-            -DCMAKE_BUILD_TYPE=Release -DSTATIC_LIB=OFF
+            -DCMAKE_BUILD_TYPE=Release -DSTATIC_LIB=OFF -DCLOVE_STRICT_PORTABILITY=ON
           cmake --build build-win --target clove -j4
       - name: clove.exe needs no DLL of its own next to it
         run: |
