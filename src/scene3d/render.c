@@ -1,0 +1,349 @@
+// Desktop OpenGL pass for static GLB meshes. Keeps the 2D CLove pipeline independent.
+#include "scene.h"
+#include "../include/graphics.h"
+#include "../include/filesystem.h"
+#include "../include/stb_image.c"
+#define CGLTF_IMPLEMENTATION
+#include "../3rdparty/cgltf/cgltf.h"
+#include <limits.h>
+#include <math.h>
+
+typedef struct {
+    float xyz[3], uv[2], rgb[4];
+} Vertex;
+typedef struct {
+    int first, count;
+    GLuint texture;
+    float tint[4];
+} Part;
+struct SceneMesh {
+    char *name;
+    int count;
+    Part *parts;
+    GLuint vao;
+};
+typedef struct Library {
+    char *path;
+    struct Library *next;
+    GLuint vao, vbo, *textures;
+    int ntex, nmodels;
+    Part *parts;
+    SceneMesh *models;
+} Library;
+
+static struct {
+    Library *primary;
+    GLuint shader, bound;
+    GLint program, buffer, array, active, tex, depthFunc;
+    GLboolean depth, mask;
+    bool drawing;
+    GLint offset, rotation, size, tint, layer;
+} v;
+
+// Layers: 0 world, 1 sky, 2 moving water, 3 first-person view model.
+static const char *vs =
+    "#version 330 core\n"
+    "layout(location=0) in vec3 p; layout(location=1) in vec2 uv; layout(location=2) in vec4 rgb;"
+    "uniform vec3 eye, offset; uniform mat3 basis; uniform vec2 lens; uniform vec4 rotation;"
+    "uniform float size, clockTime; uniform int layer;"
+    "out vec2 st; out vec4 paint; out float mist;"
+    "void main(){"
+    " vec3 a=p*size; vec3 b=rotation.xyz;"
+    " vec3 world=offset+a+2.*cross(b,cross(b,a)+rotation.w*a);"
+    " vec3 q=layer==3 ? vec3(world.xy,-world.z) : basis*(world-eye);"
+    " gl_Position=vec4(q.xy*lens,q.z*1.0004-0.080016,q.z);"
+    " st=uv; if(layer==2) st+=clockTime*vec2(.014,.028);"
+    " paint=rgb; mist=layer==1 ? 0. : smoothstep(18.,115.,length(q))*.87;"
+    "}";
+static const char *fs =
+    "#version 330 core\n"
+    "in vec2 st; in vec4 paint; in float mist; uniform sampler2D atlas; uniform vec4 tint;"
+    "out vec4 color;"
+    "void main(){vec4 c=texture(atlas,st)*paint*tint; if(c.a<.08) discard;"
+    " color=vec4(mix(c.rgb,vec3(.69,.84,.93),mist),c.a);}";
+
+static GLuint compile(GLenum type, const char *source) {
+    GLuint id = glCreateShader(type);
+    glShaderSource(id, 1, &source, NULL);
+    glCompileShader(id);
+    GLint ok;
+    glGetShaderiv(id, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[1024];
+        glGetShaderInfoLog(id, sizeof log, NULL, log);
+        fprintf(stderr, "CLove 3D: %s\n", log);
+        glDeleteShader(id);
+        return 0;
+    }
+    return id;
+}
+
+#define U(name) glGetUniformLocation(v.shader, #name)
+static bool setup(void) {
+    GLuint a = compile(GL_VERTEX_SHADER, vs), b = compile(GL_FRAGMENT_SHADER, fs);
+    v.shader = glCreateProgram();
+    if (a) {
+        glAttachShader(v.shader, a);
+        glDeleteShader(a);
+    }
+    if (b) {
+        glAttachShader(v.shader, b);
+        glDeleteShader(b);
+    }
+    if (!a || !b) return false;
+    glLinkProgram(v.shader);
+    GLint ok;
+    glGetProgramiv(v.shader, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char log[1024];
+        glGetProgramInfoLog(v.shader, sizeof log, NULL, log);
+        fprintf(stderr, "CLove 3D: %s\n", log);
+        return false;
+    }
+    v.offset = U(offset);
+    v.rotation = U(rotation);
+    v.size = U(size);
+    v.layer = U(layer);
+    v.tint = U(tint);
+    return true;
+}
+
+static void upload_texture(GLuint id, int w, int h, const unsigned char *pixels) {
+    glBindTexture(GL_TEXTURE_2D, id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glGenerateMipmap(GL_TEXTURE_2D);
+}
+
+static void library_free(Library *lib) {
+    for (int i = 0; i < lib->nmodels; i++)
+        SDL_free(lib->models[i].name);
+    free(lib->models);
+    free(lib->parts);
+    if (lib->textures) glDeleteTextures(lib->ntex, lib->textures);
+    free(lib->textures);
+    if (lib->vbo) glDeleteBuffers(1, &lib->vbo);
+    if (lib->vao) glDeleteVertexArrays(1, &lib->vao);
+    SDL_free(lib->path);
+    free(lib);
+}
+
+static bool upload(cgltf_data *d, Library *lib) {
+    if (!d->meshes_count || d->meshes_count > 1024 || d->images_count > 256) return false;
+    size_t n = 0, parts = 0;
+    for (size_t m = 0; m < d->meshes_count; m++) {
+        cgltf_mesh *mesh = &d->meshes[m];
+        if (!mesh->name) return false;
+        for (size_t j = 0; j < mesh->primitives_count; j++) {
+            cgltf_primitive *p = &mesh->primitives[j];
+            const cgltf_accessor *pos = cgltf_find_accessor(p, cgltf_attribute_type_position, 0);
+            if (!pos || p->type != cgltf_primitive_type_triangles) return false;
+            size_t count = p->indices ? p->indices->count : pos->count;
+            if (count % 3 || count > 4000000 - n) return false;
+            n += count;
+            parts++;
+        }
+    }
+    lib->ntex = (int)d->images_count + 1;
+    lib->textures = calloc(lib->ntex, sizeof(GLuint));
+    lib->models = calloc(d->meshes_count, sizeof(SceneMesh));
+    lib->parts = calloc(parts, sizeof(Part));
+    if (!lib->models || !lib->textures || !lib->parts) return false;
+    glGenTextures(lib->ntex, lib->textures);
+    upload_texture(lib->textures[0], 1, 1, (unsigned char[]){255, 255, 255, 255});
+    for (int i = 1; i < lib->ntex; i++) {
+        cgltf_buffer_view *bv = d->images[i - 1].buffer_view;
+        if (!bv || bv->size > INT_MAX) return false;
+        const unsigned char *src = cgltf_buffer_view_data(bv);
+        int w, h, ch;
+        if (!src || !stbi_info_from_memory(src, bv->size, &w, &h, &ch) || w > 4096 || h > 4096) return false;
+        unsigned char *pixels = stbi_load_from_memory(src, bv->size, &w, &h, &ch, 4);
+        if (!pixels) return false;
+        upload_texture(lib->textures[i], w, h, pixels);
+        stbi_image_free(pixels);
+    }
+    Vertex *vertices = calloc(n, sizeof(Vertex));
+    if (!vertices) return false;
+    int k = 0, part = 0;
+    bool ok = false;
+    for (size_t m = 0; m < d->meshes_count; m++) {
+        cgltf_mesh *mesh = &d->meshes[m];
+        SceneMesh *model = &lib->models[lib->nmodels++];
+        model->name = SDL_strdup(mesh->name);
+        if (!model->name) goto done;
+        model->parts = &lib->parts[part];
+        model->count = (int)mesh->primitives_count;
+        for (size_t j = 0; j < mesh->primitives_count; j++) {
+            cgltf_primitive *p = &mesh->primitives[j];
+            const cgltf_accessor *pos = cgltf_find_accessor(p, cgltf_attribute_type_position, 0);
+            const cgltf_accessor *uv = cgltf_find_accessor(p, cgltf_attribute_type_texcoord, 0);
+            const cgltf_accessor *color = cgltf_find_accessor(p, cgltf_attribute_type_color, 0);
+            Part *out = &lib->parts[part++];
+            *out =
+                (Part){k, (int)(p->indices ? p->indices->count : pos->count), lib->textures[0], {1, 1, 1, 1}};
+            if (p->material && p->material->has_pbr_metallic_roughness) {
+                cgltf_pbr_metallic_roughness *mat = &p->material->pbr_metallic_roughness;
+                cgltf_texture *t = mat->base_color_texture.texture;
+                if (t && t->image) out->texture = lib->textures[1 + cgltf_image_index(d, t->image)];
+                memcpy(out->tint, mat->base_color_factor, sizeof out->tint);
+            }
+            for (int i = 0; i < out->count; i++) {
+                size_t idx = p->indices ? cgltf_accessor_read_index(p->indices, i) : (size_t)i;
+                Vertex *a = &vertices[k++];
+                for (int c = 0; c < 4; c++)
+                    a->rgb[c] = 1;
+                if (idx >= pos->count || !cgltf_accessor_read_float(pos, idx, a->xyz, 3) ||
+                    (uv && !cgltf_accessor_read_float(uv, idx, a->uv, 2)) ||
+                    (color && !cgltf_accessor_read_float(color, idx, a->rgb, 4)))
+                    goto done;
+            }
+        }
+    }
+    glGenVertexArrays(1, &lib->vao);
+    glBindVertexArray(lib->vao);
+    glGenBuffers(1, &lib->vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, lib->vbo);
+    glBufferData(GL_ARRAY_BUFFER, n * sizeof(Vertex), vertices, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), 0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)offsetof(Vertex, uv));
+    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)offsetof(Vertex, rgb));
+    for (int i = 0; i < 3; i++)
+        glEnableVertexAttribArray(i);
+    for (int i = 0; i < lib->nmodels; i++)
+        lib->models[i].vao = lib->vao;
+    ok = true;
+done:
+    free(vertices);
+    return ok;
+}
+
+static Library *library_load(const char *file) {
+    Library *lib = calloc(1, sizeof *lib);
+    if (!lib) return NULL;
+    lib->path = SDL_strdup(file);
+    char *bytes = NULL;
+    int len = filesystem_read(file, &bytes);
+    cgltf_options opt = {.type = cgltf_file_type_glb};
+    cgltf_data *d = NULL;
+    bool ok = false;
+    // No disk or URL resolution. All geometry and images must be in the GLB.
+    if (len > 0 && cgltf_parse(&opt, bytes, len, &d) == cgltf_result_success && d->buffers_count == 1 &&
+        !d->buffers[0].uri && cgltf_load_buffers(&opt, d, NULL) == cgltf_result_success &&
+        cgltf_validate(d) == cgltf_result_success) {
+        GLint tex, vao, buffer;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex);
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &buffer);
+        ok = lib->path && upload(d, lib);
+        glBindVertexArray(vao);
+        glBindBuffer(GL_ARRAY_BUFFER, buffer);
+        glBindTexture(GL_TEXTURE_2D, tex);
+    }
+    cgltf_free(d);
+    free(bytes);
+    if (!ok) {
+        library_free(lib);
+        return NULL;
+    }
+    return lib;
+}
+
+bool view_load(const char *file) {
+    v.primary = library_load(file);
+    if (v.primary && setup()) return true;
+    view_free();
+    return false;
+}
+
+const SceneMesh *view_mesh(const char *file, const char *name) {
+    Library *lib = v.primary;
+    if (!lib) return NULL;
+    if (file) {
+        while (lib->next && strcmp(lib->path, file))
+            lib = lib->next;
+        if (strcmp(lib->path, file)) {
+            lib->next = library_load(file);
+            lib = lib->next;
+            if (!lib) return NULL;
+        }
+    }
+    if (!name) return lib->nmodels == 1 ? lib->models : NULL;
+    for (int i = 0; i < lib->nmodels; i++)
+        if (!strcmp(lib->models[i].name, name)) return &lib->models[i];
+    return NULL;
+}
+
+void view_begin(b3Vec3 eye, float yaw, float pitch, float time) {
+    glGetIntegerv(GL_CURRENT_PROGRAM, &v.program);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &v.buffer);
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &v.array);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &v.active);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &v.tex);
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &v.mask);
+    glGetIntegerv(GL_DEPTH_FUNC, &v.depthFunc);
+    v.depth = glIsEnabled(GL_DEPTH_TEST);
+    v.drawing = true;
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LEQUAL);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glUseProgram(v.shader);
+    v.bound = v.primary->vao;
+    glBindVertexArray(v.bound);
+    float c = cosf(yaw), s = sinf(yaw), u = cosf(pitch), t = sinf(pitch);
+    float basis[] = {c, -s * t, s * u, 0, u, t, s, c * t, -c * u};
+    glUniformMatrix3fv(U(basis), 1, GL_FALSE, basis);
+    glUniform3f(U(eye), eye.x, eye.y, eye.z);
+    glUniform1f(U(clockTime), time);
+    glUniform2f(U(lens), 1.6f * graphics_getHeight() / fmaxf(1, graphics_getWidth()), 1.6f);
+}
+
+bool view_draw(const char *name, b3Vec3 pos, b3Quat q, float scale, int layer) {
+    return view_draw_mesh(view_mesh(NULL, name), pos, q, scale, layer);
+}
+
+bool view_draw_mesh(const SceneMesh *m, b3Vec3 pos, b3Quat q, float scale, int layer) {
+    if (!m || !v.drawing) return false;
+    if (v.bound != m->vao) {
+        v.bound = m->vao;
+        glBindVertexArray(v.bound);
+    }
+    if (layer == 3) glClear(GL_DEPTH_BUFFER_BIT);
+    glUniform1i(v.layer, layer);
+    glUniform1f(v.size, scale);
+    glUniform3f(v.offset, pos.x, pos.y, pos.z);
+    glUniform4f(v.rotation, q.v.x, q.v.y, q.v.z, q.s);
+    for (int j = 0; j < m->count; j++) {
+        Part *p = &m->parts[j];
+        glUniform4fv(v.tint, 1, p->tint);
+        glBindTexture(GL_TEXTURE_2D, p->texture);
+        glDrawArrays(GL_TRIANGLES, p->first, p->count);
+    }
+    return true;
+}
+
+void view_end(void) {
+    if (!v.drawing) return;
+    if (!v.depth) glDisable(GL_DEPTH_TEST);
+    glDepthMask(v.mask);
+    glDepthFunc(v.depthFunc);
+    glBindTexture(GL_TEXTURE_2D, v.tex);
+    glActiveTexture(v.active);
+    glBindVertexArray(v.array);
+    glBindBuffer(GL_ARRAY_BUFFER, v.buffer);
+    glUseProgram(v.program);
+    v.drawing = false;
+}
+
+void view_free(void) {
+    view_end();
+    while (v.primary) {
+        Library *next = v.primary->next;
+        library_free(v.primary);
+        v.primary = next;
+    }
+    if (v.shader) glDeleteProgram(v.shader);
+    memset(&v, 0, sizeof v);
+}
