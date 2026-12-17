@@ -86,9 +86,11 @@ elseif(APPLE)
     find_library(FOUNDATION_LIB    Foundation)
     find_library(IOKIT_LIB         IOKit)
 
-    # SDL3 wants a deployment target of at least 10.13; 10.11 is what the SDL2
-    # build used and no longer passes its platform guard.
-    set(MTCL_BUILD_FLAGS "-mmacosx-version-min=10.13")
+    # macOS 10.15 or later. SDL3 needs at least 10.13, and Box2D needs 10.15:
+    # its core.c allocates with aligned_alloc(), which macOS only has from
+    # 10.15, so on 10.13 and 10.14 the first Box2D allocation would call a
+    # function the OS does not have.
+    set(MTCL_BUILD_FLAGS "-mmacosx-version-min=10.15")
     set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} ${MTCL_BUILD_FLAGS} -Wall -Wvla -O3 -DOSX")
     set(CMAKE_C_FLAGS_DEBUG   "${CMAKE_C_FLAGS_DEBUG} ${MTCL_BUILD_FLAGS} -D__Debug__ -g3")
     set(CMAKE_CXX_FLAGS       "${CMAKE_CXX_FLAGS} ${MTCL_BUILD_FLAGS} -O3 -DOSX")
@@ -224,6 +226,16 @@ set(SDL_LIBRARIES SDL3-static)
 include_directories(src/3rdparty/SDL3/include)
 # mojoAL includes its own "al.h" / "alc.h" unqualified.
 include_directories(src/3rdparty/mojoAL/AL)
+# mojoAL tags its NEON functions SDL_TARGETING("neon"), that is
+# __attribute__((target("neon"))). Clang takes that on ARM; GCC does not
+# ("pragma or attribute 'target("neon")' is not valid"), so a GCC build for ARM
+# Linux, a Raspberry Pi for one, stopped at mojoal.c. With SDL_DISABLE_NEON
+# mojoAL mixes with the scalar code it keeps for CPUs without NEON. mojoal.c
+# itself stays as upstream ships it.
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm)")
+    set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
+        COMPILE_DEFINITIONS SDL_DISABLE_NEON)
+endif()
 
 if(USE_LUA)
     add_subdirectory(src/3rdparty/lua)

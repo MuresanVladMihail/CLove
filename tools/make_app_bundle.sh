@@ -101,7 +101,7 @@ $icon_entry
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>LSMinimumSystemVersion</key>
-    <string>10.13</string>
+    <string>10.15</string>
 </dict>
 </plist>
 PLIST

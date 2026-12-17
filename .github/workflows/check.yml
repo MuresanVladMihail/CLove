@@ -26,19 +26,30 @@ jobs:
   # with Mesa's software OpenGL. GCC 14 rather than the image's default 13
   # because 14 is the first to refuse implicit declarations and int/pointer
   # mix-ups by default, everywhere -- vendored code too -- as distributions
-  # with a current GCC (Fedora, Arch, ...) build it.
+  # with a current GCC (Fedora, Arch, ...) build it. arm64 with GCC too, as a
+  # Raspberry Pi or an ARM server builds it: GCC on ARM refuses things Clang
+  # (and so macOS, iOS and Android) lets through, mojoAL's target("neon") for
+  # one.
   desktop:
-    name: desktop (linux, ${{ matrix.cc }})
-    runs-on: ubuntu-24.04
+    name: desktop (${{ matrix.platform }}, ${{ matrix.cc }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - cc: gcc-14
+          - platform: linux
+            os: ubuntu-24.04
+            cc: gcc-14
             cxx: g++-14
-          - cc: clang
+          - platform: linux
+            os: ubuntu-24.04
+            cc: clang
             cxx: clang++
+          - platform: linux arm64
+            os: ubuntu-24.04-arm
+            cc: gcc-14
+            cxx: g++-14
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
@@ -51,6 +62,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
+      - name: Install ${{ matrix.cc }} if the image lacks it
+        run: command -v "$CC" || sudo apt-get install -y --no-install-recommends "$CC" "$CXX"
       - run: $CC --version
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
 
