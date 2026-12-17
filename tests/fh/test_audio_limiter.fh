@@ -47,6 +47,10 @@ fn measure(self) {
 }
 
 fn love_update(dt, self) {
+    # Frames without vsync take no time at all, and tools/check.sh gives a test
+    # 600 of them. At this pace that is nine seconds, as on a 60 Hz screen.
+    love.timer.sleep(15);
+
     let step = self.step;
     let p = measure(self);
     if (p == null) { return; }

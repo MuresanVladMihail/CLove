@@ -16,7 +16,11 @@ fn love_load() {
 }
 
 fn love_update(dt, self) {
-    check(love.timer.getTime() - self.start < 30, "the stream never got round four times");
+    # Frames without vsync take no time at all, and tools/check.sh gives a test
+    # 600 of them. At this pace that is nine seconds, as on a 60 Hz screen.
+    love.timer.sleep(15);
+
+    check(love.timer.getTime() - self.start < 8, "the stream never got round three times");
 
     # The mixer runs on its own thread, so take the position on both sides of
     # the peak. What was heard since the last frame then covers at least
@@ -42,7 +46,7 @@ fn love_update(dt, self) {
     self.before = before;
     self.after = after;
 
-    if (self.loops == 4) {
+    if (self.loops == 3) {
         check(self.loud > 0 && self.silent > 0, "nothing was compared with the sound");
         println("CLOVE_TEST_OK");
         love.event.quit();

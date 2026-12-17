@@ -34,8 +34,12 @@ fn next(self) {
 }
 
 fn love_update(dt, self) {
+    # Frames without vsync take no time at all, and tools/check.sh gives a test
+    # 600 of them. At this pace that is nine seconds, as on a 60 Hz screen.
+    love.timer.sleep(15);
+
     let s = self.s;
-    check(love.timer.getTime() - self.since < 20, "stuck at step " + tostring(self.step));
+    check(love.timer.getTime() - self.since < 3, "stuck at step " + tostring(self.step));
 
     if (self.step == 0) {
         if (heard_from_the_top(self, "play()")) { next(self); }
