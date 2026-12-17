@@ -34,8 +34,8 @@
       "id": "rover",
       "kind": "rover",
       "model": "rover",
-      "origin": [0, 0, 0],
-      "half_extents": [1.2, 0.84, 1.75],
+      "origin": [0, 0.51, 0],
+      "half_extents": [1.5, 1.35, 3.04],
       "props": {}
     },
     {

@@ -77,13 +77,14 @@ fn tuningBounds() {
     let signed = [-maxMagnitude,maxMagnitude];
     let rig = {"followM":positive, "liftM":signed, "pivotM":signed, "pitchTravelM":signed,
                "clearanceFraction":[0,1], "drivePitch":signed, "walkBobM":magnitude};
-    let robot = {"hipM":signed, "hipOffsetM":magnitude, "torsoM":signed, "liftM":magnitude,
-                 "strideRadians":magnitude, "cycles":magnitude};
+    let robot = {"bearingM":positive, "lowForkM":positive, "liftM":magnitude, "cycles":magnitude};
     let scanner = {"x":signed, "y":signed, "z":signed, "yaw":signed, "pitch":signed,
                    "scale":positive, "walkM":magnitude, "idleM":magnitude, "idleRate":magnitude,
                    "liftRate":signed, "travelRate":signed, "flashSeconds":magnitude,
                    "flightSeconds":positive, "flashScale":positive};
-    let art = {"robot":robot, "scanner":scanner, "shadowLimitM":magnitude};
+    let hauler = {"tyreRadiusM":positive, "wheelOffsetM":positive, "frontM":signed,
+                  "middleM":signed, "rearM":signed, "shadowScale":positive};
+    let art = {"robot":robot, "hauler":hauler, "scanner":scanner, "shadowLimitM":magnitude};
     return {"version":[1,1,true], "rules":ruleBounds(), "rig":rig, "art":art, "ui":hudBounds()};
 }
 

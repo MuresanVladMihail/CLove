@@ -154,7 +154,11 @@ def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES, arena=Fa
     # final update, outside the measured sample. Never filter slow frames.
     timings = [line.split()[1:] for line in lines if line.startswith("PHASE_NS ")]
     assert len(timings) == warmup + samples + 1, len(timings)
-    for i, parts in enumerate(timings[warmup:-1]):
+    intervals = timings[warmup:-1]
+    for phase, values in zip(PHASES, zip(*intervals)):
+        costs = [int(value) / 1000 for value in values]
+        print(f"Native {phase} median {statistics.median(costs):.1f} µs, p95 {percentile95(costs):.1f} µs")
+    for i, parts in enumerate(intervals):
         assert len(parts) == len(PHASES)
         phases = {key: int(ns) / 1_000_000 for key, ns in zip(PHASES, parts)}
         assert min(phases.values()) >= 0

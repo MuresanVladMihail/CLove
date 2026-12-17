@@ -49,7 +49,14 @@ fn tick(g, forward, strafe, boost) {
     if (g.driving) { driveRover(g, forward, strafe, boost, dt); }
     else { walkPlayer(g, forward, strafe, boost, dt); }
     patrol(g, dt);
+    let start = null;
+    if (g.driving) { start = g.rover.position(); }
     love.scene.step();
+    if (g.driving) {
+        let p = g.rover.position();
+        let travel = (p[0]-start[0])*math_sin(g.heading)-(p[2]-start[2])*math_cos(g.heading);
+        g.wheelRoll = g.wheelRoll-travel/g.art.hauler.tyreRadiusM;
+    }
     if (love.scene.position(g.player)[1] < g.rules.fallLimitM ||
         love.scene.position(g.car)[1] < g.rules.fallLimitM) { reset(g); }
 }

@@ -26,13 +26,13 @@ identity, validation and serialization.
 
 F9 loads [scenes/arena.json](scenes/arena.json) independently of the editor.
 The seed, start, three homes, lift endpoints and collision boxes are in metres,
-with yaw and pitch in radians. Regenerate the yard mesh after changing geometry
-by running `python3 -B art/expedition/build.py --only arena` at the repository
-root with Blender and Pillow installed. Both maps use `palette.json` at 16
+with yaw and pitch in radians. New vehicles, machinery and wear are generated
+by `python3 -B art/sculta/build.py` from the repository root. The rover
+prefab adds 0.51 m to the saved vertical anchor for its new collision centre.
+The old terrain libraries stay in place. Both maps use `palette.json` at 16
 texels per metre and `sky.json` for rain and lighting. The archive uses
 `terrace_palette.json` and `terrace_sky.json`. Run `python3 -B arena_audio.py`
-from the game directory
-to rebuild the mono WAV effects. Both asset sets ship prebuilt.
+from the game directory to rebuild the mono WAV effects. Both asset sets ship prebuilt.
 
 [combat.json](combat.json) contains health, damage multipliers, perception,
 rates and timers. [duel_view.json](duel_view.json) holds first-person offsets,

@@ -21,7 +21,7 @@ cp -R "$game/data/." "$resources/data/"
 mkdir -p "$resources/scripts"
 cp "$game"/scripts/porter.fh "$resources/scripts/"
 cp "$game"/duel_*.wav "$resources/"
-for f in scan.wav link.wav icon.png aurelia.glb terrace.glb arena.glb; do
+for f in scan.wav link.wav icon.png aurelia.glb terrace.glb arena.glb maintenance.glb; do
     cp "$game/$f" "$resources/"
 done
 cp -R licenses/ "$resources/licenses/"

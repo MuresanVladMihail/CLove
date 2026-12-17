@@ -6,25 +6,47 @@ fn drawWeather(t,x,y,z,art) {
     love.scene.draw("rain"+frame,0,0,0,0,0,1,art.layer.world);
 }
 
-fn drawRobot(bot, rig, layer) {
+fn drawRobot(g,bot) {
     let p = love.scene.position(bot.id);
-    let stride = math_sin(bot.phase*rig.cycles)*rig.strideRadians;
-    let dx = rig.hipOffsetM*math_cos(bot.angle);
-    let dz = rig.hipOffsetM*math_sin(bot.angle);
-    let torsoY = rig.torsoM + rig.liftM*math_abs(stride);
-    let draw = love.scene.draw;
-    draw("contact", p[0], 0, p[2], bot.angle, 0, 1, layer);
-    draw("leg", p[0]+dx, rig.hipM, p[2]+dz, bot.angle, stride, 1, layer);
-    draw("leg", p[0]-dx, rig.hipM, p[2]-dz, bot.angle, -stride, 1, layer);
-    draw("bot", p[0], torsoY, p[2], bot.angle, 0, 1, layer);
+    let rig = g.art.robot;
+    let floor = p[1]-g.layout.prefabs.patrol.half_extents[1];
+    let fork = rig.lowForkM+rig.liftM*(1-math_cos(bot.phase*rig.cycles))/2;
+    let yaw = -bot.angle;
+    love.scene.draw("contact",p[0],0,p[2],yaw,0,1,g.art.layer.world);
+    g.tracks:setPosition(p[0],floor,p[2]):setRotation(0,yaw,0):draw();
+    g.surveyor:setPosition(p[0],floor+rig.bearingM,p[2]):setRotation(0,yaw,0):draw();
+    g.pallet:setPosition(p[0],floor+fork,p[2]):setRotation(0,yaw,0):draw();
+}
+
+fn axle(g,car,yaw,base,z,roll) {
+    let c = math_cos(yaw);
+    let s = math_sin(yaw);
+    let rig = g.art.hauler;
+    let x = rig.wheelOffsetM;
+    let y = base+rig.tyreRadiusM;
+    for (let side=-1;side<=1;side=side+2) {
+        let px = car[0]+side*x*c-z*s;
+        let pz = car[2]+side*x*s+z*c;
+        g.wheel:setPosition(px,y,pz):setRotation(roll,yaw,0):draw();
+    }
+}
+
+fn drawHauler(g,car,yaw,roll) {
+    let rig = g.art.hauler;
+    let base = car[1]-g.layout.prefabs.rover.half_extents[1];
+    love.scene.draw("roverShadow",car[0],0,car[2],yaw,0,rig.shadowScale,g.art.layer.world);
+    g.hauler:setPosition(car[0],base,car[2]):setRotation(0,yaw,0):draw();
+    axle(g,car,yaw,base,rig.frontM,roll);
+    axle(g,car,yaw,base,rig.middleM,roll);
+    axle(g,car,yaw,base,rig.rearM,roll);
 }
 
 fn drawObjects(g, car) {
     let layer = g.art.layer.world;
     let draw = love.scene.draw;
     g.buildings.draw();
-    draw("roverShadow", car[0], 0, car[2], g.heading, 0, 1, layer);
-    g.rover.draw();
+    g.stationWear:draw();
+    drawHauler(g,car,g.heading,g.wheelRoll);
     for (let i=0; i<len(g.stations); i++) {
         let s = g.stations[i];
         let mesh = "offline";
@@ -38,7 +60,7 @@ fn drawObjects(g, car) {
         love.scene.drawBody(id, "cargo");
         if (p[1] < g.art.shadowLimitM) { draw("contact", p[0], 0, p[2], 0, 0, 1, layer); }
     }
-    for (let i=0; i<len(g.bots); i++) { drawRobot(g.bots[i], g.art.robot, layer); }
+    for (let i=0; i<len(g.bots); i++) { drawRobot(g,g.bots[i]); }
 }
 
 fn drawScanner(g, x, y, z) {

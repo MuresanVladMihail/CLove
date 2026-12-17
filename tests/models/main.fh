@@ -23,6 +23,11 @@ fn testLighting() {
     assert(!pcall(light,a,[],0,0,0,0,0).ok);
     assert(!pcall(light,a,b,0,0,0,0,2).ok);
     assert(!pcall(light,a,b,0,0,0,0).ok);
+    assert(!pcall(light,a,b,0,0,0,0,0,[]).ok);
+    assert(!pcall(light,a,b,0,0,0,0,0,[0,0,0,0]).ok);
+    assert(!pcall(light,a,b,0,0,0,0,0,[0,0,1,-1]).ok);
+    assert(!pcall(light,a,b,0,0,0,0,0,[0,0,1,"noise"]).ok);
+    light(a,b,0.5,0,0,0.05,0,[0,0,0.25,0.04]);
     light(a,b,0.5,0,0,0.05,0);
     b[0] = "#zzz123";
     assert(!pcall(light,a,b,0,0,0,0,0).ok);

@@ -267,14 +267,42 @@ static bool sky_palette(struct fh_value *value, SceneLighting *light) {
     return true;
 }
 
+static b3Vec3 sky_direction(float azimuth, float elevation) {
+    float horizontal = cosf(elevation);
+    return (b3Vec3){sinf(azimuth) * horizontal, sinf(elevation), -cosf(azimuth) * horizontal};
+}
+
+static bool twilight_profile(struct fh_value *value, SceneLighting *light) {
+    enum { azimuth, elevation, radius, grain, count };
+    if (!fh_is_array(value) || fh_get_array_len(value) != count)
+        return false;
+    float p[count];
+    for (int i = 0; i < count; ++i) {
+        struct fh_value *field = fh_get_array_item(value, i);
+        if (!fh_is_number(field))
+            return false;
+        p[i] = (float)fh_get_number(field);
+        if (!isfinite(p[i]))
+            return false;
+    }
+    if (p[radius] <= 0 || p[radius] > 1 || p[grain] < 0 || p[grain] > 1)
+        return false;
+    light->parent = sky_direction(p[azimuth], p[elevation]);
+    light->parentRadius = p[radius];
+    light->grain = p[grain];
+    return true;
+}
+
 FN(lighting) {
     enum { blend = 2, azimuth, elevation, radius, eclipse, argument_count };
-    if (!scene.drawing || n != argument_count)
+    if (!scene.drawing || (n != argument_count && n != argument_count + 1))
         FAIL("scene.lighting expects two palettes, blend and sun parameters in an open pass");
-    SceneLighting a, b;
+    SceneLighting a = {0}, b;
+    if (n > argument_count && !twilight_profile(args + argument_count, &a))
+        FAIL("Expected twilight [azimuth, elevation, angular radius (0,1], grain [0,1]]");
     if (!sky_palette(args, &a) || !sky_palette(args + 1, &b))
         FAIL("Each palette must contain top, horizon, light and shadow as #RRGGBB");
-    for (int i = blend; i < n; ++i) {
+    for (int i = blend; i < argument_count; ++i) {
         if (!fh_is_number(args + i) || !isfinite(NUM(i)))
             FAIL("Invalid lighting parameter %d", i + 1);
     }
@@ -284,9 +312,7 @@ FN(lighting) {
     for (int i = 0; i < SKY_COUNT; ++i)
         for (int c = 0; c < RGB_CHANNELS; ++c)
             a.color[i][c] += (b.color[i][c] - a.color[i][c]) * NUM(blend);
-    float horizontal = cosf(NUM(elevation));
-    a.sun = (b3Vec3){sinf(NUM(azimuth)) * horizontal, sinf(NUM(elevation)),
-                     -cosf(NUM(azimuth)) * horizontal};
+    a.sun = sky_direction(NUM(azimuth), NUM(elevation));
     a.radius = NUM(radius);
     a.eclipse = NUM(eclipse);
     view_lighting(&a);

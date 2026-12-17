@@ -5,22 +5,21 @@
     "walkMps": 5, "sprintMps": 8, "jumpMps": 7.1, "stridePerMetre": 2.22,
     "patrolMps": 1.24, "patrolRate": 0.54, "patrolFacing": -0.79,
     "driveMps": 10, "boostMps": 16, "steeringRate": 1.74, "accelerationBlend": 0.07,
-    "entryRangeM": 3.8, "exitOffsetM": 2.16, "clearanceM": 0.48,
-    "exitHeightM": 0.905, "floorProbeM": 1, "floorGapM": 0.02, "headroomM": 2,
+    "entryRangeM": 4.35, "exitOffsetM": 2.43, "clearanceM": 0.48,
+    "exitHeightM": 0.905, "floorProbeM": 2, "floorGapM": 0.02, "headroomM": 2,
     "scanRangeM": 16, "rechargeSeconds": 0.36, "pushNs": 47, "offlineSeconds": 4,
     "eyeHeightM": 0.78, "sensitivity": 0.0026, "turnRate": 1.8, "lookRate": 1.45,
     "pitchLimit": 1.32, "drivePitchMin": -0.74, "drivePitchMax": 0.13, "recentreRate": 3,
     "radarRangeM": 32, "introSeconds": 9
   },
   "rig": {
-    "followM": 6.66, "liftM": 1.44, "pivotM": 0.9, "pitchTravelM": 5,
-    "clearanceFraction": 0.045, "drivePitch": -0.22, "walkBobM": 0.021
+    "followM": 8.86, "liftM": 1.52, "pivotM": 1.61, "pitchTravelM": 5,
+    "clearanceFraction": 0.045, "drivePitch": -0.296, "walkBobM": 0.021
   },
   "art": {
-    "robot": {
-      "hipM": 0.91, "hipOffsetM": 0.36, "torsoM": 1.13, "liftM": 0.07,
-      "strideRadians": 0.46, "cycles": 14
-    },
+    "hauler": {"tyreRadiusM": 0.665, "wheelOffsetM": 1.111, "frontM": -2.08,
+               "middleM": 0.486, "rearM": 2.083, "shadowScale": 1.34},
+    "robot": {"bearingM": 0.56, "lowForkM": 0.36, "liftM": 0.345, "cycles": 2},
     "scanner": {
       "x": 0.345, "y": -0.311, "z": -0.68, "yaw": -0.34, "pitch": 0.08,
       "scale": 0.68, "walkM": 0.009, "idleM": 0.002, "idleRate": 2.7,

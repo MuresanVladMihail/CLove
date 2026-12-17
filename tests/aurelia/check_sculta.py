@@ -12,10 +12,14 @@ from compare import compare_samples, sample
 ROOT = Path(__file__).resolve().parents[2]
 KIT = ROOT / "art/sculta"
 sys.path.insert(0, str(KIT))
-from bake import convert, indices, read_glb
+from bake import convert, indices, read_glb, transform
 
 
 def check(binary, folder):
+    # Repeated exports carry glTF instance transforms. Check scale before
+    # rotation and translation, with a vector that is off the rotation axis.
+    node = {"scale": [2, 3, 4], "rotation": [0, 1, 0, 0], "translation": [1, 2, -1]}
+    assert transform((1, 2, 3), node) == (-1, 8, -13)
     for name in ("config.fh", "main.fh", "flange.glb"):
         shutil.copyfile(KIT / name, folder / name)
     source = folder / "flange.glb"

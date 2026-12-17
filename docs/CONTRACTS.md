@@ -131,7 +131,13 @@ Valorile de joc se grupează după domeniu, fiecare cu versiune, tip, unitate
 densitatea comună de 16 texeli/m. `sky.json` conține patru stări cu top,
 horizon, light și shadow. Interpolarea durează 20–30 s. Valorile istorice
 din secțiunea 2 a brief-ului păstrează reproductibile capturile F7 și F9.
-Jocul folosește [sursele Blender](../art/expedition/) și vizorul comun.
+Geometria existentă a coastei păstrează [arhiva Blender](../art/expedition/).
+[Sculta](../art/sculta/) produce modelele noi, în `maintenance.glb`. Jocul
+le încarcă drept bibliotecă secundară după fiecare `scene.load`. Originea
+transportorului salvat rămâne cea din scena inițială. Centrul corpului adaugă
+decalajul vertical din prefab. Șenilele și catargul sunt componente distincte.
+În profilul de amurg, al optulea parametru opțional din `scene.lighting`
+conține azimut, elevație, rază unghiulară în radiani și intensitatea granulației.
 F7 citește `terrace_sky.json` și `terrace_palette.json` pentru arhivă.
 `scene.draw` acceptă straturile 0 (lume), 1 (cer procedural), 2 (apă),
 3 (armă) și 4 (cer pictat centrat pe cameră, la adâncimea maximă).

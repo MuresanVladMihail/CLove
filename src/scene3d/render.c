@@ -40,7 +40,7 @@ static struct {
     GLboolean depth, mask;
     bool drawing;
     SceneFrustum view;
-    GLint basis, eye, clockTime, lens;
+    GLint basis, eye, clockTime, lens, parent, grain;
     GLint offset, rotation, size, tint, layer, lit, sky, sun, eclipse;
 } v;
 
@@ -65,7 +65,44 @@ static const char *fs =
     "#version 330 core\n"
     "in vec2 st; in vec4 paint; in float mist; uniform sampler2D atlas; uniform vec4 tint;"
     "uniform bool lit; uniform int layer; uniform vec3 sky[4]; uniform vec4 sun;"
-    "uniform float eclipse; in vec3 ray; out vec4 color;"
+    "uniform float eclipse, grain; uniform vec4 parent; in vec3 ray; out vec4 color;"
+    // A banded planet behind the painted storm. The cloud texture masks
+    // the limb and the same sun direction lights the water and horizon.
+    "vec3 seaFog(vec3 d){"
+    " float litSide=smoothstep(.22,1.,dot(sun.xyz,d));"
+    " return mix(sky[0],sky[1],(.54+.36*litSide)*(1.-eclipse*.36));"
+    "}"
+    "vec3 twilightSky(vec3 cloud) {"
+    " vec3 d=normalize(ray);"
+    " float pale=dot(cloud,vec3(.24,.62,.14));"
+    " float low=1.-smoothstep(.0,.47,d.y);"
+    " float facing=smoothstep(.22,1.,dot(sun.xyz,d));"
+    " float warm=low*(.38+.62*facing)*(1.-eclipse);"
+    " vec3 cold=mix(.56*sky[0],vec3(.36,.43,.58),pale)*(1.-eclipse*.58);"
+    " vec3 sunset=mix(sky[1]*.19,sky[1]*1.18,smoothstep(.17,.73,pale));"
+    " vec3 c=mix(cold,sunset,warm*(.44+.56*smoothstep(.16,.47,pale)));"
+    " c+=vec3(.22,.22,.11)*warm*smoothstep(.58,.94,cloud.r);"
+    " float dist=length(d-parent.xyz)/(2.*sin(.5*parent.w));"
+    " if(dist<1.){"
+    "   float depth=sqrt(max(0.,1.-dist*dist));"
+    "   float lat=(d.y-.29*d.x)/parent.w+.095*depth;"
+    "   float bands=.046*sin(lat*43.)+.021*sin(lat*108.+sin(lat*53.));"
+    "   float day=smoothstep(.03,.44,dot(d-parent.xyz,sun.xyz)*1.8-depth*.25+.16);"
+    "   vec3 planet=mix(.62*sky[0],sky[1],day*.86)*(1.+bands);"
+    "   planet+=sky[2]*pow(1.-depth,3.)*(.13+.59*day);"
+    "   float gaps=smoothstep(.12,.38,pale)*(1.-smoothstep(.43,.75,pale));"
+    "   float limb=(1.-smoothstep(.992,1.,dist))*smoothstep(.04,.19,d.y);"
+    "   c=mix(c,planet,limb*(.28+.47*gaps)*(1.-eclipse*.56));"
+    " }"
+    " return mix(seaFog(d),c,smoothstep(-.044,.089,d.y));"
+    "}"
+    // A fixed screen-space dither avoids temporal shimmer. UI is a later pass.
+    "float textureGrain(vec3 c){"
+    " float mid=smoothstep(.025,.16,c.g)*(1.-smoothstep(.4,.8,c.g));"
+    " vec3 p=fract(gl_FragCoord.xyx*.1031);"
+    " p+=dot(p,p.yzx+33.33);"
+    " return (fract((p.x+p.y)*p.z)-.5)*grain*mid;"
+    "}"
     "vec3 skyColor(){"
     " vec3 d=normalize(ray);"
     " vec3 base=mix(sky[1],sky[0],smoothstep(0.,.36,d.y));"
@@ -79,6 +116,7 @@ static const char *fs =
     "void main(){"
     " if(lit && layer==1){ color=vec4(skyColor(),1.); return; }"
     " vec4 c=texture(atlas,st)*paint*tint; if(c.a<.08) discard;"
+    " vec3 cloud=c.rgb;"
     " vec3 haze=vec3(.69,.84,.93);"
     " if(lit){"
     "   float exposure=smoothstep(.15,.93,paint.g);"
@@ -87,7 +125,17 @@ static const char *fs =
     "   haze=sky[1];"
     "   if(layer==4) c.rgb=mix(c.rgb,sky[0],eclipse*.54);"
     " }"
-    " color=vec4(mix(c.rgb,haze,mist),c.a);}";
+    " vec3 rgb=mix(c.rgb,haze,mist);"
+    " if(lit && parent.w>0.){"
+    "   if(layer==4) rgb=twilightSky(cloud);"
+    "   else {"
+    "     rgb=rgb*vec3(1.09,1.05,1.13)-vec3(.024,.014,.006);"
+    "     rgb+=vec3(.08,.013,-.012)*smoothstep(.27,.75,c.r)*(1.-eclipse);"
+    "   }"
+    "   if(layer==2) rgb=mix(rgb,seaFog(normalize(ray)),smoothstep(.42,.84,mist));"
+    "   rgb+=textureGrain(rgb);"
+    " }"
+    " color=vec4(rgb,c.a);}";
 
 static GLuint compile(GLenum type, const char *source) {
     GLuint id = glCreateShader(type);
@@ -140,6 +188,8 @@ static bool setup(void) {
     v.sky = U(sky);
     v.sun = U(sun);
     v.eclipse = U(eclipse);
+    v.parent = U(parent);
+    v.grain = U(grain);
     GLint samples = 0;
     glGetIntegerv(GL_SAMPLES, &samples);
     if (SDL_getenv("CLOVE_SCREENSHOT"))
@@ -369,6 +419,8 @@ void view_lighting(const SceneLighting *light) {
     glUniform3fv(v.sky, SKY_COUNT, &light->color[0][0]);
     glUniform4f(v.sun, light->sun.x, light->sun.y, light->sun.z, light->radius);
     glUniform1f(v.eclipse, light->eclipse);
+    glUniform4f(v.parent, light->parent.x, light->parent.y, light->parent.z, light->parentRadius);
+    glUniform1f(v.grain, light->grain);
 }
 
 bool view_draw(const char *name, b3Vec3 pos, b3Quat q, float scale, int layer) {

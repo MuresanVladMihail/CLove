@@ -37,6 +37,12 @@ fn spawnEntity(g, entity, kinds) {
 
 fn buildLevel(g) {
     love.scene.load(g.layout.document.terrain);
+    g.surveyor = love.model.new("maintenance.glb","surveyor");
+    g.tracks = love.model.new("maintenance.glb","undercarriage");
+    g.pallet = love.model.new("maintenance.glb","pallet");
+    g.stationWear = love.model.new("maintenance.glb","station");
+    g.hauler = love.model.new("maintenance.glb","hauler");
+    g.wheel = love.model.new("maintenance.glb","wheel");
     let kinds = bodyKinds();
     g.skipPlayer = 1 << kinds.player;
     g.skipRiders = g.skipPlayer | (1 << kinds.rover);
@@ -70,7 +76,8 @@ fn reset(g) {
     g.timer = OrbitClock(g.rules.hz, g.rules.maxCatchUp);
     let p = layout.start;
     love.scene.place(g.player, p[0], p[1], p[2], 0, 1);
-    g.rover.place(layout.car[0], layout.car[1], layout.car[2], g.heading);
+    g.wheelRoll = 0;
+    g.rover.place(layout.car[0], layout.car[1]+layout.prefabs.rover.origin[1], layout.car[2], g.heading);
     for (let i=0; i<len(g.stations); i++) { g.stations[i].lit = false; }
     for (let i=0; i<len(g.cargo); i++) {
         let box = g.cargo[i].start;

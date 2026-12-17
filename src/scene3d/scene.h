@@ -23,6 +23,8 @@ typedef struct {
     float color[SKY_COUNT][RGB_CHANNELS];
     b3Vec3 sun;
     float radius, eclipse;
+    b3Vec3 parent;
+    float parentRadius, grain;
 } SceneLighting;
 
 void view_lighting(const SceneLighting *light);

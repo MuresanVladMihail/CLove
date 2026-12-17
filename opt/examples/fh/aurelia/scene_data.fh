@@ -101,7 +101,10 @@ fn parsePrefabs(source) {
         assert(contains_key(def,"model") && def.model == models[id], field + ".model");
         let offset = sceneField(def,"origin","array",field);
         sceneVector(offset, -limits.limitM, limits.limitM, field + ".origin");
-        if (id != "beacon") {
+        if (id == "rover") {
+            assert(offset[0]==0 && offset[2]==0, field + ".origin must stay on the axle centreline");
+        }
+        elif (id != "beacon") {
             assert(offset[0]==0 && offset[1]==0 && offset[2]==0, field + ".origin must be centred");
         }
         checkPrefabProps(def, field, limits);

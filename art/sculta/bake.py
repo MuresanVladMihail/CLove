@@ -48,7 +48,7 @@ def unit(vector):
     return tuple(value / length for value in vector)
 
 
-def project(points, repeats):
+def project(points, repeats, material):
     # Local orthonormal coordinates keep oblique cuts at the same texel density.
     origin, b, c = points
     u = unit(tuple(x - y for x, y in zip(b, origin)))
@@ -66,26 +66,47 @@ def project(points, repeats):
         0.63 + sun * 0.37 + top * 0.18,
     )
     color = [min(255, round(channel * 255)) for channel in shade]
+    if material in ("cyan", "amber", "alarm", "lamp", "signal"):
+        color = [255, 255, 255]
     for point in points:
         uv = [sum(x * y for x, y in zip(point, axis)) * repeats for axis in (u, across)]
         yield (*point, *uv, *color, 255)
 
 
-def convert(source, output):
+def transform(point, node):
+    """Expand repeated Sculta parts in glTF scale, rotation, translation order."""
+    x, y, z = [v * s for v, s in zip(point, node.get("scale", (1, 1, 1)))]
+    i, j, k, w = node.get("rotation", (0, 0, 0, 1))
+    u, v, t = 2 * (j * z - k * y), 2 * (k * x - i * z), 2 * (i * y - j * x)
+    a, b, c = node.get("translation", (0, 0, 0))
+    return (
+        a + x + w * u + j * t - k * v,
+        b + y + w * v + k * u - i * t,
+        c + z + w * t + i * v - j * u,
+    )
+
+
+def convert(source, output, *, group_parts=False):
     if source.resolve() == output.resolve():
         raise ValueError("Keep the original Sculta GLB separate")
     doc, data = read_glb(source)
-    if any(set(node) - {"name", "mesh"} for node in doc["nodes"]):
+    if any(
+        set(node) - {"name", "mesh", "extras", "rotation", "scale", "translation"}
+        for node in doc["nodes"]
+    ):
         raise ValueError("Bake transforms into vertices before export")
     palette = json.loads((GAME / "data/palette.json").read_text())
     tiles = textures(palette)
     meshes = {}
     used = {}
-    for model in doc["meshes"]:
-        name = model["name"]
-        if name in meshes:
+    for node in doc["nodes"]:
+        model = doc["meshes"][node["mesh"]]
+        name = node["name"]
+        if group_parts:
+            name = name.split("__", 1)[0]
+        elif name in meshes:
             raise ValueError(f"Duplicate mesh {name}")
-        batches = meshes[name] = defaultdict(list)
+        batches = meshes.setdefault(name, defaultdict(list))
         for part in model["primitives"]:
             raw = doc["materials"][part["material"]]["name"]
             mat = MATERIALS.get(raw, raw)
@@ -94,10 +115,11 @@ def convert(source, output):
             used[mat] = tiles[mat]
             repeats = palette["texelsPerMeter"] / tiles[mat].width
             xyz = attribute(doc, data, part["attributes"]["POSITION"], 3)
+            xyz = [transform(p, node) for p in xyz]
             order = indices(doc, data, part, len(xyz))
             for start in range(0, len(order), 3):
                 face = [xyz[i] for i in order[start : start + 3]]
-                batches[mat].extend(project(face, repeats))
+                batches[mat].extend(project(face, repeats, mat))
     output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         export(Path(tmp), meshes, used, filename=output.name, pixel_art=True)

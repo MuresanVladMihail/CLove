@@ -12,10 +12,14 @@ fn arenaRobots(a) {
     for (let i=0;i<len(a.state.bots);i++) {
         let b = a.state.bots[i];
         let pitch = -rig.flinchRad*b.flinch/a.balance.porter.reaction;
-        let y = b.y;
+        let floor = b.y-a.balance.porter.half[1];
+        let y = floor+a.art.robot.bearingM;
         if (b.life<=0) { y = rig.fallY; pitch = math_pi()/2; }
         love.scene.draw("footprint",b.x,0,b.z,b.yaw,0,1,layer);
-        love.scene.draw("porter_"+arenaVisor(b),b.x,y,b.z,b.yaw,pitch,1,layer);
+        a.tracks:setPosition(b.x,floor,b.z):setRotation(0,b.chassis,0):draw();
+        a.loader:setPosition(b.x,y,b.z):setRotation(pitch,b.yaw,0):draw();
+        let lens = a.lenses[arenaVisor(b)];
+        lens:setPosition(b.x,y,b.z):setRotation(pitch,b.yaw,0):draw();
     }
 }
 
@@ -72,6 +76,7 @@ fn drawArena(a) {
     lightTerrace(a);
     drawWeather(a,a.p[0],a.eye,a.p[2],a.art);
     love.scene.draw("yard",0,0,0,0,0,1,a.art.layer.world);
+    a.yardWear:draw();
     arenaRobots(a);
     arenaTracers(a);
     if (a.state.hp>0) { arenaGun(a); }

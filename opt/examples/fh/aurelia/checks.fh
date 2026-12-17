@@ -30,11 +30,26 @@ fn check_scene(g,which){
     assert(g.driving);
     advance(g,40,1,1);
     let r=love_scene_position(g.car);
-    assert(r[2]<2 && g.heading>0);
+    assert(r[2]<2 && g.heading>0 && g.wheelRoll<0);
     if(which=="drive"){ return; }
     car_toggle(g);
     assert(!g.driving);
     print("PASS  enter, steer, drive and exit\n");
+    reset(g);
+    assert(g.wheelRoll==0);
+    let centre = g.rover.position()[1];
+    let half = g.layout.prefabs.rover.half_extents;
+    assert(centre>=half[1] && g.rules.floorProbeM>centre);
+    assert(g.rules.exitOffsetM>half[0]+g.rules.clearanceM);
+    g.heading = 0;
+    g.rover.place(7.5,centre,2,0);
+    love.scene.place(g.player,5.1,0.92,2,0,1);
+    car_toggle(g);
+    assert(g.driving);
+    advance(g,53,1,0);
+    let nose = g.rover.position()[2]-half[2];
+    assert(nose < -7,"Hauler blocked at hangar entrance");
+    print("PASS  six-wheel transport and hangar clearance\n");
     reset(g);
     love_scene_place(g.player,1.7,0.9,1,0,1);
     g.yaw=0;

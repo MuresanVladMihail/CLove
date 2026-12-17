@@ -54,11 +54,15 @@ for hit feedback and sound, [arena_view.fh](arena_view.fh) for rendering and
 [arena_hud.fh](arena_hud.fh) for combat readouts. [visor.fh](visor.fh)
 shares the visor across combat, exploration and the rover.
 
+### Service vehicles
+
+A tracked forklift carries a strapped pallet along the shore. In the yard, tracked Porters have a hydraulic grapple and a powered nailer. Their optical bars signal the same combat states as before. The 6×6 hauler has a longer chase camera. Enter and leave with E. Line it up with the bay before driving in. Its wheels spin using actual ground travel.
+
 ### Compare the terrace
 
 Press F7 during play. The preview starts at the current beacon count. Tab
 switches between the current coast and the archived Wave 0 terrace at the same camera position and beacon count.
-Keys 1–4 jump to daylight, sunset, dusk and eclipse. The left and right arrows
+Keys 1–4 jump to late afternoon, sunset, dusk and eclipse. The left and right arrows
 fade between neighbouring states over 24 seconds. The controls disappear after
 three seconds. F7 resumes the game with the same progress and island.
 
@@ -129,7 +133,7 @@ Units are metres, seconds and radians. Y is up. At zero yaw and pitch, the camer
 | `love_scene_capture(enabled)` | Use 1 to capture the mouse or 0 to release it. Screenshot mode keeps it free. |
 | `love_scene_mouse()` | Return relative motion `[dx, dy]` since the previous read. |
 | `love_scene_begin(x, y, z, yaw, pitch, time)` | Set the camera, clear depth and start the 3D pass. Time drives the ocean texture. |
-| `love_scene_lighting(a, b, blend, azimuth, elevation, radius, eclipse)` | Set lighting for this pass before drawing. Each palette is an array of four `#RRGGBB` strings ordered by sky top, horizon, light and shadow. Blend and eclipse are fractions in [0, 1]. The sun angles use radians with a radius in [0, 1]. |
+| `love_scene_lighting(a, b, blend, azimuth, elevation, radius, eclipse[, twilight])` | Set lighting for this pass before drawing. Each palette is an array of four `#RRGGBB` strings ordered by sky top, horizon, light and shadow. Blend and eclipse are fractions in [0, 1]. The sun angles use radians with a radius in [0, 1]. Optional `twilight` holds `[parentAzimuth, parentElevation, parentRadius, grain]` in radians with radius in (0, 1] and grain in [0, 1]. Omit it for the original sky. |
 | `love_scene_draw(mesh, x, y, z, yaw, pitch, scale, layer)` | Draw a named GLB mesh. Layers are 0 world, 1 procedural sky, 2 water, 3 first-person overlay and 4 painted sky at the far plane. Draw the overlay last because it clears depth. |
 | `love_scene_drawBody(id, mesh)` | Draw the mesh at the body's current position and rotation. |
 | `love_scene_finish()` | Restore 2D render state for the HUD. |

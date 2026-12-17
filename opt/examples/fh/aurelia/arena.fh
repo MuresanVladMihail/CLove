@@ -12,9 +12,17 @@ fn arenaBody(kind,p,half) {
 }
 
 # Keep one kinematic body per roster slot. Reset reuses each body, even after death.
-fn arenaSolids(a) {
+fn arenaSolids(a,previous=null) {
     for (let i=0;i<len(a.state.bots);i++) {
         let b = a.state.bots[i];
+        b.chassis = b.yaw;
+        if (previous!=null) {
+            let old = previous.bots[i];
+            let dx = b.x-old.x;
+            let dz = b.z-old.z;
+            b.chassis = old.chassis;
+            if (dx!=0 || dz!=0) { b.chassis = math_atan2(-dx,dz); }
+        }
         let active = 1;
         if (b.life<=0) { active = 0; }
         love.scene.place(a.solids[i],b.x,b.y,b.z,0,active);
@@ -86,6 +94,14 @@ fn arenaOpen(g) {
     a.saved = arenaSaveWorld(g);
     g.terraceArt = null;
     love.scene.load("arena.glb");
+    a.loader = love.model.new("maintenance.glb","porter");
+    a.tracks = love.model.new("maintenance.glb","undercarriage");
+    a.lenses = {};
+    let states = ["rubber","reef","flame","gold","petals"];
+    for(let i=0;i<len(states);i++) {
+        a.lenses[states[i]] = love.model.new("maintenance.glb","lens_"+states[i]);
+    }
+    a.yardWear = love.model.new("maintenance.glb","yard");
     let kinds = bodyKinds();
     for (let i=0;i<len(a.scene.boxes);i++) {
         let box = a.scene.boxes[i];
@@ -152,8 +168,9 @@ fn arenaTick(a,dt) {
     k.reload = false;
     k.swap = false;
     k.scan = false;
+    let previous = a.state;
     a.state = love.arena.state(a.duel);
-    arenaSolids(a);
+    arenaSolids(a,previous);
     arenaFeedback(a,dt);
     a.done = a.state.alive==0 || a.state.hp<=0;
     if (a.done) { love.scene.capture(0); }

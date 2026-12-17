@@ -139,6 +139,16 @@ Tabelul păstrează semnificațiile și reperele cromatice ale demonstratorului.
 
 Tehnic: patru seturi de parametri pentru cer, soare, ceață și apă, interpolate în 20-30 s.
 
+#### Amurgul de pe Aurelia
+
+**Direcția cerută de Vlad.** O nostalgie neliniștitoare. Sava intră într-un loc în care ultima tură pare să fi rămas neterminată. Un terminal stins, hârtii lipite de podeaua udă, stuf uscat care intră printr-o fereastră ruptă. Peste golful pustiu încă se plimbă un stivuitor cu aceeași ladă prinsă în chingi. Tensiunea vine din această rutină. Evităm sperieturile gratuite și gore-ul.
+
+Ținem culorile vii. Arămiul de pe apă și rugina rămân lângă umbre petrol, nori vineții și câteva ferestre aprinse. Iluminatul de urgență capătă o tentă bolnăvicioasă în spațiile umede. O granulație foarte fină, stabilă, se vede în semitonuri. Textul și radarul rămân curate. Din spațiile de serviciu din *Left 4 Dead* și campania umană din *Aliens versus Predator* reținem izolarea, scara utilajelor, ecoul și vulnerabilitatea unui om. Toate locurile, mașinile, armele și semnele se proiectează pentru Aurelia.
+
+**Poveste.** Gigantul gazos roz taie lumina directă peste o parte a lunii. În regiunea Stației 07, ziua seamănă cu un apus prelungit, chiar de la sosire. Din orbită, Sava vede o parte a lumii în penumbră. La sol linia umbrei se apropie. Păstrăm ca posibilitate o regiune permanent întunecată. Ilinca poate semnala cât de lent se mișcă hotarul luminii, de pildă “That shadow was here on the last survey.” Cele 11 zile măsoară tăcerea stației. Coroziunea, reparațiile și neglijența începuseră cu mult înainte.
+
+**Utilaje.** Transportor industrial 6×6, cabină protejată, troliu, scară, roată de rezervă și benă pentru echipament. Stivuitorul poartă pe furci un palet asigurat. Hamalul lucrează pe șenile, cu un clește de prindere și nituitor. Sculele explică atacul. Starea optică se poate citi chiar și pe o carcasă uzată. Silueta, centrul de greutate, punctele de sprijin și locul sarcinii trebuie să arate cum muncește fiecare utilaj. Evităm cutiile pe picioare și proporțiile de jucărie.
+
 #### Modelare curentă
 
 Lucrăm în [Sculta](art/sculta/README.md) pentru modelele noi. Păstrăm sursa, exportul GLB și imaginile PNG și SVG, apoi verificăm piesa în CLove cu paleta comună. Scenele și sursele realizate anterior rămân disponibile.
@@ -165,7 +175,7 @@ V0-07 a rezolvat în cadrul de studiu nepotrivirea dintre stația cubică și zg
 - Iarba are pete late de culoare și smocuri rare. Se elimină zgomotul uniform.
 - Umbre colorate, niciodată negre. Ocluzie ambientală discretă coaptă în vârfuri. Ceața preia culoarea orizontului.
 - Texeli clari, mipmap-uri și MSAA pentru stabilitate în depărtare. Totul trebuie să ruleze pe OpenGL 4.1 pe macOS.
-- Fără lens flare, bloom puternic, aberație cromatică sau granulație.
+- Fără lens flare, bloom puternic sau aberație cromatică. La cererea ulterioară a lui Vlad, profilul de amurg folosește o granulație fină, statică, numai în lumină.
 
 **Referință V0-07.** Aceste valori se păstrează în `data/terrace_sky.json`. Jocul folosește `data/sky.json`, cu treceri de 24 s și nori de furtună.
 

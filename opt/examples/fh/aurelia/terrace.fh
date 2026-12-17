@@ -20,6 +20,15 @@ fn readSky(path="data/sky.json") {
         sceneNumber(sky.rain.fps,fps,fps,path+".rain.fps");
         sceneNumber(sky.rain.frames,minFrames,minFrames,path+".rain.frames");
     }
+    if (contains_key(sky,"twilight")) {
+        let p = sky.twilight;
+        sceneNumber(p.azimuthRad,-math_pi(),math_pi(),path+".twilight.azimuthRad");
+        sceneNumber(p.elevationRad,-math_pi()/2,math_pi()/2,path+".twilight.elevationRad");
+        sceneNumber(p.angularRadiusRad,0,1,path+".twilight.angularRadiusRad");
+        assert(p.angularRadiusRad>0,path+".twilight.angularRadiusRad must be positive");
+        sceneNumber(p.grain,0,1,path+".twilight.grain");
+        sky.parent = [p.azimuthRad,p.elevationRad,p.angularRadiusRad,p.grain];
+    }
     return sky;
 }
 
@@ -114,7 +123,13 @@ fn lightTerrace(t) {
     let blend = t.phase-i;
     let sun = t.sky.sun;
     let cover = a.coverage + (b.coverage-a.coverage)*blend;
-    love.scene.lighting(a.palette,b.palette,blend,sun.azimuthRad,sun.elevationRad,sun.radiusRad,cover);
+    if (contains_key(t.sky,"parent")) {
+        love.scene.lighting(a.palette,b.palette,blend,sun.azimuthRad,sun.elevationRad,
+                            sun.radiusRad,cover,t.sky.parent);
+    }
+    else {
+        love.scene.lighting(a.palette,b.palette,blend,sun.azimuthRad,sun.elevationRad,sun.radiusRad,cover);
+    }
 }
 
 fn visibleGroups(t) {
@@ -144,8 +159,8 @@ fn drawCoast(g) {
     let eye = g.terrace.view.position;
     drawWeather(g.terrace,eye[0],eye[1],eye[2],g.art);
     g.buildings.draw();
-    love.scene.draw("roverShadow",p[0],0,p[2],yaw,0,1,g.art.layer.world);
-    love.scene.draw("rover",p[0],p[1],p[2],yaw,0,1,g.art.layer.world);
+    g.stationWear:draw();
+    drawHauler(g,[p[0],p[1]+g.layout.prefabs.rover.origin[1],p[2]],yaw,0);
 }
 
 fn drawTerrace(g) {
