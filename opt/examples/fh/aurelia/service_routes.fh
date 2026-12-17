@@ -43,43 +43,43 @@ fn validateService(layout,doc,path) {
     return doc;
 }
 
-fn travel(route, target, reverse=false, slow=false) {
+fn serviceTravel(route, target, reverse=false, slow=false) {
     append(route,{"kind":"travel","x":target[0],"z":target[2],"reverse":reverse,"slow":slow});
 }
 
-fn operation(route,kind,seconds=0) {
+fn serviceTask(route,kind,seconds=0) {
     append(route,{"kind":kind,"seconds":seconds});
 }
 
-fn approach(route,mark,offset) {
-    travel(route,[mark[0],0,mark[2]+offset],false,true);
+fn dockApproach(route,mark,offset) {
+    serviceTravel(route,[mark[0],0,mark[2]+offset],false,true);
 }
 
 fn freightRoute(order,work) {
     let route = [];
     let path = order.via;
     let last = len(path)-1;
-    travel(route,path[0]);
-    approach(route,order.pickup,-work.forkReachM);
-    operation(route,"lift",work.liftS);
-    travel(route,path[0],true);
-    for (let i=1;i<=last;i++) { travel(route,path[i]); }
+    serviceTravel(route,path[0]);
+    dockApproach(route,order.pickup,-work.forkReachM);
+    serviceTask(route,"lift",work.liftS);
+    serviceTravel(route,path[0],true);
+    for (let i=1;i<=last;i++) { serviceTravel(route,path[i]); }
     let clear = [order.dock[0],0,order.dock[2]+work.forkReachM+work.reverseM];
-    travel(route,clear);
-    approach(route,order.dock,work.forkReachM);
-    operation(route,"lower",work.liftS);
-    travel(route,clear,true,true);
-    operation(route,"release");
+    serviceTravel(route,clear);
+    dockApproach(route,order.dock,work.forkReachM);
+    serviceTask(route,"lower",work.liftS);
+    serviceTravel(route,clear,true,true);
+    serviceTask(route,"release");
     # Do not reclaim an empty skid until the technician has backed clear.
-    operation(route,"wait");
-    approach(route,order.dock,work.forkReachM);
-    operation(route,"retrieve",work.liftS);
-    travel(route,clear,true,true);
-    for (let i=last;i>=0;i--) { travel(route,path[i]); }
-    approach(route,order.pickup,-work.forkReachM);
-    operation(route,"unload",work.liftS);
-    travel(route,path[0],true);
-    operation(route,"park");
+    serviceTask(route,"wait");
+    dockApproach(route,order.dock,work.forkReachM);
+    serviceTask(route,"retrieve",work.liftS);
+    serviceTravel(route,clear,true,true);
+    for (let i=last;i>=0;i--) { serviceTravel(route,path[i]); }
+    dockApproach(route,order.pickup,-work.forkReachM);
+    serviceTask(route,"unload",work.liftS);
+    serviceTravel(route,path[0],true);
+    serviceTask(route,"park");
     return route;
 }
 
@@ -92,23 +92,23 @@ fn repairRoute(order,work,inspect) {
         let x = order.dock[0]-work.clawSideM;
         let z = order.dock[2]-work.clawReachM;
         let staging = [x,0,z-work.reverseM];
-        travel(route,[approachX,0,staging[2]]);
-        travel(route,staging);
-        travel(route,[x,0,z],false,true);
-        operation(route,"grip",work.gripS);
-        travel(route,staging,true,true);
-        operation(route,"clear");
-        travel(route,[approachX,0,staging[2]]);
+        serviceTravel(route,[approachX,0,staging[2]]);
+        serviceTravel(route,staging);
+        serviceTravel(route,[x,0,z],false,true);
+        serviceTask(route,"grip",work.gripS);
+        serviceTravel(route,staging,true,true);
+        serviceTask(route,"clear");
+        serviceTravel(route,[approachX,0,staging[2]]);
     }
     let entry = [approachX,0,panel[2]];
-    travel(route,entry);
-    travel(route,[stop,0,panel[2]],false,true);
-    if (inspect) { operation(route,"inspect",work.inspectS); }
+    serviceTravel(route,entry);
+    serviceTravel(route,[stop,0,panel[2]],false,true);
+    if (inspect) { serviceTask(route,"inspect",work.inspectS); }
     else {
-        operation(route,"insert",work.gripS);
-        operation(route,"repair",work.repairS);
-        operation(route,"test",work.inspectS);
+        serviceTask(route,"insert",work.gripS);
+        serviceTask(route,"repair",work.repairS);
+        serviceTask(route,"test",work.inspectS);
     }
-    travel(route,entry,true,true);
+    serviceTravel(route,entry,true,true);
     return route;
 }
