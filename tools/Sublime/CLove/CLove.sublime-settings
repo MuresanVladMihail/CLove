@@ -5,5 +5,8 @@
 	"tab_size": 4,
 	"translate_tabs_to_spaces": true,
 	"auto_complete_selector": "source.fh - comment - string",
+	// Open the completion list after "math." etc. The FH package's
+	// fh_builtins.py fills it with that namespace's functions.
+	"auto_complete_triggers": [{"selector": "source.fh - comment - string", "characters": "."}],
 	"ensure_newline_at_eof_on_save": true
 }

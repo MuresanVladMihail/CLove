@@ -1,0 +1,27 @@
+# FH's standard library under math., string., io., os. and json. -- the same
+# functions as the flat names -- used next to the love_* API.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_load() {
+    check(math.sin == math_sin, "math.sin is math_sin");
+    check(io.tar.open == io_tar_open, "io_tar_* lives under io.tar");
+
+    let w = love_graphics_getWidth();
+    check(math.floor(w / 2) == math_floor(w / 2), "both spellings give the same result");
+
+    let os_name = love_system_getOS();
+    check(string.upper(os_name) == string_upper(os_name), "string. works on engine strings");
+
+    let doc = json.parse(json.stringify({"w": w}));
+    check(doc.w == w, "json. round-trips");
+    check(type(os.time()) == type(os_time()), "os. too");
+
+    let abs = math.abs;
+    check(abs(0 - w) == w, "a local copy is an ordinary function value");
+
+    println("CLOVE_TEST_OK");
+    love_event_quit();
+}
+
+fn main() {}

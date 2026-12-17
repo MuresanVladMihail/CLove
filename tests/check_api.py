@@ -45,9 +45,16 @@ def check_editors(names):
     tools = ROOT / "src/3rdparty/FH/tools"
     extension = tools / "VSCode/extensions/gwl.fh-0.1.0"
     path = "syntaxes/fh.tmLanguage.json"
-    with ZipFile(extension / "fh-0.1.0.vsix") as archive:
-        assert archive.read("extension/" + path) == (extension / path).read_bytes()
+    version = json.loads((extension / "package.json").read_text())["version"]
+    with ZipFile(extension / f"fh-{version}.vsix") as archive:
+        for file in (path, "package.json", "extension.js", "builtins.json"):
+            assert archive.read("extension/" + file) == (extension / file).read_bytes(), file
     grammar = json.loads((extension / path).read_text())
+    for section in ("clove", "namespaces", "builtins"):
+        assert {"include": "#" + section} in grammar["patterns"], section
+    namespaces = grammar["repository"]["namespaces"]["patterns"]
+    for builtin in ("math.sin", "io.tar.open", "json.parse"):
+        assert any(re.fullmatch(entry["match"], builtin) for entry in namespaces), builtin
     regex = re.compile(grammar["repository"]["clove"]["patterns"][0]["match"])
     sublime = json.loads(Path(api.COMPLETIONS).read_text())
     triggers = {item["trigger"] for item in sublime["completions"]}

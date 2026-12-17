@@ -31,6 +31,9 @@
       "include": "#constants"
     },
     {
+      "include": "#namespaces"
+    },
+    {
       "include": "#clove"
     },
     {
@@ -190,6 +193,100 @@
         {
           "name": "meta.mapping.key.fh",
           "match": "(\"([^\"\\\\]|\\\\.)*\"|'([^'\\\\]|\\\\.)*'|\\btrue\\b|\\bfalse\\b|\\bnull\\b|\\b(0|[1-9]\\d*)\\b)\\s*(?=\\:)"
+        }
+      ]
+    },
+    "namespaces": {
+      "patterns": [
+        {
+          "match": "\\b(string)\\s*(\\.)\\s*(char|ends_with|find|format|join|lower|match|rep|reverse|slice|split|starts_with|substr|trim|upper)\\b",
+          "captures": {
+            "1": {
+              "name": "support.module.fh"
+            },
+            "2": {
+              "name": "punctuation.accessor.fh"
+            },
+            "3": {
+              "name": "support.function.builtin.fh"
+            }
+          }
+        },
+        {
+          "match": "\\b(io)\\s*(\\.)\\s*(tar)\\s*(\\.)\\s*(close|list|open|read|write_data|write_finalize|write_header)\\b",
+          "captures": {
+            "1": {
+              "name": "support.module.fh"
+            },
+            "2": {
+              "name": "punctuation.accessor.fh"
+            },
+            "3": {
+              "name": "support.module.fh"
+            },
+            "4": {
+              "name": "punctuation.accessor.fh"
+            },
+            "5": {
+              "name": "support.function.builtin.fh"
+            }
+          }
+        },
+        {
+          "match": "\\b(math)\\s*(\\.)\\s*(abs|acos|asin|atan|atan2|bcrypt_gen_salt|bcrypt_hashpw|ceil|clamp|cos|cosh|deg|exp|floor|flt_epsilon|fmod|frexp|huge|ldexp|log|log10|max|maxval|md5|min|modf|pi|pow|rad|random|randomseed|sin|sinh|sqrt|tan|tanh)\\b",
+          "captures": {
+            "1": {
+              "name": "support.module.fh"
+            },
+            "2": {
+              "name": "punctuation.accessor.fh"
+            },
+            "3": {
+              "name": "support.function.builtin.fh"
+            }
+          }
+        },
+        {
+          "match": "\\b(json)\\s*(\\.)\\s*(parse|stringify)\\b",
+          "captures": {
+            "1": {
+              "name": "support.module.fh"
+            },
+            "2": {
+              "name": "punctuation.accessor.fh"
+            },
+            "3": {
+              "name": "support.function.builtin.fh"
+            }
+          }
+        },
+        {
+          "match": "\\b(io)\\s*(\\.)\\s*(close|filetype|mkdir|open|read|remove|rename|scan_line|seek|write)\\b",
+          "captures": {
+            "1": {
+              "name": "support.module.fh"
+            },
+            "2": {
+              "name": "punctuation.accessor.fh"
+            },
+            "3": {
+              "name": "support.function.builtin.fh"
+            }
+          }
+        },
+        {
+          "match": "\\b(os)\\s*(\\.)\\s*(clock|command|difftime|getOS|getenv|localtime|monotonic|time)\\b",
+          "captures": {
+            "1": {
+              "name": "support.module.fh"
+            },
+            "2": {
+              "name": "punctuation.accessor.fh"
+            },
+            "3": {
+              "name": "support.function.builtin.fh"
+            }
+          }
         }
       ]
     },

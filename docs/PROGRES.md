@@ -4,7 +4,7 @@
 [AUDIT](AUDIT.md) · [CONTRACTS](CONTRACTS.md) · [EDITOR](EDITOR.md) ·
 [brief și tichete](../BRIEF_AURELIA_V3.md) · [reguli de lucru](../AGENTS.md).
 
-- Există două PR-uri spre master. [#27](https://github.com/MuresanVladMihail/CLove/pull/27) acoperă FH, input și 2D. [#28](https://github.com/MuresanVladMihail/CLove/pull/28) îl include și adaugă scene, Orbit, Aurelia și auditul. Nu integra #28 separat de fundația #27.
+- În master au intrat [#27](https://github.com/MuresanVladMihail/CLove/pull/27) pentru FH, input și 2D și [#29](https://github.com/MuresanVladMihail/CLove/pull/29) pentru biblioteca standard FH. [#28](https://github.com/MuresanVladMihail/CLove/pull/28) păstrează aceste actualizări și adaugă scene, Orbit, Aurelia și auditul. Comanda `python3 -B tools/Sublime/CLove/update_api.py` generează resursele CLove și apoi apelează generatorul FH pentru funcțiile standard și pachetul VSIX.
 - Au trecut verificările locale descrise în audit. Folosește `tools/check.sh` pentru repetare. Buildul de test are un injectător SDL separat. Pentru joc, urmează [README-ul Aurelia](../opt/examples/fh/aurelia/README.md).
 - Jocul și editorul F8 folosesc aceeași [scenă](../opt/examples/fh/aurelia/data/README.md). Istoricul editărilor este comun cu editorul 2D. Auditul descrie starea de la începutul proiectului.
 

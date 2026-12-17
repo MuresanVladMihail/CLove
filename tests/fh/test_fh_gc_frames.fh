@@ -1,0 +1,31 @@
+# FH must keep collecting while a game allocates every frame. An earlier
+# collector ran its first automatic collection and then never another, so a
+# game that made temporary strings, arrays or maps per frame only grew.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_load() {
+    return {"frame": 0, "peak": 0};
+}
+
+fn love_update(dt, self) {
+    # About 5 MB of short-lived objects per frame, 300 MB over the run.
+    for (let i = 0; i < 20000; i++) {
+        let row = {"value": "item-" + i};
+        let batch = [row, "payload " + i];
+        check(batch[0].value == "item-" + i, "temporaries stay intact");
+    }
+    self.frame = self.frame + 1;
+    let live = gc_info();
+    if (live > self.peak) { self.peak = live; }
+    if (self.frame == 60) {
+        check(self.peak > 0, "gc_info() reports the live heap");
+        check(self.peak < 16000000, "the live heap stays small: " + self.peak);
+        println("CLOVE_TEST_OK");
+        love_event_quit();
+    }
+}
+
+fn love_draw(self) {}
+
+fn main() {}

@@ -7,6 +7,8 @@ python3 -B tests/aurelia/test_gates.py
 python3 -B tools/check_game.py
 python3 -B tests/aurelia/test_art.py
 python3 -B tools/check_art.py
+python3 -B src/3rdparty/FH/tools/gen_editor_support.py --check
+python3 -B src/3rdparty/FH/tools/Sublime/test_fh_builtins.py
 if [ "${GITHUB_ACTIONS:-}" != true ]; then
     # The Actions workflow runs the interpreter in a parallel job.
     mkdir -p "$build/fh-sanitized"

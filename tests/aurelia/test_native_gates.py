@@ -1,12 +1,45 @@
 """Prove the Clang gates reject fresh violations and ignore untouched lines."""
 
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, "tools")
-from check_native import check
+from check_native import changed_lines, check, git
+
+
+def check_review_boundaries():
+    # Simulate the upstream FH sync while a separate engine change is pending.
+    engine = Path("src/engine.c")
+    runtime = Path("src/3rdparty/FH/src/compiler.c")
+    runtime.parent.mkdir(parents=True)
+    git("init", "-q")
+    engine.write_text("int original;\n")
+    runtime.write_text("int original;\n")
+    git("add", "src")
+    base = git("write-tree").strip()
+    runtime.write_text("int upstream;\n")
+    engine.write_text("int game;\n")
+    git("add", "src")
+    upstream = git("write-tree").strip()
+    assert dict(changed_lines(base, upstream)) == {str(engine): [[1, 1]]}
+    # Reverting an upstream line is still a new change on the game branch.
+    runtime.write_text("int original;\n")
+    assert dict(changed_lines(base, upstream)) == {
+        str(engine): [[1, 1]],
+        str(runtime): [[1, 1]],
+    }
+
+
+with tempfile.TemporaryDirectory() as repo:
+    root = Path.cwd()
+    try:
+        os.chdir(repo)
+        check_review_boundaries()
+    finally:
+        os.chdir(root)
 
 # Keep the fixture under the project so both tools discover the real policies.
 with tempfile.TemporaryDirectory(dir=".") as scratch:

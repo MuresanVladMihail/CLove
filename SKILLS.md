@@ -499,6 +499,17 @@ error.
 (General arithmetic, arrays, maps, closures, strings come from the FH language
 itself — see the FH docs under `src/3rdparty/FH`.)
 
+FH's own standard library can also be written with a dot: `math.sin(x)`,
+`math.floor(x)`, `string.split(s, ",")`, `string.format(...)`, `os.time()`,
+`json.parse(text)`, `io.open(path)`, and `io.tar.open(path)` for the
+`io_tar_*` family. Each is the same function as its flat name
+(`math.sin == math_sin`), so either spelling works and both can be mixed. The
+`gc_*` functions stay flat, because `gc` is itself a function. A namespaced
+call looks the function up in a map each time. In a per-frame hot loop, copy
+it to a local first (`let sin = math.sin;`), which costs the same as
+`math_sin`. A local variable named `string` or `os` hides the namespace inside
+its scope.
+
 ## Physics (Box2D) — `src/fhapi/physics.c`
 
 LÖVE's `love.physics` on Box2D 3.x. Everything you pass or get back is in
@@ -797,7 +808,7 @@ on the Lua side and simply was not built for FH.
 
 `love_getVersion() -> [major, minor, revision, codename]`.
 
-FH's `json_stringify(value, [pretty])` takes an optional second argument:
+FH's `json_stringify(value, [pretty])` (also `json.stringify`) takes an optional second argument:
 `true` switches from the compact single line to indented output, which is what
 you want for anything a human or a diff tool reads. Note that microui works in
 `float`, so a number that has been through a slider or a number field comes
