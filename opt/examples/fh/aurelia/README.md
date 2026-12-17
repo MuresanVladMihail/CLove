@@ -12,6 +12,7 @@ Find the three orange beacons on the shore, inside the hangar and by the tower. 
 | W/S and A/D | Drive forward or reverse and steer |
 | P | Pause, show controls and release the cursor |
 | R | Restart the mission |
+| F5 | Reload movement, view and HUD settings from [tuning.json](data/tuning.json) |
 | Esc | Quit |
 
 ## Build from the CLove root
@@ -25,7 +26,7 @@ cmake --build build --target clove -j 6
 tools/package_aurelia.sh
 ```
 
-On macOS, double-click `build/Aurelia.app` in Finder. The local bundle is ad-hoc signed. Edit the sources in the repository and repackage after changes.
+On macOS, double-click `build/Aurelia.app` in Finder. The local bundle is ad-hoc signed. The packaged game mounts the CLove/Aurelia folder under Application Support above the signed resources. You can place an edited copy of `data/tuning.json` there and press F5. The CLI uses the project files directly.
 
 ## A minimal 3D scene in FH
 
@@ -100,10 +101,10 @@ The tests position the player at the start of each scenario. They cover jumping,
 ## Assets and limitations
 
 - [main.fh](main.fh) owns callbacks, [motion.fh](motion.fh) owns the fixed step and [actions.fh](actions.fh) handles the rover and scanner.
-- [tuning.fh](tuning.fh) holds the current demo rules. [level.fh](level.fh) places the original demo objects. The production JSON migration is still pending.
+- [tuning.fh](tuning.fh) validates live settings. [level.fh](level.fh) builds bodies from the [scene and prefabs](data/README.md).
 - [display.fh](display.fh) draws the scene and [hud.fh](hud.fh) draws the overlay. [checks.fh](checks.fh) replays the mission tests.
 - From the repository root, `tools/check.sh` exercises both runtimes. After building the release executable, run `python3 tools/profile_aurelia.py` for a 1080p sample without changing your game files.
-- `generate.py` and `export.py` build the mesh library, textures, static colliders in `terrain.fh`, sounds and icon. Regenerating with Python 3 and Pillow 11.3 overwrites those files. Save any manual edits separately. The game runs without Python.
+- `generate.py` and `export.py` build the mesh library, textures, sounds and icon. The generator leaves level placements and colliders in `data/scenes/nivel_01.json` untouched. Regenerating with Python 3 and Pillow 11.3 overwrites those files. Save any manual edits separately. The game runs without Python.
 - `aurelia.glb` stores local-space meshes. In Blender, select one object and press Numpad / to isolate it. Moving parts share an origin until FH positions them. Keep mesh names and apply transforms on export. The renderer reads triangles, positions, UVs, vertex colours and embedded base-colour textures. It ignores glTF scene hierarchies and skeletal animations. External textures are unsupported.
 - `src/scene3d/render.c` uploads geometry to the GPU. The scene module calls Box3D directly in C. FH receives scene IDs and never handles native pointers.
 - The playable surface is flat. Walls, large rocks and the rover have simplified colliders. Plants, distant rocks and the ocean are scenery. The rover has a single rigid body with controlled rotation and no per-wheel suspension. Robots patrol with procedural animation. Lighting is baked into vertex colours.

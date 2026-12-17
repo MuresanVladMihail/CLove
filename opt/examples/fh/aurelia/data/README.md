@@ -1,21 +1,23 @@
-# Scene and tuning files
+# Station 07 data
 
-Wave 0 will put the authored scene in `scenes/nivel_01.json` and reusable
-definitions in `prefabs/`. The current demo reads `../level.fh`, `../terrain.fh`
-and `../tuning.fh`. Do not replace these until the comparison harness is ready.
+The game and F8 use [nivel_01.json](scenes/nivel_01.json). This document has
+58 entries, including 41 static collision boxes that match the original GLB.
+IDs are stable even when the list is reordered. Keep the original order when
+editing positions so bodies enter Box3D in the same order as the reference.
 
-This is the minimal document shape for a loader test. It has no placements.
+- [station.json](prefabs/station.json) defines the body type, model, local
+  origin, extents and allowed properties of each prefab.
+- Positions are metres. Positive Y points up. Identity faces negative Z.
+  Quaternions are in XYZW order. This editor supports translations on the
+  ground plane. The loader accepts yaw, unit scale and no paths or cover yet.
+- Beacon trigger volumes use target-local coordinates. Moving the beacon moves
+  its volume. Static boxes stay locked because their geometry is baked.
+- [tuning.json](tuning.json) stores movement, interaction, camera and HUD
+  values. During play, change rules.walkMps from 5 to 4, save, then press F5.
+  Press F5 again after restoring 5. A rejected edit leaves the previous
+  settings and mission state intact. The status shows the file and field.
+- The editor saves through love.filesystem.saveDocument. A concurrent change
+  causes a conflict. Preserve both edits externally before restarting.
 
-```json
-{
-  "version": 1,
-  "id": "empty_fixture",
-  "terrain": "aurelia.glb",
-  "entities": [],
-  "triggers": [],
-  "paths": [],
-  "cover": []
-}
-```
-
-See [the contracts](../../../../../docs/CONTRACTS.md) for units, identity, validation and serialization.
+See the [technical contracts](../../../../../docs/CONTRACTS.md) for units,
+identity, validation and serialization.

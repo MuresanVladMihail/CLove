@@ -30,11 +30,12 @@ fn car_toggle(g) {
         if (!exitRover(g, p, 1) && !exitRover(g, p, -1)) { say(g, "No room to exit. Move the rover."); }
         return;
     }
-    if (distance(love.scene.position(g.player), p) > g.rules.entryRangeM) {
+    let player = love.scene.position(g.player);
+    if (distance(player, p) > g.rules.entryRangeM) {
         say(g, "Move closer to the rover");
         return;
     }
-    love.scene.place(g.player, 0, 0, 0, 0, 0);
+    love.scene.place(g.player, player[0], player[1], player[2], g.yaw, 0);
     g.driving = true;
     g.yaw = g.heading;
     g.pitch = g.rig.drivePitch;
