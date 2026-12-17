@@ -122,8 +122,7 @@ static int fn_love_asset_take(struct fh_program *prog,
 
     graphics_Image_new_with_ImageData(img->img, data);
 
-    fh_c_obj_gc_callback *callback = fh_image_freeCallback;
-    *ret = fh_new_c_obj(prog, img, callback, FH_IMAGE_TYPE);
+    *ret = fh_new_c_obj(prog, img, fh_image_freeCallback, FH_IMAGE_TYPE);
     return 0;
 }
 

@@ -18,6 +18,10 @@ fn capture() {
 }
 
 fn main() {
+    let keep = os_time();
+    for (let i=0; i<10; i++) { os_time(); }
+    gc();
+    assert(os_difftime(keep, keep) == 0);
     gc_frequency(4096);
     gc();
     let live = gc_info();
