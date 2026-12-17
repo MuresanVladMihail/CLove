@@ -115,18 +115,6 @@ jobs:
           mkdir -p build/check
           cp "$MINGW_PREFIX/bin/opengl32.dll" build/check/
       - name: Build and test
-        # Two tests are skipped here, and only here, for one FH bug. Each
-        # writes a multi-line file with io_open(path, "w") -- the editor its
-        # level, test_scene_package a pretty-printed scene -- and on Windows a
-        # text-mode handle writes every \n as CRLF. FH's io_read() sizes the
-        # file with ftell() and then reads it through the "r" (text-mode)
-        # handle, which turns CRLF back into LF, so fread() returns fewer
-        # bytes than the size and io_read() fails with "couldn't read the
-        # file" (at packages/editor/doc.fh:723 and packages/scene/scene.fh:52
-        # respectively). The fix belongs in FH upstream (src/3rdparty/FH stays
-        # an unpatched copy); drop both skips once a re-sync brings it in.
-        env:
-          CLOVE_TEST_SKIP: test_editor_tiles test_scene_package
         run: tools/check.sh
 
   # Cross-built from Linux with the MinGW-w64 toolchain file, as a Linux
