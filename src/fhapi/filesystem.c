@@ -22,8 +22,13 @@ static int fn_love_filesystem_read(struct fh_program *prog,
     const char *filename = fh_get_string(&args[0]);
     char *data = NULL;
     int len = filesystem_read(filename, &data);
-    if (len < -1) {
-        return fh_set_error(prog, "Could not open file %s\n", filename);
+    if (len < 0 || data == NULL) {
+        /* No such file (a save that was never written, say): null, which a
+         * game can test for. This used to hand the NULL buffer to
+         * fh_new_string(), which took its strlen() and crashed. */
+        free(data);
+        *ret = fh_new_null();
+        return 0;
     }
 
     *ret = fh_new_string(prog, data);
@@ -75,11 +80,29 @@ static int fn_love_filesystem_getCurrentDirectory(struct fh_program *prog, struc
 	return 0;
 }
 
+/* love_filesystem_getSaveDirectory([organization, identity]) -> path
+ *
+ * With no arguments: the game's save directory, named by config.fh
+ * (c.organization, c.identity; "CLove" / "myGame" when unset -- the same pair
+ * this call always used) or, on iOS, by setIdentity(). That is where
+ * love_filesystem_write() writes on iOS, and on desktop once config.fh names
+ * it. With arguments: SDL_GetPrefPath(organization, identity) for any pair,
+ * exactly as before. Either way the directory exists afterwards and the path
+ * ends in a separator. */
 static int fn_love_filesystem_getSaveDirectory(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
-    const char *company = fh_optstring(args, n_args, 0, "CLove");
-    const char *projName = fh_optstring(args, n_args, 1, "myGame");
+    const char *company;
+    const char *projName;
+    if (n_args == 0) {
+        company = filesystem_getSaveOrganization();
+        projName = filesystem_getSaveIdentity();
+    } else {
+        company = fh_optstring(args, n_args, 0, "CLove");
+        projName = fh_optstring(args, n_args, 1, "myGame");
+    }
 
     const char *path = filesystem_getSaveDirectory(company, projName);
+    if (path == NULL)
+        return fh_set_error(prog, "love_filesystem_getSaveDirectory(): %s", SDL_GetError());
     *ret = fh_new_string(prog, path);
     SDL_free((char*)path);
     return 0;

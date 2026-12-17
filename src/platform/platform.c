@@ -25,9 +25,26 @@ void platform_init(int argc, char **argv) {
     (void) argc;
     (void) argv;
 #ifdef CLOVE_IOS
+    /* The console is how a test on the Simulator learns anything (the exit
+     * code is not visible), and `simctl launch --stdout=<file>` makes stdout
+     * a file, which C buffers in blocks: println() output would sit in the
+     * buffer until exit, and be lost if the app is killed. Line by line, as
+     * on a terminal. */
+    setvbuf(stdout, NULL, _IOLBF, 0);
+
     /* Must be set before the window exists. Info.plist says the same; the
      * hint is what SDL's view controller actually asks. */
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+
+    /* The audio session, before the audio device opens (audio_init). SDL's
+     * default on iOS is Playback + mix-with-others, which plays through the
+     * silent switch. A game is "ambient": the ring/silent switch and the
+     * screen lock mute it, and the music the player already has on keeps
+     * playing underneath. An environment variable still wins (SDL_SetHint
+     * has normal priority), e.g. SIMCTL_CHILD_SDL_AUDIO_CATEGORY=playback.
+     * Interruptions (a call, an alarm) are handled by SDL's CoreAudio
+     * backend: it pauses the device and restarts it afterwards. */
+    SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "ambient");
 
     /* The app bundle is read-only and the process starts in "/". A game is
      * written to be run from its own directory, so go there. */

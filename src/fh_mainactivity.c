@@ -17,8 +17,12 @@
 
 #include "include/keyboard.h"
 #include "include/mouse.h"
+#include "include/touch.h"
+#include "include/timer.h"
+#include "include/audio.h"
 #include "fhapi/keyboard.h"
 #include "fhapi/mouse.h"
+#include "fhapi/touch.h"
 #include "fhapi/joystick.h"
 #include "fhapi/timer.h"
 #include "fhapi/graphics_geometry.h"
@@ -55,6 +59,7 @@
 #include "include/ui.h"
 #include "include/asyncload.h"
 #include "platform/platform.h"
+#include "platform/lifecycle.h"
 
 #include "../native/game.h"
 
@@ -66,6 +71,16 @@ typedef struct {
     struct fh_value delta;
     struct fh_value focus;
     struct fh_value opt;
+    /* What love_focus was last told: -1 not yet, else 0/1. On iOS the same
+     * change arrives twice -- from the lifecycle watch (the scene resigns
+     * active) and again from SDL's window focus event in the queue -- and
+     * the script should hear it once. Desktop SDL never repeats a focus
+     * event, so there this changes nothing. */
+    int focused;
+    /* A window size that arrived while in the background, applied (with
+     * GL) once the app is back. */
+    bool resize_pending;
+    int resize_w, resize_h;
 } MainLoopData;
 
 static MainLoopData loopData;
@@ -127,6 +142,89 @@ static void focus_callback(char const *name, bool focused) {
     }
 }
 
+/* The keyboard focus came or went: forget held keys and buttons on the way
+ * out (their release would go to someone else), and tell love_focus once
+ * per change. */
+static void set_focus(bool focused) {
+    if (!focused) {
+        keyboard_clear();
+        mouse_setButton(0);
+    }
+    graphics_setFocus(focused);
+    if (loopData.focused != (focused ? 1 : 0)) {
+        loopData.focused = focused ? 1 : 0;
+        focus_callback("love_focus", focused);
+    }
+}
+
+/* love_visible(visible): false when the app leaves the screen (iOS: the
+ * home screen, the app switcher, another app), true when it is back.
+ * After visible(false) the game may never run again -- iOS kills suspended
+ * apps without a word -- so that is the moment to save. Nothing draws in
+ * between. Same calling convention as love_focus. */
+static void visible_callback(bool visible) {
+    focus_callback("love_visible", visible);
+}
+
+/* love_lowmemory(): the OS is short of memory and may kill the app. Drop
+ * caches you can rebuild; FH's collector runs right after. */
+static void lowmemory_callback(void) {
+    if (fh_function_exists(loopData.prog, "love_lowmemory") &&
+        fh_call_function(loopData.prog, "love_lowmemory", NULL, 0, NULL) == -2) {
+        clove_error("Error: %s\n", fh_get_error(loopData.prog));
+    }
+    fh_collect_garbage(loopData.prog);
+}
+
+/* The app's lifecycle as the OS reports it (src/platform/lifecycle.c). On
+ * iOS this runs inside the UIKit callback that announced the change, so the
+ * game reacts in the time iOS allows for it. The order a script sees:
+ *
+ *   leaving:  love_focus(false)  love_visible(false)
+ *   back:     love_visible(true) love_focus(true)
+ *
+ * The control centre, a notification or an incoming call only take the
+ * focus: focus(false) and then focus(true), and the game keeps drawing. */
+static void lifecycle_callback(lifecycle_Event event) {
+    switch (event) {
+        case LIFECYCLE_WILL_ENTER_BACKGROUND:
+            set_focus(false);
+            break;
+        case LIFECYCLE_DID_ENTER_BACKGROUND:
+#ifdef CLOVE_ES
+            /* Drain what the last frame sent before iOS takes the GPU
+             * away: a device kills an app that has GL work in flight, or
+             * issues any, in the background. */
+            if (graphics_getWindow()) {
+                glFinish();
+            }
+#endif
+            audio_suspend();
+            touch_releaseAll();
+            visible_callback(false);
+            break;
+        case LIFECYCLE_WILL_ENTER_FOREGROUND:
+            audio_resume();
+            visible_callback(true);
+            break;
+        case LIFECYCLE_DID_ENTER_FOREGROUND:
+            set_focus(true);
+            break;
+        case LIFECYCLE_LOW_MEMORY:
+            lowmemory_callback();
+            break;
+        case LIFECYCLE_TERMINATING:
+            /* iOS ends the process when this returns, so love_quit() is told
+             * and not asked: its veto cannot be honoured. */
+            if (!loopData.called_quit) {
+                loopData.called_quit = true;
+                (void) quit_function();
+            }
+            clove_running = false;
+            break;
+    }
+}
+
 /*
  * Tear down everything and produce the process exit code (0 clean, 1 on a
  * script/engine error).
@@ -144,6 +242,9 @@ static void focus_callback(char const *name, bool focused) {
  * fixed that.)
  */
 static int clove_finish(int exit_code) {
+    /* No more lifecycle callbacks into a VM that is going away. */
+    lifecycle_quit();
+
     /* Before the VM: a worker still decoding holds an image_ImageData that
      * nobody has collected, and joining first means nothing is being written
      * while the rest of this tears down. */
@@ -241,7 +342,208 @@ static void screenshot_tick(void) {
     }
 }
 
+/* One SDL event from the queue. Called from the pump at the end of every
+ * frame, and from the wait while the app is in the background. */
+static void handle_event(SDL_Event *event) {
+    /* Delivered through the lifecycle watch, never twice: SDL_PushEvent
+     * (the test fixture) puts them in the queue as well. */
+    if (lifecycle_isLifecycleEvent(event->type)) {
+        return;
+    }
+
+    /* SDL3 gave every window event its own type instead of packing them
+     * into one SDL_WINDOWEVENT with a sub-field, so these sit alongside
+     * the key and mouse cases rather than in a switch of their own. */
+    switch (event->type) {
+        case SDL_EVENT_WINDOW_MOUSE_ENTER:
+            graphics_setMouseFocus(true);
+            focus_callback("love_mousefocus", true);
+            break;
+        case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+            graphics_setMouseFocus(false);
+            focus_callback("love_mousefocus", false);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            set_focus(false);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            set_focus(true);
+            break;
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
+            /* SDL has already resized the window; only the drawing
+             * state is behind. Without this the projection and the GL
+             * viewport stay at the size the context was created with,
+             * so a resized window keeps drawing the scene into a
+             * corner of itself. In the background that waits: it is
+             * GL, and iOS lays an app out again for its snapshots. */
+            int w = event->window.data1;
+            int h = event->window.data2;
+            if (lifecycle_inBackground()) {
+                loopData.resize_pending = true;
+                loopData.resize_w = w;
+                loopData.resize_h = h;
+                break;
+            }
+            graphics_updateViewport(w, h);
+            resize_function(w, h);
+            break;
+        }
+        default:
+            break;
+    }
+    switch (event->type) {
+        case SDL_EVENT_MOUSE_WHEEL:
+            // A wheel event is not a button event. Don't read its union as
+            // a click or reset held buttons when scrolling on a trackpad.
+            ui_input_scroll(0, -event->wheel.y * 30);
+            mouse_mousewheel(event->wheel.y);
+            break;
+        case SDL_EVENT_KEY_DOWN: {
+            int c = ui_key_map[event->key.key & 0xff];
+            if (c) {
+                ui_input_keydown(c);
+            }
+            keyboard_keypressed(event->key.key);
+            break;
+        }
+        case SDL_EVENT_KEY_UP: {
+            int c = ui_key_map[event->key.key & 0xff];
+            if (c) {
+                ui_input_keyup(c);
+            }
+            keyboard_keyreleased(event->key.key);
+            break;
+        }
+        case SDL_EVENT_TEXT_INPUT: {
+            const char *text = event->text.text;
+            ui_input_text(text);
+            keyboard_textInput(text);
+            break;
+        }
+        case SDL_EVENT_MOUSE_MOTION: {
+            int x = (int) (event->motion.x * pointer_scale());
+            int y = (int) (event->motion.y * pointer_scale());
+            ui_input_mouse_move(x, y);
+            mouse_mousemoved(x, y);
+            break;
+        }
+        /* A finger on a touch screen also arrives as the mouse (SDL
+         * synthesizes the first finger as the left button, which is how a
+         * mouse-driven game works on iOS); `which` says so, and the
+         * callbacks pass it on as m[3]. */
+        case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+            int x = (int) (event->button.x * pointer_scale());
+            int y = (int) (event->button.y * pointer_scale());
+            int btn = event->button.button;
+            int ui_btn = ui_button_map[btn & 0xff];
+            if (ui_btn) {
+                ui_input_mouse_down(ui_btn, x, y);
+            }
+            mouse_updateButton(btn, true);
+            mouse_mousepressedFrom(x, y, btn, event->button.which == SDL_TOUCH_MOUSEID);
+            break;
+        }
+        case SDL_EVENT_MOUSE_BUTTON_UP: {
+            int x = (int) (event->button.x * pointer_scale());
+            int y = (int) (event->button.y * pointer_scale());
+            int btn = event->button.button;
+            int ui_btn = ui_button_map[btn & 0xff];
+            if (ui_btn) {
+                ui_input_mouse_up(ui_btn, x, y);
+            }
+            mouse_updateButton(btn, false);
+            mouse_mousereleasedFrom(x, y, btn, event->button.which == SDL_TOUCH_MOUSEID);
+            break;
+        }
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+            touch_handleEvent(event);
+            break;
+        case SDL_EVENT_JOYSTICK_ADDED:
+            joystick_added(event->jdevice.which);
+            break;
+        case SDL_EVENT_JOYSTICK_REMOVED:
+            joystick_remove(event->jdevice.which);
+            break;
+        case SDL_EVENT_JOYSTICK_AXIS_MOTION:
+            break;
+        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+            joystick_buttonDown(event->jbutton.which, event->jbutton.button, event->jbutton.down);
+            break;
+        case SDL_EVENT_JOYSTICK_BUTTON_UP:
+            joystick_buttonUp(event->jbutton.which, event->jbutton.button, event->jbutton.down);
+            break;
+#ifdef CLOVE_DESKTOP
+        case SDL_EVENT_QUIT: {
+            if (quit_function()) {
+                loopData.called_quit = true;
+                clove_running = false;
+            }
+            break;
+        }
+#endif
+    }
+}
+
+/* Everything in the queue. Lifecycle events that arrive while SDL pumps
+ * here are handled on the spot (see lifecycle.h); the bracket is around
+ * SDL_PollEvent alone, so a script callback run for one event is never
+ * interrupted by another. */
+static void pump_events(void) {
+    SDL_Event event;
+    for (;;) {
+        lifecycle_beginPump();
+        bool got = SDL_PollEvent(&event);
+        lifecycle_endPump();
+        if (!got) {
+            break;
+        }
+        handle_event(&event);
+    }
+}
+
+/* Off screen (iOS background): no love_update, no love_draw, no swap, no GL
+ * at all -- a device kills an app for that. Sleep in the event wait until
+ * the app is back; the lifecycle watch clears the state from inside the
+ * wait. On a device the OS suspends the process in here soon anyway. */
+static void wait_while_in_background(void) {
+    SDL_Event event;
+    while (lifecycle_inBackground() && clove_running && fh_running) {
+        lifecycle_beginPump();
+        bool got = SDL_WaitEventTimeout(&event, 250);
+        lifecycle_endPump();
+        if (got) {
+            handle_event(&event);
+        }
+    }
+    /* love_visible(true) before the first frame, even if the foreground
+     * event came from another thread. */
+    lifecycle_dispatchPending();
+
+    if (loopData.resize_pending && !lifecycle_inBackground()) {
+        loopData.resize_pending = false;
+        graphics_updateViewport(loopData.resize_w, loopData.resize_h);
+        resize_function(loopData.resize_w, loopData.resize_h);
+    }
+
+    /* The time away is not a frame: the next dt is an ordinary one. */
+    timer_resume();
+}
+
 void fh_main_loop(int argc, char **argv) {
+    /* Lifecycle events that came in while the script could not be called
+     * (during love_load, say). */
+    lifecycle_dispatchPending();
+    if (!clove_running) {
+        return;   /* the OS is ending the app (LIFECYCLE_TERMINATING) */
+    }
+    if (lifecycle_inBackground()) {
+        wait_while_in_background();
+        return;
+    }
+
     timer_step();
     matrixstack_origin();
     loopData.delta.data.num = (double) timer_getDelta();
@@ -263,147 +565,45 @@ void fh_main_loop(int argc, char **argv) {
         clove_reload = false;
     }*/
 
-    graphics_clear();
-    /* love_draw is optional too. */
-    if (fh_function_exists(loopData.prog, "love_draw") &&
-        fh_call_function(loopData.prog, "love_draw", &loopData.opt, 1, NULL) == -2) {
-        return;
-    }
+    /* Gone to the background during love_update (a callback that pumped
+     * events, say): the frame stops here, before any GL. */
+    if (!lifecycle_inBackground()) {
+        graphics_clear();
+        /* love_draw is optional too. */
+        if (fh_function_exists(loopData.prog, "love_draw") &&
+            fh_call_function(loopData.prog, "love_draw", &loopData.opt, 1, NULL) == -2) {
+            return;
+        }
 
 #ifdef USE_NATIVE
-    game_draw();
+        game_draw();
 #endif
-    ui_draw();
+        ui_draw();
 
-    screenshot_tick();
+        screenshot_tick();
 
-    graphics_swap();
-
-    SDL_Event event;
-    while (SDL_PollEvent(&event)) {
-        /* SDL3 gave every window event its own type instead of packing them
-         * into one SDL_WINDOWEVENT with a sub-field, so these sit alongside
-         * the key and mouse cases rather than in a switch of their own. */
-        switch (event.type) {
-            case SDL_EVENT_WINDOW_MOUSE_ENTER:
-                graphics_setMouseFocus(true);
-                focus_callback("love_mousefocus", true);
-                break;
-            case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-                graphics_setMouseFocus(false);
-                focus_callback("love_mousefocus", false);
-                break;
-            case SDL_EVENT_WINDOW_FOCUS_LOST:
-                keyboard_clear();
-                mouse_setButton(0);
-                graphics_setFocus(false);
-                focus_callback("love_focus", false);
-                break;
-            case SDL_EVENT_WINDOW_FOCUS_GAINED:
-                graphics_setFocus(true);
-                focus_callback("love_focus", true);
-                break;
-            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
-                /* SDL has already resized the window; only the drawing
-                 * state is behind. Without this the projection and the GL
-                 * viewport stay at the size the context was created with,
-                 * so a resized window keeps drawing the scene into a
-                 * corner of itself. */
-                int w = event.window.data1;
-                int h = event.window.data2;
-                graphics_updateViewport(w, h);
-                resize_function(w, h);
-                break;
-            }
-            default:
-                break;
-        }
-        switch (event.type) {
-            case SDL_EVENT_MOUSE_WHEEL:
-                // A wheel event is not a button event. Don't read its union as
-                // a click or reset held buttons when scrolling on a trackpad.
-                ui_input_scroll(0, -event.wheel.y * 30);
-                mouse_mousewheel(event.wheel.y);
-                break;
-            case SDL_EVENT_KEY_DOWN: {
-                int c = ui_key_map[event.key.key & 0xff];
-                if (c) {
-                    ui_input_keydown(c);
-                }
-                keyboard_keypressed(event.key.key);
-                break;
-            }
-            case SDL_EVENT_KEY_UP: {
-                int c = ui_key_map[event.key.key & 0xff];
-                if (c) {
-                    ui_input_keyup(c);
-                }
-                keyboard_keyreleased(event.key.key);
-                break;
-            }
-            case SDL_EVENT_TEXT_INPUT: {
-                const char *text = event.text.text;
-                ui_input_text(text);
-                keyboard_textInput(text);
-                break;
-            }
-            case SDL_EVENT_MOUSE_MOTION: {
-                int x = (int) (event.motion.x * pointer_scale());
-                int y = (int) (event.motion.y * pointer_scale());
-                ui_input_mouse_move(x, y);
-                mouse_mousemoved(x, y);
-                break;
-            }
-            case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-                int x = (int) (event.button.x * pointer_scale());
-                int y = (int) (event.button.y * pointer_scale());
-                int btn = event.button.button;
-                int ui_btn = ui_button_map[btn & 0xff];
-                if (ui_btn) {
-                    ui_input_mouse_down(ui_btn, x, y);
-                }
-                mouse_updateButton(btn, true);
-                mouse_mousepressed(x, y, btn);
-                break;
-            }
-            case SDL_EVENT_MOUSE_BUTTON_UP: {
-                int x = (int) (event.button.x * pointer_scale());
-                int y = (int) (event.button.y * pointer_scale());
-                int btn = event.button.button;
-                int ui_btn = ui_button_map[btn & 0xff];
-                if (ui_btn) {
-                    ui_input_mouse_up(ui_btn, x, y);
-                }
-                mouse_updateButton(btn, false);
-                mouse_mousereleased(x, y, btn);
-                break;
-            }
-            case SDL_EVENT_JOYSTICK_ADDED:
-                joystick_added(event.jdevice.which);
-                break;
-            case SDL_EVENT_JOYSTICK_REMOVED:
-                joystick_remove(event.jdevice.which);
-                break;
-            case SDL_EVENT_JOYSTICK_AXIS_MOTION:
-                break;
-            case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
-                joystick_buttonDown(event.jbutton.which, event.jbutton.button, event.jbutton.down);
-                break;
-            case SDL_EVENT_JOYSTICK_BUTTON_UP:
-                joystick_buttonUp(event.jbutton.which, event.jbutton.button, event.jbutton.down);
-                break;
-#ifdef CLOVE_DESKTOP
-            case SDL_EVENT_QUIT: {
-                if (quit_function()) {
-                    loopData.called_quit = true;
-                    clove_running = false;
-                }
-                break;
-            }
-#endif
-        }
+        graphics_swap();
     }
-    audio_updateStreams();
+
+    pump_events();
+
+    if (!lifecycle_inBackground()) {
+        audio_updateStreams();
+    }
+}
+
+/* After config.fh, before main.fh: where love_filesystem_write() goes.
+ * config.fh's c.identity / c.organization have already set it if given. On
+ * iOS the game's own folder is inside the app bundle, which a device does not
+ * let the app write, so the save directory is set up even without them --
+ * reads of a save in love_load then work too. Desktop leaves it as it always
+ * was (unset until setIdentity()). */
+static void prepare_save_directory(void) {
+#ifdef CLOVE_MOBILE
+    if (!filesystem_hasWriteDirectory()) {
+        filesystem_useSaveDirectory();
+    }
+#endif
 }
 
 int fh_main_activity_load(int argc, char *argv[]) {
@@ -414,6 +614,8 @@ int fh_main_activity_load(int argc, char *argv[]) {
     clove_reload = false;
     clove_running = true;
     loopData.called_quit = false;
+    loopData.focused = -1;
+    loopData.resize_pending = false;
     loopData.prog = fh_new_program();
     if (!loopData.prog) {
         clove_error("ERROR: out of memory for initializing language FH\n");
@@ -423,6 +625,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     keyboard_init();
     joystick_init();
     timer_init();
+    touch_init();
 
     filesystem_init(argv[0], true);
 
@@ -434,6 +637,11 @@ int fh_main_activity_load(int argc, char *argv[]) {
     printf("%s %s \n", "Platform:", filesystem_getOS());
 
     graphics_init(800, 600, 0, 1, 1);
+
+    /* Background / foreground / low memory / terminating. Installed as soon
+     * as SDL is up, so that going to the background during a long love_load
+     * already stops the first frame from drawing. */
+    lifecycle_init(lifecycle_callback);
 
     graphics_setBordless(0);
     graphics_setVsync(true);
@@ -451,6 +659,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
 
     fh_keyboard_register(loopData.prog);
     fh_mouse_register(loopData.prog);
+    fh_touch_register(loopData.prog);
     fh_joystick_register(loopData.prog);
     fh_timer_register(loopData.prog);
     fh_graphics_geometry_register(loopData.prog);
@@ -501,15 +710,17 @@ int fh_main_activity_load(int argc, char *argv[]) {
     int ret = 0;
     if (run_package) {
         ret = fh_run_pack(loopData.prog, dump_bytecode, argv[1], "config.fh", NULL, argv, argc, false);
-        if (ret == 0) {
-            fh_config(loopData.prog);
+        if (ret == 0 && fh_config(loopData.prog) < 0) {
+            return clove_fail();
         }
+        prepare_save_directory();
         ret = fh_run_pack(loopData.prog, dump_bytecode, argv[1], "main.fh", "main", argv, argc, true);
     } else {
         ret = fh_run_script_file(loopData.prog, dump_bytecode, "config.fh", NULL, argv, argc, false);
-        if (ret == 0) {
-            fh_config(loopData.prog);
+        if (ret == 0 && fh_config(loopData.prog) < 0) {
+            return clove_fail();
         }
+        prepare_save_directory();
         ret = fh_run_script_file(loopData.prog, dump_bytecode, "main.fh", "main", argv, argc, true);
     }
 

@@ -19,6 +19,7 @@
 static struct {
 	ALCdevice* device;
 	ALCcontext* context;
+	bool suspended;   /* audio_suspend(): the app is in the background */
 } moduleData;
 
 static int check_openal_alc_error(ALCdevice *device, const char *where)
@@ -53,6 +54,38 @@ void audio_init(bool stats) {
     if (stats > 0) {
 		clove_error("OpenAL version: %s\n", alGetString(AL_VERSION));
     }
+}
+
+/* The app left the screen: stop making sound, and keep every source where
+ * it is. mojoAL has no device-pause extension (ALC_SOFT_pause_device), but
+ * suspending the context is plain OpenAL and in mojoAL it stops the mixer
+ * outright: nothing is mixed, so no source advances -- static or streaming,
+ * playing or not -- and processing the context again carries on from the
+ * same sample. Sources the script paused stay paused; the ones it left
+ * playing play on. SDL keeps the audio device itself open (silence), and on
+ * iOS the OS suspends the whole app shortly after anyway.
+ *
+ * A system interruption (a phone call, an alarm) is SDL's business: its
+ * CoreAudio backend pauses the device when the interruption begins and
+ * restarts it when it ends or the app becomes active again. */
+void audio_suspend(void) {
+    if (moduleData.context && !moduleData.suspended) {
+        alcSuspendContext(moduleData.context);
+        check_openal_alc_error(moduleData.device, "alcSuspendContext");
+        moduleData.suspended = true;
+    }
+}
+
+void audio_resume(void) {
+    if (moduleData.context && moduleData.suspended) {
+        alcProcessContext(moduleData.context);
+        check_openal_alc_error(moduleData.device, "alcProcessContext");
+        moduleData.suspended = false;
+    }
+}
+
+bool audio_isSuspended(void) {
+    return moduleData.suspended;
 }
 
 void audio_setVolume(float value) {

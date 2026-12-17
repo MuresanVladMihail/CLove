@@ -1,0 +1,121 @@
+# App lifecycle: love_visible, love_focus, love_lowmemory and the background
+# wait (src/platform/lifecycle.c, docs/IOS_PORT.md 2.6).
+#
+# In the plain suite a desktop sends no lifecycle events, so defining the
+# callbacks must change nothing: frames run, and love_visible and
+# love_lowmemory are never called.
+#
+# Built with -DCLOVE_TEST_INPUT=ON and run with CLOVE_TEST_INPUT=lifecycle,
+# the fixture (tests/input/events.c) sends the app to the background before
+# the first frame and brings it back 400 ms later from a timer thread,
+# followed by a low-memory warning; every transition comes twice, the way SDL
+# on iOS reports it. This checks:
+#   - the order: love_focus(false), love_visible(false) ... love_visible(true),
+#     the focus back, love_lowmemory() -- each called once;
+#   - no love_update and no love_draw while away, and the engine really
+#     waited (the time between visible(false) and visible(true));
+#   - the first dt after coming back is an ordinary frame: not the time away,
+#     and not 0 either.
+
+let FIXTURE = os_getenv("CLOVE_TEST_INPUT") == "lifecycle";
+let T = {
+    "log": [],
+    "updates": 0, "draws": 0,
+    "away_updates": -1, "away_draws": -1, "away_at": 0.0,
+    "back_at": -1.0, "back_updates": -1, "back_draws": -1,
+    "dt_after": -1.0
+};
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn index_of(kind, value) {
+    for (let i = 0; i < len(T.log); i++) {
+        if (T.log[i][0] == kind && T.log[i][1] == value) { return i; }
+    }
+    return -1;
+}
+
+fn love_visible(v) {
+    append(T.log, ["visible", v]);
+    if (!v) {
+        T.away_at = love_timer_getTime();
+        T.away_updates = T.updates;
+        T.away_draws = T.draws;
+    } else {
+        T.back_at = love_timer_getTime();
+        T.back_updates = T.updates;
+        T.back_draws = T.draws;
+    }
+}
+
+fn love_focus(f) { append(T.log, ["focus", f]); }
+fn love_lowmemory() { append(T.log, ["lowmemory", true]); }
+
+fn check_plain() {
+    check(index_of("visible", false) < 0 && index_of("visible", true) < 0,
+          "a desktop never calls love_visible by itself");
+    check(index_of("lowmemory", true) < 0, "nor love_lowmemory");
+}
+
+fn count(kind, value) {
+    let n = 0;
+    for (let i = 0; i < len(T.log); i++) {
+        if (T.log[i][0] == kind && T.log[i][1] == value) { n = n + 1; }
+    }
+    return n;
+}
+
+fn check_fixture() {
+    # The fixture sends every transition twice, as SDL on iOS does.
+    check(count("visible", false) == 1 && count("visible", true) == 1,
+          "love_visible is called once per change, not once per SDL event");
+    check(count("focus", false) == 1, "and love_focus(false) once");
+    check(count("lowmemory", true) == 1, "love_lowmemory once");
+
+    let lost = index_of("focus", false);
+    let hidden = index_of("visible", false);
+    let shown = index_of("visible", true);
+    let low = index_of("lowmemory", true);
+    check(lost >= 0 && hidden >= 0 && shown >= 0 && low >= 0,
+          "focus(false), visible(false), visible(true) and lowmemory() should all have been called");
+    check(lost < hidden, "the focus goes before the app leaves the screen");
+    check(hidden < shown && shown < low, "then back on screen, then the memory warning");
+
+    # The focus comes back: either from the lifecycle or from the window's
+    # own focus event, but exactly once more and last true.
+    let last_focus = null;
+    for (let i = 0; i < len(T.log); i++) {
+        if (T.log[i][0] == "focus") { last_focus = T.log[i][1]; }
+    }
+    check(last_focus == true, "the focus is back at the end");
+
+    check(T.away_updates == T.back_updates, "no love_update while in the background");
+    check(T.away_draws == T.back_draws, "no love_draw while in the background");
+    check(T.back_at - T.away_at >= 0.3,
+          "the engine waited while away (" + (T.back_at - T.away_at) + " s)");
+    check(T.dt_after > 0.0 && T.dt_after < 0.2,
+          "the first dt after coming back is a frame, not the time away (" + T.dt_after + ")");
+}
+
+fn love_load() { return {}; }
+
+fn love_update(dt, state) {
+    T.updates = T.updates + 1;
+    if (T.back_at >= 0.0 && T.dt_after < 0.0) { T.dt_after = dt; }
+
+    if (!FIXTURE && T.updates == 10) {
+        check_plain();
+        println("CLOVE_TEST_OK");
+        love_event_quit();
+    }
+    if (FIXTURE && index_of("lowmemory", true) >= 0 && T.updates >= 3) {
+        check_fixture();
+        println("CLOVE_TEST_OK");
+        love_event_quit();
+    }
+    check(T.updates < 600, "the lifecycle events never arrived");
+}
+
+fn love_draw(state) { T.draws = T.draws + 1; }
+
+fn main() {}
