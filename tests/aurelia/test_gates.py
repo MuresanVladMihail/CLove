@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from check_game import document, errors
-from profile_aurelia import frame_time, report
+from profile_aurelia import frame_time, percentile95, report
 
 
 class Gates(unittest.TestCase):
@@ -21,6 +21,8 @@ class Gates(unittest.TestCase):
         output = io.StringIO()
         with redirect_stdout(output):
             report([[s, 0.001, 0.00005, 1, 0.002] for s in (0.01, 0.03)])
+        self.assertEqual(percentile95([10, 30]), 29)
+        self.assertIn("p95 29.0000 ms (34.5 FPS)", output.getvalue())
         self.assertIn("Mean throughput 50.0 FPS", output.getvalue())
         self.assertIn("Frame max 30.0000 ms (33.3 FPS)", output.getvalue())
         self.assertIn("Box3D per frame median 50.0 µs", output.getvalue())

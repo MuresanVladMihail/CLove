@@ -117,7 +117,13 @@ def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES, arena=Fa
             CLOVE_NO_ERROR_SCREEN="1",
             CLOVE_FRAME_TRACE="1",
         )
-        for key in ("AURELIA_TEST", "AURELIA_TERRACE", "AURELIA_PHASE", "AURELIA_ARENA", "PROFILE_DUEL"):
+        for key in (
+            "AURELIA_TEST",
+            "AURELIA_TERRACE",
+            "AURELIA_PHASE",
+            "AURELIA_ARENA",
+            "PROFILE_DUEL",
+        ):
             env.pop(key, None)
         if arena:
             env["PROFILE_DUEL"] = "1"
@@ -167,21 +173,25 @@ def frame_time(ms):
     return f"{ms:.4f} ms ({1000 / ms:.1f} FPS)"
 
 
+def percentile95(samples):
+    # The small CI smoke runs must never extrapolate past the slowest frame.
+    return statistics.quantiles(samples, n=100, method="inclusive")[94]
+
+
 def report(rows):
     intervals = [row[0] * 1000 for row in rows]
     print(
         "Frame median",
         frame_time(statistics.median(intervals)),
         "p95",
-        frame_time(statistics.quantiles(intervals, n=100)[94]),
+        frame_time(percentile95(intervals)),
     )
     print("Mean throughput %.1f FPS" % (1000 / statistics.mean(intervals)))
     for i, label in enumerate(("FH + native calls excluding step/finish", "Box3D per frame"), 1):
         values = [row[i] * 1_000_000 for row in rows]
         print(
             label,
-            "median %.1f µs, p95 %.1f µs"
-            % (statistics.median(values), statistics.quantiles(values, n=100)[94]),
+            "median %.1f µs, p95 %.1f µs" % (statistics.median(values), percentile95(values)),
         )
     print(
         f"Frame max {frame_time(max(intervals))}, "
