@@ -302,7 +302,10 @@ FN(finish) {
     Uint64 now = SDL_GetTicksNS();
     Uint64 elapsed = now - scene.lastFrame;
     const Uint64 frameNs = SDL_NS_PER_SECOND / MAX_FRAME_HZ;
-    if (elapsed < frameNs) SDL_DelayNS(frameNs - elapsed);
+    // SDL sleeps for the bulk of the interval and checks the deadline near
+    // the end. A single platform sleep can overshoot by an entire refresh.
+    if (elapsed < frameNs)
+        SDL_DelayPrecise(frameNs - elapsed);
     scene.lastFrame = SDL_GetTicksNS();
     return 0;
 }
