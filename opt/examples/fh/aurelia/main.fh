@@ -23,9 +23,13 @@ fn controls() {
 fn love_load() {
     love.window.setVsync(false);
     let g = game;
-    g.rules = demoRules();
-    g.rig = cameraRig();
-    g.art = presentation();
+    # Finder runs from signed Resources. Edits live outside the bundle.
+    let fs = love.filesystem;
+    if (string_find(fs.getWorkingDirectory(), ".app/Contents/Resources") >= 0) {
+        assert(fs.setIdentity("Aurelia", "CLove"), "Cannot open the Aurelia preferences folder");
+        assert(fs.mkDir("data/scenes"), "Cannot create the scene folder");
+    }
+    loadTuning(g);
     g.layout = demoLayout();
     g.input = controls();
     buildLevel(g);
@@ -92,6 +96,7 @@ fn love_mousepressed(mouse) {
 fn love_keypressed(key) {
     let name = key[0];
     if (name == "escape" || name == "esc") { love.event.quit(); }
+    elif (name == "f5" && !key[2]) { reloadTuning(game); }
     elif (name == "p") { pause_game(game, !game.paused); }
     elif (name == "r") { reset(game); }
     elif (!game.paused) {

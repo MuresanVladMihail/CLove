@@ -9,6 +9,7 @@ export CLOVE_SCREENSHOT="$out/timeout.png"
 python3 -B tests/check_api.py "$bin"
 python3 -B tests/check_guide.py "$bin"
 python3 -B tests/aurelia/check_scene.py "$bin"
+python3 -B tests/aurelia/check_tuning.py "$bin"
 cp tests/models/main.fh opt/examples/fh/aurelia/aurelia.glb opt/packages/orbit/examples/3d/harbor.glb "$out/"
 (cd "$out" && "$bin") > "$out/model.log"
 grep CLOVE_TEST_OK "$out/model.log"
@@ -26,6 +27,8 @@ for state in all drive inside complete pause; do
 done
 grep 'restart and 600 steps' "$out/all.log"
 python3 -B "$root/tests/aurelia/compare.py" "$bin" "$out"
+CLOVE_TEST_INPUT=reload CLOVE_SCREENSHOT="$out/reload.png" "$bin" > "$out/reload.log"
+grep "Tuning reloaded" "$out/reload.log"
 # The test build delivers Escape through the SDL queue. If the callback ignores
 # it, screenshot_tick produces the sentinel on frame four and fails the test.
 CLOVE_TEST_INPUT=escape CLOVE_SCREENSHOT="$out/active.png" "$bin"

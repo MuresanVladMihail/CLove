@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "rules": {
+    "hz": 60, "maxCatchUp": 6, "fallLimitM": -3, "messageSeconds": 2,
+    "walkMps": 5, "sprintMps": 8, "jumpMps": 7.1, "stridePerMetre": 2.22,
+    "patrolMps": 1.24, "patrolRate": 0.54, "patrolFacing": -0.79,
+    "driveMps": 10, "boostMps": 16, "steeringRate": 1.74, "accelerationBlend": 0.07,
+    "entryRangeM": 3.8, "exitOffsetM": 2.16, "clearanceM": 0.48,
+    "exitHeightM": 0.905, "floorProbeM": 1, "floorGapM": 0.02, "headroomM": 2,
+    "scanRangeM": 16, "rechargeSeconds": 0.36, "pushNs": 47, "offlineSeconds": 4,
+    "eyeHeightM": 0.78, "sensitivity": 0.0026, "turnRate": 1.8, "lookRate": 1.45,
+    "pitchLimit": 1.32, "drivePitchMin": -0.74, "drivePitchMax": 0.13, "recentreRate": 3,
+    "radarRangeM": 32, "introSeconds": 9
+  },
+  "rig": {
+    "followM": 6.66, "liftM": 1.44, "pivotM": 0.9, "pitchTravelM": 5,
+    "clearanceFraction": 0.045, "drivePitch": -0.22, "walkBobM": 0.021
+  },
+  "art": {
+    "robot": {
+      "hipM": 0.91, "hipOffsetM": 0.36, "torsoM": 1.13, "liftM": 0.07,
+      "strideRadians": 0.46, "cycles": 14
+    },
+    "scanner": {
+      "x": 0.345, "y": -0.311, "z": -0.68, "yaw": -0.34, "pitch": 0.08,
+      "scale": 0.68, "walkM": 0.009, "idleM": 0.002, "idleRate": 2.7,
+      "liftRate": 0.23, "travelRate": 0.07, "flashSeconds": 0.17, "flightSeconds": 0.125,
+      "flashScale": 2
+    },
+    "shadowLimitM": 0.84
+  },
+  "ui": {
+    "width": 1280, "height": 720, "fontPx": 16, "cells": 5,
+    "radar": {
+      "x": 1185, "y": 94, "radius": 65, "reach": 58, "pulseRate": 4,
+      "roverWidth": 10, "dotSize": 6, "pulseRadius": 4.6, "pulseAmplitude": 0.9,
+      "pointerTip": {"top": -5, "width": 3, "height": 7},
+      "pointerMiddle": {"top": -2, "width": 7, "height": 4},
+      "pointerBase": {"top": 1, "width": 11, "height": 2}
+    },
+    "mission": {
+      "x": 31, "y": 30, "width": 256, "height": 62, "barWidth": 4,
+      "titleX": 48, "titleY": 39, "countX": 146, "countY": 65,
+      "ledX": 49, "ledY": 72, "ledPitch": 29, "ledWidth": 24, "ledHeight": 6
+    },
+    "scanner": {
+      "gap": 6, "armLength": 7, "lineWidth": 2, "centerSize": 4,
+      "cellX": 38, "cellY": 632, "cellPitch": 28, "cellWidth": 23, "cellHeight": 9
+    },
+    "pause": {
+      "x": 410, "y": 180, "width": 460, "height": 360, "barHeight": 4,
+      "textX": 444, "titleY": 211, "controlsY": 255, "lineHeight": 30,
+      "hintY": 387, "hintLineHeight": 21, "restartY": 451, "resumeY": 491
+    },
+    "prompt": {"x": 31, "y": 656, "width": 386, "height": 34, "textX": 46, "textY": 664},
+    "ink": [241,251,255,255], "shade": [4,17,25,210], "panel": [7,28,40,198],
+    "accent": [251,137,57,255], "powered": [75,247,246,255], "empty": [148,174,186,181],
+    "grid": [145,250,255,86], "reticle": [255,255,255,249], "outline": [10,39,45,177],
+    "veil": [6,17,29,127], "menu": [7,28,40,241]
+  }
+}

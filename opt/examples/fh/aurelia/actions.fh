@@ -12,12 +12,12 @@ fn exitRover(g, p, side) {
     if (wall[0] != 0) { return false; }
     let px = p[0] + x*r.exitOffsetM;
     let pz = p[2] + z*r.exitOffsetM;
-    let ground = love.scene.trace(px, p[1], pz, 0, -1, 0, g.skipRiders, 0);
+    let ground = love.scene.trace(px, p[1], pz, 0, -r.floorProbeM, 0, g.skipRiders, 0);
     if (ground[0] == 0) { return false; }
-    let floorY = p[1] - ground[1];
-    let headroom = love.scene.trace(px, floorY + 0.02, pz, 0, 2, 0, g.skipRiders, 0);
+    let floorY = p[1] - ground[1]*r.floorProbeM;
+    let headroom = love.scene.trace(px, floorY + r.floorGapM, pz, 0, r.headroomM, 0, g.skipRiders, 0);
     if (headroom[0] != 0) { return false; }
-    love.scene.place(g.player, px, floorY + g.layout.start[1], pz, g.heading, 1);
+    love.scene.place(g.player, px, floorY + r.exitHeightM, pz, g.heading, 1);
     g.driving = false;
     g.speed = 0;
     g.pitch = 0;
