@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "heightAboveSpawnM": 4.1,
+  "pitchRad": -0.26,
+  "flightMps": 7,
+  "boostFactor": 2.5,
+  "pickRangeM": 160,
+  "nudgeM": 0.25,
+  "dragThresholdPx": 3,
+  "historyLimit": 128
+}
