@@ -1,5 +1,12 @@
 version 0.8.0 not yet released
 ========================
+* changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
+	PR #26), still a plain copy. FH builds with MinGW-w64 now: the
+	Mersenne Twister header no longer redefines `inline` for every Windows
+	compiler or leaks macros named N and M into the Windows headers, two
+	`#elif FH_OS_WINDOWS` became `#elif defined(...)`, io_filetype()'s
+	_stat() call compiles with GCC 14, and FH's Makefile links without
+	-ldl for a MinGW target.
 * fixed: printing with a TTF font crashed when a glyph seen for the first
 	time needed a new 128x128 glyph page in the middle of the text. Batches
 	were sized for the pages that existed before the print, and the glyph
