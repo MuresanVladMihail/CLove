@@ -132,7 +132,7 @@ fn pausePanel(ui) {
     label(ui, "Space    Jump                E    Enter or exit rover", p.textX, y);
     label(ui, "Click or F    Scan a beacon or push a crate", p.textX, y+p.lineHeight);
     label(ui, "Find beacons on the shore, in the hangar", p.textX, p.hintY);
-    label(ui, "and by the tower.", p.textX, p.hintY+p.hintLineHeight);
+    label(ui, "and by the tower.       F9    Station duel", p.textX, p.hintY+p.hintLineHeight);
     label(ui, "R    Restart mission       Esc    Quit game", p.textX, p.restartY);
     label(ui, "Press P or click to resume", p.textX, p.resumeY);
 }

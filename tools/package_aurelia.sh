@@ -18,7 +18,10 @@ cp opt/packages/orbit/*.fh "$resources/packages/orbit/"
 cp "$game"/*.fh "$resources/"
 mkdir -p "$resources/data"
 cp -R "$game/data/." "$resources/data/"
-for f in scan.wav link.wav icon.png aurelia.glb terrace.glb; do
+mkdir -p "$resources/scripts"
+cp "$game"/scripts/porter.fh "$resources/scripts/"
+cp "$game"/duel_*.wav "$resources/"
+for f in scan.wav link.wav icon.png aurelia.glb terrace.glb arena.glb; do
     cp "$game/$f" "$resources/"
 done
 cp -R licenses/ "$resources/licenses/"

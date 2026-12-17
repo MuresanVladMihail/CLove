@@ -56,8 +56,9 @@ void update_gun(Duel *d, Input in) {
     }
     if (in.sprint)
         w->lock = ticks(d->rules.player.sprintLock);
-    if (w->lock || w->reload ||
-        (w->cooldown && !(w->current == ARC && in.fire && w->cooldown == 1))) {
+    bool charging = w->current == ARC && in.fire && w->cooldown == 1;
+    bool manualReload = w->current == RIVETER && in.reload;
+    if (w->lock || w->reload || (w->cooldown && !charging && !manualReload)) {
         w->charge = 0;
         return;
     }

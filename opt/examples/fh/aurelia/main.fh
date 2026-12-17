@@ -7,6 +7,7 @@ include "display.fh"
 include "hud.fh"
 include "editor.fh"
 include "terrace.fh"
+include "arena.fh"
 include "checks.fh"
 
 # FH event callbacks do not receive the game state. Keep the reference here
@@ -42,6 +43,7 @@ fn love_load() {
     g.tested = false;
     reset(g);
     g.edit = createEditor(g);
+    g.arena = null;
     terraceCapture(g);
     g.simulate = fn(dt) { tick(g, g.forward, g.strafe, g.boost); };
     return g;
@@ -60,6 +62,7 @@ fn lookAround(g, dt) {
 }
 
 fn love_update(dt, g) {
+    if (g.arena!=null) { arenaUpdate(g.arena,dt); return; }
     if (g.terrace != null) { updateTerrace(g.terrace,dt); return; }
     if (g.edit.active) { updateEditor(g,dt); return; }
     if (g.test != null) {
@@ -76,6 +79,7 @@ fn love_update(dt, g) {
 }
 
 fn love_draw(g) {
+    if (g.arena!=null) { drawArena(g.arena); return; }
     if (g.terrace != null) { drawTerrace(g); return; }
     if (g.edit.active) { drawEditor(g); return; }
     let p = love.scene.position(g.player);
@@ -101,6 +105,10 @@ fn love_quit() {
 }
 
 fn love_focus(active) {
+    if (game.arena!=null) {
+        if (!active && !game.arena.done && os_getenv("CLOVE_SCREENSHOT")==null) { pause_game(game.arena,true); }
+        return;
+    }
     if (!active && game.edit != null && game.edit.active) { editorBlur(game); return; }
     if (!active && os_getenv("CLOVE_SCREENSHOT") == null) { pause_game(game, true); }
 }
@@ -108,6 +116,13 @@ fn love_mousereleased(mouse) {
     if (game.edit.active) { editorRelease(game,mouse); }
 }
 fn love_mousepressed(mouse) {
+    if (game.arena!=null) {
+        if (mouse[2]=="l" && !game.arena.done) {
+            if (game.arena.paused) { pause_game(game.arena,false); }
+            else { game.arena.key.tap = true; }
+        }
+        return;
+    }
     if (game.terrace != null) { return; }
     if (game.edit.active) { editorPress(game,mouse); return; }
     if (mouse[2] != "l") { return; }
@@ -120,6 +135,8 @@ fn love_keypressed(key) {
         if (!love_quit()) { love.event.quit(); }
     }
     elif (game.terrace != null) { if (!key[2]) { terraceKey(game,name); } }
+    elif (game.arena!=null) { if (!key[2]) { arenaKey(game,name); } }
+    elif (name=="f9" && !game.edit.active && !game.edit.dirty && !key[2]) { arenaOpen(game); }
     elif (name == "f7" && !game.edit.active && !key[2]) { openTerrace(game,game.online,true,false); }
     elif (name == "f8" && !key[2]) { toggleEditor(game); }
     elif (game.edit.active) { editorKey(game,key); }

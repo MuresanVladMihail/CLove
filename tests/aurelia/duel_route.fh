@@ -1,0 +1,139 @@
+# Fixed inputs go through the same FH controller and Box3D world as F9.
+fn runSteps(a,count) {
+    for(let i=0;i<count && !a.done;i++) { arenaTick(a,1.0/a.rules.hz); }
+}
+fn approach(a) {
+    a.key.forward = 1;
+    runSteps(a,162);
+    a.key.forward = 0;
+    assert(math_abs(a.p[2]-13)<0.02,"Box3D walk speed or mixed FH division regressed");
+    a.pitch = -0.039;
+}
+fn fireRiveter(a) {
+    approach(a);
+    a.key.fire = true;
+    runSteps(a,20);
+    a.key.fire = false;
+    assert(a.state.hits>=2 && a.state.ammo==32,"Riveter should land through the middle lane");
+}
+fn fireArc(g,a) {
+    arenaKey(g,"q");
+    a.key.forward = 1;
+    runSteps(a,103);
+    a.key.fire = true;
+    runSteps(a,59);
+    a.key.forward = 0;
+    a.key.fire = false;
+    a.pitch = -0.058;
+    runSteps(a,3);
+    assert(a.state.arc && a.state.heat==a.balance.arc.fullCost,"Charged release");
+}
+fn reachRoof(g,a) {
+    a.key.forward = 1;
+    runSteps(a,350);
+    a.key.forward = 0;
+    a.key.side = 1;
+    runSteps(a,108);
+    a.key.side = 0;
+    assert(arenaCanLift(a),"Lift must be reachable on foot");
+    arenaKey(g,"e");
+    runSteps(a,93);
+    assert(math_abs(a.p[1]-a.scene.lift.top[1])<0.04,"Lift arrival");
+    a.yaw = -2.35;
+    a.pitch = -0.43;
+}
+fn win(a) {
+    a.key.forward = 1;
+    runSteps(a,284);
+    a.key.forward = 0;
+    a.key.fire = true;
+    for(let tick=0;tick<600 && !a.done;tick++) {
+        for(let i=0;i<len(a.state.bots);i++) {
+            let b = a.state.bots[i];
+            if (b.life>0) {
+                a.yaw = math_atan2(b.x-a.p[0],a.p[2]-b.z);
+                a.pitch = math_atan2(b.y-a.eye,distance(a.p,[b.x,b.y,b.z]));
+                break;
+            }
+        }
+        runSteps(a,1);
+    }
+    assert(a.done && a.state.alive==0 && a.state.hp>0,"Victory");
+}
+fn lose(a,untilBreak) {
+    for(let t=0;t<5400 && !a.done;t++) {
+        runSteps(a,1);
+        if (untilBreak && a.state.shield<=0) { return; }
+    }
+    assert(a.done && a.state.hp==0,"Defeat");
+}
+fn arenaCheck(g,a) {
+    let old = a.state.id;
+    arenaUpdate(a,1.0/g.rules.hz);
+    assert(a.state.tick==1);
+    arenaKey(g,"p");
+    runSteps(a,8);
+    assert(a.state.tick==1,"Paused simulation ticked");
+    arenaKey(g,"p");
+    assert(!pcall(love.arena.state,null).ok);
+    assert(!pcall(love.arena.step,a.duel).ok);
+    assert(!pcall(love.arena.new,"{}","{}","").ok);
+    assert(love.arena.reload(a.duel,"fn ai_decide(kind,s){return \"work\";}"));
+    runSteps(a,120);
+    assert(a.state.bots[1].state=="work","Test decision not in force");
+    arenaKey(g,"f5");
+    runSteps(a,12);
+    assert(a.state.bots[1].state=="engage","F5 did not restore porter decisions");
+    gc();
+    arenaReset(a);
+    assert(a.state.id!=old);
+    fireRiveter(a);
+    arenaKey(g,"r");
+    runSteps(a,1);
+    assert(a.state.reload>0);
+    runSteps(a,120);
+    assert(a.state.ammo==a.balance.riveter.magazine);
+    arenaReset(a);
+    fireArc(g,a);
+    runSteps(a,10);
+    assert(a.state.hits>0);
+    arenaReset(a);
+    reachRoof(g,a);
+    arenaReset(a);
+    lose(a,false);
+    arenaKey(g,"return");
+    assert(!a.done && len(a.state.bots)==3 && a.state.hp==100 && a.state.tick==0);
+    win(a);
+    let saved = a.saved.player;
+    arenaKey(g,"f9");
+    assert(g.arena==null && distance(saved,love.scene.position(g.player))<0.001);
+    assert(g.stations[0].lit && g.online==1,"Lost beacon on return");
+    love_keypressed(["f9",0,false]);
+    arenaKey(g,"f9");
+    gc();
+    love_keypressed(["f7",0,false]);
+    assert(g.terrace!=null && g.terraceArt!=null,"F7 after F9");
+    love_keypressed(["f7",0,false]);
+}
+fn love_update(dt,g) {
+    if(g.tested) { return; }
+    g.tested = true;
+    let mode = os_getenv("DUEL_POSE");
+    g.stations[0].lit = true;
+    g.online = 1;
+    love_keypressed(["f9",0,false]);
+    let a = g.arena;
+    if (mode=="riveter") { fireRiveter(a); }
+    elif (mode=="porter") { approach(a); arenaKey(g,"f1"); }
+    elif (mode=="arc") { fireArc(g,a); }
+    elif (mode=="terrace") { reachRoof(g,a); }
+    elif (mode=="shield") { lose(a,true); assert(a.state.shield==0); }
+    elif (mode=="defeat") { lose(a,false); }
+    elif (mode=="victory") { win(a); }
+    elif (mode=="return") { arenaCheck(g,a); }
+    elif (mode=="scan") { approach(a); arenaKey(g,"f"); runSteps(a,1); }
+    elif (mode=="crossfire") { approach(a); runSteps(a,72); }
+    elif (mode=="spawn") { runSteps(a,1); }
+    else { assert(false,"Unknown pose"); }
+    print("DUEL_OK ",mode," ",a.state.tick," ticks, ",a.state.hits," hits, ",a.state.shield," shield, ",a.state.hp," hp\n");
+}

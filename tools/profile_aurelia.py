@@ -74,6 +74,7 @@ def stage(folder, profile=True):
         for path in DEMO.glob(pattern):
             shutil.copy(path, folder)
     shutil.copytree(DEMO / "data", folder / "data")
+    shutil.copytree(DEMO / "scripts", folder / "scripts")
     shutil.copytree(ROOT / "opt/packages/orbit", folder / "packages/orbit")
     (folder / "packages/editor").mkdir()
     shutil.copy(ROOT / "opt/packages/editor/history.fh", folder / "packages/editor")

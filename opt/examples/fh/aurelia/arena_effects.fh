@@ -1,0 +1,81 @@
+fn arenaSounds(names,scan) {
+    let sounds = {"scan":scan};
+    for (let i=0;i<len(names);i++) {
+        sounds[names[i]] = love.audio.newSource("duel_"+names[i]+".wav","static");
+    }
+    return sounds;
+}
+
+fn arenaEffects() {
+    return {"flash":0,"kick":0,"incoming":0,"angle":0,"feedback":0,"hit":null,
+            "pulse":0,"scan":0,"messageEnd":0,"message":"","impacts":[]};
+}
+
+fn arenaShot(a,e) {
+    if (e.source!=a.state.id) { a.sounds.bolt:play(); return; }
+    a.fx.flash = a.clock+a.balance.effects.muzzle;
+    let recoil = a.balance.riveter.kick;
+    if (e.arc) { recoil = a.balance.arc.kick; a.sounds.arc:play(); }
+    else { a.sounds.riveter:play(); }
+    a.pitch = math_min(a.rules.pitchLimit,a.pitch+recoil);
+    a.fx.kick = a.fx.kick+recoil;
+}
+
+fn arenaHit(a,e) {
+    let fx = a.fx;
+    if (e.kind=="break") { a.sounds["break"]:play(); }
+    elif (e.shield) { a.sounds.shield:play(); }
+    else { a.sounds.shell:play(); }
+    if (e.target==a.state.id) {
+        fx.incoming = a.clock+a.balance.effects.feedback;
+        for (let i=0;i<len(a.state.bots);i++) {
+            let b = a.state.bots[i];
+            if (b.id==e.source) { fx.angle = math_atan2(b.x-a.p[0],a.p[2]-b.z); }
+        }
+        return;
+    }
+    fx.hit = a.ui.ink;
+    if (e.shield) { fx.hit = a.ui.powered; }
+    if (e.kind=="kill") { fx.hit = a.view.hud.danger; }
+    fx.feedback = a.clock+a.balance.effects.feedback;
+}
+
+fn arenaEvent(a,e) {
+    let times = a.balance.effects;
+    if (e.kind=="shot") { arenaShot(a,e); }
+    elif (e.kind=="scan") { a.sounds.scan:play(); a.fx.scan = a.clock+times.scan; }
+    elif (e.kind=="reload") { a.sounds.mag:play(); }
+    elif (e.kind=="jam") { a.sounds.jam:play(); }
+    elif (e.kind=="restored") { a.sounds.restore:play(); }
+    elif (e.kind=="warning") { a.sounds.charge:play(); }
+    elif (e.kind=="wall" || e.target!=0) {
+        if (e.target!=0) { arenaHit(a,e); }
+        if (e.target==a.state.id) { return; }
+        e.spark = "spark";
+        e.end = a.clock+times.impact;
+        e.expires = e.end;
+        if (e.kind=="wall") {
+            e.expires = a.clock+times.mark;
+            if (e.y<=a.rules.floorGapM) { e.spark = "dust"; }
+        }
+        if (e.arc || e.shield) { e.spark = "splash"; }
+        append(a.fx.impacts,e);
+    }
+}
+
+fn arenaFeedback(a,dt) {
+    let fx = a.fx;
+    let ease = fx.kick*math_min(1,dt*a.balance.effects.pitchDamping);
+    fx.kick = fx.kick-ease;
+    a.pitch = math_max(-a.rules.pitchLimit,a.pitch-ease);
+    let live = [];
+    for (let i=0;i<len(fx.impacts);i++) {
+        if (fx.impacts[i].expires>a.clock) { append(live,fx.impacts[i]); }
+    }
+    fx.impacts = live;
+    for (let i=0;i<len(a.state.events);i++) { arenaEvent(a,a.state.events[i]); }
+    if (a.state.shield<=0 && fx.pulse<=a.clock) {
+        a.sounds.pulse:play();
+        fx.pulse = a.clock+a.view.pulseInterval;
+    }
+}

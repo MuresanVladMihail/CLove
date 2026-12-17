@@ -174,13 +174,14 @@ def inspect(glb, binary, palette):
 
 def check(game):
     palette = document((game / "data/palette.json").read_text())
-    glb, binary = read_glb(game / "terrace.glb")
-    materials, triangles = inspect(glb, binary, palette)
-    print(f"Terrace: {materials} materials, {triangles} triangles at {TEXELS_PER_METRE} texels/m")
+    for name in ("terrace.glb", "arena.glb"):
+        glb, binary = read_glb(game / name)
+        materials, triangles = inspect(glb, binary, palette)
+        print(f"{name}: {materials} materials, {triangles} triangles at {TEXELS_PER_METRE} texels/m")
 
 
 if __name__ == "__main__":
     try:
         check(GAME)
     except (OSError, ValueError, TypeError, IndexError, KeyError, struct.error) as error:
-        sys.exit(f"terrace.glb / data/palette.json: {error}")
+        sys.exit(f"Aurelia art and data/palette.json: {error}")

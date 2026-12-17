@@ -28,6 +28,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth python3-pil clang-format clang-tidy
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
+      - name: Save seeded combat report
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-07-duels
+          path: build/check/duels.csv
+          if-no-files-found: error
       - name: Check generated editor catalogues
         run: |
           python3 -B tools/Sublime/CLove/update_api.py
