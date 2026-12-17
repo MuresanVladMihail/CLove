@@ -1,50 +1,244 @@
-# A* for CLove and FH
+# A* path search in CLove: `love.nav`
 
-**Design and standalone measurement only.** The API below is a proposal for a follow-up implementation. No dependency, engine symbol or game behaviour changes in this review. Station 07's editor and work orders are in [CLove #28](https://github.com/MuresanVladMihail/CLove/pull/28). They can ship independently.
+CLove finds paths with its own A*, written in portable C99 and exposed to FH as
+`love.nav`. It searches a **2D grid** of cells or a **3D graph** of points joined
+by directed links, in slices of a few hundred nodes a frame if you want it to,
+and the editor's Navigation tool authors blocked cells and routes on a level and
+previews the paths between their waypoints.
 
-## Who owns what
+![The editor's Navigation tool: a marked wall, a solid ledge and a looping patrol](../../opt/data/editor_navigation.png?raw=true "Navigation in the editor")
 
-- CLove owns the search in portable C, graph storage, the open set and the lifetime of each query. Keep this available in a 2D build. Avoid callbacks into the VM while expanding neighbours. A physics ray can check a segment but cannot plan the route.
-- The FH host validates inputs, copies graph data, exposes opaque resources with finalizers and converts completed paths. Keep vendored FH untouched. FH game scripts decide where an actor goes, when to stop and which work order to resume.
-- For a 2D tile map, start with four neighbours, positive unit costs and Manhattan distance. Expand blocked cells for the actor footprint. Adding diagonal motion later requires clearance on both sides of a corner and a compatible heuristic.
-- For walkers in 3D, store XYZ nodes and explicit directed links. Two corridors that overlap on a floor plan only connect through a real ramp, lift or stair. Use Euclidean distance when link costs are at least the geometric distance, otherwise fall back to a safe lower bound such as zero. Check width, headroom, slope and lift availability. A flyer can use a separate graph. Avoid searching a dense volume for walkers.
+Where it lives:
 
-## Proposed FH surface
+| | |
+|---|---|
+| `src/nav/nav.c`, `src/include/nav.h` | the search: grids, graphs, queries, the shared budget. No engine or FH dependency. |
+| `src/fhapi/nav.c` | `love.nav` for FH: argument checks, object lifetimes, paths as FH arrays. |
+| `opt/packages/editor/nav.fh`, `nav/` | the editor's Navigation tool. |
+| `opt/packages/scene/scene.fh` | `scene.nav_*`: what a game reads back out of a level. |
+| `tests/nav/` | the core on its own under ASan/UBSan, and a benchmark. |
+| `tests/fh/test_nav_*.fh`, `test_editor_nav.fh` | the FH API, its error handling, collection, and the editor. |
+
+## Grids and graphs
+
+**A grid** is `w x h` cells, every one walkable with cost 1 until told otherwise.
+A step into a cell costs that cell's cost. With four neighbours the heuristic is
+Manhattan distance; with diagonals switched on (`newGrid(w, h, true)`) a diagonal
+step costs `sqrt(2)` times the cell it enters, it may not cut past a blocked
+cell (both cells beside the corner must be free), and the heuristic is octile
+distance. Either is scaled by the cheapest cell on the grid, so it stays a lower
+bound when some cells cost less than 1.
+
+**A graph** is points `[x, y, z]` (or `[x, y]`, with `z = 0`) and **directed**
+links `[from, to]` or `[from, to, cost]`. A two-way connection is two links, so a
+one-way ramp is one; two floors that overlap on the plan only meet where a link
+says so. A link without a cost costs its length. The heuristic is Euclidean
+distance while every link costs at least its length; one link cheaper than its
+length -- a fast lift, a teleporter -- turns it off (it would overestimate), and
+the graph is searched without one. `love.nav.getHeuristic(map)` says which.
+
+Either kind can block a cell or node, change a cost, and (graphs) close or open a
+link. Every change that actually changes something moves the map's **revision**.
+
+## Queries
+
+A query is one search from a start to a goal. It is **resumable**:
+`query:step(budget)` expands at most `budget` nodes and returns the state, so a
+long search can be spread over frames. The state is one of:
+
+| State | |
+|---|---|
+| `"pending"` | still searching |
+| `"found"` | `getPath()` is the path, start and goal included; `getCost()` its cost |
+| `"unreachable"` | no path. A blocked start or goal is unreachable without searching. |
+| `"invalidated"` | the map changed (its revision moved) while the search was pending |
+| `"cancelled"` | `query:cancel()` stopped it |
+
+A start equal to its goal is found at once, with a one-node path and cost 0. A
+query that has finished keeps its result when the map changes afterwards;
+compare `query:getRevision()` with `map:getRevision()` to tell a stale path.
+
+The open set is a binary heap ordered by `f`, then `h`, then node id, so equal
+costs break the same way every run on every platform, and stepping a query 1
+node at a time finds exactly the path, cost and expansion count that one
+`step(1000000)` does. Expansion never calls into the script: the neighbours come
+from the map's own arrays.
+
+Search storage -- scores, parents, the heap -- is borrowed from the map when a
+query starts and given back when it ends. A map keeps what it has been given
+back, and a node's data counts only when it carries the current search's stamp,
+so nothing is cleared between searches: after the first few, a stream of
+queries allocates only each result's path.
+
+## The FH API
+
+Every function is `love_nav_*`, also reachable as `love.nav.*`, and the three
+object kinds take their methods from the `love.nav` table, so
+`grid:setBlocked(x, y, true)` is `love_nav_setBlocked(grid, x, y, true)`.
+Indices are zero-based.
 
 ```fh
-let floor = love.nav.newGrid(64,64);
-floor:setBlocked([10,8],true);
-let walk = floor:request([2,8],[30,8]);
+fn love_load() {
+    let floor = love.nav.newGrid(64, 64);        # newGrid(w, h, true) for diagonals
+    floor:setBlocked(10, 8, true);
+    floor:setCellCost(11, 8, 4);                 # mud
+    let walk = floor:request(2, 8, 30, 8);       # start x, y, goal x, y
 
-let decks = love.nav.newGraph([[0,0,0],[4,0,0],[4,3,0]],[[0,1],[1,0],[1,2],[2,1]]);
-let climb = decks:request(0,2);
-let state = climb:step(expansionBudget);
-if (state=="found") { let nodes = climb:path(); }
+    let decks = love.nav.newGraph([[0, 0, 0], [4, 0, 0], [4, 3, 1]],
+                                  [[0, 1], [1, 0], [1, 2]]);   # 1 -> 2 is one way
+    let climb = decks:request(0, 2);
+    return { "walk": walk, "climb": climb };
+}
+
+fn love_update(dt, g) {
+    love.nav.update(2000);                       # one budget for every pending query
+    if (g.walk:getState() == "found") {
+        let cells = g.walk:getPath();            # [[2, 8], [3, 8], ..., [30, 8]]
+    }
+}
 ```
 
-Indices are zero-based. Return a path including both endpoints, as cell pairs or graph IDs. Use one node for a valid start equal to the goal. Distinguish pending, found, unreachable, invalidated and cancelled. A blocked endpoint is unreachable. Reject malformed coordinates, non-finite numbers, invalid links, overflow, unknown handles and nonpositive budgets. A query keeps its graph alive across garbage collection. Expose cancellation, graph revision and the number of expanded nodes. Copy results only once upon completion.
+| Function | |
+|---|---|
+| `newGrid(w, h [, diagonal])` | a grid, 1 to 16 777 216 cells |
+| `newGraph(nodes, links)` | a graph; nodes `[x, y[, z]]`, links `[from, to[, cost]]` |
+| `getWidth(grid)`, `getHeight(grid)`, `getNodeCount(map)`, `getLinkCount(graph)` | sizes |
+| `getNode(graph, id)` | `[x, y, z]` |
+| `setBlocked(grid, x, y, b)` / `(graph, node, b)`, `isBlocked(...)` | |
+| `setCellCost(grid, x, y, cost)`, `getCellCost(grid, x, y)` | cost of stepping into a cell, `(0, 1e9]` |
+| `setLinkEnabled(graph, from, to, b)`, `isLinkEnabled(graph, from, to)` | `null` if there is no such link |
+| `setLinkCost(graph, from, to, cost)`, `getLinkCost(graph, from, to)` | `null` cost: back to its length |
+| `getRevision(map or query)` | the map's revision, or the one the query started on |
+| `getHeuristic(map or query)` | `"manhattan"`, `"octile"`, `"euclidean"` or `"zero"` |
+| `request(grid, sx, sy, gx, gy)` / `(graph, start, goal)` | a query |
+| `step(query, budget)` | expand up to `budget` nodes; returns the state |
+| `getState`, `getPath`, `getCost`, `getExpansions`, `cancel`, `getMap` | on a query |
+| `update(budget)` | spend `budget` expansions on every pending query, round robin |
+| `getPendingCount()` | how many queries are pending |
 
-## Station 07 integration order
+`getPath()` is built into FH arrays once, the first time it is asked for, and
+the same array is returned after that -- copy it before changing it. A grid path
+is `[[x, y], ...]`, a graph path `[node, ...]`.
 
-1. **Service robots** follow the ordered points authored in F8 and saved in scene JSON by stable robot ID. Keep pickup, delivery, reverse and tool alignment precise. Brake for a person crossing. A later optional detour around persistent freight must rejoin the next safe segment and respect the swept volume of a loaded pallet. Never write temporary search results back to the editor.
-2. **Enemy pursuit is a later milestone.** Evaluate live separation before queuing, before each slice and before applying a result. If squared world distance exceeds the configured stop radius squared, cancel the pending query, release the pursuit path and return control to the idle or patrol state. Discard delayed results by request ID. Reacquire within a smaller radius to avoid repeated starts on the boundary. Keep distances, cadence and budgets in tuning data. Do not start a search every render frame.
-3. **Replan selectively.** Reuse the path while the target remains in the same relevant region and the route stays clear. Invalidate affected routes for closed doors or a disconnected lift. Keep local avoidance and narrow-lane reservations separate from search. Consider a shared route for a herd with different clearance profiles for young and adult animals.
+Every argument is checked. A handle of the wrong kind, a cell or node off the
+map, a number that is not finite or not whole, a cost outside `(0, 1e9]`, a link
+to a missing node, to itself, given twice or between two points in the same
+place without a cost, a budget below 1 and a wrong argument count are script
+errors that say what was wrong, catchable with `pcall`, and a refused call
+changes nothing.
 
-## Performance and correctness gates
+### Lifetime
 
-Start with reusable search storage and a deterministic priority queue. Break ties by score, remaining estimate and stable node ID. Bound total work across agents each simulation step and split large searches across steps. A per-query limit alone still allows a burst of many searches. Budget allocation and clearing costs too. Compare a 10 Hz decision loop with 60 Hz movement. Measure before fixing a default.
+A query keeps its map alive. The C query holds a reference on the C map, so
+the collector may free the two in either order, and the query's FH object
+retains the map's object, the way a sprite batch retains its image -- so
+`query:getMap()` is the very grid the script made, even if the script dropped
+its own reference to it. Nav objects have no `destroy()`.
 
-- Compare costs with a Dijkstra oracle on small generated maps. Cover disconnected floors, ramps in one direction, closed doors, an occupied lift, an invalidated query, competing carriers, blocked goals and cancellation during pursuit. Check that slicing preserves cost and ordering, including after reuse.
-- Exercise the native layer under address and undefined behaviour sanitizers. In FH force collection during a pending query and test bad arguments, result ownership, aliases and both 2D and 3D builds. Update SKILLS.md and generated editor support with the new names. Run regressions in GitHub Actions on every change.
-- Profile identical scenes with 1, 12 and 20 actors. Report expansions, allocations, queue delay, search time, whole-frame p95/p99 and worst frame. The 16.6 ms frame target corresponds to 60.2 FPS. Show the selected path, clearance and reason for stopping in the debug view. Keep synthetic timings out of frame-rate claims.
+### Sharing one budget
 
-## Standalone baseline on Apple M4
+Every query a script starts joins one queue. `love.nav.update(budget)` gives
+each pending query an equal share of `budget` expansions, passes on what a query
+did not need to the others, and rotates the queue, so a budget smaller than the
+number of queries still reaches all of them over a few frames. A query the
+script stops referencing is collected and leaves the queue: nobody could read
+its result. `query:step(n)` works alongside it for a search you want finished
+now.
 
-[BigZaphod/AStar](https://github.com/BigZaphod/AStar) supports arbitrary neighbours in C. Its [implementation](https://github.com/BigZaphod/AStar/blob/master/AStar.c) allocates during search. Evaluate resumable work and storage reuse before selecting a backend. [Recast and Detour](https://github.com/recastnavigation/recastnavigation) provide navigation meshes for irregular surfaces but introduce C++ into the build. Prefer a C implementation for this project. Pin and review any dependency and retain its licence.
+## Routes in the editor
 
-The table reports elapsed microseconds per sequential batch of identical searches including verification and disposal. Each row uses 20 warm-up batches and 500 measured batches. The two decks have one connector. The grid wall has one gap at the far end. Closing either connection makes the goal unreachable.
+**Inspector > Navigation > Edit navigation** puts the editor in the Navigation
+tool, on the tile map's grid:
 
-| Fixture | Requests | Expansions per request | Median µs | p95 µs | p99 µs | Max µs |
+- **Block**: click marks a cell a walker may not enter, a drag marks a stroke,
+  Shift clears. With **solid tiles block** on (the default), every cell that
+  collides when Play runs blocks as well, except sensors.
+- **Route**: click adds a waypoint to the end of the current route, a press on
+  one drags it, Shift+click removes it. Routes are named, ordered, and may loop.
+- The preview searches each leg -- every waypoint to the next -- on a grid made
+  from the level as it is, a frame's budget at a time, and draws found paths in
+  the route's colour and legs with no path as red dashed lines. The panel says
+  how many legs were found, the steps, the cost and the nodes expanded.
+
+The level saves only what was authored:
+
+```json
+"nav": { "diagonal": false, "solid": true,
+         "blocked": { "20,7": true, "20,8": true },
+         "routes": [ { "id": 1, "name": "Patrol", "loop": true,
+                       "points": [[14, 10], [26, 10], [26, 15], [14, 15]] } ] }
+```
+
+Paths, costs and queries live on the editor session and are never written back.
+A game reads the routes and the blocked cells with the scene package and
+searches with its own map:
+
+```fh
+let scene = Scene("level.json");
+let area = scene.nav_area();                       # [x0, y0, x1, y1], in cells
+let grid = love.nav.newGrid(area[2] - area[0] + 1, area[3] - area[1] + 1,
+                            scene.nav_diagonal());
+let blocked = scene.nav_blocked_cells();
+for (let i = 0; i < len(blocked); i++) {
+    grid:setBlocked(blocked[i][0] - area[0], blocked[i][1] - area[1], true);
+}
+let patrol = scene.nav_route("Patrol").points;     # [[x, y], ...] in map cells
+```
+
+The area is every painted tile, marked cell and waypoint, and two cells around
+them -- the same rectangle the editor previews on; `test_editor_nav` checks the
+two agree, path for path.
+
+## Performance
+
+**Synthetic.** These time the search alone, not a frame; they say nothing about
+frame rate. Apple M3 Max, Release build, the fixtures of the design note in #39:
+two 8x8 decks (a 3D graph, z = 0 and 1) joined by one connector, from `(0,0,0)`
+to `(7,0,1)`; a 64x64 grid with a wall down `x = 32` and one gap at the far end,
+from `(0,0)` to `(63,0)`; and each with the connection closed. A batch makes its
+queries, runs them to the end, checks each cost and path length and frees them;
+20 warm-up batches, 500 timed. Times are microseconds per batch.
+
+The C core (`tests/nav/bench_nav.c`):
+
+| Fixture | Requests | Expansions per request | Median | p95 | p99 | Max |
+|---|---:|---:|---:|---:|---:|---:|
+| Two 8x8 decks | 1 | 91 | 1.9 | 2.0 | 7.8 | 29.2 |
+| Two 8x8 decks | 12 | 91 | 22.5 | 23.1 | 26.0 | 40.7 |
+| Connector closed | 1 | 64 | 1.2 | 1.2 | 1.5 | 1.6 |
+| Connector closed | 12 | 64 | 14.1 | 16.0 | 18.1 | 51.0 |
+| 64x64 detour | 1 | 2112 | 72.4 | 80.2 | 90.0 | 142.8 |
+| 64x64 detour | 12 | 2112 | 887.9 | 980.1 | 1080.5 | 1763.0 |
+| Gap closed | 1 | 2048 | 67.5 | 79.3 | 85.2 | 130.5 |
+| Gap closed | 12 | 2048 | 826.2 | 874.0 | 904.3 | 934.2 |
+
+Through FH (`request`, `step`, `getCost`, `getPath` from a script, timed with
+`os_monotonic()`): within the noise of the C numbers -- 2 us for one deck
+search, 68 us for one 64x64 detour, 832 us for twelve.
+
+Twelve 64x64 detours started in the same frame cost about 0.9 ms there, on top
+of everything else the frame does, and a bigger map or more actors scales that
+up. Through the shared budget the work is spread over frames instead:
+
+| Fixture | Requests | Budget per frame | Frames to finish | Worst frame (us) |
+|---|---:|---:|---:|---:|
+| 64x64 detour | 12 | 2000 | 13 | 77 |
+| 64x64 detour | 12 | 8000 | 4 | 276 |
+| Two 8x8 decks | 12 | 200 | 6 | 5 |
+
+Every run above used one block of search storage per map, allocated once.
+
+### The pre-implementation baseline (#39)
+
+Before this was written, #39 measured [BigZaphod/AStar](https://github.com/BigZaphod/AStar),
+a general C A* that allocates during the search, on the same fixtures, on an
+Apple M4; its probe and the blob IDs it was checked against are in
+[#39's version of this file](https://github.com/MuresanVladMihail/CLove/blob/d9c67e98/docs/astar/README.md).
+Kept here as the baseline the implementation was measured against, not as a
+like-for-like comparison: a different machine, and a different way of counting
+expansions.
+
+| Fixture | Requests | Expansions per request | Median us | p95 us | p99 us | Max us |
 |---|---:|---:|---:|---:|---:|---:|
 | Two 8 × 8 decks | 1 | 71 | 14 | 14 | 14 | 14 |
 | Two 8 × 8 decks | 12 | 71 | 169 | 175 | 195 | 260 |
@@ -53,113 +247,21 @@ The table reports elapsed microseconds per sequential batch of identical searche
 | 64 × 64 detour | 12 | 2117 | 14998 | 15596 | 16379 | 18428 |
 | Gap closed | 1 | 2048 | 1165 | 1175 | 1182 | 1199 |
 
-The larger grid has 32 times as many nodes as the decks. These numbers cannot rank 2D against 3D. Twelve large requests take nearly a full frame at p95 before physics, rendering, FH or avoidance. That is why the proposed scheduler shares a budget across all actors.
+The decks expand more nodes here (91 against 71) because a graph searches with
+Euclidean distance, a weaker estimate than the Manhattan distance the probe used
+on its 3D lattice; Euclidean is the one that stays a lower bound on a graph of
+arbitrary points.
 
-## Reproduce the baseline
+## Not here yet
 
-Copy the listing into `probe.c` in a scratch directory with the upstream `AStar.c` and `AStar.h`. Check the Git blob IDs before comparing. The benchmark uses a monotonic clock and requires assertions enabled.
-
-```sh
-test "$(git hash-object AStar.c)" = 63e19035e7db37ac22c22e5575b4caf9259e309f
-test "$(git hash-object AStar.h)" = cb42ae7d2f05fda5849221d2ae4ba13debc42e0c
-clang -std=c17 -O3 probe.c AStar.c -o trial
-./trial
-```
-
-<details>
-<summary>Standalone C probe</summary>
-
-```c
-#include "AStar.h"
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdint.h>
-#include <string.h>
-#include <time.h>
-
-typedef struct {
-    int x, y, z, pad;
-} Node;
-typedef struct {
-    int side, layers, blocked;
-    size_t visits;
-} Map;
-static Node read_node(void *data) {
-    Node n;
-    memcpy(&n, data, sizeof n);
-    return n;
-}
-static void edges(ASNeighborList to, void *ptr, void *ctx) {
-    Map *m = ctx;
-    m->visits++;
-    Node n = read_node(ptr);
-    const int dx[] = {1, -1, 0, 0}, dy[] = {0, 0, 1, -1};
-    for (int i = 0; i < 4; i++) {
-        Node next = {n.x + dx[i], n.y + dy[i], n.z, 0};
-        if (next.x < 0 || next.y < 0 || next.x >= m->side || next.y >= m->side)
-            continue;
-        if (m->layers == 1 && next.x == m->side / 2 && (m->blocked || next.y != m->side - 1))
-            continue;
-        ASNeighborListAdd(to, &next, 1);
-    }
-    if (m->layers == 2 && !m->blocked && n.x == m->side / 2 && n.y == m->side - 1) {
-        n.z = 1 - n.z;
-        ASNeighborListAdd(to, &n, 1);
-    }
-}
-static float estimate(void *av, void *bv, void *ctx) {
-    Node a = read_node(av), b = read_node(bv);
-    return abs(a.x - b.x) + abs(a.y - b.y) + abs(a.z - b.z);
-}
-static int compare(const void *av, const void *bv) {
-    double a = *(const double *)av, b = *(const double *)bv;
-    return (a > b) - (a < b);
-}
-static double now(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec * 1e6 + t.tv_nsec / 1000.;
-}
-static void run(Map map, int agents) {
-    enum { SAMPLES = 500 };
-    double us[SAMPLES];
-    const ASPathNodeSource source = {
-        .nodeSize = sizeof(Node), .nodeNeighbors = edges, .pathCostHeuristic = estimate};
-    Node a = {0, 0, 0, 0}, b = {map.side - 1, 0, map.layers - 1, 0};
-    int cost = 3 * (map.side - 1) + map.layers - 1;
-    for (int i = -20; i < SAMPLES; i++) {
-        map.visits = 0;
-        double start = now();
-        for (int j = 0; j < agents; j++) {
-            ASPath p = ASPathCreate(&source, &map, &a, &b);
-            if (map.blocked)
-                assert(!p);
-            else {
-                assert(p);
-                assert(ASPathGetCost(p) == cost);
-                assert(ASPathGetCount(p) == (size_t)cost + 1);
-            }
-            ASPathDestroy(p);
-        }
-        if (i >= 0)
-            us[i] = now() - start;
-    }
-    qsort(us, SAMPLES, sizeof *us, compare);
-    printf("%dx%dx%d closed=%d agents=%d expanded=%zu median=%.2f us p95=%.2f us p99=%.2f us "
-           "max=%.2f us\n",
-           map.side, map.side, map.layers, map.blocked, agents, map.visits / agents, us[249],
-           us[474], us[494], us[499]);
-}
-int main(void) {
-    run((Map){8, 2, 0, 0}, 1);
-    run((Map){8, 2, 0, 0}, 12);
-    run((Map){8, 2, 1, 0}, 1);
-    run((Map){64, 1, 0, 0}, 1);
-    run((Map){64, 1, 0, 0}, 12);
-    run((Map){64, 1, 1, 0}, 1);
-    return 0;
-}
-```
-
-</details>
+- **Actor size.** A cell is free or blocked; inflating blocked cells for a
+  wider walker, and headroom or slope checks on graph links, are the caller's
+  for now.
+- **Pursuit and replanning policy** -- when to stop chasing, when a path is
+  stale enough to search again -- is game code. The pieces it needs are here:
+  cancellation, revisions, the shared budget.
+- **Navigation meshes** for irregular ground. A graph of points covers ramps,
+  lifts and floors.
+- **Lua.** `love.nav` is FH only; `src/luaapi` has no binding yet.
+- **Graph editing in the editor.** The Navigation tool works on the tile grid;
+  graphs are built in code.

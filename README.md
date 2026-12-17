@@ -509,9 +509,23 @@ CLove on the web build, on Linux and on OS X:
 ![Linux](opt/data/2.png?raw=true "Linux")
 ![Os X](opt/data/3.png?raw=true "Os X")
 
-### Proposed navigation API
+### Path finding
 
-[Native A* for 2D and 3D](docs/astar/README.md) covers the proposed FH interface, search budgets, pursuit limits and a reproducible standalone benchmark. This feature is still in design.
+`love.nav` is CLove's own A*, in portable C: a 2D grid of cells or a 3D graph of
+points joined by one-way or two-way links, searched a few hundred nodes a frame
+if you like, with one budget shared by every pending search. The editor's
+Navigation tool marks blocked cells and routes on a level and previews the path
+between their waypoints. [docs/astar/README.md](docs/astar/README.md) has the
+API, the editor side and the numbers.
+
+```php
+let floor = love.nav.newGrid(64, 64);
+floor:setBlocked(10, 8, true);
+let walk = floor:request(2, 8, 30, 8);
+if (walk:step(500) == "found") { let cells = walk:getPath(); }
+```
+
+![Navigation in the editor](opt/data/editor_navigation.png?raw=true "Navigation in the editor")
 
 Contributors
 ------------

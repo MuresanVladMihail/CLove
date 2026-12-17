@@ -55,6 +55,11 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_fh_std_namespaces` | FH's `math.`/`string.`/`io.tar.`/`os.`/`json.` spellings are the same functions as the flat names and work next to the `love_*` API |
 | `test_fh_gc_frames` | FH keeps collecting while a game allocates every frame: 60 frames of temporaries leave the live heap small (an earlier collector stopped after its first automatic run) |
 | `test_audio_ogg_stream` | an Ogg Vorbis file opens as a `"stream"` source (an uninitialised error code rejected every stream), plays, stops and reports its duration |
+| `test_nav_grid` | love.nav on grids: every search on generated maps (with and without diagonals, costs below and above 1) matches a Dijkstra written in FH and its path is walked back; start == goal, blocked and walled-in goals, slicing, invalidation, cancellation, the shared budget |
+| `test_nav_graph` | love.nav on graphs: one-way ramps, disconnected floors, a link cheaper than its length switching the heuristic off, and the Dijkstra oracle on generated graphs |
+| `test_nav_gc` | a pending query keeps the map only it references alive through forced collections; a dropped query leaves the shared queue |
+| `test_nav_errors`, `test_nav_bad_handles` | every love.nav binding refuses bad handles, cells and nodes off the map, non-finite or fractional numbers, invalid links and budgets below 1 with an error, never a crash |
+| `test_editor_nav` | the editor's Navigation tool: strokes, waypoints, the A* preview, solid and sensor tiles, nothing but authored data saved, and the scene package building the same grid |
 | `xfail_setpixel_argcount` | `setPixel` with missing channels must error |
 | `xfail_getpixel_argcount` | `getPixel` without coords must error |
 | `xfail_setviewport_argcount` | `setViewport` with a missing component must error |
@@ -79,3 +84,9 @@ All four must compute the same result. Timings are descriptive, with no
 machine-specific pass threshold. For the standalone interpreter, run
 `src/3rdparty/FH/run_tests` for the full ASan + UBSan suite or
 `make -C src/3rdparty/FH test-gc` for a quick collector check.
+
+The A* core is plain C with no engine around it, so it has a test of its own:
+`sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds
+`tests/nav/test_nav.c` with ASan and UBSan and checks every search against a
+Dijkstra oracle. CI runs it with both compilers. `tests/nav/bench_nav.c` times
+the fixtures in `docs/astar/README.md`.

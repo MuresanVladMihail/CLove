@@ -98,11 +98,13 @@ variables:
 
   clove_wheeljoint: 'love_wheeljoint_getSpringDampingRatio|love_wheeljoint_setSpringDampingRatio|love_wheeljoint_getSpringFrequency|love_wheeljoint_setSpringFrequency|love_wheeljoint_getMaxMotorTorque|love_wheeljoint_setMaxMotorTorque|love_wheeljoint_setMotorEnabled|love_wheeljoint_getMotorTorque|love_wheeljoint_isMotorEnabled|love_wheeljoint_getMotorSpeed|love_wheeljoint_setMotorSpeed'
 
+  clove_nav: 'love_nav_getPendingCount|love_nav_setLinkEnabled|love_nav_getExpansions|love_nav_isLinkEnabled|love_nav_getHeuristic|love_nav_getLinkCount|love_nav_getNodeCount|love_nav_getCellCost|love_nav_getLinkCost|love_nav_getRevision|love_nav_setCellCost|love_nav_setLinkCost|love_nav_setBlocked|love_nav_getHeight|love_nav_isBlocked|love_nav_getState|love_nav_getWidth|love_nav_newGraph|love_nav_getCost|love_nav_getNode|love_nav_getPath|love_nav_newGrid|love_nav_request|love_nav_cancel|love_nav_getMap|love_nav_update|love_nav_step'
+
   clove_misc: 'love_getVersion'
 
   clove_callback: 'love_joystickreleased|love_joystickpressed|love_mousereleased|love_mousepressed|love_keyreleased|love_keypressed|love_mousefocus|love_wheelmoved|love_textinput|love_config|love_resize|love_update|love_focus|love_draw|love_load|love_quit'
 
-  clove_api: '{{clove_graphics}}|{{clove_geometry}}|{{clove_image}}|{{clove_quad}}|{{clove_font}}|{{clove_mesh}}|{{clove_shader}}|{{clove_particlesystem}}|{{clove_canvas}}|{{clove_window}}|{{clove_audio}}|{{clove_keyboard}}|{{clove_mouse}}|{{clove_joystick}}|{{clove_timer}}|{{clove_math}}|{{clove_tween}}|{{clove_filesystem}}|{{clove_system}}|{{clove_asset}}|{{clove_ui}}|{{clove_event}}|{{clove_physics}}|{{clove_world}}|{{clove_body}}|{{clove_shape}}|{{clove_fixture}}|{{clove_contact}}|{{clove_joint}}|{{clove_distancejoint}}|{{clove_frictionjoint}}|{{clove_motorjoint}}|{{clove_mousejoint}}|{{clove_prismaticjoint}}|{{clove_revolutejoint}}|{{clove_ropejoint}}|{{clove_weldjoint}}|{{clove_wheeljoint}}|{{clove_misc}}'
+  clove_api: '{{clove_graphics}}|{{clove_geometry}}|{{clove_image}}|{{clove_quad}}|{{clove_font}}|{{clove_mesh}}|{{clove_shader}}|{{clove_particlesystem}}|{{clove_canvas}}|{{clove_window}}|{{clove_audio}}|{{clove_keyboard}}|{{clove_mouse}}|{{clove_joystick}}|{{clove_timer}}|{{clove_math}}|{{clove_tween}}|{{clove_filesystem}}|{{clove_system}}|{{clove_asset}}|{{clove_ui}}|{{clove_event}}|{{clove_physics}}|{{clove_world}}|{{clove_body}}|{{clove_shape}}|{{clove_fixture}}|{{clove_contact}}|{{clove_joint}}|{{clove_distancejoint}}|{{clove_frictionjoint}}|{{clove_motorjoint}}|{{clove_mousejoint}}|{{clove_prismaticjoint}}|{{clove_revolutejoint}}|{{clove_ropejoint}}|{{clove_weldjoint}}|{{clove_wheeljoint}}|{{clove_nav}}|{{clove_misc}}'
   # >>> END GENERATED <<<
 
 contexts:
