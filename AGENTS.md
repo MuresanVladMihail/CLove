@@ -1,0 +1,64 @@
+# CLove, FH and Aurelia
+
+Read this working tree, including local changes. The upstream default branch may lag.
+Read [SKILLS.md](SKILLS.md) for FH syntax and [docs/PROGRES.md](docs/PROGRES.md) for
+the active milestone. Treat [the production brief](BRIEF_AURELIA_V3.md) and
+[CONTRACTS.md](docs/CONTRACTS.md) as the scope and technical agreement for Station 07.
+The architecture owner resolves contract changes before implementation.
+
+## Current gates
+
+- Phase 0 belongs to the primary agent alone. Present the audit, contracts and deviations to Vlad, then wait for approval before Wave 0.
+- No new combat before the file-backed scene and in-game editor. Keep the current demo playable. Preserve English in the demo. Capture a real frame for every meaningful 3D change, including primitive rendering.
+- Keep the original island intact. V0-07 is limited to the terrace facing the beach. Compare the same camera before/after in each of four light states and measure at 1080p on M4. Wait for explicit approval before applying the style elsewhere.
+- After Vlad edits the layout, keep existing placements unchanged unless asked. Protect all local work. No reset, clean or stash deletion. Push or merge only as explicitly authorised. The current two review branches belong to the requested PRs. Keep the reference tag local.
+- Use the existing stack. CLove and Box3D use C. FH owns orchestration. Orbit is the shared package. Keep the 2D editor working. Review [the reuse plan](docs/EDITOR.md) before touching editor code.
+
+## Engineering rules for engine, VM, packages and games
+
+1. Look for an existing implementation first. Keep each file about one responsibility. Prefer composition, short functions and explicit dependencies. Review functions over 40 lines and modules over 400. Exclude generated data and unchanged vendor code from mechanical rewriting.
+2. Name meaningful values with units. Use literal 0, 1, 2 and clear mathematical identities directly. Put new gameplay values under the game's data folder and author placement in the scene. The remaining demo layout, generator and tuning debt is inventoried in AUDIT.md. Keep fixture coordinates inside tests.
+3. Validate external data once. Use C enums internally. Check argument count, types, finite ranges, resource lifetime and errors. Report actionable file and field names. Keep object creation and destruction paired.
+4. Keep simulation independent of windows and rendering. Pass state into functions. Avoid additional singleton state. Keep hot loops allocation-light. Profile rather than assuming an API spelling is faster.
+5. Native resources that hold FH values must trace them for GC. Keep C roots alive across nested callbacks. Never keep raw VM stack addresses across calls that can resize it. Document pin ownership and test forced collection.
+6. Write comments for reasoning and ownership. Remove dead code. Avoid parallel APIs for the same operation, speculative abstractions, placeholder behaviour, untracked TODOs and broad reformatting of existing code.
+7. Make failures reproducible. Repair a defect where it originates, add an observable regression test and run it in GitHub Actions. Never suppress tests to get a green build. Every reported result must state what ran and what remains unverified.
+
+## Verification
+
+Run `tools/check.sh` from the repository root with CMake 3.22+ and a desktop GL display.
+It uses a dedicated test executable. The regular shipping build is documented in
+[the game README](opt/examples/fh/aurelia/README.md). Run `python3 tools/profile_aurelia.py`
+against the regular release build for a 1080p baseline. A screenshot is not an input test.
+When an API changes, run `python3 -B tools/Sublime/CLove/update_api.py`, check generated
+diffs and test the aliases with `python3 -B tests/check_api.py build/clove`.
+The extra static checks in V0-06 are pending. Do not claim they already run.
+
+## Delegation after approval
+
+Maximum two active collaborators, each on a dedicated branch and worktree from a
+committed reference. The project limit follows the [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference).
+Agent definitions live in `.codex/agents/`. Use the ticket's exact paths as the
+write boundary. No overlapping ownership. Return changes, tests, limitations and
+remaining work. A separate read-only reviewer checks every pair before integration.
+The architect integrates one branch at a time, rebuilds, runs the checks, plays the
+result, records a small working commit and updates PROGRES.md.
+
+| Role | Ownership |
+|---|---|
+| Arhitect | Contracts, build, main loop, integration |
+| Punte | FH host, events, data loading, saves and reload |
+| Luptă | Player, interactions, vehicle and game combat simulation |
+| Minte | Perception, navigation, squads, herd and AI scripts |
+| Lume | Scene content, prefabs, mission and dialogue |
+| Atelier | Scene schema, validation and in-game editing |
+| Interfață | Menus, HUD, input settings, accessibility and subtitles |
+| Imagine | Render pass, sky, lighting, assets and animation |
+| Sunet | Effects, voice priority, music and mix |
+| Verificare | Tests, deterministic replay, profiling and reports |
+| Revizor | Read-only review, no edits |
+
+Follow section 15 of the brief. Wave 0 pairs are Punte + Atelier, then Atelier +
+Verificare. Finish V0-07 with Imagine + Verificare. Vlad must verify persistence of
+three edits after restart. Wave 1 requires his ten-minute arena review. Wave 4
+requires his headphone review of the sorting hall. No later wave bypasses those gates.

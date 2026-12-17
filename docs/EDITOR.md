@@ -1,0 +1,26 @@
+# Editorul 2D și direcția pentru 3D
+
+**Decizie propusă spre aprobare.** Păstrăm editorul FH în joc. Extragem în pași
+mici funcțiile neutre care lucrează cu ID-uri și documente. Folosim un viewport
+3D și același încărcător de scenă în editare și în joc. Aceasta este o analiză
+pentru V0-04. F8 și salvarea roverului rămân de implementat după acord.
+
+| Cod citit în opt/packages | Ce putem păstra | Ce trebuie separat |
+|---|---|---|
+| `editor/editor.fh`, `../examples/fh/game/main.fh` | editor_toggle, editor_revision, editor_document, rutarea evenimentelor și reconstruirea după editare | Exemplul curent are propria tastă și fizică 2D. F8 va opri ceasul simulării și va elibera mouse-ul pentru editare. |
+| `editor/doc.fh` | doc_find, selecție simplă/multiplă, revizie, gest unic între doc_begin_edit și doc_end_edit | doc_shape, bounds, fixtures, links, joints, rotația plană și ordinea de desen sunt specifice lumii 2D. |
+| `editor/doc.fh`, `editor/const.fh` | Undo/redo pe instantanee JSON, păstrarea selecției valide după undo | UNDO_LIMIT este 40. 3D are nevoie de cel puțin 100 de gesturi și de serializare canonică. Un drag complet este un singur gest. Datele GLB rămân în afara istoricului. |
+| `editor/scenes.fh`, `editor/prefs.fh` | Schimbare de document, dialog nesalvat, preferințe | doc_save deschide direct fișierul cu io_open în modul w. Verificarea modificărilor externe, scrierea temporară și înlocuirea atomică sunt noi. |
+| `editor/panels.fh`, `properties.fh`, `inspector.fh` | Panouri microui, câmpuri și starea de focus | Înlocuiește lista de proprietăți Box2D cu câmpuri generate din schema prefabului. |
+| `editor/camera.fh`, `gizmo.fh`, `view.fh`, `cursor.fh` | Prioritatea UI înainte de selecția lumii și ciclul unui gest | Proiecție perspectivă, rază ecran–lume, selecția celui mai apropiat obiect, planul de drag și mânerele 3D sunt noi. |
+| `editor/tiles.fh`, `poly.fh`, `world.fh`, `scene/scene.fh` | Convenția de încărcare din document sau cale, căutări după ID sau nume | Editorul folosește pixeli, tile-uri și Box2D. Schema 2D v2 cu migrare v1 rămâne distinctă de scena Aurelia v1 în metri. |
+
+## Ordinea minimă
+
+1. Protejează `tests/fh/test_editor_package.fh`, `test_editor_tiles.fh` și `test_scene_package.fh`. Adaugă un test de istoric comun înainte de extracție.
+2. Creează un document editabil cu ID-uri persistente și un instantaneu de joc separat. F8 nu scrie în scenă mișcarea spontană a roverului sau a lăzilor.
+3. Încarcă scena prin același cod pentru joc și editor. Folosește raza camerei numai după ce UI a refuzat clickul. Du obiectele fără collider printr-un volum de selecție.
+4. Pentru V0-05 livrează strict cameră liberă, selecție, mutare, anulare/refacere și salvare. Testează 100 de mutări și 100 de anulări, apoi compară octeții. Păstrează fișierul extern dacă s-a schimbat între timp.
+5. Vlad mută trei obiecte, salvează și repornește. Proprietățile, grila, rotația, scara, lipirea de sol, prefaburile, zonele, căile, punctele de acoperire, validarea navigabilă și autosalvarea la 120 s se completează în limitele versiunii 1 din brief.
+
+Nu muta fișiere doar pentru a imita o arhitectură nouă. Nu încărca niciodată o scenă 3D prin migrarea automată a documentelor 2D.

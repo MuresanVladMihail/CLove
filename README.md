@@ -19,6 +19,14 @@ player. Everything below is a screenshot of something in
 [`opt/examples/fh`](opt/examples/fh) — run any of them yourself in two
 commands.
 
+### Orbit for FH
+
+[Orbit](opt/packages/orbit/README.md) brings sprites, animation, input, groups,
+fixed steps and 3D models into one FH package. The [offline guide](opt/packages/orbit/index.html)
+pairs each runnable example with a screenshot and a short code sample.
+The [scripting guide](SKILLS.md) covers flat calls, `love.*` and native methods.
+Run `tools/check.sh` for the interpreter, rendering and game integration tests.
+
 ### Optional desktop 3D demo
 
 [Aurelia · Station 07](opt/examples/fh/aurelia/README.md) is a first-person FH

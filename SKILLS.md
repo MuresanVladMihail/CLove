@@ -1,11 +1,49 @@
 # CLove scripting reference (FH)
 
-What you can build with CLove and the script API to do it. Functions are grouped
-by module; the authoritative, always-current list of each module's functions is
-the `c_funcs[]` table at the bottom of the matching `src/fhapi/<module>.c`.
+Before editing, read [AGENTS.md](AGENTS.md) and [the current milestone](docs/PROGRES.md).
+The source of truth is the registration table of each file in `src/fhapi/` and
+the optional desktop modules in `src/scene3d/`. Most examples below use the original
+flat spelling. Both forms call the same C function.
 
-Lua games use the same capabilities under the `love.*` namespace (see
-`src/luaapi/`); this document uses the FH `love_*` spelling.
+## FH namespaces, native resources and Orbit
+
+```fh
+let pixels = love.graphics.newImageData(32, 16);
+assert(love_image_getWidth(pixels) == love.image.getWidth(pixels));
+assert(pixels:getWidth() == 32);
+let width = love.image.getWidth;
+assert(width(pixels) == 32);
+```
+
+Keep a reference to a repeatedly used function in a local variable inside hot
+loops. Preserve compound names such as `love.ui.begin_window` and
+`love.graphics.batch.setTexture`. `love` is the engine map. Avoid shadowing it.
+Native methods use a colon. Only call module operations whose first argument is
+the correct resource type. FH closures in [Orbit](opt/packages/orbit/README.md)
+use the dot syntax and capture the receiver.
+
+```fh
+include "packages/orbit/orbit.fh"
+fn love_load() {
+    love.scene.load("aurelia.glb");
+    let group = OrbitGroup();
+    group.add(OrbitModel("station"));
+    group.add(OrbitModel("rover").setPosition(0, 0.84, 0));
+    return group;
+}
+fn love_draw(group) {
+    love.scene.begin(0, 2, 6, 0, 0, 0);
+    group.draw();
+    love.scene.finish();
+}
+fn main() {}
+```
+
+Build with `-DUSE_FH=ON -DCLOVE_3D=ON` for the desktop example. See the
+[3D API](opt/examples/fh/aurelia/README.md) for units, transforms and constraints.
+Use [the visual guide](opt/packages/orbit/index.html) for 2D and 3D examples.
+Run `tools/check.sh` after code changes. Regenerate editor catalogues using
+`python3 -B tools/Sublime/CLove/update_api.py` after a change to the API.
 
 ## The shape of a game
 

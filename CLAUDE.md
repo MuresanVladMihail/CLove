@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+Read [AGENTS.md](AGENTS.md) first for project rules and approval gates. [SKILLS.md](SKILLS.md) covers the FH namespaces and Orbit. [PROGRES.md](docs/PROGRES.md) describes the current Station 07 milestone. Use `tools/check.sh` for the complete verification run.
+
 Guidance for Claude Code (and humans) working in the CLove repository.
 
 ## Project overview

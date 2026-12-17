@@ -7,6 +7,7 @@ trap 'rm -rf "$out"' EXIT
 export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=4
 export CLOVE_SCREENSHOT="$out/timeout.png"
 python3 -B tests/check_api.py "$bin"
+python3 -B tests/check_guide.py "$bin"
 cp tests/models/main.fh opt/examples/fh/aurelia/aurelia.glb opt/packages/orbit/examples/3d/harbor.glb "$out/"
 (cd "$out" && "$bin") > "$out/model.log"
 grep CLOVE_TEST_OK "$out/model.log"

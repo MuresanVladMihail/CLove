@@ -26,8 +26,10 @@ modes, and `CLAUDE.md` for the full list of build/test commands.
 $ ./fh tests/mandelbrot.fh
 ```
 
-Run the test suite with `./run_tests.sh` (executes every `tests/test_*.fh`
-script through the real interpreter and checks its exit status).
+Run `./run_tests` for every top-level `tests/test_*.fh` program under ASan and
+UBSan. Use `make test-gc` for the focused collector suite. On Linux the CI
+build uses `CC="clang -D_DEFAULT_SOURCE"`. See the CLove root
+[engineering rules](../../../AGENTS.md) for callback and GC ownership.
 
 ### Embedding FH
 
