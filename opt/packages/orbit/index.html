@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit — 2D and 3D with FH</title>
+<link rel="stylesheet" href="docs/guide.css">
+<header>
+  <a class="brand" href="#top"><span aria-hidden="true">◉</span> Orbit</a>
+  <nav><a href="#sunskip">2D</a><a href="#harbor">3D</a><a href="#start">Install</a><a href="README.md">Reference ↗</a></nav>
+</header>
+<main id="top">
+  <div class="intro">
+    <div><small>CLove &nbsp; / &nbsp; FH</small>
+    <h1>One loop.<br>Two worlds.</h1></div>
+    <p>Orbit gives your sprites and models the same update and draw loop. Explore two runnable games, from the first line of FH to the frame it draws.</p>
+  </div>
+  <section id="sunskip">
+    <div class="heading"><h2>Sunskip</h2><small>01 &nbsp; / &nbsp; 2D</small></div>
+    <div class="pair">
+      <figure><a href="docs/flight.png"><img src="docs/flight.png" alt="The ship approaching six stars above a sunset bay" width="960" height="540"></a>
+      <figcaption><kbd>WASD</kbd> Fly through the stars &nbsp; <kbd>R</kbd> Restart</figcaption></figure>
+      <article><h3>Animate a sprite</h3>
+      <p>Cut the ship into 120 × 60 frames. Play the first two at eight frames a second. Place the ship above the bay.</p>
+<pre><code><b>let</b> ship = <em>OrbitSprite</em>(
+    <i>"skimmer.svg"</i>, 0, 0, 120, 60
+);
+ship.animate(<i>"glide"</i>, [0, 1], 8);
+ship.play(<i>"glide"</i>);
+ship.setPosition(120, 236);</code></pre>
+      <a href="examples/2d/main.fh">Read the full 2D game ↗</a></article>
+    </div>
+  </section>
+  <section id="harbor">
+    <div class="heading"><h2>Harbor</h2><small>02 &nbsp; / &nbsp; 3D</small></div>
+    <div class="pair">
+      <figure><a href="docs/harbor.png"><img src="docs/harbor.png" alt="An orange rover beside a striped lighthouse on a small island" width="960" height="540"></a>
+      <figcaption><kbd>A</kbd> <kbd>D</kbd> Orbit &nbsp; <kbd>Space</kbd> Drop the rover</figcaption></figure>
+      <article><h3>Put a rover on the ground</h3>
+      <p>Load the meshes. Give the ground a collider and the rover a body. The last three dimensions are half-extents in metres.</p>
+<pre><code><b>let</b> world = <em>OrbitWorld3D</em>(<i>"harbor.glb"</i>);
+world.add(<em>OrbitModel</em>(<i>"cape"</i>));
+world.spawn(<i>"static"</i>, null,
+    0, -0.5, 0, 7, 0.5, 7);
+<b>let</b> rover = world.spawn(<i>"rover"</i>, <i>"rover"</i>,
+    -1.4, 0.84, 1.4, 1.2, 0.84, 1.6, -0.42);</code></pre>
+      <a href="examples/3d/main.fh">Read the full 3D scene ↗</a></article>
+    </div>
+  </section>
+  <section id="start">
+    <div class="heading"><h2>Start small</h2><small>03 &nbsp; / &nbsp; SETUP</small></div>
+    <div class="pair">
+      <article><h3>Copy four files</h3>
+      <p>Put <a href="orbit.fh">orbit.fh</a>, <a href="core.fh">core.fh</a>, <a href="sprites.fh">sprites.fh</a> and <a href="space.fh">space.fh</a> together in <code>packages/orbit/</code> inside your game. Save this example as <code>main.fh</code>.</p>
+      <p>Run CLove from that folder. You’ll see a cyan square. For Harbor, build CLove with <code>-DCLOVE_3D=ON</code>. Both demos include their artwork and exit with Escape.</p>
+      <a href="README.md">Controls, tests and API reference ↗</a></article>
+<pre><code><b>include</b> <i>"packages/orbit/orbit.fh"</i>
+
+<b>fn</b> love_load() {
+    <b>return</b> <em>OrbitRect</em>(80, 90, 32, 32,
+        [51, 218, 201]);
+}
+<b>fn</b> love_draw(square) { square.draw(); }
+<b>fn</b> love_keypressed(key) {
+    <b>if</b> (key[0] == <i>"escape"</i>) { love.event.quit(); }
+}
+<b>fn</b> main() {}</code></pre>
+    </div>
+  </section>
+</main>
+<footer>Orbit &nbsp; / &nbsp; Built with CLove and FH <a href="#top">Back to top ↑</a></footer>
+</html>

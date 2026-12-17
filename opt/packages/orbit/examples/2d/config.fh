@@ -1,0 +1,7 @@
+fn love_config(c) {
+    c.window_title = "Orbit   /   Sunskip";
+    c.window_width = 960;
+    c.window_height = 540;
+    c.window_resizable = false;
+    c.window_vsync = false;
+}

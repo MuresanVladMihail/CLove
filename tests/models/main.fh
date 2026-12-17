@@ -17,7 +17,10 @@ fn love_load() {
 
 fn love_draw(game) {
     love.scene.begin(0, 2, 6, 0, 0, 0);
+    love.scene.draw("sky", 0, 2, 6, 0, 0, 1, 1);
+    love.scene.draw("ocean", 0, 0, 0, 0, 0, 1, 2);
     game.island:draw();
+    love.scene.draw("roverShadow", 0, 0, 0, 0.3, 0, 1, 0);
     love.graphics.drawModel(game.rover);
     love_model_draw(game.beacon);
     love.scene.finish();

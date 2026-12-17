@@ -1,0 +1,76 @@
+include "../../orbit.fh"
+
+let flightSpeed = 320;
+let bobHeight = 9;
+let bobFrequency = 2.5;
+let starPositions = [[315,204], [419,154], [535,144], [649,174], [757,230], [842,315]];
+
+fn resetFlight(game) {
+    game.player.setPosition(120, 236);
+    game.collected = 0;
+    game.stars.each(fn(star) { star.revive(); }, true);
+}
+
+fn addStars(game) {
+    let sheet = OrbitSheet("star.svg");
+    for (let i=0; i<len(starPositions); i=i+1) {
+        let start = starPositions[i];
+        let star = game.stars.add(OrbitSprite(sheet, start[0], start[1]));
+        star.restY = start[1];
+        star.phase = i;
+    }
+}
+
+fn love_load() {
+    let game = {"time":0.0};
+    game.horizon = OrbitSprite("horizon.svg");
+    game.player = OrbitSprite("skimmer.svg", 0, 0, 120, 60)
+        .animate("glide", [0, 1], 8).play("glide");
+    game.stars = OrbitGroup();
+    addStars(game);
+    game.input = OrbitInput()
+        .bind("left", ["a", "left"]).bind("right", ["d", "right"])
+        .bind("up", ["w", "up"]).bind("down", ["s", "down"])
+        .bind("reset", "r").bind("exit", "escape");
+    game.title = love.graphics.newFont(22);
+    game.hint = love.graphics.newFont(15);
+    resetFlight(game);
+    return game;
+}
+
+fn love_update(dt, game) {
+    let input = game.input;
+    input.update();
+    if (input.pressed("exit")) { love.event.quit(); }
+    if (input.pressed("reset")) { resetFlight(game); }
+    game.time = game.time + dt;
+    let player = game.player;
+    player.setVelocity(input.axis("left", "right") * flightSpeed,
+                       input.axis("up", "down") * flightSpeed);
+    player.update(dt);
+    player.x = math_max(0, math_min(player.x, game.horizon.width - player.width));
+    player.y = math_max(0, math_min(player.y, game.horizon.height - player.height));
+    game.stars.each(fn(star) {
+        star.y = star.restY + bobHeight * math_sin(game.time * bobFrequency + star.phase);
+        if (star.overlaps(player)) {
+            star.kill();
+            game.collected = game.collected + 1;
+        }
+    });
+}
+
+fn love_draw(game) {
+    game.horizon.draw();
+    game.stars.draw();
+    game.player.draw();
+    love.graphics.setFont(game.title);
+    love.graphics.print("SUNSKIP", 38, 28);
+    love.graphics.print("" + game.collected + " / " + len(starPositions), 860, 28);
+    love.graphics.setFont(game.hint);
+    let status = "WASD    Fly through the stars";
+    if (game.collected == len(starPositions)) { status = "Flight complete!"; }
+    love.graphics.print(status, 38, 499);
+    love.graphics.print("R   Restart       ESC   Exit", 744, 499);
+}
+
+fn main() {}

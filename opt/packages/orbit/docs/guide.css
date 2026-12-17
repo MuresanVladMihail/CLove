@@ -1,0 +1,32 @@
+:root{color-scheme:dark;--ink:#f7f5eb;--paper:#0e1925;--line:#364557;--mint:#72edda;--soft:#bac9d6}
+*{box-sizing:border-box}
+body{margin:auto;width:min(1180px,91vw);background:var(--paper);color:var(--ink);font:17px/1.53 system-ui,sans-serif}
+header,footer,.heading,nav,.intro{display:flex;align-items:center;justify-content:space-between;gap:1.4rem}
+header,footer{padding:1.2rem 0;border-bottom:1px solid var(--line);font-size:.92rem}
+a{color:var(--mint);text-decoration:none;font-weight:600}
+a:hover,a:focus-visible{text-decoration:underline;text-underline-offset:.25rem}
+.brand,nav a{color:var(--ink)}
+.brand{font-size:1.65rem;letter-spacing:-.04em}
+.brand span{color:var(--mint)}
+.intro{padding:4rem 0 3rem;align-items:end}
+.intro p{max-width:23em;font-size:clamp(1.05rem,2vw,1.35rem);margin-bottom:.4rem}
+h1,h2,h3{letter-spacing:-.055em;line-height:1;margin:0}
+h1{font-size:clamp(3.2rem,7.3vw,6.6rem);margin-top:1rem}
+h2{font-size:clamp(2rem,4vw,3rem)}
+h3{font-size:1.5rem;letter-spacing:-.035em}
+small{font:600 .82rem ui-monospace,monospace;letter-spacing:.1em;color:var(--mint)}
+p,figcaption,footer{color:var(--soft)}
+p{margin:.8rem 0 1.1rem}
+section,footer{border-top:1px solid var(--line);padding:2rem 0 3.5rem}
+.pair{display:grid;grid-template-columns:1.34fr 1fr;gap:clamp(1.25rem,3vw,3rem);margin-top:1.8rem;align-items:start}
+.pair>*{min-width:0}
+figure{margin:0}
+img{display:block;width:100%;height:auto;border-radius:12px}
+figcaption{margin-top:1rem;font-size:.95rem}
+code,kbd,pre{font:inherit;font-family:ui-monospace,Menlo,monospace}
+pre{font-size:clamp(.75rem,1.1vw,.93rem);padding:1.1rem 1.2rem;background:#08121c;overflow:auto;border-radius:10px;line-height:1.6;margin:0 0 .95rem}
+kbd{padding:.12rem .45rem;border:1px solid #53667c;border-bottom-width:2px;border-radius:5px;font-size:.85em}
+code b{color:#fba4c7}
+code i{font-style:normal;color:#ffd398}
+code em{font-style:normal;color:var(--mint)}
+@media(max-width:850px){.pair{grid-template-columns:1fr}.intro{display:block;padding:2.5rem 0}.intro p{margin-top:1.4rem}nav{gap:.7rem}header,footer{font-size:.8rem;flex-wrap:wrap;gap:.5rem}section{padding-bottom:2.4rem}}

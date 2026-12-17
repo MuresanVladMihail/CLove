@@ -1,0 +1,4 @@
+# Public entry point. Merely including Orbit creates no windows, bodies or input hooks.
+include "core.fh"
+include "sprites.fh"
+include "space.fh"
