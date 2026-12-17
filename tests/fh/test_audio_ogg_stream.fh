@@ -1,0 +1,51 @@
+# love.audio's streaming path, which reads Ogg Vorbis only. stb_vorbis writes
+# its error code only when opening fails, and audio_vorbis_loadStream()
+# returned that variable uninitialised after a successful open. The caller
+# treats any nonzero code as failure, so a stream source came back as "file
+# does not exist" whenever the stack slot was not zero -- in a release build,
+# every time.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn near(a, b, tol) {
+    let d = a - b;
+    if (d < 0) { d = 0 - d; }
+    return d <= tol;
+}
+
+fn test_stream() {
+    let r = pcall(love.audio.newSource, "assets/tone_stereo.ogg", "stream");
+    if (!r.ok) { error("an Ogg file should open as a stream: " + r.error); }
+    let s = r.value;
+    check(love.audio.getType(s) == "stream", "it is a stream source");
+
+    # 22050 Hz stereo, half a second.
+    check(near(s:getDuration(), 0.5, 0.01), "a stream knows its duration");
+
+    s:setVolume(0.0);
+    s:play();
+    check(s:isPlaying(), "play() starts the stream");
+    s:stop();
+    check(s:isStopped(), "stop() stops it");
+}
+
+fn test_static() {
+    # The static path decodes the whole file up front and never had the bug.
+    let s = love.audio.newSource("assets/tone_stereo.ogg", "static");
+    check(near(s:getDuration(), 0.5, 0.01), "the same file loads statically too");
+}
+
+fn test_missing() {
+    check(!pcall(love.audio.newSource, "assets/missing.ogg", "stream").ok,
+          "a missing file is still an error");
+}
+
+fn love_load() {
+    test_stream();
+    test_static();
+    test_missing();
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}
