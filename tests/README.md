@@ -60,9 +60,11 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_audio_ogg_stream` | an Ogg Vorbis file opens as a `"stream"` source (an uninitialised error code rejected every stream), plays, stops and reports its duration |
 | `test_audio_stream_replay` | a stream plays from the top after `stop()`, after `stop()` and `play()` in one frame, and after its end; pause and resume keep the place |
 | `test_audio_stream_tell_loop` | `tell()` on a looping stream matches what is heard, loop after loop |
+| `test_audio_stream_seek` | `seek()` on a stream lands on the sample: 30 ms before the end of a tone it is heard, 30 ms after it is not; out-of-range positions clamp |
 | `test_audio_stream_underrun` | a stream that ran dry in a long hitch plays on |
 | `test_audio_limiter` | the limiter holds a mix over full scale, leaves one that fits alone, and can be switched off |
 | `test_audio_pan` | a centred mono source plays at 0.707 per speaker, a stereo one at 1 |
+| `xfail_audio_missing_ogg` | a missing `.ogg` is a script error (stb_vorbis 1.25 reports more than -1) |
 | `xfail_audio_limiter_argtype` | `setLimiterEnabled` takes a bool only |
 | `xfail_setpixel_argcount` | `setPixel` with missing channels must error |
 | `xfail_getpixel_argcount` | `getPixel` without coords must error |

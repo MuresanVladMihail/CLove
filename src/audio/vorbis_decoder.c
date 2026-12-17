@@ -26,7 +26,9 @@ int audio_vorbis_load(ALuint buffer, char const *filename, float *outSeconds) {
       *outSeconds = (len > 0 && samplingrate > 0) ? ((float) len / (float) samplingrate) : 0.0f;
   }
 
-  if(len == -1) {
+  /* -1 for a file that would not open, in stb_vorbis 1.04. Since 1.23 it is
+     any error code, negated. */
+  if(len < 0) {
       clove_error("%s %s \n", "Error in loading ", filename);
       return 0;
     }
@@ -78,17 +80,17 @@ float audio_vorbis_getDuration(audio_vorbis_DecoderData *decoderData) {
 }
 
 /* Moves to frame `frame`, or to the last one when the file is shorter, and
- * returns where that is. */
+ * returns where that is. A seek that fails leaves the decoder nowhere in
+ * particular, so it goes back to the start. */
 long long audio_vorbis_seekFrame(audio_vorbis_DecoderData *data, long long frame) {
-  long long length = stb_vorbis_stream_length_in_samples(data->vorbis);
+  long long length = stb_vorbis_stream_length_in_samples64(data->vorbis);
   if (frame >= length) {
     frame = length - 1;
   }
-  if (frame <= 0) {
+  if (frame <= 0 || !stb_vorbis_seek64(data->vorbis, frame)) {
     stb_vorbis_seek_start(data->vorbis);
     return 0;
   }
-  stb_vorbis_seek(data->vorbis, (unsigned int) frame);
   return frame;
 }
 

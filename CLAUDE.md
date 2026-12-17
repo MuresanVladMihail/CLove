@@ -71,7 +71,8 @@ src/
   physics/             the love.physics object model over Box2D 3
   filesystem/, timer/, net/, tools/, ui/   supporting modules
   include/             CLove's own headers, plus vendored stb_image.c,
-                       stb_image_write.h and stb_vorbis.c/.h
+                       stb_image_write.h and stb_vorbis.c (stb_vorbis.h is
+                       CLove's: it includes the .c's header part)
   3rdparty/            vendored deps: FH, SDL3, box2d, mojoAL, microtar, slre,
                        microui, physfs, glew, noise, CMath
 ```
@@ -194,6 +195,11 @@ number/string user data) are listed in SKILLS.md.
   and played before the mixer has run loses its first one.
 - **The pan law is mojoAL's**, -3 dB for a centred mono source; SKILLS.md says
   why it stays.
+- **stb_vorbis** (`src/include/stb_vorbis.c`) is upstream v1.25, unpatched. To
+  upgrade, copy the new file over it; `stb_vorbis.h` needs no change. Then run
+  `test_audio_stream_seek` and `test_audio_stream_tell_loop`: the first checks
+  that seeks land on the sample, the second that loops stay gapless. Since 1.23
+  `stb_vorbis_decode_filename()` fails with any negative number, not just -1.
 
 To hear a change without hearing it: `SDL_AUDIO_DRIVER=disk
 SDL_AUDIO_DISK_OUTPUT_FILE=mix.raw` records the mix as float32 stereo, 44.1 kHz.

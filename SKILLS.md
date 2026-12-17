@@ -426,7 +426,7 @@ next to the automatic one, zooming in and out).
 and streaming sources. `tell` is what is heard, also across the loop point of
 a looping stream. Seeking a stream tears the queue down and re-decodes from the
 new point, so it is not free — a rhythm game should seek once and then read
-`tell`, not seek every frame.
+`tell`, not seek every frame. It lands on the sample asked for.
 
 A stream that is stopped, or has played to its end, is back at the start, and
 `play` plays it again. `isPlaying` is true until the end is heard. One that ran

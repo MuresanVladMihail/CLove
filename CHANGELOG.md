@@ -1,5 +1,20 @@
 version 0.8.0 not yet released
 ========================
+* changed: stb_vorbis, the Ogg Vorbis decoder, is v1.25 (November 2026); it was
+	v1.04, from 2014. It is vendored unmodified now: CLove's copy had one
+	local line, an alloca.h include that upstream has had since.
+	- seek() on a stream lands on the sample asked for. It landed 1024
+	  frames late past the first Ogg page (32 ms at 32 kHz, in every one of
+	  the game's music files), and up to 48 ms early in short files; a debug
+	  build could stop at an assertion instead.
+	- the fixes for CVE-2019-13217 to -13223 (crashes on crafted files) and
+	  the checks for bad files since; no undefined behaviour under UBSan.
+	- the decoded audio differs by 1 LSB at most, over 82 dB below the
+	  signal, and is just as long and as fast to decode.
+	stb_vorbis_decode_filename() fails with any negative error code now, not
+	-1, and a missing .ogg loaded as a static source would have been taken
+	for one that was there. tests/fh/test_audio_stream_seek.fh,
+	tests/fh/xfail_audio_missing_ogg.fh.
 * fixed: a "stream" source could not be played again. stop() left the decoder
 	where it was, so play() carried on seconds further into the file. A
 	stream now goes back to the start when it is stopped or ends, and
