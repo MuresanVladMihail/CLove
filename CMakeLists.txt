@@ -51,11 +51,27 @@ add_compile_definitions(SDL3 FT2_BUILD_LIBRARY)
 if(WIN32)
     find_package(OpenGL REQUIRED)
 
-    set(CMAKE_C_FLAGS_DEBUG     "${CMAKE_C_FLAGS_DEBUG} /Z7 /W4 /Od /MDd /D_DEBUG /D__Debug__")
-    set(CMAKE_C_FLAGS_RELEASE   "${CMAKE_C_FLAGS_RELEASE} /W1 /Ox /Ot /MD /DNDEBUG")
-    set(CMAKE_CXX_FLAGS         "${CMAKE_CXX_FLAGS} /EHsc /GR /FC /DWIN32 /D_MBCS")
-    set(CMAKE_CXX_FLAGS_DEBUG   "${CMAKE_CXX_FLAGS_DEBUG} /Z7 /W4 /Od /MDd /D_DEBUG /D__Debug__")
-    set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /W1 /Ox /Ot /MD /DNDEBUG")
+    if(MSVC)
+        set(CMAKE_C_FLAGS_DEBUG     "${CMAKE_C_FLAGS_DEBUG} /Z7 /W4 /Od /MDd /D_DEBUG /D__Debug__")
+        set(CMAKE_C_FLAGS_RELEASE   "${CMAKE_C_FLAGS_RELEASE} /W1 /Ox /Ot /MD /DNDEBUG")
+        set(CMAKE_CXX_FLAGS         "${CMAKE_CXX_FLAGS} /EHsc /GR /FC /DWIN32 /D_MBCS")
+        set(CMAKE_CXX_FLAGS_DEBUG   "${CMAKE_CXX_FLAGS_DEBUG} /Z7 /W4 /Od /MDd /D_DEBUG /D__Debug__")
+        set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /W1 /Ox /Ot /MD /DNDEBUG")
+    else()
+        # MinGW-w64: gcc natively (MSYS2) or cross-compiling from Linux with
+        # mingw-w64.toolchain.cmake. The MSVC flags above would reach gcc as
+        # file names. -O2 in the base flags, as macOS does with -O3, so that
+        # a plain `cmake ..` with no build type is optimised too.
+        set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} -O2")
+        set(CMAKE_C_FLAGS_DEBUG   "${CMAKE_C_FLAGS_DEBUG} -D__Debug__")
+        set(CMAKE_CXX_FLAGS       "${CMAKE_CXX_FLAGS} -O2")
+        set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -D__Debug__")
+    endif()
+
+    # mojoAL is compiled into clove.exe. Without AL_LIBTYPE_STATIC, AL/al.h
+    # declares every al*/alc* function __declspec(dllimport) and the link
+    # looks for __imp_alcOpenDevice and the rest in an OpenAL DLL.
+    add_compile_definitions(AL_LIBTYPE_STATIC)
 
     set(OS_SPECIFIC_LIBRARIES ws2_32)
 
@@ -163,6 +179,13 @@ endif()
 # Vendored dependencies (built from source via their own CMake)
 # ----------------------------------------------------------------------------
 
+# Every vendored library is built static and linked into the clove binary.
+# A normal variable, so it also shadows the cache entry that glew's
+# option(BUILD_SHARED_LIBS ... ON) creates: from the second configure on,
+# that ON turned freetype (which comes first and honours it) into
+# libfreetype.dll / .so / .dylib, which clove then needed next to it.
+set(BUILD_SHARED_LIBS OFF)
+
 # freetype — its target propagates its include dirs, but the static `love`
 # library compiles font code without linking it, so add the include globally.
 # Disable freetype's optional external dependencies so the build stays
@@ -257,6 +280,11 @@ add_executable(clove
     ${SOURCE_LUA_FILES}
     ${SOURCE_PHYSFS_FILES})
 target_link_libraries(clove ${CLOVE_LINK_LIBRARIES})
+if(MINGW)
+    # The MinGW runtime too (libgcc, libwinpthread with a posix-threads gcc),
+    # so clove.exe runs without any DLL next to it.
+    target_link_options(clove PRIVATE -static)
+endif()
 
 # Optional reusable libraries built from the engine sources.
 if(STATIC_LIB)

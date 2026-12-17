@@ -1,5 +1,17 @@
 version 0.8.0 not yet released
 ========================
+* fixed: CLove did not build with MinGW-w64. The Windows branch of
+	CMakeLists.txt passed MSVC flags (/W1 /Ox /MD, /EHsc /GR ...) to gcc,
+	which took them for file names; they now apply to MSVC only. mojoAL's
+	AL/al.h declared every al*/alc* function dllimport, so the link looked
+	for an OpenAL DLL; AL_LIBTYPE_STATIC is now defined on Windows.
+	src/graphics/font.c included <tgmath.h>, whose ceil() macro broke
+	MinGW's intrin.h; it only called floor() on floats, so <math.h> does.
+	clove.exe now also links FreeType and the MinGW runtime statically:
+	from the second CMake configure on, glew's BUILD_SHARED_LIBS=ON cache
+	entry had made FreeType a shared library on every platform
+	(libfreetype.dll, .so or .dylib next to clove). mingw-w64.toolchain.cmake
+	cross-builds clove.exe from Linux, and CI does so on every push.
 * changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
 	PR #26), still a plain copy. FH builds with MinGW-w64 now: the
 	Mersenne Twister header no longer redefines `inline` for every Windows
