@@ -19,10 +19,12 @@ jobs:
       LIBGL_ALWAYS_SOFTWARE: "1"
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: Install desktop and software OpenGL dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth python3-pil
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth python3-pil clang-format clang-tidy
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
       - name: Check generated editor catalogues
         run: |

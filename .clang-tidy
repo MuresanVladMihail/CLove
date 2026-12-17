@@ -1,0 +1,6 @@
+Checks: '-*,readability-magic-numbers,readability-function-size'
+WarningsAsErrors: 'readability-magic-numbers,readability-function-size'
+CheckOptions:
+  readability-magic-numbers.IgnoredIntegerValues: '1;2'
+  readability-magic-numbers.IgnoredFloatingPointValues: '1.0;2.0'
+  readability-function-size.LineThreshold: '40'

@@ -3,15 +3,19 @@
 set -eu
 cd "$(dirname "$0")/.."
 build="${CHECK_BUILD:-build/check}"
+python3 -B tests/aurelia/test_gates.py
+python3 -B tools/check_game.py
 if [ "${GITHUB_ACTIONS:-}" != true ]; then
     # The Actions workflow runs the interpreter in a parallel job.
     mkdir -p "$build/fh-sanitized"
     cp -R src/3rdparty/FH/src src/3rdparty/FH/tests src/3rdparty/FH/Makefile "$build/fh-sanitized/"
     make -C "$build/fh-sanitized" TARGETS=debug_san CC=clang -j "${JOBS:-4}" test-suite
 fi
-cmake -S . -B "$build" -DUSE_FH=ON -DUSE_LUA=OFF -DSTATIC_LIB=OFF \
+cmake -S . -B "$build" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DUSE_FH=ON -DUSE_LUA=OFF -DSTATIC_LIB=OFF \
   -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release -DCLOVE_TEST_INPUT=ON -DCLOVE_3D=ON
 cmake --build "$build" --target clove -j "${JOBS:-4}"
+python3 -B tests/aurelia/test_native_gates.py "$build"
+python3 -B tools/check_native.py "$build"
 bin="$(cd "$build" && pwd)/clove"
 export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=600 CLOVE_SCREENSHOT="$bin-timeout.png"
 sh tests/run_tests.sh "$bin"
