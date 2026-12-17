@@ -29,7 +29,11 @@ Nu regenera referințele după modificarea jocului.
 V0-02 și V0-03 sunt integrate. Toate cele 58 de entități au ID-uri stabile.
 Testele acoperă încărcarea scenei, mișcarea după F5, păstrarea stării,
 refuzul datelor invalide și tasta F5 din coada SDL. Cele cinci imagini și
-traseul coincid pe M4. În lucru sunt F8 și verificările V0-06. Ultima probă este
+traseul coincid pe M4. V0-05 și V0-06 sunt integrate. F8 schimbă modul,
+F6 salvează, Z și Y refac istoricul în ambele sensuri. Verificarea automată
+a anulat 100 de mutări și a regăsit trei obiecte după o relansare. Editorul
+2D păstrează formatul original. Porțile native folosesc Clang 18. Probele
+introduc voit o coordonată, un număr magic și o funcție prea lungă. Ultima probă este
 V0-07 pe terasa spre plajă. Păstrează restul insulei și solicită aprobarea
 cadrului înainte de extinderea stilului. Înainte de Valul 1, Vlad trebuie
 să confirme persistența a trei mutări după salvare și repornire.

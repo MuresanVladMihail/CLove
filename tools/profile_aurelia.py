@@ -62,6 +62,8 @@ def stage(folder):
             shutil.copy(path, folder)
     shutil.copytree(DEMO / "data", folder / "data")
     shutil.copytree(ROOT / "opt/packages/orbit", folder / "packages/orbit")
+    (folder / "packages/editor").mkdir()
+    shutil.copy(ROOT / "opt/packages/editor/history.fh", folder / "packages/editor")
     config = folder / "config.fh"
     config.write_text(config.read_text().replace("1280", "1920").replace("720", "1080"))
     main = folder / "main.fh"

@@ -5,6 +5,7 @@ include "motion.fh"
 include "actions.fh"
 include "display.fh"
 include "hud.fh"
+include "editor.fh"
 include "checks.fh"
 
 # FH event callbacks do not receive the game state. Keep the reference here
@@ -39,6 +40,7 @@ fn love_load() {
     g.test = os_getenv("AURELIA_TEST");
     g.tested = false;
     reset(g);
+    g.edit = createEditor(g);
     g.simulate = fn(dt) { tick(g, g.forward, g.strafe, g.boost); };
     return g;
 }
@@ -56,6 +58,7 @@ fn lookAround(g, dt) {
 }
 
 fn love_update(dt, g) {
+    if (g.edit.active) { updateEditor(g,dt); return; }
     if (g.test != null) {
         if (!g.tested) { check_scene(g, g.test); g.tested = true; }
         return;
@@ -70,6 +73,7 @@ fn love_update(dt, g) {
 }
 
 fn love_draw(g) {
+    if (g.edit.active) { drawEditor(g); return; }
     let p = love.scene.position(g.player);
     let car = g.rover.position();
     drawWorld(g, p, car);
@@ -85,17 +89,28 @@ fn pause_game(g, paused) {
     else { love.scene.capture(1); }
 }
 
+fn love_quit() { return editorQuit(game); }
+
 fn love_focus(active) {
+    if (!active && game.edit != null && game.edit.active) { editorBlur(game); return; }
     if (!active && os_getenv("CLOVE_SCREENSHOT") == null) { pause_game(game, true); }
 }
+fn love_mousereleased(mouse) {
+    if (game.edit.active) { editorRelease(game,mouse); }
+}
 fn love_mousepressed(mouse) {
+    if (game.edit.active) { editorPress(game,mouse); return; }
     if (mouse[2] != "l") { return; }
     if (game.paused) { pause_game(game, false); }
     else { pulse(game); }
 }
 fn love_keypressed(key) {
     let name = key[0];
-    if (name == "escape" || name == "esc") { love.event.quit(); }
+    if (name == "escape" || name == "esc") {
+        if (!editorQuit(game)) { love.event.quit(); }
+    }
+    elif (name == "f8" && !key[2]) { toggleEditor(game); }
+    elif (game.edit.active) { editorKey(game,key); }
     elif (name == "f5" && !key[2]) { reloadTuning(game); }
     elif (name == "p") { pause_game(game, !game.paused); }
     elif (name == "r") { reset(game); }

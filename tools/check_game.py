@@ -31,7 +31,7 @@ def is_technical(file, prefix):
     if not declaration:
         return False
     name = declaration.group(1)
-    if file in ("scene_data.fh", "tuning.fh") and name.startswith(("min", "max")):
+    if file in ("scene_data.fh", "tuning.fh", "editor.fh") and name.startswith(("min", "max")):
         return True
     return name in TECHNICAL.get(file, ())
 

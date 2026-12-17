@@ -24,3 +24,17 @@ implementării F8 și a salvării roverului.
 5. Vlad mută trei obiecte, salvează și repornește. Proprietățile, grila, rotația, scara, lipirea de sol, prefaburile, zonele, căile, punctele de acoperire, validarea navigabilă și autosalvarea la 120 s se completează în limitele versiunii 1 din brief.
 
 Nu muta fișiere doar pentru a imita o arhitectură nouă. Nu încărca niciodată o scenă 3D prin migrarea automată a documentelor 2D.
+
+## V0-05 implementat
+
+F8 schimbă modul. Jocul și editorul folosesc același încărcător și aceleași
+corpuri Box3D. Selecția folosește primul corp lovit de raza camerei și ID-ul
+stabil din document. Mutarea lucrează în planul X/Z. Pereții integrați în
+geometria insulei sunt blocați. F8 repornește simularea la spawn și păstrează
+istoricul autorului. Salvarea este separată de pozițiile din simulare.
+
+Pachetul comun `opt/packages/editor/history.fh` păstrează căutarea după ID
+și instantaneele JSON. Limita rămâne 40 în 2D și este 128 în 3D. Testele
+din `tests/aurelia/check_editor.py` folosesc o copie temporară și două procese.
+Proba manuală rămasă este să muți trei obiecte, să salvezi cu F6, să închizi
+și să verifici pozițiile după repornire în aceeași variantă de joc.

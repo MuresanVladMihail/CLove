@@ -1,0 +1,114 @@
+# Box3D bodies have yaw only. Keep the footprints in authored space, since
+# physics may have displaced a crate or the rover during play.
+fn editorBox(item, prefab) {
+    let p = item.position;
+    let offset = prefab.origin;
+    let half = prefab.half_extents;
+    if (item.prefab == "wall") { half = entityProperty(item, prefab, "half_extents"); }
+    let yaw = sceneYaw(item);
+    return {"x":p[0]+offset[0], "y":p[1]+offset[1], "z":p[2]+offset[2],
+            "hx":half[0], "hy":half[1], "hz":half[2], "c":math_cos(yaw), "s":math_sin(yaw)};
+}
+
+fn editorSeparated(a, b) {
+    let dx = b.x-a.x;
+    let dz = b.z-a.z;
+    let c = math_abs(a.c*b.c+a.s*b.s);
+    let s = math_abs(a.c*b.s-a.s*b.c);
+    return math_abs(dx*a.c+dz*a.s) >= a.hx+c*b.hx+s*b.hz ||
+           math_abs(dz*a.c-dx*a.s) >= a.hz+c*b.hz+s*b.hx;
+}
+
+fn editorObstacle(g, item, x, z) {
+    let ed = g.edit;
+    let prefab = g.layout.prefabs[item.prefab];
+    let box = editorBox(item, prefab);
+    box.x = x+prefab.origin[0];
+    box.z = z+prefab.origin[2];
+    let supported = false;
+    let list = ed.doc_data.entities;
+    for (let i=0; i<len(list); i++) {
+        let other = list[i];
+        if (other.id == item.id) { continue; }
+        let b = ed.boxes[other.id];
+        if (other.prefab == "wall" && b.y+b.hy == 0 &&
+            math_abs(box.x-b.x)<=b.hx && math_abs(box.z-b.z)<=b.hz) {
+            supported = true;
+        }
+        if (math_abs(b.y-box.y) >= b.hy+box.hy) { continue; }
+        if (!editorSeparated(box,b) && !editorSeparated(b,box)) { return other.name; }
+    }
+    if (!supported) { return "outside the playable ground"; }
+    return null;
+}
+
+fn editorSync(g, item) {
+    let live = g.layout.byId[item.id];
+    live.position[0] = item.position[0];
+    live.position[2] = item.position[2];
+    let box = editorBox(item, g.layout.prefabs[item.prefab]);
+    g.edit.boxes[item.id] = box;
+    let yaw = sceneYaw(item);
+    if (item.prefab == "player") { yaw = 0; }
+    love.scene.place(g.layout.bodies[item.id],box.x,box.y,box.z,yaw,1);
+}
+
+fn editorMove(g, x, z) {
+    let ed = g.edit;
+    let item = doc_find(ed, ed.selected);
+    if (item == null || item.prefab == "wall") { return; }
+    let p = item.position;
+    if (p[0] == x && p[2] == z) { return; }
+    let block = editorObstacle(g,item,x,z);
+    if (block != null) { ed.message = "Blocked by " + block; return; }
+    if (!ed.moving) {
+        history_push(ed, ed.settings.historyLimit);
+        ed.moving = true;
+    }
+    p[0] = x;
+    p[2] = z;
+    editorSync(g,item);
+    ed.dirty = true;
+    ed.message = "";
+}
+
+fn editorDrag(g, mx, my) {
+    let ed = g.edit;
+    let start = ed.drag;
+    if (start == null) { return; }
+    if (!ed.moving && math_abs(mx-start.x)+math_abs(my-start.y)<ed.settings.dragThresholdPx) { return; }
+    let ray = editorRay(ed.camera,mx,my);
+    if (ray[1] == 0) { return; }
+    let depth = start.height / ray[1];
+    if (depth <= 0 || depth > ed.settings.pickRangeM) { return; }
+    editorMove(g,start.startX + (ray[0]*depth-start.offsetX),start.startZ + (ray[2]*depth-start.offsetZ));
+}
+
+fn editorEndGesture(ed) {
+    ed.drag = null;
+    if (!ed.moving) { return; }
+    ed.moving = false;
+    ed.dirty = sceneText(ed.doc_data) != ed.saved;
+}
+
+fn editorNudge(g, east, south) {
+    let ed = g.edit;
+    let selected = doc_find(ed, ed.selected);
+    if (selected == null) { ed.message = "Select an object first"; return; }
+    let p = selected.position;
+    editorMove(g, p[0]+east*ed.settings.nudgeM, p[2]+south*ed.settings.nudgeM);
+    editorEndGesture(ed);
+}
+
+fn editorRestore(g, source, destination, action) {
+    let ed = g.edit;
+    if (!history_restore(ed, source, destination)) { ed.message = "Nothing to " + action; return; }
+    let list = ed.doc_data.entities;
+    for (let i=0; i<len(list); i++) {
+        let item = list[i];
+        let live = g.layout.byId[item.id].position;
+        if (item.position[0]!=live[0] || item.position[2]!=live[2]) { editorSync(g,item); }
+    }
+    ed.dirty = sceneText(ed.doc_data) != ed.saved;
+    ed.message = "";
+}

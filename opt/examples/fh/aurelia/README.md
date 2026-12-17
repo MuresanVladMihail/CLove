@@ -13,7 +13,27 @@ Find the three orange beacons on the shore, inside the hangar and by the tower. 
 | P | Pause, show controls and release the cursor |
 | R | Restart the mission |
 | F5 | Reload movement, view and HUD settings from [tuning.json](data/tuning.json) |
-| Esc | Quit |
+| F8 | Open the scene editor or play from the authored start |
+| Esc | Quit, with a warning for unsaved edits |
+
+### Edit the scene
+
+Press F8. The rover starts selected. Drag the selected object with the left
+button or use the arrow keys to move it in 0.25 m steps. Hold the right
+button to look, fly with WASD, and use Q/E to descend or ascend. Shift
+speeds up flight. Movement is horizontal. Locked terrain, collisions and
+the land boundary restrict placement.
+
+Press Z to undo, Y to redo, and F6 or Cmd/Ctrl+S to save. F8 starts a fresh
+playtest and retains your edits and history. Unsaved edits block quit until
+you save or explicitly discard with F10. A conflicting external save is
+left alone. Only authored positions persist. Motion during play stays in
+the simulation.
+
+In the project, the editor updates [nivel_01.json](data/scenes/nivel_01.json).
+The signed Mac app writes a separate copy to
+`~/Library/Application Support/CLove/Aurelia/data/scenes/nivel_01.json`.
+On a Mac keyboard with media controls you may need Fn with the function keys.
 
 ## Build from the CLove root
 

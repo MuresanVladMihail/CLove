@@ -151,12 +151,7 @@ fn doc_add(app, name, kind, x, y, w, h, r, g, b) {
 fn doc_entities(app) { return app.doc_data.entities; }
 fn doc_count(app) { return len(app.doc_data.entities); }
 
-fn doc_find(app, id) {
-	for (let i = 0; i < len(app.doc_data.entities); i++) {
-		if (app.doc_data.entities[i].id == id) { return app.doc_data.entities[i]; }
-	}
-	return null;
-}
+include "history.fh"
 
 fn doc_shape(app, e) { return e.fixtures[0]; }
 
@@ -418,9 +413,7 @@ fn doc_selected(app) {
 #  when the format grows a field.
 
 fn doc_push_undo(app) {
-	append(app.undo, json_stringify(app.doc_data));
-	if (len(app.undo) > UNDO_LIMIT) { app.undo = drop_first(app.undo); }
-	app.redo = [];
+	history_push(app, UNDO_LIMIT);
 	return 0;
 }
 
@@ -455,10 +448,7 @@ fn doc_keep_selection(app) {
 }
 
 fn doc_undo(app) {
-	if (len(app.undo) == 0) { log_line(app, "nothing to undo"); return 0; }
-	append(app.redo, json_stringify(app.doc_data));
-	app.doc_data = json_parse(app.undo[len(app.undo) - 1]);
-	app.undo = drop_last(app.undo);
+	if (!history_restore(app, app.undo, app.redo)) { log_line(app, "nothing to undo"); return 0; }
 	doc_keep_selection(app);
 	doc_touch(app);
 	app.dirty = true;
@@ -467,10 +457,7 @@ fn doc_undo(app) {
 }
 
 fn doc_redo(app) {
-	if (len(app.redo) == 0) { log_line(app, "nothing to redo"); return 0; }
-	append(app.undo, json_stringify(app.doc_data));
-	app.doc_data = json_parse(app.redo[len(app.redo) - 1]);
-	app.redo = drop_last(app.redo);
+	if (!history_restore(app, app.redo, app.undo)) { log_line(app, "nothing to redo"); return 0; }
 	doc_keep_selection(app);
 	doc_touch(app);
 	app.dirty = true;
