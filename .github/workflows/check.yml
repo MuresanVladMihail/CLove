@@ -24,3 +24,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
+  windows-mingw:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mingw-w64
+      - name: Cross-build clove.exe
+        run: |
+          cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=mingw-w64.toolchain.cmake \
+            -DCMAKE_BUILD_TYPE=Release -DSTATIC_LIB=OFF
+          cmake --build build-win --target clove -j4
+      - name: clove.exe needs no DLL of its own next to it
+        run: |
+          x86_64-w64-mingw32-objdump -p build-win/clove.exe | sed -n 's/.*DLL Name: //p' | tee dlls.txt
+          ! grep -iE '^(lib|sdl|glew|freetype|openal)' dlls.txt
