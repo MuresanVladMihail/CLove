@@ -58,8 +58,13 @@ On Windows:
   `copy c:\MinGW\bin\mingw32-make.exe c:\MinGW\bin\make.exe`)
 - Download DX SDK 2010 only if you get errors from SDL when building:
   http://www.microsoft.com/en-us/download/details.aspx?id=6812
-- SDL3 and audio (MojoAL) are built and linked statically into `clove.exe`, so
-  there are no `.dll` files to copy next to it after building.
+- SDL3, FreeType, audio (MojoAL) and the MinGW runtime are built and linked
+  statically into `clove.exe`, so there are no `.dll` files to copy next to it
+  after building.
+- Or cross-compile `clove.exe` from Linux with MinGW-w64 (`apt install mingw-w64`
+  on Ubuntu):
+  `cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=mingw-w64.toolchain.cmake -DCMAKE_BUILD_TYPE=Release`,
+  then `cmake --build build-win --target clove`. CI runs this build on every push.
 
 For Web:
 - Install emscripten (1.38.15, commit 7a0e27441eda6cb0e3f1210e6837cae4b080ab4c) and add it to your path.
