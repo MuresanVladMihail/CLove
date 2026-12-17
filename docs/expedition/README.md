@@ -1,6 +1,6 @@
 # Station 07 · Playable coast
 
-The [second study](../storm/README.md) and its slim visor were approved for both playable maps. The current build adds a low sun, a giant planet visible through the cloud layer, static grain in the midtones and new [Sculta machinery](../../art/sculta/README.md). These are CLove screenshots captured on an M4. Press F9 to enter the combat yard. The game still starts with all audio muted.
+The [second study](../storm/README.md) and its slim visor were approved for both playable maps. The current build adds a low sun, a giant planet visible through the cloud layer, static grain in the midtones and new [Sculta machinery](../../art/sculta/README.md). These are CLove screenshots captured on an M4. Press F9 to enter the combat yard.
 
 | On foot | Driving | Inside the hangar |
 |---|---|---|

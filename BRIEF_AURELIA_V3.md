@@ -8,7 +8,7 @@ FPS sci-fi single-player construit pe CLove + FH + Box3D. Ia acțiunea deschisă
 
 **Decizii creative · 17 decembrie 2026.** Ilinca este AI-ul din casca lui Sava și singura lui interlocutoare. Sava nu are replici. Jocul este integral în engleză. Direcția vizuală devine industrială, sobră și low-poly. Secțiunile 2, 3, 7 și 10 descriu experiența pe care o construim.
 
-**Stadiu.** Valul 1 se poate juca pe F9, cu radarul actualizat și tot sunetul oprit la cererea lui Vlad. Vlad a aprobat [furtuna și vizorul](docs/storm/README.md) pentru [întregul joc actual](docs/expedition/README.md). Păstrăm jocul, editorul, amplasările și capturile de referință. Proba de zece minute a arenei rămâne condiția separată pentru Valul 2.
+**Stadiu.** Valul 1 se poate juca pe F9, cu radarul actualizat și sunetul activ. Vlad a aprobat [furtuna și vizorul](docs/storm/README.md) pentru [întregul joc actual](docs/expedition/README.md). Păstrăm jocul, editorul, amplasările și capturile de referință. Proba de zece minute a arenei rămâne condiția separată pentru Valul 2.
 
 ---
 
@@ -30,7 +30,7 @@ Lucrează singur după Valul 0, conform indicației lui Vlad.
 Modelele noi se fac în Sculta. Vezi art/sculta/README.md. Păstrează arhiva Blender.
 Furtuna și vizorul sunt aprobate și integrate.
 Vezi docs/expedition și art/expedition. Păstrează studiile istorice în art/coast.
-Păstrează tot sunetul oprit până când Vlad cere explicit să revină.
+Jocul pornește cu sunetul activ. Testele automate folosesc ieșirea audio simulată.
 Verifică separat condițiile de trecere între valuri din secțiunea 15.
 Fiecare commit respectă secțiunea 12.
 ```

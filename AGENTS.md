@@ -11,7 +11,7 @@ It covers C and FH in this engine and includes a portable C# example for other p
 
 ## Current gates
 
-- Keep all Aurelia audio muted until Vlad explicitly asks to restore it. Set the game listener gain before opening sources, keep the WAVs and gameplay events, and use SDL_AUDIODRIVER=dummy for local test runs.
+- Aurelia starts with sound enabled. Set listener gain before opening sources. Use `SDL_AUDIODRIVER=dummy` for automated tests only.
 - Station 07 development is paused at Vlad's request. Resume feature work only when he requests it. Wave 1 is playable. The three-object restart test for Wave 0 was accepted. Wave 2 still awaits his ten-minute F9 playtest.
 - Keep the current demo playable. Preserve English in the demo. Capture a real frame for every meaningful 3D change, including primitive rendering.
 - Vlad approved [the storm and slim visor](docs/storm/README.md) across the playable game. Use [the current captures and performance report](docs/expedition/README.md). Preserve saturated twilight, the planetary shadow, worn industrial machinery and the unsettling stillness of a settlement abandoned during a shift. Keep the historical studies in art/coast and the V0-07 view on F7 → Tab. Report frame times with their FPS equivalents and include outliers. See [the industrial low-poly direction](BRIEF_AURELIA_V3.md#direcția-artistică).

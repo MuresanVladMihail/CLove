@@ -1,6 +1,6 @@
 # Aurelia · Station 07
 
-**Playable prototype · development paused after Wave 1.** The game starts muted.
+**Playable prototype · development paused after Wave 1.** Sound is on by default.
 The window title shows FPS after the first timer sample. Press **F9** to try
 the combat yard, **F8** to edit the island or **Esc** to quit.
 
@@ -55,8 +55,9 @@ or 10 m in the yard. The outer contact ring represents 32 m or 40 m.
 Distant island beacons stay on the rim. Red diamonds mark Porters holding
 an attack token. A scan can reveal suspicious Porters within range.
 
-Aurelia currently starts muted at the listener. Simulation events, source
-levels and the WAV files remain available.
+Press **F** to hear the scanner on the island. Connecting a beacon plays
+a separate confirmation sound. In the yard, listen for weapon fire, shield
+impacts and the Porters’ charge warning.
 
 ### Play the duel
 

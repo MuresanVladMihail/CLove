@@ -4,7 +4,7 @@
 
 ## Predare · 18 decembrie 2026
 
-- [Pornire, comenzi și structură](../opt/examples/fh/aurelia/README.md). Pe Mac deschide `Aurelia.app`. F7 deschide terasa, F8 editorul, F9 arena, Esc închide jocul. Sunetul rămâne oprit. Titlul arată FPS-ul după prima măsurătoare.
+- [Pornire, comenzi și structură](../opt/examples/fh/aurelia/README.md). Pe Mac deschide `Aurelia.app`. F7 deschide terasa, F8 editorul, F9 arena, Esc închide jocul. Sunetul este pornit implicit. Titlul arată FPS-ul după prima măsurătoare.
 - [Cadrul din arenă](../opt/data/station-07.jpg) și [tura roboților](shift/README.md) arată jocul în CLove. Vizorul stabilește ținta, proiectilul pleacă din țeavă, iar un obstacol apropiat îl poate opri.
 - Fișierele FH ale jocului sunt în `game/`. Modelele și sunetele se află în `models/` și `audio/`. [Același script](../tools/stage_aurelia.sh) pregătește fișierele pentru pachet, teste și măsurători. Uneltele de generare rămân în `art/`.
 - [Ghidul 3D reutilizabil](../.agents/skills/clove-3d/SKILL.md) acoperă motorul C și FH, proiecția, testarea și un exemplu de calcul pentru C#.
@@ -18,7 +18,7 @@
 - [Trasee în editor](EDITOR.md#trasee-de-lucru) pe F8 → P, Tab alege robotul, click adaugă, F6 salvează, F8 pornește tura. Testul din `tests/aurelia/check_paths.py` trece printr-o repornire și verifică ambele sensuri și inspecția. [Capturi înainte și după](shift/README.md#draw-a-service-route).
 - Roboții se opresc la obstacole și reiau lucrul după eliberarea culoarului. [Proiectul A*](astar/README.md) a intrat ca documentație prin [#39](https://github.com/MuresanVladMihail/CLove/pull/39). Roboții folosesc traseele desenate în editor. Implementarea A* rămâne separată.
 - **Înainte de Valul 2** rămâne proba F9 de zece minute a lui Vlad. Urmărim dacă se citește atacul, dacă alternarea armelor și retragerea după acoperire merită și dacă reluarea te invită să încerci iar. Reglăm duelul dacă este cazul. Proba automată acoperă corectitudinea.
-- **Valul 2** începe după acceptarea luptei. Scriem întâi tichetele cu criterii de acceptare, testăm navigația și lucrăm la roluri, jetoane de atac, confuzie, arsenal și HUD. Păstrăm sunetul oprit până la cererea lui Vlad.
+- **Valul 2** începe după acceptarea luptei. Scriem întâi tichetele cu criterii de acceptare, testăm navigația și lucrăm la roluri, jetoane de atac, confuzie, arsenal și HUD.
 - **Valul 3** leagă coborârea și Ilinca de insulă, turmă, munca roboților și decizia jucătorului de a reporni panoul principal. Circuitele locale reparate azi nu pot porni lupta în locul jucătorului. Urmează Depozitul și eclipsa, apoi fuga, finalul și stabilizarea.
 
 ## Decizii de producție · 17 decembrie 2026
@@ -28,7 +28,7 @@ Aceste decizii sunt consemnate pentru campanie. Buildul jucabil rămâne cel din
 - [Ilinca în cască](../BRIEF_AURELIA_V3.md#ilinca-în-cască) este AI-ul local al costumului și singura interlocutoare a lui Sava. El răspunde prin privire și acțiuni. Jocul rămâne în engleză. [Izolarea din Depozit](../BRIEF_AURELIA_V3.md#când-dispare-vocea) se păstrează la reluare.
 - [Direcția vizuală](../BRIEF_AURELIA_V3.md#direcția-artistică) este low-poly, industrială și sumbră încă din timpul coborârii. Ce s-a întâmplat pe insulă se descoperă treptat. Aprobarea F7 și F9 rămâne valabilă pentru materialele istorice.
 - [Radarul comun](radar/index.html) este în joc pe insulă și în F9. Nordul se rotește pe exterior, inamicii cu drept de atac apar ca romburi roșii, iar contactele apropiate sunt mai ușor de separat. Inelul interior corespunde la 8 m pe insulă și la 10 m în arenă. Raza de detecție și scanarea rămân la fel.
-- **Tot sunetul este oprit** la fiecare pornire. Păstrăm fișierele audio și evenimentele. Reactivăm muzica și efectele doar când Vlad cere explicit.
+- **Sunetul a fost reactivat la predare.** F declanșează scanerul pe insulă. În arenă se aud armele, impacturile și avertismentele.
 - Vlad a aprobat [Furtuna de pe chei](storm/index.html) și vizorul pentru întregul joc. [Capturile actuale](expedition/README.md) acoperă insula, interiorul stației, roverul, F7 și F9. Sursele actuale se găsesc în `art/sculta`, iar vizorul comun în `visor.fh`.
 - [Amurgul](../BRIEF_AURELIA_V3.md#amurgul-de-pe-aurelia) este direcția curentă. Umbra gigantului, rugina și obiectele lăsate în urmă sugerează o lume care se stinge. Păstrăm contrastul cromatic. Transportorul are șase roți și coliziune mărită. Roboții pe șenile ridică paleți sau folosesc clește și nituitor.
 - Toate modelele noi pornesc în [Sculta](../art/sculta/README.md). În exemplul de flanșă, exporturile GLB, PNG și SVG se reproduc exact. CLove încarcă atât fișierul brut, cât și varianta adaptată la paletă. Modelele deja realizate rămân intacte.

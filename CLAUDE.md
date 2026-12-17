@@ -4,7 +4,7 @@ Read [AGENTS.md](AGENTS.md) first for project rules and approval gates. [SKILLS.
 
 Read the [shared 3D skill](.agents/skills/clove-3d/SKILL.md) for camera math,
 aspect ratio, physics, FH and replay tests. Its two reference files travel with
-the skill. Station 07 is paused at Wave 1. Keep audio muted.
+the skill. Station 07 is paused at Wave 1. Audio is enabled by default.
 
 ## Project overview
 

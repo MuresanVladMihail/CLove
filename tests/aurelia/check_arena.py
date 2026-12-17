@@ -13,24 +13,25 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from profile_aurelia import stage
 
-# Exercise the real listener setter. Fail before any game source can play
-# if startup or a mode change bypasses the requested silence.
-VERIFY_MUTE = """
+# Exercise the real listener and sources while SDL routes test output to dummy.
+VERIFY_AUDIO = """
 fn love_load() {
     let setGain = love.audio.setGlobalVolume;
     let newSource = love.audio.newSource;
-    let muted = false;
+    let enabled = false;
     love.audio.setGlobalVolume = fn(gain) {
-        assert(gain == 0, "Aurelia must remain muted");
+        assert(gain > 0 && gain <= 1, "Expected audible listener gain");
         setGain(gain);
-        muted = true;
+        enabled = true;
     };
     love.audio.newSource = fn(path, kind) {
-        assert(muted, "Mute the listener before creating game audio");
-        return newSource(path, kind);
+        assert(enabled, "Enable the listener before creating game audio");
+        let source = newSource(path, kind);
+        assert(love.audio.getVolume(source) > 0, path);
+        return source;
     };
     let state = aurelia_load();
-    assert(muted, "Missing listener mute");
+    assert(enabled, "Expected sound on startup");
     return state;
 }
 """
@@ -59,6 +60,7 @@ def render(binary, folder, pose, output):
     path = output / f"{pose}.png"
     env = dict(
         os.environ,
+        SDL_AUDIODRIVER="dummy",
         DUEL_POSE=pose,
         AURELIA_ARENA="1" if pose=="spawn" else "0",
         CLOVE_SCREENSHOT=str(path),
@@ -96,7 +98,7 @@ def check(binary, output, poses):
         main = folder / "main.fh"
         source = main.read_text().replace("fn love_update(", "fn island_update(")
         source = source.replace("fn love_load(", "fn aurelia_load(")
-        main.write_text(source + VERIFY_MUTE + Path(__file__).with_name("duel_route.fh").read_text())
+        main.write_text(source + VERIFY_AUDIO + Path(__file__).with_name("duel_route.fh").read_text())
         for pose in poses:
             render(binary, folder, pose, output)
 

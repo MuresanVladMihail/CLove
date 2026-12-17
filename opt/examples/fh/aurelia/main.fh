@@ -25,9 +25,7 @@ fn controls() {
 }
 
 fn love_load() {
-    # Keep the entire game silent until Vlad asks to restore audio.
-    # Listener gain covers effects, music and streams without changing simulation.
-    love.audio.setGlobalVolume(0);
+    love.audio.setGlobalVolume(1);
     love.window.setVsync(false);
     let g = game;
     g.windowTitle = love.window.getTitle()+"     •     ";
