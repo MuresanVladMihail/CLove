@@ -33,6 +33,10 @@ static struct {
     SDL_GLContext context;
     SDL_WindowFlags w_flags;
     GLuint defaultVao;
+    /* The framebuffer that draws to the window. 0 on desktop; on iOS SDL
+     * renders into an FBO of its own (EAGL has no window-system framebuffer),
+     * so "back to the screen" has to bind this, never 0. */
+    GLint defaultFramebuffer;
 
     SDL_Surface *surface;
     graphics_Color backgroundColor;
@@ -72,7 +76,12 @@ void graphics_bindDefaultVao(void) {
     glBindVertexArray(moduleData.defaultVao);
 }
 
+GLuint graphics_getDefaultFramebuffer(void) {
+    return (GLuint) moduleData.defaultFramebuffer;
+}
+
 static void graphics_init_window(int width, int height) {
+#ifndef CLOVE_ES
     glewExperimental = true;
     GLenum res = glewInit();
 
@@ -80,6 +89,12 @@ static void graphics_init_window(int width, int height) {
         clove_error("Error: Could not init glew!\n");
         return;
     }
+#endif
+
+    /* Whatever is bound right after the context is made current is the
+     * window's framebuffer (0 on desktop, SDL's FBO on iOS). */
+    moduleData.defaultFramebuffer = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &moduleData.defaultFramebuffer);
 
     glViewport(0, 0, width, height);
 
@@ -128,10 +143,19 @@ static void graphics_init_window(int width, int height) {
  * code used to, silently threw the multisampling and buffer sizes away.
  */
 static void graphics_setGLAttributes(int msaa_samples) {
+#ifdef CLOVE_ES
+    /* OpenGL ES 3.0 -- the highest EAGL offers, and what the shaders in
+     * list_shaders.h are written against when CLOVE_ES is set. */
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+#else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+#endif
 
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, msaa_samples > 0 ? 1 : 0);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, msaa_samples);
@@ -171,11 +195,31 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
         moduleData.w_flags = (SDL_WindowFlags) (moduleData.w_flags | SDL_WINDOW_RESIZABLE);
     }
 
+#ifdef CLOVE_IOS
+    /* A phone has one window and it is the screen: full screen, no border,
+     * at the display's native pixel density (otherwise EAGL renders at one
+     * pixel per point and UIKit scales that up -- a third of the resolution
+     * on a 3x iPhone). The size asked for is ignored by UIKit.
+     *
+     * CLOVE_IOS_LOW_DPI=1 renders at one pixel per point instead. The iOS
+     * Simulator's OpenGL ES is a software rasterizer, and at 3x it is
+     * fill-bound (a full game ran at ~12 fps at 3x, ~90 fps at 1x); a device
+     * GPU is not. Pass it as SIMCTL_CHILD_CLOVE_IOS_LOW_DPI=1. */
+    moduleData.w_flags = (SDL_WindowFlags) (moduleData.w_flags | SDL_WINDOW_FULLSCREEN |
+                                            SDL_WINDOW_BORDERLESS);
+    if (!SDL_getenv("CLOVE_IOS_LOW_DPI")) {
+        moduleData.w_flags = (SDL_WindowFlags) (moduleData.w_flags | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    }
+    graphics_setGLAttributes(0);
+#else
     graphics_setGLAttributes(4);
+#endif
     /* SDL3's SDL_CreateWindow() takes no position; it is set afterwards. */
     moduleData.window = SDL_CreateWindow(moduleData.title, width, height, moduleData.w_flags);
     if (moduleData.window) {
+#ifndef CLOVE_IOS
         SDL_SetWindowPosition(moduleData.window, moduleData.x, moduleData.y);
+#endif
         moduleData.context = SDL_GL_CreateContext(moduleData.window);
     }
 
@@ -216,6 +260,10 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
         printf("Renderer: %s\n", glGetString(GL_RENDERER));
     }
 
+#ifdef CLOVE_IOS
+    /* The window is whatever the screen is, in pixels. */
+    SDL_GetWindowSizeInPixels(moduleData.window, &width, &height);
+#endif
     graphics_init_window(width, height);
 }
 
@@ -506,8 +554,16 @@ void graphics_updateViewport(int width, int height) {
 }
 
 void graphics_setWindowSize(int width, int height) {
+#ifdef CLOVE_IOS
+    /* The screen is the window: nothing to resize, only re-sync the
+     * viewport with it. */
+    (void) width;
+    (void) height;
+    graphics_updateViewport(graphics_getWidth(), graphics_getHeight());
+#else
     SDL_SetWindowSize(moduleData.window, width, height);
     graphics_updateViewport(width, height);
+#endif
 }
 
 int graphics_setMode(int width, int height,
@@ -519,6 +575,15 @@ int graphics_setMode(int width, int height,
      *
      * Note: This works only on desktop
      */
+#ifdef CLOVE_IOS
+    /* One full-screen window that the OS sizes: a mode change only re-syncs
+     * the viewport (the size can still change, e.g. on rotation). */
+    (void) width; (void) height; (void) fullscreen; (void) vsync;
+    (void) min_size_x; (void) min_size_y; (void) max_size_x; (void) max_size_y;
+    (void) border; (void) x; (void) y;
+    graphics_updateViewport(graphics_getWidth(), graphics_getHeight());
+    return 1;
+#endif
 #ifndef CLOVE_WEB
     if (!moduleData.hasWindow) {
         moduleData.window = SDL_CreateWindow(moduleData.title, width, height, moduleData.w_flags);
@@ -562,11 +627,21 @@ int graphics_setMode(int width, int height,
     return 1;
 }
 
+/* On iOS the window is high-density and everything a script sees -- these
+ * sizes, the viewport, touch and mouse positions -- is in pixels, so one
+ * coordinate space covers drawing and input. Desktop keeps reporting the
+ * window size as before. */
+#ifdef CLOVE_IOS
+#define CLOVE_WINDOW_SIZE SDL_GetWindowSizeInPixels
+#else
+#define CLOVE_WINDOW_SIZE SDL_GetWindowSize
+#endif
+
 int graphics_getWidth(void) {
     if (moduleData.hasWindow) {
         int w;
         int h;
-        SDL_GetWindowSize(moduleData.window, &w, &h);
+        CLOVE_WINDOW_SIZE(moduleData.window, &w, &h);
         return w;
     }
     return 0;
@@ -576,7 +651,7 @@ int graphics_getHeight(void) {
     if (moduleData.hasWindow) {
         int w;
         int h;
-        SDL_GetWindowSize(moduleData.window, &w, &h);
+        CLOVE_WINDOW_SIZE(moduleData.window, &w, &h);
         return h;
     }
     return 0;
@@ -587,6 +662,12 @@ const char *graphics_getTitle() {
 }
 
 int graphics_setFullscreen(bool fullscreen, const char *mode) {
+#ifdef CLOVE_IOS
+    /* Always full screen. */
+    (void) fullscreen;
+    (void) mode;
+    return 0;
+#endif
 #ifndef CLOVE_WEB
     if (moduleData.hasWindow) {
         if (!fullscreen) {
@@ -759,9 +840,42 @@ double graphics_getDPIScale() {
         return 0;
     }
 
+#ifdef CLOVE_IOS
+    /* graphics_getHeight() is already in pixels here, so the ratio below
+     * would always be 1. Pixels per point is what a game needs to size
+     * touch targets (44 points is Apple's minimum). */
+    return (double) SDL_GetWindowPixelDensity(moduleData.window);
+#else
     int pixelWidth, pixelHeight;
     SDL_GetWindowSizeInPixels(moduleData.window, &pixelWidth, &pixelHeight);
     return (double) pixelHeight / (double) graphics_getHeight();
+#endif
+}
+
+bool graphics_getSafeArea(int *x, int *y, int *w, int *h) {
+    *x = 0;
+    *y = 0;
+    *w = graphics_getWidth();
+    *h = graphics_getHeight();
+    if (!moduleData.hasWindow) {
+        return false;
+    }
+#ifdef CLOVE_IOS
+    /* SDL answers in points; the window is reported in pixels here. */
+    SDL_Rect r;
+    if (!SDL_GetWindowSafeArea(moduleData.window, &r)) {
+        return false;
+    }
+    float d = SDL_GetWindowPixelDensity(moduleData.window);
+    if (d <= 0.0f) {
+        d = 1.0f;
+    }
+    *x = (int) SDL_ceilf(r.x * d);
+    *y = (int) SDL_ceilf(r.y * d);
+    *w = (int) SDL_floorf((r.x + r.w) * d) - *x;
+    *h = (int) SDL_floorf((r.y + r.h) * d) - *y;
+#endif
+    return true;
 }
 
 int graphics_captureScreenshot(const char *path) {

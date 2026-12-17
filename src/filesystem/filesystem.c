@@ -48,6 +48,8 @@ static struct {
 void filesystem_init(char* argv0, bool stats) {
 #ifdef CLOVE_MACOSX
     moduleData.os = "osx";
+#elif CLOVE_IOS
+    moduleData.os = "ios";
 #elif CLOVE_LINUX
     moduleData.os = "linux";
 #elif CLOVE_WINDOWS

@@ -14,6 +14,19 @@
 # include <emscripten.h>
 #endif
 
+/* On iOS the process has to enter UIApplicationMain before anything can draw.
+ * SDL_main.h does that: it renames the main() below to SDL_main() and supplies
+ * the real main(), which starts UIKit and then calls SDL_main() from inside
+ * the app's launch callback. The game loop then runs there as usual; SDL
+ * keeps UIKit alive by spinning the run loop in SDL_PollEvent(). Desktop
+ * builds keep a plain main() and never include it. */
+#if defined(__APPLE__)
+# include <TargetConditionals.h>
+# if TARGET_OS_IPHONE
+#  include <SDL3/SDL_main.h>
+# endif
+#endif
+
 #ifdef USE_LUA
 #include "include/lua_mainactivity.h"
 #endif

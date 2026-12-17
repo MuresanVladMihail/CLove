@@ -1,13 +1,27 @@
 #pragma once
 #define DEFAULT_SAMPLER "tex"
 
+/* GLSL 3.30 core on desktop GL 3.3, GLSL ES 3.00 on OpenGL ES 3.0 (iOS). The
+ * two languages are the same for everything these headers use -- in/out,
+ * layout(location), texture() -- except that ES wants the version string it
+ * knows and a default float precision in the fragment stage. highp is
+ * guaranteed in ES 3.0 fragment shaders, so a desktop shader keeps its
+ * precision. */
+#ifdef CLOVE_ES
+#define CLOVE_GLSL_VERTEX_PREAMBLE "#version 300 es\nprecision highp float;\n"
+#define CLOVE_GLSL_FRAGMENT_PREAMBLE "#version 300 es\nprecision highp float;\nprecision highp int;\n"
+#else
+#define CLOVE_GLSL_VERTEX_PREAMBLE "#version 330 core\n"
+#define CLOVE_GLSL_FRAGMENT_PREAMBLE "#version 330 core\n"
+#endif
+
 static GLchar const defaultVertexSource[] =
         "vec4 position(mat4 transform_projection, vec4 vertex_position) {\n"
         "  return transform_projection * vertex_position;\n"
         "}\n";
 
 static GLchar const vertexHeader[] =
-        "#version 330 core\n"
+        CLOVE_GLSL_VERTEX_PREAMBLE
         /* LOVE declares a shader uniform with `extern`, which GLSL reserves.
          * Mapping it here is what lets a LOVE shader compile unchanged; a
          * shader that already says `uniform` is unaffected. */
@@ -41,7 +55,7 @@ static GLchar const defaultFragmentSource[] =
         "}\n";
 
 static GLchar const fragmentHeader[] =
-        "#version 330 core\n"
+        CLOVE_GLSL_FRAGMENT_PREAMBLE
         "#define extern uniform\n"
         "#define Image sampler2D\n"
         "#define Texel(s, c) texture((s), (c))\n"

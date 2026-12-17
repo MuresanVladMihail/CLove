@@ -70,6 +70,9 @@ void graphics_drawBatch(
 );
 
 void graphics_bindDefaultVao();
+/* The framebuffer that draws to the window: 0 on desktop, SDL's own FBO on
+ * iOS. Bind this, not 0, to go back to the screen. */
+GLuint graphics_getDefaultFramebuffer(void);
 
 void graphics_drawArray3d(graphics_Quad const *quad, mat4x4 const *tr3d, GLuint ibo, GLuint count, GLenum type,
                           GLenum indexType, float const *useColor, float ws, float hs, float ds);
@@ -167,6 +170,12 @@ bool graphics_getScissor(int *x, int *y, int *w, int *h);
 void graphics_reset(void);
 
 double graphics_getDPIScale(void);
+
+/* The part of the window no system UI covers -- on a phone, clear of the
+ * notch / Dynamic Island, the rounded corners and the home indicator -- in
+ * the units of graphics_getWidth() (pixels on iOS). On desktop it is the
+ * whole window. Returns false, and the whole window, if there is none. */
+bool graphics_getSafeArea(int *x, int *y, int *w, int *h);
 
 void graphics_shear(float kx, float ky);
 

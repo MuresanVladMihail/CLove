@@ -25,6 +25,17 @@ option(USE_LUA     "Build CLove with Lua as the scripting language" OFF)
 option(STATIC_LIB  "Also build CLove as a static library"           ON)
 option(DYNAMIC_LIB "Also build CLove as a shared library"           OFF)
 
+# iOS (CMAKE_SYSTEM_NAME=iOS): the engine becomes an .app with one game inside.
+# See docs/IOS_PORT.md and platform/ios/build_ios.sh.
+if(IOS)
+    set(CLOVE_IOS_GAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/demo"
+        CACHE PATH "Game directory (main.fh, config.fh, assets) bundled into the iOS app")
+    set(CLOVE_IOS_APP_NAME "CLove" CACHE STRING "iOS app name (bundle and executable)")
+    set(CLOVE_IOS_BUNDLE_ID "org.clove.app" CACHE STRING "iOS bundle identifier")
+    set(CLOVE_IOS_VERSION "1.0" CACHE STRING "iOS CFBundleShortVersionString")
+    set(CLOVE_IOS_BUILD "1" CACHE STRING "iOS CFBundleVersion")
+endif()
+
 if(USE_FH)
     message(STATUS "CLove scripting language: FH")
 endif()
@@ -78,6 +89,27 @@ if(WIN32)
     file(GLOB SOURCE_PHYSFS_FILES CONFIGURE_DEPENDS
         src/3rdparty/physfs/*.c
         src/3rdparty/physfs/*.h)
+
+elseif(IOS)
+    # iPhone / iPad (device or Simulator). OpenGL ES 3.0 through SDL3's UIKit
+    # backend: no GLEW, no desktop GL. SDL3-static brings its own frameworks
+    # (UIKit, AVFoundation, GameController, ...) through its link interface.
+    find_library(OPENGLES_LIB   OpenGLES   REQUIRED)
+    find_library(UIKIT_LIB      UIKit      REQUIRED)
+    find_library(FOUNDATION_LIB Foundation REQUIRED)
+    find_library(QUARTZCORE_LIB QuartzCore REQUIRED)
+
+    set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} -Wall -Wvla -O3")
+    set(CMAKE_C_FLAGS_DEBUG   "${CMAKE_C_FLAGS_DEBUG} -D__Debug__ -g3")
+    set(CMAKE_CXX_FLAGS       "${CMAKE_CXX_FLAGS} -O3")
+    set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -D__Debug__")
+
+    set(OS_SPECIFIC_LIBRARIES ${OPENGLES_LIB} ${UIKIT_LIB} ${FOUNDATION_LIB} ${QUARTZCORE_LIB})
+
+    file(GLOB SOURCE_PHYSFS_FILES CONFIGURE_DEPENDS
+        src/3rdparty/physfs/*.c
+        src/3rdparty/physfs/*.h
+        src/3rdparty/physfs/*.m)
 
 elseif(APPLE)
     find_package(OpenGL REQUIRED)
@@ -147,6 +179,7 @@ file(GLOB SOURCE_FILES CONFIGURE_DEPENDS
     src/net/*.c           src/net/*.h
     src/physics/*.c       src/physics/*.h
     src/ui/*.c            src/ui/*.h
+    src/platform/*.c      src/platform/*.h
     src/include/*.c       src/include/*.h
 
     # custom native plugins
@@ -199,9 +232,11 @@ add_subdirectory(src/3rdparty/freetype)
 include_directories(src/3rdparty/freetype/include)
 set(FREETYPE_LIBRARIES freetype)
 
-# glew (static)
-add_subdirectory(src/3rdparty/glew/build/cmake)
-set(GLEW_LIBRARIES glew_s)
+# glew (static) -- desktop GL only; OpenGL ES (iOS) has nothing to load.
+if(NOT IOS)
+    add_subdirectory(src/3rdparty/glew/build/cmake)
+    set(GLEW_LIBRARIES glew_s)
+endif()
 
 # SDL3 — link statically; force the static target on and skip the shared lib,
 # the test library and the examples so SDL exposes just SDL3-static.
@@ -274,12 +309,52 @@ if(USE_LUA)
 endif()
 
 # The clove executable: engine + scripting bindings + PhysFS.
-add_executable(clove
+# On iOS it is an app bundle (MACOSX_BUNDLE) instead, set up below.
+if(IOS)
+    set(CLOVE_EXECUTABLE_KIND MACOSX_BUNDLE)
+endif()
+add_executable(clove ${CLOVE_EXECUTABLE_KIND}
     ${SOURCE_FILES}
     ${SOURCE_FH_FILES}
     ${SOURCE_LUA_FILES}
     ${SOURCE_PHYSFS_FILES})
 target_link_libraries(clove ${CLOVE_LINK_LIBRARIES})
+
+if(IOS)
+    # FH's os_command() calls system(), which iOS declares unavailable. The
+    # vendored FH stays unpatched; this shim is force-included instead until
+    # FH upstream guards it (see the header).
+    set_source_files_properties(src/3rdparty/FH/src/c_funcs.c PROPERTIES
+        COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/platform/fh_ios_compat.h")
+
+    set_target_properties(clove PROPERTIES
+        OUTPUT_NAME                        "${CLOVE_IOS_APP_NAME}"
+        MACOSX_BUNDLE_INFO_PLIST           "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/Info.plist.in"
+        MACOSX_BUNDLE_BUNDLE_NAME          "${CLOVE_IOS_APP_NAME}"
+        MACOSX_BUNDLE_EXECUTABLE_NAME      "${CLOVE_IOS_APP_NAME}"
+        MACOSX_BUNDLE_GUI_IDENTIFIER       "${CLOVE_IOS_BUNDLE_ID}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${CLOVE_IOS_VERSION}"
+        MACOSX_BUNDLE_BUNDLE_VERSION       "${CLOVE_IOS_BUILD}"
+        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${CLOVE_IOS_BUNDLE_ID}"
+        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY    "1,2"
+        XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED      "NO")
+
+    # The game goes into <App>.app/game/, which platform_init() chdir()s
+    # into at launch. Copied after every build so script edits always land;
+    # rsync --delete keeps files removed from the game out of the bundle.
+    # A game can keep its own junk (screenshots, tools, desktop saves) out
+    # with a .cloveignore file of rsync exclude patterns, e.g. "/dist/".
+    # Not VERBATIM: under the Xcode generator the bundle path contains
+    # ${EFFECTIVE_PLATFORM_NAME}, which the build's shell has to expand.
+    set(CLOVE_IOS_RSYNC_EXCLUDES --exclude=.git --exclude=.DS_Store --exclude=.cloveignore)
+    if(EXISTS "${CLOVE_IOS_GAME_DIR}/.cloveignore")
+        list(APPEND CLOVE_IOS_RSYNC_EXCLUDES "--exclude-from=${CLOVE_IOS_GAME_DIR}/.cloveignore")
+    endif()
+    add_custom_command(TARGET clove POST_BUILD
+        COMMAND rsync -a --delete ${CLOVE_IOS_RSYNC_EXCLUDES}
+                "${CLOVE_IOS_GAME_DIR}/" "$<TARGET_BUNDLE_DIR:clove>/game/"
+        COMMENT "Bundling the game from ${CLOVE_IOS_GAME_DIR}")
+endif()
 if(MINGW)
     # The MinGW runtime too (libgcc, libwinpthread with a posix-threads gcc),
     # so clove.exe runs without any DLL next to it.

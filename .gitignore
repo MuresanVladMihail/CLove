@@ -70,3 +70,6 @@ tags
 
 # JetBrains IDE project state
 .idea/
+
+# iOS build directories (platform/ios/build_ios.sh)
+/build-ios-*/

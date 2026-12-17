@@ -200,6 +200,11 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
 - **Particle systems** (`graphics_particlesystem.c`) — see below.
 - **Window** (`graphics_window.c`): `love_window_getWidth` / `getHeight` /
   `getDimensions`, `setTitle`, `setVsync`, `setIcon`, `getDisplayCount`, ...
+  `love_window_getSafeArea()` -> `[x, y, w, h]`: the part of the window no
+  system UI covers (a phone's notch / Dynamic Island and home indicator); the
+  whole window on desktop. On iOS every size and pointer position is in
+  pixels and `love_graphics_getDPIScale()` is pixels per point -- see
+  `docs/IOS_PORT.md`.
 
 All of the above need the GL context (i.e. a window) and so only run inside a
 real game, not headless.

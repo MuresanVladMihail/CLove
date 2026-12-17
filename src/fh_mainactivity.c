@@ -54,6 +54,7 @@
 #include "include/geometry.h"
 #include "include/ui.h"
 #include "include/asyncload.h"
+#include "platform/platform.h"
 
 #include "../native/game.h"
 
@@ -180,6 +181,20 @@ static const char ui_button_map[256] = {
 };
 
 static struct fh_value update_args[2];
+
+/* SDL reports pointer positions in window points. On iOS the window is
+ * high-density and graphics_getWidth()/getHeight() answer in pixels, so the
+ * pointer is scaled into pixels too and a touch lands where it is drawn.
+ * Desktop: 1, positions untouched. */
+static float pointer_scale(void) {
+#ifdef CLOVE_IOS
+    SDL_Window *window = graphics_getWindow();
+    float density = window ? SDL_GetWindowPixelDensity(window) : 0.0f;
+    return density > 0.0f ? density : 1.0f;
+#else
+    return 1.0f;
+#endif
+}
 
 
 /* Every way a script can end the game goes through here: print the error the
@@ -333,15 +348,15 @@ void fh_main_loop(int argc, char **argv) {
                 break;
             }
             case SDL_EVENT_MOUSE_MOTION: {
-                int x = event.motion.x;
-                int y = event.motion.y;
+                int x = (int) (event.motion.x * pointer_scale());
+                int y = (int) (event.motion.y * pointer_scale());
                 ui_input_mouse_move(x, y);
                 mouse_mousemoved(x, y);
                 break;
             }
             case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-                int x = event.button.x;
-                int y = event.button.y;
+                int x = (int) (event.button.x * pointer_scale());
+                int y = (int) (event.button.y * pointer_scale());
                 int btn = event.button.button;
                 int ui_btn = ui_button_map[btn & 0xff];
                 if (ui_btn) {
@@ -352,8 +367,8 @@ void fh_main_loop(int argc, char **argv) {
                 break;
             }
             case SDL_EVENT_MOUSE_BUTTON_UP: {
-                int x = event.button.x;
-                int y = event.button.y;
+                int x = (int) (event.button.x * pointer_scale());
+                int y = (int) (event.button.y * pointer_scale());
                 int btn = event.button.button;
                 int ui_btn = ui_button_map[btn & 0xff];
                 if (ui_btn) {
@@ -392,6 +407,9 @@ void fh_main_loop(int argc, char **argv) {
 }
 
 int fh_main_activity_load(int argc, char *argv[]) {
+    /* Before anything looks for main.fh or opens the window (iOS: SDL hints,
+     * chdir into the bundled game). Nothing on desktop. */
+    platform_init(argc, argv);
     fh_init();
     clove_reload = false;
     clove_running = true;

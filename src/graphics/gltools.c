@@ -13,6 +13,37 @@
 #include "../include/gl.h"
 #include "../include/minmax.h"
 
+#include <string.h>
+
+/* Anisotropic filtering is an extension on both GL and GLES. GLEW answers
+ * for desktop; OpenGL ES has no GLEW, so ask the context (ES 3.0 lists its
+ * extensions with glGetStringi). The answer cannot change, so it is cached. */
+#ifdef CLOVE_ES
+#ifndef GL_TEXTURE_MAX_ANISOTROPY
+#define GL_TEXTURE_MAX_ANISOTROPY GL_TEXTURE_MAX_ANISOTROPY_EXT
+#endif
+static bool hasAnisotropy(void) {
+	static int cached = -1;
+	if (cached < 0) {
+		GLint n = 0;
+		cached = 0;
+		glGetIntegerv(GL_NUM_EXTENSIONS, &n);
+		for (GLint i = 0; i < n; i++) {
+			const char *ext = (const char *) glGetStringi(GL_EXTENSIONS, (GLuint) i);
+			if (ext && strcmp(ext, "GL_EXT_texture_filter_anisotropic") == 0) {
+				cached = 1;
+				break;
+			}
+		}
+	}
+	return cached == 1;
+}
+#else
+static bool hasAnisotropy(void) {
+	return glewIsExtensionSupported("GL_EXT_texture_filter_anisotropic") || GLEW_EXT_texture_filter_anisotropic;
+}
+#endif
+
 static inline void glCheckError(const char *where) {
 	GLenum err = glGetError();
 	if (err != GL_NO_ERROR) {
@@ -34,8 +65,17 @@ void graphics_Texture_setFilter(const GLuint texID, const graphics_Filter *filte
 	// If mipmaps are requested, only generate them when level 0 is actually defined.
 	GLint level0w = 0;
 	GLint level0h = 0;
+#ifdef CLOVE_ES
+	/* glGetTexLevelParameteriv is OpenGL ES 3.1; ES 3.0 cannot ask. Every
+	 * caller (image.c, font.c) sets the filter after uploading level 0, so
+	 * take it as present. The max level computed below then comes out at 30,
+	 * above any real mip chain; GL only uses the levels glGenerateMipmap
+	 * actually built (the effective maximum is the chain's own length). */
+	level0w = level0h = 1 << 30;
+#else
 	glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &level0w);
 	glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &level0h);
+#endif
 
 	int minFilter = GL_NEAREST;
 
@@ -104,7 +144,7 @@ void graphics_Texture_setFilter(const GLuint texID, const graphics_Filter *filte
 	 * Not supported by WebGL, still interesting for native builds.
 	 * Accept GL_INVALID_ENUM on WebGL
 	 */
-#ifndef EMSCRIPTEN
+#if !defined(EMSCRIPTEN) && !defined(CLOVE_ES)
 	if (filter->mipmapMode != graphics_FilterMode_none) {
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, filter->mipmapLodBias);
 	}
@@ -114,7 +154,7 @@ void graphics_Texture_setFilter(const GLuint texID, const graphics_Filter *filte
 	 * https://www.khronos.org/opengl/wiki/Sampler_Object
 	 * Note: Though this feature only became core in OpenGL 4.6, it is widely available through the EXT_texture_filter_anisotropic extension.
 	 */
-	if (glewIsExtensionSupported("GL_EXT_texture_filter_anisotropic") || GLEW_EXT_texture_filter_anisotropic) {
+	if (hasAnisotropy()) {
 		GLfloat fLargest;
 		glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &fLargest);
 		// GL_TEXTURE_MAX_ANISOTROPY does not accept values less than 1.0f!
@@ -124,7 +164,7 @@ void graphics_Texture_setFilter(const GLuint texID, const graphics_Filter *filte
 }
 
 float graphics_Texture_getMaxAnisotropy(void) {
-	if (glewIsExtensionSupported("GL_EXT_texture_filter_anisotropic") || GLEW_EXT_texture_filter_anisotropic) {
+	if (hasAnisotropy()) {
 		GLfloat fLargest;
 		glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &fLargest);
 		return fLargest;
@@ -169,11 +209,11 @@ void graphics_Texture_getFilter(GLuint texID, graphics_Filter *filter) {
 			break;
 	}
 
-#ifndef EMSCRIPTEN
+#if !defined(EMSCRIPTEN) && !defined(CLOVE_ES)
 	if (filter->mipmapMode == graphics_FilterMode_none) {
 #endif
 		filter->mipmapLodBias = 0.0f;
-#ifndef EMSCRIPTEN
+#if !defined(EMSCRIPTEN) && !defined(CLOVE_ES)
 	} else {
 		glGetTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, &filter->mipmapLodBias);
 	}
@@ -183,7 +223,7 @@ void graphics_Texture_getFilter(GLuint texID, graphics_Filter *filter) {
 
 	filter->magMode = (fil == GL_LINEAR) ? graphics_FilterMode_linear : graphics_FilterMode_nearest;
 
-	if (glewIsExtensionSupported("GL_EXT_texture_filter_anisotropic") || GLEW_EXT_texture_filter_anisotropic) {
+	if (hasAnisotropy()) {
 		glGetTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, &filter->maxAnisotropy);
 	} else {
 		filter->maxAnisotropy = 1.0f;

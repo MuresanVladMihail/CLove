@@ -326,6 +326,22 @@ The masks are 8-bit coverage buffers built per shape and only over that shape's
 device-space bounds, so the cost is proportional to what is actually clipped:
 on a 2.9 MB, 1029-path cairo drawing it is ~5% of the rasterization time.
 
+## iOS
+
+Work in progress; the plan, decisions and status are in `docs/IOS_PORT.md`.
+What every change has to respect:
+
+- `CLOVE_IOS` (from `TargetConditionals.h`, in `src/include/utils.h`) is an
+  iPhone/iPad build and does **not** define `CLOVE_MACOSX`/`CLOVE_DESKTOP`.
+  `CLOVE_ES` is the OpenGL ES 3.0 path, `CLOVE_MOBILE` touch + OS-owned
+  lifetime. Guard iOS-only code with these, never with `__APPLE__`.
+- On iOS the window's framebuffer is SDL's own FBO, not 0: go back to the
+  screen with `graphics_getDefaultFramebuffer()`.
+- On iOS sizes and pointer positions are pixels (high-density window).
+- The game lives in `<App>.app/game/` (read-only on a device; the simulator
+  does not enforce it). `platform_init()` chdirs there.
+- Build/run: `platform/ios/build_ios.sh` (CMake, Xcode generator).
+
 ## Platform gotchas
 
 - **macOS shutdown (fixed):** the bundled SDL 2.0.8 CoreAudio backend used to
