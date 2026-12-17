@@ -66,7 +66,7 @@ void graphics_Canvas_free(graphics_Canvas *canvas) {
 	glDeleteFramebuffers(1, &canvas->fbo);
 }
 
-void graphics_Canvas_draw(graphics_Canvas const* canvas, graphics_Quad const* quad,
+void graphics_Canvas_draw(graphics_Canvas *canvas, graphics_Quad const* quad,
                          float x, float y, float r, float sx, float sy,
                          float ox, float oy, float kx, float ky) {
   graphics_Image_draw(&canvas->image, quad, x, y, r, sx, sy, ox, oy, kx, ky);
