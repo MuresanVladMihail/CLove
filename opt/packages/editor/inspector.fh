@@ -281,6 +281,9 @@ fn panels_inspector(app) {
 		# picked -- which is how a map is usually painted.
 		tiles_panel(app);
 
+		# and so does where a walker may go, which is drawn on the map's grid
+		nav_panel(app);
+
 		if (e == null) {
 			love_ui_layout_row(1, [-1], 0);
 			love_ui_text("Nothing selected. Pick an entity in the viewport or " +

@@ -37,6 +37,8 @@ AREA_ORDER = ['graphics', 'geometry', 'image', 'quad', 'font', 'mesh', 'shader',
               'distancejoint', 'frictionjoint', 'motorjoint', 'mousejoint',
               'prismaticjoint', 'revolutejoint', 'ropejoint', 'weldjoint',
               'wheeljoint',
+              # love.nav: grids, graphs and the queries on them
+              'nav',
               'misc']
 
 # Lifecycle callbacks: (name, snippet body, short description).  The input

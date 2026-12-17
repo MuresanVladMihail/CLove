@@ -1,0 +1,135 @@
+# ============================================================================
+#  nav/level.fh -- NavLevel: the level as a walker sees it
+# ----------------------------------------------------------------------------
+#  Worked out from the document each time it is made, and never written back:
+#
+#  * the area: every cell that holds something -- a painted tile, a marked
+#    cell, a waypoint -- and nav_margin() cells around them. A map is unbounded;
+#    a search grid is not, and this is the part of the map that matters.
+#  * which cells are blocked: the ones marked in the Navigation panel, and,
+#    while the level's "solid" switch is on, every cell that collides when
+#    Play runs (a solid layer or a solid tile) except sensors, which report a
+#    touch and let it through.
+#  * a love.nav grid over the area, made the first time it is asked for.
+#
+#  opt/packages/scene reads the same two answers out of a saved level
+#  (scene.nav_area(), scene.nav_blocked_cells()) so a game builds exactly the
+#  grid the editor previews; test_editor_nav holds the two to that.
+# ============================================================================
+
+fn NavLevel(app) {
+	let level = {};
+	let nav = nav_doc(app);
+	let walls = {};       # "x,y" -> true: cells blocked because they collide
+	let box = null;       # [x0, y0, x1, y1] around everything authored
+	let grid = null;
+	let made = false;
+	let problem = null;   # why there is no grid, when there is none
+
+	let take = fn(cx, cy) {
+		if (box == null) {
+			box = [cx, cy, cx, cy];
+			return 0;
+		}
+		if (cx < box[0]) { box[0] = cx; }
+		if (cy < box[1]) { box[1] = cy; }
+		if (cx > box[2]) { box[2] = cx; }
+		if (cy > box[3]) { box[3] = cy; }
+		return 0;
+	};
+
+	let layers = tiles_layers(app);
+	for (let i = 0; i < len(layers); i++) {
+		let layer = layers[i];
+		let k = next_key(layer.cells, null);
+		while (k != null) {
+			let c = nav_key_cell(k);
+			if (c != null) {
+				take(c[0], c[1]);
+				if (nav.solid && nav_cell_walls(app, layer, layer.cells[k])) {
+					walls[tile_key(c[0], c[1])] = true;
+				}
+			}
+			k = next_key(layer.cells, k);
+		}
+	}
+	let mk = next_key(nav.blocked, null);
+	while (mk != null) {
+		let c = nav_key_cell(mk);
+		if (c != null) { take(c[0], c[1]); }
+		mk = next_key(nav.blocked, mk);
+	}
+	for (let r = 0; r < len(nav.routes); r++) {
+		let points = nav.routes[r].points;
+		for (let p = 0; p < len(points); p++) { take(points[p][0], points[p][1]); }
+	}
+
+	let area = null;
+	if (box != null) {
+		area = [box[0] - nav_margin(), box[1] - nav_margin(),
+		        box[2] + nav_margin(), box[3] + nav_margin()];
+	} else {
+		problem = "nothing on the map yet";
+	}
+
+	# [x0, y0, x1, y1] in cells, inclusive, or null
+	level.area = fn() { return area; };
+	level.width = fn() { if (area == null) { return 0; } return area[2] - area[0] + 1; };
+	level.height = fn() { if (area == null) { return 0; } return area[3] - area[1] + 1; };
+	level.diagonal = fn() { return nav.diagonal; };
+	level.problem = fn() { level.grid(); return problem; };
+
+	level.contains = fn(cell) {
+		return area != null && cell[0] >= area[0] && cell[1] >= area[1] &&
+			cell[0] <= area[2] && cell[1] <= area[3];
+	};
+
+	level.is_marked = fn(cx, cy) { return contains_key(nav.blocked, tile_key(cx, cy)); };
+	level.is_wall = fn(cx, cy) { return contains_key(walls, tile_key(cx, cy)); };
+	level.is_blocked = fn(cx, cy) { return level.is_marked(cx, cy) || level.is_wall(cx, cy); };
+
+	# Every blocked cell once, as [x, y, marked]: marked is false for a cell
+	# that is blocked only because it collides.
+	level.blocked_cells = fn() {
+		let out = [];
+		let k = next_key(nav.blocked, null);
+		while (k != null) {
+			let c = nav_key_cell(k);
+			if (c != null) { append(out, [c[0], c[1], true]); }
+			k = next_key(nav.blocked, k);
+		}
+		k = next_key(walls, null);
+		while (k != null) {
+			let c = nav_key_cell(k);
+			if (c != null && !contains_key(nav.blocked, k)) { append(out, [c[0], c[1], false]); }
+			k = next_key(walls, k);
+		}
+		return out;
+	};
+
+	# map cell <-> grid cell: the grid starts at the area's corner
+	level.to_grid = fn(cell) { return [cell[0] - area[0], cell[1] - area[1]]; };
+	level.from_grid = fn(g) { return [g[0] + area[0], g[1] + area[1]]; };
+
+	# The love.nav grid, or null (and level.problem() says why).
+	level.grid = fn() {
+		if (made) { return grid; }
+		made = true;
+		if (area == null) { return null; }
+		let w = level.width();
+		let h = level.height();
+		if (w * h > nav_max_area()) {
+			problem = "the map is " + w + "x" + h + " cells, more than the preview's " +
+				nav_max_area();
+			return null;
+		}
+		grid = love_nav_newGrid(w, h, nav.diagonal);
+		let cells = level.blocked_cells();
+		for (let i = 0; i < len(cells); i++) {
+			grid:setBlocked(cells[i][0] - area[0], cells[i][1] - area[1], true);
+		}
+		return grid;
+	};
+
+	return level;
+}

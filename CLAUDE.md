@@ -69,6 +69,7 @@ src/
   image/               CPU-side image data (pixel get/set, load/save)
   math/                vectors, matrices, random, noise, triangulation
   physics/             the love.physics object model over Box2D 3
+  nav/                 A* over grids and 3D graphs (love.nav), plain C99
   filesystem/, timer/, net/, tools/, ui/   supporting modules
   include/             CLove's own headers, plus vendored stb_image.c,
                        stb_image_write.h and stb_vorbis.c/.h
@@ -239,6 +240,42 @@ Vector art is refused on purpose: `src/graphics/svg.c` keeps one shared
 `NSVGrasterizer`. `image_ImageData` grew an `ownsPath` flag for this — the
 worker's copy of the path outlives the worker, so the ImageData frees it,
 while the four ordinary constructors keep borrowing the caller's string.
+
+## Path finding (A*)
+
+`src/nav/nav.c` (+ `src/include/nav.h`) is CLove's own A*, plain C99 with no
+engine or FH dependency, so `tests/nav/run.sh` tests it alone under ASan and
+UBSan against a Dijkstra oracle (the CI job `nav`). `src/fhapi/nav.c` is
+`love.nav` on top; `docs/astar/README.md` documents both. Invariants:
+
+- **A query holds its map twice**: a C reference (`nav_Map_retain`), so the
+  collector may free a query and its map in either order, and the query's
+  c_obj `retained` slot holds `[map, cached path]`, so `getMap()` returns the
+  script's own object. Nothing is allocated after the query's c_obj is made in
+  `request()` -- a fresh c_obj is not a C root.
+- **Determinism is part of the contract**: the heap orders by (f, h, node id),
+  and `step(n)` is only "stop after n pops", so slicing never changes a
+  result. Tests compare sliced and one-shot searches path for path.
+- **Storage is never cleared**: workspaces are pooled per map and a stamp per
+  search says which entries are current. A change to the map moves its
+  revision; a pending query on an older revision is invalidated, not finished.
+- Every pending query joins one `nav_Scheduler` in the binding;
+  `love_nav_update(budget)` runs it. A collected query unlinks itself.
+
+The editor's Navigation tool is `opt/packages/editor/nav.fh` plus `nav/`, and
+the scene package reads its data back (`scene.nav_*`). Two FH limits shaped
+that code and bite any large FH package, not just this one:
+
+- Every global initializer of a program compiles into one function with a
+  255-entry constant pool (names included), and the editor's globals come
+  within a few entries of it. Adding globals to the editor fails with "too
+  many constants in function" at whatever global comes last; keep new
+  settings in functions or on the app map.
+- FH's compiler merges inner functions with identical code and constants
+  without comparing their upvalues (`get_func_inner_func_reg` in
+  `src/3rdparty/FH/src/compiler.c`), so `t.a = fn() { return a; };
+  t.b = fn() { return b; };` makes `t.b()` return `a`. Until FH fixes it
+  upstream, keep such state in one private map (`my.a`, `my.b`).
 
 ## The error screen and screenshots
 
