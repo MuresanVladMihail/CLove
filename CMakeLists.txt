@@ -30,10 +30,62 @@ option(DYNAMIC_LIB "Also build CLove as a shared library"           OFF)
 if(IOS)
     set(CLOVE_IOS_GAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/demo"
         CACHE PATH "Game directory (main.fh, config.fh, assets) bundled into the iOS app")
-    set(CLOVE_IOS_APP_NAME "CLove" CACHE STRING "iOS app name (bundle and executable)")
+    set(CLOVE_IOS_APP_NAME "CLove" CACHE STRING
+        "iOS app name: bundle and executable, letters/digits/._- only (CFBundleName)")
+    set(CLOVE_IOS_DISPLAY_NAME "" CACHE STRING
+        "Name under the icon on the home screen, may contain spaces (CFBundleDisplayName); empty: CLOVE_IOS_APP_NAME")
     set(CLOVE_IOS_BUNDLE_ID "org.clove.app" CACHE STRING "iOS bundle identifier")
     set(CLOVE_IOS_VERSION "1.0" CACHE STRING "iOS CFBundleShortVersionString")
     set(CLOVE_IOS_BUILD "1" CACHE STRING "iOS CFBundleVersion")
+    set(CLOVE_IOS_ICON "" CACHE FILEPATH
+        "App icon image, any size (pixel art is scaled up nearest-neighbour); empty: <game>/icon.png, else platform/ios/icon.png")
+    set(CLOVE_IOS_ICON_BACKGROUND "000000" CACHE STRING
+        "RRGGBB behind the icon's transparent pixels (an app icon has no alpha)")
+    set(CLOVE_IOS_LAUNCH_COLOR "000000" CACHE STRING
+        "RRGGBB of the launch screen iOS shows until the first frame")
+    set(CLOVE_IOS_TEAM_ID "" CACHE STRING
+        "Apple developer team ID (DEVELOPMENT_TEAM). Empty: no code signing (simulator, or a device build that only has to compile)")
+    set(CLOVE_IOS_CODE_SIGN_IDENTITY "Apple Development" CACHE STRING
+        "Code signing identity, used only with CLOVE_IOS_TEAM_ID")
+
+    if(NOT CLOVE_IOS_APP_NAME MATCHES "^[A-Za-z0-9._-]+$")
+        message(FATAL_ERROR "CLOVE_IOS_APP_NAME '${CLOVE_IOS_APP_NAME}' must be letters, digits, '.', '_' or '-' "
+                            "(it names the executable); put a name with spaces in CLOVE_IOS_DISPLAY_NAME")
+    endif()
+    if(NOT CLOVE_IOS_BUNDLE_ID MATCHES "^[A-Za-z0-9.-]+$")
+        message(FATAL_ERROR "CLOVE_IOS_BUNDLE_ID '${CLOVE_IOS_BUNDLE_ID}' may only hold letters, digits, '.' and '-'")
+    endif()
+    foreach(_clove_color CLOVE_IOS_ICON_BACKGROUND CLOVE_IOS_LAUNCH_COLOR)
+        string(REGEX REPLACE "^#" "" ${_clove_color} "${${_clove_color}}")
+        if(NOT ${_clove_color} MATCHES "^[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$")
+            message(FATAL_ERROR "${_clove_color} '${${_clove_color}}' is not a colour: use RRGGBB, e.g. 000000")
+        endif()
+    endforeach()
+
+    # Device builds, archives and TestFlight need the app target installed
+    # into the archive and everything else (SDL, freetype, box2d: static
+    # libraries) left out of it. Set before the vendored libraries are added.
+    # `xcodebuild archive` also needs a scheme to name.
+    set(CMAKE_XCODE_ATTRIBUTE_SKIP_INSTALL YES)
+    set(CMAKE_XCODE_GENERATE_SCHEME ON)
+
+    # SDL3's ~180 configure checks are one Xcode build each (~4 minutes); on
+    # iOS their answers are fixed by Apple's SDK, so they are recorded once
+    # (platform/ios/update_sdl_preseed.sh) and loaded here.
+    option(CLOVE_IOS_SDL_PRESEED "Load SDL3's iOS configure-check answers from platform/ios/sdl_preseed.cmake" ON)
+    if(CLOVE_IOS_SDL_PRESEED)
+        include(platform/ios/sdl_preseed.cmake)
+    endif()
+
+    # SDL3 subsystems CLove never uses on iOS. Fewer sources to build and less
+    # linked in; the engine needs video (OpenGL ES), audio, events, joystick/
+    # gamepad, haptic, sensor, power and HIDAPI, which all stay on.
+    set(SDL_CAMERA        OFF CACHE BOOL "" FORCE)
+    set(SDL_GPU           OFF CACHE BOOL "" FORCE)
+    set(SDL_RENDER        OFF CACHE BOOL "" FORCE)
+    set(SDL_VULKAN        OFF CACHE BOOL "" FORCE)
+    set(SDL_DIALOG        OFF CACHE BOOL "" FORCE)
+    set(SDL_TRAY          OFF CACHE BOOL "" FORCE)
 endif()
 
 if(USE_FH)
@@ -321,39 +373,9 @@ add_executable(clove ${CLOVE_EXECUTABLE_KIND}
 target_link_libraries(clove ${CLOVE_LINK_LIBRARIES})
 
 if(IOS)
-    # FH's os_command() calls system(), which iOS declares unavailable. The
-    # vendored FH stays unpatched; this shim is force-included instead until
-    # FH upstream guards it (see the header).
-    set_source_files_properties(src/3rdparty/FH/src/c_funcs.c PROPERTIES
-        COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/platform/fh_ios_compat.h")
-
-    set_target_properties(clove PROPERTIES
-        OUTPUT_NAME                        "${CLOVE_IOS_APP_NAME}"
-        MACOSX_BUNDLE_INFO_PLIST           "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/Info.plist.in"
-        MACOSX_BUNDLE_BUNDLE_NAME          "${CLOVE_IOS_APP_NAME}"
-        MACOSX_BUNDLE_EXECUTABLE_NAME      "${CLOVE_IOS_APP_NAME}"
-        MACOSX_BUNDLE_GUI_IDENTIFIER       "${CLOVE_IOS_BUNDLE_ID}"
-        MACOSX_BUNDLE_SHORT_VERSION_STRING "${CLOVE_IOS_VERSION}"
-        MACOSX_BUNDLE_BUNDLE_VERSION       "${CLOVE_IOS_BUILD}"
-        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${CLOVE_IOS_BUNDLE_ID}"
-        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY    "1,2"
-        XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED      "NO")
-
-    # The game goes into <App>.app/game/, which platform_init() chdir()s
-    # into at launch. Copied after every build so script edits always land;
-    # rsync --delete keeps files removed from the game out of the bundle.
-    # A game can keep its own junk (screenshots, tools, desktop saves) out
-    # with a .cloveignore file of rsync exclude patterns, e.g. "/dist/".
-    # Not VERBATIM: under the Xcode generator the bundle path contains
-    # ${EFFECTIVE_PLATFORM_NAME}, which the build's shell has to expand.
-    set(CLOVE_IOS_RSYNC_EXCLUDES --exclude=.git --exclude=.DS_Store --exclude=.cloveignore)
-    if(EXISTS "${CLOVE_IOS_GAME_DIR}/.cloveignore")
-        list(APPEND CLOVE_IOS_RSYNC_EXCLUDES "--exclude-from=${CLOVE_IOS_GAME_DIR}/.cloveignore")
-    endif()
-    add_custom_command(TARGET clove POST_BUILD
-        COMMAND rsync -a --delete ${CLOVE_IOS_RSYNC_EXCLUDES}
-                "${CLOVE_IOS_GAME_DIR}/" "$<TARGET_BUNDLE_DIR:clove>/game/"
-        COMMENT "Bundling the game from ${CLOVE_IOS_GAME_DIR}")
+    # App bundle, Info.plist, icon and launch colour, signing, and the game
+    # copied into <App>.app/game/: see the file.
+    include(platform/ios/ios.cmake)
 endif()
 if(MINGW)
     # The MinGW runtime too (libgcc, libwinpthread with a posix-threads gcc),
