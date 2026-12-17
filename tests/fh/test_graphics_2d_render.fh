@@ -1,0 +1,82 @@
+# Interleave geometry, two meshes and a sprite batch. A mesh must never
+# upload its vertices into the previously drawn object's buffer.
+let scene = {"frame": 0};
+
+fn check(condition, message) { if (!condition) { error(message); } }
+
+fn texture(red, green, blue) {
+    let data = love_graphics_newImageData(1, 1);
+    love_image_setPixel(data, 0, 0, red, green, blue, 255);
+    return love_graphics_newImage(data);
+}
+
+fn loadScene() {
+    let square = [[0, 0, 0, 0], [40, 0, 1, 0], [40, 40, 1, 1], [0, 40, 0, 1]];
+    scene.plain = love_graphics_newMesh(square, [0, 1, 2, 3]);
+    scene.textured = love_graphics_newMesh(square, [0, 1, 2, 3]);
+    love_mesh_setTexture(scene.textured, texture(255, 0, 0));
+    love_mesh_setTexture(scene.plain, texture(0, 0, 255));
+    love_mesh_setTexture(scene.plain, null);
+    scene.batch = love_graphics_newSpriteBatch(texture(0, 255, 0), 1);
+    love_graphics_batch_add(scene.batch, 0, 0, 0, 40, 40);
+    love_graphics_batch_flush(scene.batch);
+}
+
+fn love_load() {
+    loadScene();
+    for (let i = 0; i < 3000; i++) { let junk = [i, "churn" + i, [i]]; }
+    gc();
+    return scene;
+}
+
+fn love_draw(self) {
+    love_graphics_setBackgroundColor(0, 0, 0);
+    love_graphics_setColor(255, 255, 255);
+    love_graphics_draw(scene.batch, 20, 20);
+    love_graphics_draw(scene.textured, 80, 20);
+    love_geometry_circle("fill", 200, 40, 20);
+    love_graphics_draw(scene.plain, 260, 20);
+    love_graphics_draw(scene.batch, 320, 20);
+    love_graphics_draw(scene.plain, 380, 20);
+
+    love_graphics_push();
+    love_graphics_translate(180, 160);
+    love_graphics_push();
+    love_graphics_rotate(1.57079632679);
+    love_graphics_scale(2, 1);
+    love_geometry_rectangle("fill", 10, 0, 20, 10);
+    love_graphics_pop();
+    love_graphics_scale(2, 1);
+    love_graphics_scale(2, 1);
+    love_geometry_rectangle("fill", 10, 0, 10, 10);
+    love_graphics_origin();
+    love_geometry_rectangle("fill", 80, 160, 20);
+    love_graphics_pop();
+}
+
+fn pixel(shot, x, y, red, green, blue, label) {
+    let p = love_image_getPixel(shot, x, y);
+    check((p[0] > 128) == red && (p[1] > 128) == green && (p[2] > 128) == blue, label);
+}
+
+fn love_update(dt, self) {
+    scene.frame++;
+    if (scene.frame == 3) { love_graphics_captureScreenshot("graphics_2d.png"); }
+    if (scene.frame == 5) {
+        let shot = love_graphics_newImage("graphics_2d.png");
+        pixel(shot, 40, 40, false, true, false, "sprite before mesh");
+        pixel(shot, 100, 40, true, false, false, "mesh texture survives GC");
+        pixel(shot, 200, 40, true, true, true, "circle center");
+        pixel(shot, 280, 40, true, true, true, "plain mesh after geometry");
+        pixel(shot, 340, 40, false, true, false, "sprite after mesh");
+        pixel(shot, 400, 40, true, true, true, "plain mesh after sprite");
+        pixel(shot, 175, 210, true, true, true, "translate, rotate and scale compose");
+        pixel(shot, 250, 165, true, true, true, "pop restores translation and repeated scales compose");
+        pixel(shot, 90, 170, true, true, true, "origin resets transform");
+        pixel(shot, 10, 10, false, false, false, "no untranslated fragments");
+        println("CLOVE_TEST_OK");
+        love_event_quit();
+    }
+}
+
+fn main() {}

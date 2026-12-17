@@ -9,7 +9,7 @@
 
 #include "graphics.h"
 
-#include "../3rdparty/FH/src/value.h"
+#include "graphics_args.h"
 #include "../3rdparty/CMath/cmath.h"
 
 #include "image.h"
@@ -138,12 +138,13 @@ static int fn_love_graphics_translate(struct fh_program *prog,
     if (n_args < 2)
         return fh_set_error(prog, "love_graphics_translate(): expected at least 2 arguments, got %d", n_args);
 
-    if (!fh_is_number(&args[0]) || !fh_is_number(&args[1]))
+    if (!graphics_isFloat(&args[0]) || !graphics_isFloat(&args[1]) ||
+        (n_args > 2 && !fh_is_null(&args[2]) && !graphics_isFloat(&args[2])))
         return fh_set_error(prog, "Expected at least 2 numbers as arguments\n");
 
     float x = (float)fh_get_number(&args[0]);
     float y = (float)fh_get_number(&args[1]);
-    float z = (float)fh_optnumber(args, n_args, 2, 1.0);
+    float z = (float)fh_optnumber(args, n_args, 2, 0.0);
 
     matrixstack_translate(x, y, z);
     *ret = fh_new_null();
@@ -155,7 +156,8 @@ static int fn_love_graphics_scale(struct fh_program *prog,
     if (n_args < 2)
         return fh_set_error(prog, "love_graphics_scale(): expected at least 2 arguments, got %d", n_args);
 
-    if (!fh_is_number(&args[0]) || !fh_is_number(&args[1]))
+    if (!graphics_isFloat(&args[0]) || !graphics_isFloat(&args[1]) ||
+        (n_args > 2 && !fh_is_null(&args[2]) && !graphics_isFloat(&args[2])))
         return fh_set_error(prog, "Expected at least 2 numbers as arguments\n");
 
     float x = (float)fh_get_number(&args[0]);
@@ -173,7 +175,7 @@ static int fn_love_graphics_rotate(struct fh_program *prog,
     if (n_args < 1)
         return fh_set_error(prog, "love_graphics_rotate(): expected at least 1 argument, got %d", n_args);
 
-    if (!fh_is_number(&args[0]) )
+    if (!graphics_isFloat(&args[0]))
         return fh_set_error(prog, "Expected number as argument\n");
 
     float a = (float)fh_get_number(&args[0]);
@@ -195,7 +197,7 @@ static int fn_love_graphics_shear(struct fh_program *prog,
     if (n_args != 2)
         return fh_set_error(prog, "love_graphics_shear(): expected 2 arguments, got %d", n_args);
 
-    if (! (fh_is_number(&args[0]) && fh_is_number(&args[1])) )
+    if (!graphics_isFloat(&args[0]) || !graphics_isFloat(&args[1]))
         return fh_set_error(prog, "Expected exactly 2 numbers as arguments\n");
 
     float kx = (float)fh_get_number(&args[0]);

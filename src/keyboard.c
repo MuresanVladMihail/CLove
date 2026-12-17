@@ -31,8 +31,9 @@ typedef struct {
 static const KeyName keynames[] = {
     {SDLK_UNKNOWN,      "unknown"},
     {SDLK_RETURN,       "return"},
-    {SDLK_ESCAPE,       "escape"},
+    /* Aliases come first. The last spelling is emitted to callbacks. */
     {SDLK_ESCAPE,       "esc"},
+    {SDLK_ESCAPE,       "escape"},
     {SDLK_BACKSPACE,    "backspace"},
     {SDLK_TAB,          "tab"},
     {SDLK_SPACE,        " "},
@@ -254,7 +255,8 @@ void keyboard_init(void) {
 }
 
 char const * keyboard_getKeyName(SDL_Keycode key) {
-    return moduleData.keynames[normalizeKeyCode(key)];
+    unsigned int index = normalizeKeyCode(key);
+    return index < (unsigned int)moduleData.numKeys ? moduleData.keynames[index] : "unknown";
 }
 
 SDL_Keycode keyboard_getKeycode(char const* name) {
@@ -274,9 +276,13 @@ SDL_Keycode keyboard_getKeycode(char const* name) {
     return SDLK_UNKNOWN;
 }
 
+void keyboard_clear(void) {
+    memset(moduleData.keystate, 0, sizeof(bool) * moduleData.numKeys);
+}
+
 void keyboard_keypressed(SDL_Keycode key) {
-    int nk = normalizeKeyCode(key);
-    if(nk < moduleData.numKeys) {
+    unsigned int nk = normalizeKeyCode(key);
+    if(nk < (unsigned int)moduleData.numKeys) {
         bool repeat = moduleData.keystate[nk];
         moduleData.keystate[nk] = true;
 #ifdef USE_LUA
@@ -289,8 +295,8 @@ void keyboard_keypressed(SDL_Keycode key) {
 }
 
 void keyboard_keyreleased(SDL_Keycode key) {
-    int nk = normalizeKeyCode(key);
-    if(nk < moduleData.numKeys) {
+    unsigned int nk = normalizeKeyCode(key);
+    if(nk < (unsigned int)moduleData.numKeys) {
         moduleData.keystate[nk] = false;
 #ifdef USE_LUA
         l_keyboard_keyreleased(nk);
@@ -302,8 +308,8 @@ void keyboard_keyreleased(SDL_Keycode key) {
 }
 
 bool keyboard_ispressed(SDL_Keycode key) {
-    int nk = normalizeKeyCode(key);
-    return nk < moduleData.numKeys && moduleData.keystate[nk];
+    unsigned int nk = normalizeKeyCode(key);
+    return nk < (unsigned int)moduleData.numKeys && moduleData.keystate[nk];
 }
 
 void keyboard_startText(void) {

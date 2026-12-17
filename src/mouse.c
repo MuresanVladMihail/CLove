@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "include/utils.h"
+#include "include/mouse.h"
 
 #ifdef USE_LUA
 #include "luaapi/mouse.h"
@@ -29,11 +30,19 @@ static struct {
     int dx, dy;
     int visible;
     int wheel;
-    int button;
+    Uint32 buttons;
 } moduleData;
 
 void mouse_setButton(int button) {
-    moduleData.button = button;
+    moduleData.buttons = 0;
+    mouse_updateButton(button, true);
+}
+
+void mouse_updateButton(int button, bool pressed) {
+    if (button < 1 || button > 32) return;
+    Uint32 mask = 1u << (button - 1);
+    if (pressed) moduleData.buttons |= mask;
+    else moduleData.buttons &= ~mask;
 }
 
 const char *mouse_button_to_str(int x) {
@@ -137,10 +146,7 @@ bool mouse_isButtonName(const char *str) {
 
 int mouse_isDown(const char *str) {
     int x = buttonEnum(str);
-    if (moduleData.button == x)
-        return moduleData.button;
-
-    return 0;
+    return x && (moduleData.buttons & (1u << (x - 1))) ? x : 0;
 }
 
 int mouse_isVisible(void) {

@@ -285,6 +285,9 @@ void graphics_Shader_free(graphics_Shader *shader) {
     for (int i = 0; i < shader->uniformCount; ++i) {
         free(shader->uniforms[i].name);
     }
+    free(shader->warnings.vertex);
+    free(shader->warnings.fragment);
+    free(shader->warnings.program);
     free(shader->textureUnits);
     free(shader->uniforms);
     glDeleteProgram(shader->program);
@@ -345,7 +348,7 @@ void graphics_setDefaultShader(void) {
 
 void graphics_setShader(graphics_Shader *shader) {
     moduleData.activeShader = shader;
-    moduleData.activeShader->customShader = true;
+    moduleData.activeShader->customShader = shader != &moduleData.defaultShader;
 }
 
 graphics_Shader *graphics_getShader(void) {

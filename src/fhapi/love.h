@@ -11,3 +11,5 @@
 #include "../3rdparty/FH/src/fh.h"
 
 void fh_love_register(struct fh_program *prog);
+
+int fh_namespace_register(struct fh_program *prog);

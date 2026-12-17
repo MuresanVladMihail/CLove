@@ -31,22 +31,13 @@ typedef enum {
 } graphics_MeshDrawMode;
 
 typedef struct {
-	GLuint vbo;
-	GLuint ibo;
-	graphics_Image* image;
-        graphics_MeshDrawMode drawMode;
-	graphics_Vertex* vertices;
-	int vertexCount;
-	unsigned int* indices;
-	int indexCount;
-	mat4x4 tr2d;
-	bool hasTexture;
-	graphics_Shader plainColorShader;
-        /**
-         * @brief dirty - when set to true it means the user has changed the default indices or vertices.
-         * Default set to 'false'
-         */
-        bool dirty;
+    GLuint vbo;
+    GLuint ibo;
+    graphics_Image *image;
+    graphics_MeshDrawMode drawMode;
+    int vertexCount;
+    int indexCount;
+    unsigned int maxIndex;
 } graphics_Mesh;
 
 void graphics_Mesh_new(graphics_Mesh* mesh, int vertexCount, graphics_Vertex* vertices, int indexCount, unsigned int* indices, graphics_MeshDrawMode drawMode);
@@ -58,9 +49,3 @@ void graphics_Mesh_setVertices(graphics_Mesh* mesh, graphics_Vertex* vertices, i
 void graphics_Mesh_setIndices(graphics_Mesh* mesh, unsigned int* indices, int indexCount);
 
 void graphics_Mesh_draw(graphics_Mesh* mesh, float x, float y, float r, float sx, float sy, float ox, float oy, float kx, float ky);
-
-
-
-
-
-

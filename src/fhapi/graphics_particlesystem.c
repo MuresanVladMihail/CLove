@@ -10,28 +10,26 @@
 
 #include "../include/particlesystem.h"
 
-#include "../3rdparty/FH/src/value.h"
+#include "graphics_args.h"
 
 #include "image.h"
 #include "graphics_quad.h"
 
-fh_c_obj_gc_callback particle_gc(graphics_ParticleSystem *p) {
+static void particle_gc(void *data) {
+    graphics_ParticleSystem *p = data;
     graphics_ParticleSystem_free(p);
     free(p);
-    return (fh_c_obj_gc_callback)1;
 }
 
-// Frees only the fh_image_t wrapper itself, not the graphics_Image it
-// points to - for handles (like getTexture() below) that borrow a texture
-// still owned by something else.
-static fh_c_obj_gc_callback quad_gc_copy(graphics_Quad *q) {
-    free(q);
-    return (fh_c_obj_gc_callback)1;
-}
-
-static fh_c_obj_gc_callback freeImageWrapperOnly(fh_image_t *x) {
-    free(x);
-    return (fh_c_obj_gc_callback)1;
+static int wrapParticleSystem(struct fh_program *prog, struct fh_value *ret,
+                              graphics_ParticleSystem *system, struct fh_value texture) {
+    *ret = fh_new_c_obj(prog, system, particle_gc, FH_GRAPHICS_PARTICLE);
+    if (fh_is_null(ret)) {
+        particle_gc(system);
+        return fh_set_error(prog, "out of memory");
+    }
+    fh_get_c_obj(ret)->retained = texture;
+    return 0;
 }
 
 static int fn_love_graphics_newParticleSystem(struct fh_program *prog,
@@ -44,19 +42,14 @@ static int fn_love_graphics_newParticleSystem(struct fh_program *prog,
 
     fh_image_t *image = fh_get_c_obj_value(&args[0]);
 
-    // fh_optnumber() takes the base args[] array and an index, not a
-    // pre-offset pointer - passing &args[1] here silently read args[2]
-    // (one past the last valid argument) instead of the caller's buffer
-    // size whenever one was actually given.
-    double buffer = fh_optnumber(args, n_args, 1, 128);
-
-    graphics_ParticleSystem *p = malloc(sizeof(graphics_ParticleSystem));
-    graphics_ParticleSystem_new(p, image->img, (size_t)buffer);
-
-    fh_c_obj_gc_callback *callback = particle_gc;
-    *ret = fh_new_c_obj(prog, p, callback, FH_GRAPHICS_PARTICLE);
-
-    return 0;
+    if (n_args > 1 && !fh_is_null(&args[1]) && !graphics_isBatchSize(&args[1]))
+        return fh_set_error(prog, "Expected a positive integer particle buffer size");
+    size_t buffer = (size_t)fh_optnumber(args, n_args, 1, 128);
+    graphics_ParticleSystem *p = malloc(sizeof(*p));
+    if (!p)
+        return fh_set_error(prog, "out of memory");
+    graphics_ParticleSystem_new(p, image->img, buffer);
+    return wrapParticleSystem(prog, ret, p, args[0]);
 }
 
 static int fn_love_particleSystem_clone(struct fh_program *prog,
@@ -79,9 +72,7 @@ static int fn_love_particleSystem_clone(struct fh_program *prog,
 
     graphics_ParticleSystem_clone(from, to);
 
-    fh_c_obj_gc_callback *callback = particle_gc;
-    *ret = fh_new_c_obj(prog, to, callback, FH_GRAPHICS_PARTICLE);
-    return 0;
+    return wrapParticleSystem(prog, ret, to, fh_get_c_obj(&args[0])->retained);
 }
 
 static int fn_love_particleSystem_setLinearDamping(struct fh_program *prog,
@@ -141,9 +132,9 @@ static int fn_love_particleSystem_setBufferSize(struct fh_program *prog,
         return fh_set_error(prog, "Expected particle and a size");
 
     graphics_ParticleSystem *p = fh_get_c_obj_value(&args[0]);
-    int size = (int)fh_get_number(&args[1]);
-
-    graphics_ParticleSystem_setBufferSize(p, size);
+    if (!graphics_isBatchSize(&args[1]))
+        return fh_set_error(prog, "Expected a positive integer particle buffer size");
+    graphics_ParticleSystem_setBufferSize(p, (int)fh_get_number(&args[1]));
 
     *ret = fh_new_null();
     return 0;
@@ -962,6 +953,7 @@ static int fn_love_particleSystem_setTexture(struct fh_program *prog,
     graphics_ParticleSystem *p = fh_get_c_obj_value(&args[0]);
     fh_image_t *x = fh_get_c_obj_value(&args[1]);
     graphics_ParticleSystem_setTexture(p, x->img);
+    fh_get_c_obj(&args[0])->retained = args[1];
     *ret = fh_new_null();
     return 0;
 }
@@ -974,14 +966,7 @@ static int fn_love_particleSystem_getTexture(struct fh_program *prog,
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
 
-    graphics_ParticleSystem *p = fh_get_c_obj_value(&args[0]);
-    fh_image_t *x = malloc(sizeof(fh_image_t));
-    x->data = NULL;
-    x->img = graphics_ParticleSystem_getTexture(p);
-    // We don't have to free the texture from the particle system that
-    // we just fetched because it's just a reference, the object itself has its own life events
-    fh_c_obj_gc_callback *callback = freeImageWrapperOnly;
-    *ret = fh_new_c_obj(prog, x, callback, FH_IMAGE_TYPE);
+    *ret = fh_get_c_obj(&args[0])->retained;
     return 0;
 }
 
@@ -1114,8 +1099,7 @@ static int fn_love_particleSystem_getQuads(struct fh_program *prog,
             return fh_set_error(prog, "out of memory");
         }
         *copy = quads[i];
-        fh_c_obj_gc_callback *callback = quad_gc_copy;
-        ret_arr->items[i] = fh_new_c_obj(prog, copy, callback, FH_GRAPHICS_QUAD);
+        ret_arr->items[i] = fh_new_c_obj(prog, copy, free, FH_GRAPHICS_QUAD);
     }
 
     fh_restore_pin_state(prog, pin_state);

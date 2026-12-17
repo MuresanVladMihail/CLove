@@ -1,0 +1,17 @@
+name: CLove checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  fh:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C src/3rdparty/FH -j2 CC=clang TARGETS=debug_san test-suite
+  desktop:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/check.sh

@@ -267,3 +267,9 @@ if(DYNAMIC_LIB)
 endif()
 
 message(STATUS "Copyright (c) 2015-2026, Mureşan Vlad-Mihail.")
+
+option(CLOVE_TEST_INPUT "Enable the SDL input regression fixture" OFF)
+if(CLOVE_TEST_INPUT)
+    target_sources(clove PRIVATE tests/input/events.c)
+    target_compile_definitions(clove PRIVATE CLOVE_TEST_INPUT)
+endif()

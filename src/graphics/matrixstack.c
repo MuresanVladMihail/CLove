@@ -7,112 +7,87 @@
 #   under the terms of the MIT license. See LICENSE.md for details.
 */
 
-#include <stdio.h>
-#include <string.h>
+#include <math.h>
 
-#include "../include/vector.h"
-#include "../include/utils.h"
 #include "../include/matrixstack.h"
 
-const static float stackSize = 32;
+enum { STACK_CAPACITY = 32 };
 
-static struct {
-  int head;
-  mat4x4* stack;
+static mat4x4 stack[STACK_CAPACITY];
+static int head;
 
-  float rotX;
-  float rotY;
-  float rotZ;
-  float rotAngle;
-
-  float scaleX;
-  float scaleY;
-  float scaleZ;
-
-} moduleData;
-
-inline mat4x4* matrixstack_head() {
-  return &moduleData.stack[moduleData.head];
+mat4x4 *matrixstack_head(void) {
+    return &stack[head];
 }
 
 void matrixstack_init(void) {
-  moduleData.stack = malloc(sizeof(mat4x4) * stackSize);
-
-  moduleData.rotAngle = 0;
-  moduleData.rotX = 0;
-  moduleData.rotY = 0;
-  moduleData.rotZ = 0;
-
-  moduleData.scaleX = 1;
-  moduleData.scaleY = 1;
-  moduleData.scaleZ = 1;
-
-  moduleData.head = 0;
-  m4x4_newIdentity(matrixstack_head());
+    head = 0;
+    matrixstack_origin();
 }
 
 void matrixstack_origin(void) {
-  m4x4_newIdentity(matrixstack_head());
+    m4x4_newIdentity(matrixstack_head());
 }
 
 int matrixstack_push(void) {
-  if(moduleData.head == stackSize - 1) {
-      return 1;
-    }
-
-  memcpy(matrixstack_head() + 1, matrixstack_head(), sizeof(mat4x4));
-  ++moduleData.head;
-  return 0;
+    if (head == STACK_CAPACITY - 1)
+        return 1;
+    stack[head + 1] = stack[head];
+    ++head;
+    return 0;
 }
 
 int matrixstack_pop(void) {
-  if(moduleData.head == 0) {
-      return 1;
-    }
-
-  --moduleData.head;
-  return 0;
+    if (head == 0)
+        return 1;
+    --head;
+    return 0;
 }
 
 void matrixstack_translate(float x, float y, float z) {
-  m4x4_translate(matrixstack_head(), x, y, z);
+    m4x4_translate(matrixstack_head(), x, y, z);
 }
 
 void matrixstack_scale(float x, float y, float z) {
-  moduleData.scaleX = x;
-  moduleData.scaleY = y;
-  moduleData.scaleZ = z;
-  m4x4_newRotationScale(matrixstack_head(), moduleData.rotAngle,
-                        vec3_new(moduleData.rotX,moduleData.rotY,moduleData.rotZ),
-                        moduleData.scaleX, moduleData.scaleY, moduleData.scaleZ);
+    m4x4_scalexyz(matrixstack_head(), x, y, z);
 }
 
-void matrixstack_rotate(float a) {
-  moduleData.rotAngle = a;
-  m4x4_newRotationZ(matrixstack_head(), a);
+// Compose each local transform with the current matrix. No state lives
+// outside the stack, so push, pop and origin also restore rotation and scale.
+void matrixstack_multiply(mat4x4 const *matrix) {
+    mat4x4 product;
+    m4x4_mulM4x4(&product, matrixstack_head(), matrix);
+    stack[head] = product;
 }
 
-void matrixstack_rotate_3d(float r, float x, float y, float z) {
-  moduleData.rotAngle = r;
-  moduleData.rotX = x;
-  moduleData.rotY = y;
-  moduleData.rotZ = z;
-  m4x4_newRotationScale(matrixstack_head(), r, vec3_new(x,y,z), moduleData.scaleX, moduleData.scaleY, moduleData.scaleZ);
+void matrixstack_rotate(float angle) {
+    mat4x4 rotation;
+    m4x4_newTransform2d(&rotation, 0, 0, angle, 1, 1, 0, 0, 0, 0);
+    matrixstack_multiply(&rotation);
 }
 
-void matrixstack_multiply(mat4x4 const* matrix) {
-  mat4x4 m;
-  memcpy(&m, matrixstack_head(), sizeof(mat4x4));
-  m4x4_mulM4x4(matrixstack_head(), matrix, &m);
+void matrixstack_rotate_3d(float angle, float x, float y, float z) {
+    float length = hypotf(hypotf(x, y), z);
+    if (length == 0)
+        return;
+    x /= length;
+    y /= length;
+    z /= length;
+    float c = cosf(angle), s = sinf(angle), t = 1 - c;
+    // Rodrigues' rotation formula, stored in column-major order.
+    mat4x4 rotation;
+    m4x4_set(&rotation,
+             t*x*x + c,   t*x*y + s*z, t*x*z - s*y, 0,
+             t*x*y - s*z, t*y*y + c,   t*y*z + s*x, 0,
+             t*x*z + s*y, t*y*z - s*x, t*z*z + c,   0,
+             0,           0,           0,           1);
+    matrixstack_multiply(&rotation);
 }
 
-void matrixstack_shear_2d(float x, float y){
-  mat4x4 m, m2;
-  memcpy( &m, matrixstack_head(), sizeof(mat4x4));
-
-  m4x4_newIdentity( &m2 );
-  m2.m[0][1] = y;
-  m2.m[1][0] = x;
-
-  m4x4_mulM4x4(matrixstack_head(), &m, &m2);
+void matrixstack_shear_2d(float x, float y) {
+    mat4x4 shear;
+    m4x4_newIdentity(&shear);
+    shear.m[0][1] = y;
+    shear.m[1][0] = x;
+    matrixstack_multiply(&shear);
 }
