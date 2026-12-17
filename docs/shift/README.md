@@ -16,6 +16,20 @@ Follow the orange cartridge from the first crate to the west wall. An interrupte
 | **Return case** | **Second feed** | **Inspect** |
 | ![](11-return.jpg) | ![](12-second.jpg) | ![](13-rounds.jpg) |
 
+## Draw a service route
+
+In the island editor press **F8 → P**. Choose a worker with **Tab**. Click to insert after the orange marker, drag to move a point, and press **F6** to save. Press **F8** to play. The two rows below use the same camera for each comparison. The first pair shows the route edit. The second pair shows the same crossing after reloading the saved scene, on the way out and back.
+
+| Default lane | Two points added |
+|---|---|
+| ![Straight lane](route-before.jpg) | ![Saved route](route-edit.jpg) |
+| **Outbound with cartridge** | **Return after handoff** |
+| ![Outbound](route-transit.jpg) | ![Return](route-empty.jpg) |
+| **Inspection path** | **Second forklift** |
+| ![Two panel approaches](route-tech.jpg) | ![Longer route around the truck](route-second.jpg) |
+
+Reproduce the captures and sample level with `python3 -B tests/aurelia/check_paths.py build/clove --capture build/routes`. The [test](../../tests/aurelia/paths.fh) edits a disposable copy, starts a new process and checks both directions, the inspection waypoint, the repair and final parking. The shipped island keeps its original work orders.
+
 ## What changes during play
 
 - Each freight case and its skid share a separate kinematic Box3D body. The case moves only when on the forks. Each order owns one cartridge, on the case, in the claw or in its socket. Returning a case leaves the cartridge installed.

@@ -224,6 +224,44 @@ fn checkZones(layout, limits) {
     }
 }
 
+fn scenePathLimit() {
+    let maxPathPoints = 128;
+    return maxPathPoints;
+}
+
+fn checkPaths(layout,limits) {
+    let list = sceneField(layout.document,"paths","array",scenePath());
+    let taken = {};
+    let ids = {};
+    let zones = layout.document.triggers;
+    for (let k=0;k<len(zones);k++) { ids[zones[k].id] = true; }
+    for (let i=0;i<len(list);i++) {
+        let lane = list[i];
+        let field = scenePath()+".paths["+i+"]";
+        let id = sceneField(lane,"id","string",field);
+        assert(!contains_key(layout.byId,id) && !contains_key(ids,id),field+" duplicate id "+id);
+        ids[id] = true;
+        sceneOnlyKeys(lane,["id","robot","points","loop","clearance_m"],field);
+        let key = sceneField(lane,"robot","string",field);
+        assert(contains_key(layout.byId,key) && layout.byId[key].prefab=="patrol",field+" invalid robot "+key);
+        assert(!contains_key(taken,key),field+" duplicate route for "+key);
+        taken[key] = true;
+        assert(!sceneField(lane,"loop","bool",field),field+" service paths cannot loop");
+        sceneNumber(lane.clearance_m,limits.minExtentM,limits.limitM,field+".clearance_m");
+        let points = sceneField(lane,"points","array",field);
+        assert(len(points)>=2 && len(points)<=scenePathLimit(),field+" invalid point count");
+        for (let j=0;j<len(points);j++) {
+            let p = points[j];
+            let name = field+".points["+j+"]";
+            sceneVector(p,-limits.limitM,limits.limitM,name);
+            assert(p[1]==0,name+" must be on the yard floor");
+            if (j==0) { continue; }
+            let prev = points[j-1];
+            assert(p[0]!=prev[0] || p[2]!=prev[2],name+" repeated point");
+        }
+    }
+}
+
 fn layoutFromDocument(document, prefabs, source) {
     let path = scenePath();
     let limits = sceneLimits();
@@ -233,7 +271,6 @@ fn layoutFromDocument(document, prefabs, source) {
     assert(sceneField(document,"terrain","string",path) == "aurelia.glb", path + ".terrain");
     let entities = sceneField(document,"entities","array",path);
     assert(len(entities) <= limits.bodies, path + " too many entities");
-    assert(len(sceneField(document,"paths","array",path)) == 0, path + " unsupported paths");
     assert(len(sceneField(document,"cover","array",path)) == 0, path + " unsupported cover");
     let layout = {"document":document, "prefabs":prefabs, "source":source,
                   "byId":{}, "byName":{}, "bodies":{}};
@@ -241,6 +278,7 @@ fn layoutFromDocument(document, prefabs, source) {
     assert(contains_key(layout,"player"), path + " missing player");
     assert(contains_key(layout,"rover"), path + " missing rover");
     checkZones(layout, limits);
+    checkPaths(layout, limits);
     layout.start = layout.player.position;
     layout.yaw = sceneYaw(layout.player);
     layout.pitch = entityProperty(layout.player, prefabs.player, "pitch_rad");

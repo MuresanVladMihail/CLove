@@ -55,16 +55,59 @@ fn dockApproach(route,mark,offset) {
     serviceTravel(route,[mark[0],0,mark[2]+offset],false,true);
 }
 
-fn freightRoute(order,work) {
+# Only the travel lane is editable. The first and last marks remain tied to
+# the machines so a point edit never changes which skid or socket is used.
+fn serviceLane(robot,points,work) {
+    return {"id":"service_"+robot,"robot":robot,"points":points,
+            "clearance_m":work.skidHalfWidthM,"loop":false};
+}
+
+fn inspectionMark(order,work) {
+    let c = order.cabinet;
+    return [c[0]-work.standOffM-work.reverseM,0,c[2]];
+}
+
+fn sameMark(a,b,epsilon) {
+    return math_abs(a[0]-b[0])<epsilon && math_abs(a[2]-b[2])<epsilon;
+}
+
+fn serviceLanes(plan,work,paths) {
+    let lanes = {};
+    let jobs = plan.deliveries;
+    for (let i=0;i<len(jobs);i++) {
+        let job = jobs[i];
+        let points = [];
+        for (let j=0;j<len(job.via);j++) { append(points,job.via[j]); }
+        append(points,[job.dock[0],0,job.dock[2]+work.forkReachM+work.reverseM]);
+        lanes[job.driver] = serviceLane(job.driver,points,work);
+    }
+    if (len(jobs)==2) {
+        let marks = [inspectionMark(jobs[1],work),inspectionMark(jobs[0],work)];
+        lanes[plan.technician] = serviceLane(plan.technician,marks,work);
+    }
+    for (let k=0;k<len(paths);k++) {
+        let lane = paths[k];
+        let field = scenePath()+".paths["+k+"]";
+        assert(contains_key(lanes,lane.robot),field+" missing work order for "+lane.robot);
+        let base = lanes[lane.robot].points;
+        let points = lane.points;
+        assert(lane.clearance_m>=work.skidHalfWidthM,field+" insufficient clearance_m");
+        assert(sameMark(base[0],points[0],work.arriveM) &&
+               sameMark(base[len(base)-1],points[len(points)-1],work.arriveM),field+" service endpoints changed");
+        lanes[lane.robot] = lane;
+    }
+    return lanes;
+}
+
+fn freightRoute(order,work,path) {
     let route = [];
-    let path = order.via;
-    let last = len(path)-1;
+    let last = len(path)-2;
     serviceTravel(route,path[0]);
     dockApproach(route,order.pickup,-work.forkReachM);
     serviceTask(route,"lift",work.liftS);
     serviceTravel(route,path[0],true);
     for (let i=1;i<=last;i++) { serviceTravel(route,path[i]); }
-    let clear = [order.dock[0],0,order.dock[2]+work.forkReachM+work.reverseM];
+    let clear = path[last+1];
     serviceTravel(route,clear);
     dockApproach(route,order.dock,work.forkReachM);
     serviceTask(route,"lower",work.liftS);
@@ -83,8 +126,19 @@ fn freightRoute(order,work) {
     return route;
 }
 
-fn repairRoute(order,work,inspect) {
+fn inspectionTravel(route,lane,reverse) {
+    if (lane==null) { return; }
+    let points = lane.points;
+    for (let i=1;i<len(points)-1;i++) {
+        let index = i;
+        if (reverse) { index = len(points)-1-i; }
+        serviceTravel(route,points[index]);
+    }
+}
+
+fn repairRoute(order,work,inspect,lane=null,reverse=false) {
     let route = [];
+    if (inspect) { inspectionTravel(route,lane,reverse); }
     let panel = order.cabinet;
     let stop = panel[0]-work.standOffM;
     let approachX = stop-work.reverseM;
@@ -100,7 +154,7 @@ fn repairRoute(order,work,inspect) {
         serviceTask(route,"clear");
         serviceTravel(route,[approachX,0,staging[2]]);
     }
-    let entry = [approachX,0,panel[2]];
+    let entry = inspectionMark(order,work);
     serviceTravel(route,entry);
     serviceTravel(route,[stop,0,panel[2]],false,true);
     if (inspect) { serviceTask(route,"inspect",work.inspectS); }

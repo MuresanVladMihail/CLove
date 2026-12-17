@@ -36,5 +36,19 @@ istoricul autorului. Salvarea este separată de pozițiile din simulare.
 Pachetul comun `opt/packages/editor/history.fh` păstrează căutarea după ID
 și instantaneele JSON. Limita rămâne 40 în 2D și este 128 în 3D. Testele
 din `tests/aurelia/check_editor.py` folosesc o copie temporară și două procese.
-Proba manuală rămasă este să muți trei obiecte, să salvezi cu F6, să închizi
-și să verifici pozițiile după repornire în aceeași variantă de joc.
+Vlad a acceptat proba automată a celor trei obiecte pentru trecerea la Valul 1.
+
+## Trasee de lucru
+
+F8 → P deschide planul robotului selectat sau al primului stivuitor. Tab trece
+la următorul robot. P revine la camera de scenă. A și B rămân fixe pentru
+alinierea la palet sau panou. Un click pe sol inserează un punct după
+marcajul portocaliu. Trage punctul, ajustează-l cu săgețile sau șterge-l cu
+Backspace. Z și Y refolosesc istoricul scenei. F6 salvează în lista `paths` din
+`nivel_01.json`. F8 pornește și o probă fără salvare.
+
+[Capturile](shift/README.md#draw-a-service-route) și proba de repornire folosesc
+o copie a scenei. Coridoarele verifică pereții statici pe segmente drepte.
+Rotația completă a încărcăturii și întâlnirile dintre roboți rămân de verificat
+în joc. Mecanicul folosește punctele pentru inspecția între două panouri.
+Comenzile de reparație păstrează pozițiile necesare transferului.

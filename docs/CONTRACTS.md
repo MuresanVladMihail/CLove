@@ -113,7 +113,7 @@ un test de structură este în [data](../opt/examples/fh/aurelia/data/README.md)
 | Entity | id, name, prefab, position [x,y,z]. rotation [x,y,z,w] quaternion unitar, implicit identitate. scale [x,y,z] pozitivă, implicit unitară. props include numai diferențele validate față de prefab. |
 | Prefab | id, model, origine locală, tip, proprietăți cu tip, valoare implicită și limite. Referințele lipsă indică ID-ul și proprietatea. |
 | Trigger | id, formă box sau sphere, position, half_extents sau radius_m pozitiv, event și target valid. O baliză necesită o zonă asociată. |
-| Path | id, points cu minimum două poziții finite, loop boolean, clearance_m pozitiv. |
+| Path | id unic, robot prin ID de patrulă, points cu 2–128 poziții XYZ finite pe sol, loop false și clearance_m cel puțin jumătate din lățimea paletului. Un singur traseu per robot. Capetele sunt punctele de apropiere ale comenzii. |
 | Cover | id, position, normal unitară, tip. O rezervare aparține simulării. |
 
 Un singur sistem de unități. Coordonate finite, căi în pachet, nume de mesh

@@ -81,7 +81,10 @@ fn editorDrag(g, mx, my) {
     if (ray[1] == 0) { return; }
     let depth = start.height / ray[1];
     if (depth <= 0 || depth > ed.settings.pickRangeM) { return; }
-    editorMove(g,start.startX + (ray[0]*depth-start.offsetX),start.startZ + (ray[2]*depth-start.offsetZ));
+    let x = start.startX + (ray[0]*depth-start.offsetX);
+    let z = start.startZ + (ray[2]*depth-start.offsetZ);
+    if (ed.path!=null) { editorMovePoint(g,x,z); }
+    else { editorMove(g,x,z); }
 }
 
 fn editorEndGesture(ed) {
@@ -93,6 +96,13 @@ fn editorEndGesture(ed) {
 
 fn editorNudge(g, east, south) {
     let ed = g.edit;
+    if (ed.path!=null) {
+        if (ed.node==0) { ed.message = "Select a waypoint first"; return; }
+        let point = ed.lane.points[ed.node];
+        editorMovePoint(g,point[0]+east*ed.settings.nudgeM,point[2]+south*ed.settings.nudgeM);
+        editorEndGesture(ed);
+        return;
+    }
     let selected = doc_find(ed, ed.selected);
     if (selected == null) { ed.message = "Select an object first"; return; }
     let p = selected.position;
@@ -103,6 +113,7 @@ fn editorNudge(g, east, south) {
 fn editorRestore(g, source, destination, action) {
     let ed = g.edit;
     if (!history_restore(ed, source, destination)) { ed.message = "Nothing to " + action; return; }
+    if (ed.path!=null) { editorRefreshPath(g); }
     let list = ed.doc_data.entities;
     for (let i=0; i<len(list); i++) {
         let item = list[i];

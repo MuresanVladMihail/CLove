@@ -2,6 +2,7 @@ include "service_routes.fh"
 
 fn buildService(g,kinds) {
     g.plan = servicePlan(g.layout);
+    g.lanes = serviceLanes(g.plan,g.rules.service,g.layout.document.paths);
     g.workModels = {};
     let names = ["surveyor","carriage","pallet","cartridge","cabinet","dock","powered",
                  "fault","service_head","grapple","nailer","lens_reef","lens_rubber","weld"];
@@ -53,7 +54,7 @@ fn startShift(g) {
         setRoute(b,[],null);
         if (contains_key(orders,b.key)) {
             let job = orders[b.key];
-            setRoute(b,freightRoute(job.spec,w),job);
+            setRoute(b,freightRoute(job.spec,w,g.lanes[b.key].points),job);
         }
     }
     syncSkids(g);
@@ -103,7 +104,8 @@ fn nextService(g,b) {
     # Keep inspecting pressure cabinets while no replacement has arrived.
     let job = queue[shift.round];
     shift.round = (shift.round+1)%len(queue);
-    setRoute(b,repairRoute(job.spec,g.rules.service,true),job);
+    let reverse = job!=queue[0];
+    setRoute(b,repairRoute(job.spec,g.rules.service,true,g.lanes[b.key],reverse),job);
 }
 
 fn currentTask(b) {
@@ -149,10 +151,10 @@ fn workOperation(b,op,dt) {
 
 # Box3D kinematic bodies cannot be stopped by a dynamic contact. Probe both
 # edges and the centre before driving into a pedestrian, crate or parked truck.
-fn laneBlocked(g,p,dx,dz,reach) {
+fn laneBlocked(g,p,dx,dz,reach,clearance) {
     let w = g.rules.service;
     for (let side=-1;side<=1;side=side+1) {
-        let offset = side*w.skidHalfWidthM;
+        let offset = side*clearance;
         let hit = love.scene.trace(p[0]-dz*offset,w.skidHalfHeightM,p[2]+dx*offset,
                                    dx*reach,0,dz*reach,g.workerMask,0);
         if (hit[0]!=0) { return true; }
@@ -180,7 +182,9 @@ fn driveWorker(g,b,op,dt) {
     if (op.reverse) { reach = g.layout.prefabs.patrol.half_extents[0]; }
     elif (b.technician) { reach = w.clawReachM; }
     let probe = math_min(distanceM,w.brakeM)+reach;
-    b.blocked = laneBlocked(g,p,dx/distanceM,dz/distanceM,probe);
+    let clearance = w.skidHalfWidthM;
+    if (g.lanes[b.key]!=null) { clearance = g.lanes[b.key].clearance_m; }
+    b.blocked = laneBlocked(g,p,dx/distanceM,dz/distanceM,probe,clearance);
     if (b.blocked) { return; }
     let rate = math_min(speed,distanceM/dt)/distanceM;
     b.vx = dx*rate;

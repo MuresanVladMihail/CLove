@@ -34,6 +34,28 @@ fn testPrefabs() {
     refused(pcall(parsePrefabs, json_stringify(data)), prefabPath(), ".min");
 }
 
+fn testPaths(layout) {
+    let path = {"id":"sample","robot":"e_0056","points":[[-2,0,7],[-2,0,1]],
+                "loop":false,"clearance_m":0.52};
+    let doc = json_parse(layout.source);
+    doc.paths = [path];
+    let saved = sceneText(doc);
+    let updated = layoutFromDocument(json_parse(saved),layout.prefabs,saved);
+    assert(sceneText(updated.document)==saved);
+    badScene(updated,fn(d) { d.paths[0].robot = d.entities[0].id; },"invalid robot");
+    badScene(updated,fn(d) { d.paths[0].id = d.triggers[0].id; },"duplicate id");
+    badScene(updated,fn(d) { d.paths[0].loop = true; },"cannot loop");
+    badScene(updated,fn(d) { d.paths[0].clearance_m = 0; },"clearance_m");
+    badScene(updated,fn(d) { d.paths[0].points[0][1] = 1; },"yard floor");
+    badScene(updated,fn(d) { d.paths[0].points[1] = d.paths[0].points[0]; },"repeated point");
+    badScene(updated,fn(d) { delete(d.paths[0].points,1); },"point count");
+    badScene(updated,fn(d) {
+        let copy = json_parse(json_stringify(d.paths[0]));
+        copy.id = "duplicate";
+        append(d.paths,copy);
+    },"duplicate route");
+}
+
 fn testReorder(layout) {
     let doc = json_parse(layout.source);
     let list = doc.entities;
@@ -73,6 +95,7 @@ fn love_load() {
     badScene(layout, fn(d) { d.triggers[0].position[0] = 1; }, "match beacon body");
     badScene(layout, fn(d) { d.triggers = []; }, "missing zone");
     testPrefabs();
+    testPaths(layout);
     testReorder(layout);
     assert(sceneText(layout.document) == layout.source, "validation changed the live document");
     print("CLOVE_SCENE_OK\n");

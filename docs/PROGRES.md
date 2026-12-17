@@ -7,6 +7,7 @@
 ## Tura de mentenanță și pașii următori
 
 - [Secvența din joc](shift/README.md) acoperă două livrări, transferul cartușelor, repararea circuitelor și returul paleților. `service.fh` ține starea, `service_routes.fh` formează comenzile din [plan](../opt/examples/fh/aurelia/data/scenes/service.json) și `service_view.fh` animă piesele. O tură are resurse finite. R o reia. F9 păstrează progresul.
+- [Trasee în editor](EDITOR.md#trasee-de-lucru) pe F8 → P, Tab alege robotul, click adaugă, F6 salvează, F8 pornește tura. Testul din `tests/aurelia/check_paths.py` trece printr-o repornire și verifică ambele sensuri și inspecția. [Capturi înainte și după](shift/README.md#draw-a-service-route).
 - Roboții se opresc la obstacole și reiau lucrul după eliberarea culoarului. [Propunerea de navigație în motor](https://github.com/MuresanVladMihail/CLove/pull/39) se dezvoltă separat.
 - **Înainte de Valul 2** rămâne proba F9 de zece minute a lui Vlad. Urmărim dacă se citește atacul, dacă alternarea armelor și retragerea după acoperire merită și dacă reluarea te invită să încerci iar. Reglăm duelul dacă este cazul. Proba automată acoperă corectitudinea.
 - **Valul 2** începe după acceptarea luptei. Scriem întâi tichetele cu criterii de acceptare, testăm navigația și lucrăm la roluri, jetoane de atac, confuzie, arsenal și HUD. Păstrăm sunetul oprit până la cererea lui Vlad.

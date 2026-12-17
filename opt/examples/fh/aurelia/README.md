@@ -90,13 +90,31 @@ the land boundary restrict placement.
 Press Z to undo, Y to redo, and F6 or Cmd/Ctrl+S to save. F8 starts a fresh
 playtest and retains your edits and history. Unsaved edits block quit until
 you save or explicitly discard with F10. A conflicting external save is
-left alone. Only authored positions persist. Motion during play stays in
-the simulation.
+left alone. The editor saves authored positions and routes. Motion during
+play stays in the simulation.
 
 In the project, the editor updates [nivel_01.json](data/scenes/nivel_01.json).
 The signed Mac app writes a separate copy to
 `~/Library/Application Support/Aurelia/data/scenes/nivel_01.json`.
 On a Mac keyboard with media controls you may need Fn with the function keys.
+
+### Draw a robot route
+
+1. Press **F8**, select a robot and press **P**. With no worker selected,
+   P frames the first forklift. **Tab** cycles through the three machines.
+2. Click the ground to add a waypoint after the orange marker. Click **A**
+   to insert before the first waypoint. Click **B** to append at the end.
+   A and B mark the fixed approaches to the work sites.
+3. Drag a numbered point, use arrows to nudge it, or press Backspace or
+   Delete to remove it. Z and Y undo and redo. **P** restores the scene camera.
+4. Press **F6** to save. **F8** starts the shift with the current edits,
+   including unsaved edits. A forklift drives out along the points and
+   returns in reverse order. Robot 2 uses its route during panel inspections.
+   Pickups, tool work and final alignment remain automatic.
+
+Check the full trip with a loaded skid. The editor checks static corridors
+and the driver brakes for people, crates and vehicles. A parked obstruction
+can hold up a delivery. See the [route captures](../../../../docs/shift/README.md#draw-a-service-route).
 
 ## Build from the CLove root
 

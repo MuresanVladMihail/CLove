@@ -74,7 +74,9 @@ fn drawEditorHud(g) {
     rect(0,0,w,bar,ui.menu);
     rect(0,0,ui.mission.barWidth,bar,ui.accent);
     rect(0,h-bar,w,bar,ui.menu);
-    label(ui,"STATION 07     /     SCENE EDITOR",pad,pad);
+    let heading = "STATION 07     /     SCENE EDITOR";
+    if (ed.path!=null) { heading = "ROUTE     /     "+doc_find(ed,ed.path).name; }
+    label(ui,heading,pad,pad);
     let status = "Scene saved";
     let color = ui.powered;
     if (ed.dirty) { status = "Unsaved changes"; color = ui.accent; }
@@ -87,8 +89,12 @@ fn drawEditorHud(g) {
     ink(color);
     love.graphics.print(status,(w-love.font.getWidth(status))/2,pad);
     label(ui,action,w-pad-love.font.getWidth(action),pad);
-    let help = "WASD   Fly      Q / E   Height      Right drag   Look      Left drag   Move";
+    let help = "WASD   Fly     Q / E   Height     Right drag   Look     Drag   Move     P   Routes";
     let commands = "Arrows   Nudge      Z / Y   Undo / Redo      F6   Save";
+    if (ed.path!=null) {
+        help = "Click   Add     Drag   Move     Del   Remove     Tab   Robot     P   Scene";
+        commands = "Arrows   Nudge     Z / Y   Undo / Redo     F6   Save";
+    }
     label(ui,help,pad,h-bar+pad);
     label(ui,commands,w-pad-love.font.getWidth(commands),h-bar+pad);
 }
@@ -100,7 +106,10 @@ fn drawEditor(g) {
     drawWeather(g,c.x,c.y,c.z,g.art);
     drawObjects(g,g.rover.position());
     love.scene.finish();
-    drawEditorStart(g);
-    drawEditorSelection(g);
+    if (g.edit.path!=null) { drawEditorPath(g); }
+    else {
+        drawEditorStart(g);
+        drawEditorSelection(g);
+    }
     drawEditorHud(g);
 }

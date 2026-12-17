@@ -9,7 +9,7 @@ editing positions so bodies enter Box3D in the same order as the reference.
   origin, extents and allowed properties of each prefab.
 - Positions are metres. Positive Y points up. Identity faces negative Z.
   Quaternions are in XYZW order. This editor supports translations on the
-  ground plane. The loader accepts yaw, unit scale and no paths or cover yet.
+  ground plane. The loader accepts yaw, unit scale and service paths. Cover is reserved.
 - Beacon trigger volumes use target-local coordinates. Moving the beacon moves
   its volume. Static boxes stay locked because their geometry is baked.
 - [tuning.json](tuning.json) stores movement, interaction, camera and HUD
@@ -46,8 +46,28 @@ script. A rejected candidate leaves the previous script in place.
 and the technician refer to an existing patrol ID. Coordinates use world XYZ
 in metres on the fixed yard floor. The first turning point aligns with the
 pickup, the last with the receiving mark. The two cabinets face west.
-F8 still owns the start positions. Reset builds fresh jobs from those starts.
-The editor does not write simulated loads, paths or panel states into the level.
+In F8 press P to edit a lane and Tab to change workers. Each edit lives in
+`nivel_01.json` under `paths`. Existing scenes with an empty list keep the
+work orders' defaults. The editor leaves the original work orders alone.
+
+```json
+{
+  "id": "service_e_0056",
+  "robot": "e_0056",
+  "loop": false,
+  "clearance_m": 0.52,
+  "points": [[-2.5,0,7],[-3.75,0,2.5],[-4,0,0],[-2.5,0,-2.05]]
+}
+```
+
+A path has 2 to 128 distinct consecutive ground positions and one assigned
+robot. The end marks stay tied to the work order. The first and last points
+are automatic approach positions, including fork clearance. The technician's
+two-panel inspection lane runs from the second cabinet to the first and back.
+The lateral probe offset in metres must cover at least half the skid width.
+Editing checks a straight band between points against static walls. Check
+tight corners in play because turning a loaded skid sweeps a larger area.
+F6 writes only authored data. Loads, elapsed time and power states stay in memory.
 
 In [tuning.json](tuning.json), F5 can change travel and docking speeds,
 turn rate, braking clearance and pulse frequency. Restart when changing
