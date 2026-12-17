@@ -1,5 +1,13 @@
 version 0.8.0 not yet released
 ========================
+* fixed: love_graphics_setFont() kept only a C pointer to the font, so a
+	script that set a font without holding its own reference
+	(setFont(newFont(...))) had it garbage-collected while it was still the
+	current font, and the next print() read the freed font and crashed in
+	prepareBatches. It showed first on the iOS port. The current font (TTF or
+	bitmap) is now kept alive until another one is set. setFont(size) also
+	leaked a FreeType face and its glyph textures on every call; the old
+	built-in font is now freed first. tests/fh/test_font_current_retained.fh.
 * fixed: CLove did not build with MinGW-w64. The Windows branch of
 	CMakeLists.txt passed MSVC flags (/W1 /Ox /MD, /EHsc /GR ...) to gcc,
 	which took them for file names; they now apply to MSVC only. mojoAL's
