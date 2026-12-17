@@ -60,6 +60,7 @@ def stage(folder):
     for pattern in ("*.fh", "*.wav", "*.glb", "icon.png"):
         for path in DEMO.glob(pattern):
             shutil.copy(path, folder)
+    shutil.copytree(DEMO / "data", folder / "data")
     shutil.copytree(ROOT / "opt/packages/orbit", folder / "packages/orbit")
     config = folder / "config.fh"
     config.write_text(config.read_text().replace("1280", "1920").replace("720", "1080"))

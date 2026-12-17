@@ -15,6 +15,8 @@ cp "$bin" "$out/Contents/MacOS/Aurelia"
 mkdir -p "$resources/packages/orbit"
 cp opt/packages/orbit/*.fh "$resources/packages/orbit/"
 cp "$game"/*.fh "$resources/"
+mkdir -p "$resources/data"
+cp -R "$game/data/." "$resources/data/"
 for f in scan.wav link.wav icon.png aurelia.glb; do
     cp "$game/$f" "$resources/"
 done

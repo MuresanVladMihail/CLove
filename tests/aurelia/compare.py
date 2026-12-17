@@ -41,8 +41,9 @@ def route(binary, folder):
     for pattern in ("*.fh", "*.glb", "*.wav", "icon.png"):
         for path in GAME.glob(pattern):
             shutil.copy(path, folder)
-    for name in ("packages", "data"):
-        (folder / name).symlink_to((GAME / name).resolve(), target_is_directory=True)
+    (folder / "packages").symlink_to((GAME / "packages").resolve(), target_is_directory=True)
+    # PhysFS intentionally refuses symlinked data directories.
+    shutil.copytree(GAME / "data", folder / "data")
     with (folder / "checks.fh").open("a") as out:
         out.write("\n" + (HERE / "route.fh").read_text())
     main = folder / "main.fh"
