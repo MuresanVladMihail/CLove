@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 build="${CHECK_BUILD:-build/check}"
 python3 -B tests/aurelia/test_gates.py
 python3 -B tools/check_game.py
+python3 -B tests/aurelia/test_art.py
+python3 -B tools/check_art.py
 if [ "${GITHUB_ACTIONS:-}" != true ]; then
     # The Actions workflow runs the interpreter in a parallel job.
     mkdir -p "$build/fh-sanitized"
