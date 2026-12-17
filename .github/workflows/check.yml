@@ -4,17 +4,26 @@ permissions:
   contents: read
 jobs:
   fh:
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - run: make -C src/3rdparty/FH -j2 CC=clang TARGETS=debug_san test-suite
+      - run: make -C src/3rdparty/FH -j2 CC="clang -D_DEFAULT_SOURCE" TARGETS=debug_san test-suite
   desktop:
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      CFLAGS: -D_DEFAULT_SOURCE
+      SDL_AUDIODRIVER: dummy
+      SDL_VIDEODRIVER: x11
+      LIBGL_ALWAYS_SOFTWARE: "1"
     steps:
       - uses: actions/checkout@v4
-      - run: tools/check.sh
+      - name: Install desktop and software OpenGL dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
       - name: Check generated editor catalogues
         run: |
           python3 -B tools/Sublime/CLove/update_api.py
