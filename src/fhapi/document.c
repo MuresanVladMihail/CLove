@@ -4,9 +4,64 @@
 #include "../3rdparty/FH/src/value.h"
 #include "../include/filesystem.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/stat.h>
+#endif
+
+// Check the physical destination separately from the visible PhysFS file.
+// A broken overlay could otherwise hide behind the read-only original.
+static bool valid_node(const char *path, bool directory, bool *missing) {
+#ifdef _WIN32
+    DWORD flags = GetFileAttributesA(path);
+    if (flags == INVALID_FILE_ATTRIBUTES) {
+        *missing = !directory && GetLastError() == ERROR_FILE_NOT_FOUND;
+        return *missing;
+    }
+    return !(flags & FILE_ATTRIBUTE_REPARSE_POINT) &&
+           ((flags & FILE_ATTRIBUTE_DIRECTORY) != 0) == directory;
+#else
+    struct stat status;
+    if (lstat(path, &status) != 0) {
+        *missing = !directory && errno == ENOENT;
+        return *missing;
+    }
+    return directory ? S_ISDIR(status.st_mode) : S_ISREG(status.st_mode);
+#endif
+}
+
+static bool destination_matches(char *target, const char *path, const char *expected) {
+    char *start = target + strlen(target) - strlen(path);
+    bool missing = false;
+    if (strpbrk(start, "\\:"))
+        return false;
+    while (true) {
+        char *end = strchr(start, '/');
+        if (end)
+            *end = 0;
+        bool valid = *start && strcmp(start, ".") && strcmp(start, "..") &&
+                     valid_node(target, end != NULL, &missing);
+        if (end)
+            *end = '/';
+        if (!valid)
+            return false;
+        if (!end)
+            break;
+        start = end + 1;
+    }
+    if (missing)
+        return PHYSFS_getWriteDir() != NULL;
+    size_t size = 0;
+    void *bytes = SDL_LoadFile(target, &size);
+    bool match = bytes && size == strlen(expected) && !memcmp(bytes, expected, size);
+    SDL_free(bytes);
+    return match;
+}
 
 static bool source_matches(const char *path, const char *expected) {
     char *bytes = NULL;
@@ -42,9 +97,10 @@ static const char *replace_text(const char *path, const char *expected, const ch
     char *target = NULL, *temporary = NULL;
     const char *error = "could not stage document";
     if (SDL_asprintf(&target, "%s/%s", root, path) >= 0 &&
+        destination_matches(target, path, expected) &&
         SDL_asprintf(&temporary, "%s.%" SDL_PRIu64 ".tmp", target, SDL_GetTicksNS()) >= 0 &&
         stage_text(temporary, text)) {
-        if (!source_matches(path, expected))
+        if (!source_matches(path, expected) || !destination_matches(target, path, expected))
             error = "changed on disk while saving";
         else
             error = SDL_RenamePath(temporary, target) ? NULL : "could not replace document";

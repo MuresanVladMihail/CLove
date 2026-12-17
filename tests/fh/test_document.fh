@@ -8,6 +8,7 @@ fn love_load() {
     assert(fs.saveDocument(path, original, next));
     assert(fs.read(path) == next);
     assert(!pcall(fs.saveDocument, path, original, "stale").ok);
+    assert(!pcall(fs.saveDocument, "./main.fh", next, "noncanonical").ok);
     assert(!pcall(fs.saveDocument, "../main.fh", next, "escape").ok);
     assert(!pcall(fs.saveDocument, path, next, null).ok);
     assert(!pcall(fs.saveDocument, path, next).ok);
@@ -16,6 +17,8 @@ fn love_load() {
     assert(!fs.setIdentity("..", "CLoveTests"));
     assert(fs.setIdentity("DocumentTest", "CLoveTests"));
     assert(fs.saveDocument(path, original, next));
+    assert(fs.read(path) == next);
+    assert(!pcall(fs.saveDocument, path, original, "stale overlay").ok);
     assert(fs.read(path) == next);
     assert(fs.remove(path));
     assert(fs.read(path) == original);
