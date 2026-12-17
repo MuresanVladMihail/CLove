@@ -1,0 +1,293 @@
+# love.nav on grids. Every search is checked against a Dijkstra written here
+# in FH from what the grid says about itself (isBlocked, getCellCost), on
+# generated maps with and without diagonals and with costs below and above 1,
+# and every path is walked back: a real chain of moves, start and goal
+# included, costing what the query says. Then the states (start == goal, a
+# blocked goal, a walled-in goal), slicing, storage reuse, invalidation,
+# cancellation and the shared per-frame budget.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn close(a, b) {
+    return math_abs(a - b) <= 0.000000001 * (1 + math_abs(a) + math_abs(b));
+}
+
+# --- the oracle ---------------------------------------------------------------
+#
+# O(n^2) Dijkstra: slow and too simple to be wrong. A step into a cell costs
+# the cell's cost, a diagonal step sqrt(2) times that, and a diagonal may not
+# cut past a blocked cell.
+fn move_cost(grid, diagonal, x, y, nx, ny) {
+    let w = grid:getWidth();
+    let h = grid:getHeight();
+    if (nx < 0 || ny < 0 || nx >= w || ny >= h) { return -1; }
+    if (grid:isBlocked(nx, ny)) { return -1; }
+    if (nx != x && ny != y) {
+        if (!diagonal) { return -1; }
+        if (grid:isBlocked(nx, y) || grid:isBlocked(x, ny)) { return -1; }
+        return math_sqrt(2) * grid:getCellCost(nx, ny);
+    }
+    return grid:getCellCost(nx, ny);
+}
+
+fn oracle(grid, diagonal, sx, sy, gx, gy) {
+    if (grid:isBlocked(sx, sy) || grid:isBlocked(gx, gy)) { return -1; }
+    let w = grid:getWidth();
+    let n = w * grid:getHeight();
+    let dist = [];
+    let done = [];
+    for (let i = 0; i < n; i++) { append(dist, -1); append(done, false); }
+    dist[sy * w + sx] = 0;
+    while (true) {
+        let u = -1;
+        for (let i = 0; i < n; i++) {
+            if (!done[i] && dist[i] >= 0 && (u < 0 || dist[i] < dist[u])) { u = i; }
+        }
+        if (u < 0) { return -1; }
+        if (u == gy * w + gx) { return dist[u]; }
+        done[u] = true;
+        let ux = u % w;
+        let uy = tointeger(u / w);
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                if (dx == 0 && dy == 0) { continue; }
+                let c = move_cost(grid, diagonal, ux, uy, ux + dx, uy + dy);
+                if (c < 0) { continue; }
+                let v = (uy + dy) * w + ux + dx;
+                if (dist[v] < 0 || dist[u] + c < dist[v]) { dist[v] = dist[u] + c; }
+            }
+        }
+    }
+    return -1;
+}
+
+# A path is [[x, y], ...]: from the start to the goal, one legal move at a
+# time, adding up to the reported cost.
+fn check_path(grid, diagonal, q, sx, sy, gx, gy, label) {
+    let p = q:getPath();
+    check(p != null && len(p) >= 1, label + ": a found query has a path");
+    check(p[0][0] == sx && p[0][1] == sy, label + ": the path starts at the start");
+    check(p[len(p) - 1][0] == gx && p[len(p) - 1][1] == gy, label + ": and ends at the goal");
+    let total = 0;
+    for (let i = 1; i < len(p); i++) {
+        let c = move_cost(grid, diagonal, p[i - 1][0], p[i - 1][1], p[i][0], p[i][1]);
+        check(c >= 0, label + ": step " + i + " is not a legal move");
+        check(math_abs(p[i][0] - p[i - 1][0]) <= 1 && math_abs(p[i][1] - p[i - 1][1]) <= 1,
+              label + ": step " + i + " jumps");
+        total = total + c;
+    }
+    check(close(total, q:getCost()), label + ": the steps add up to " + total +
+          ", the query says " + q:getCost());
+    return 0;
+}
+
+fn random_grid(w, h, diagonal, blocked_pct, costs) {
+    let grid = love_nav_newGrid(w, h, diagonal);
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            if (math_random(100) <= blocked_pct) { grid:setBlocked(x, y, true); }
+            # 0.5 .. 5 in halves: the heuristic has to scale itself down
+            # below 1 to stay a lower bound
+            if (costs) { grid:setCellCost(x, y, 0.5 * math_random(10)); }
+        }
+    }
+    return grid;
+}
+
+fn run_to_end(q, slice) {
+    let state = q:getState();
+    while (state == "pending") { state = q:step(slice); }
+    return state;
+}
+
+fn test_oracle() {
+    math_randomseed(20261217);
+    let compared = 0;
+    let reachable = 0;
+    for (let round = 0; round < 36; round++) {
+        let w = 2 + math_random(9);
+        let h = 2 + math_random(9);
+        let diagonal = round % 3 == 0;
+        let grid = random_grid(w, h, diagonal, math_random(35) - 1, round % 2 == 0);
+        check(love_nav_getHeuristic(grid) == "manhattan" || diagonal, "4 neighbours: Manhattan");
+        check(love_nav_getHeuristic(grid) == "octile" || !diagonal, "8 neighbours: octile");
+
+        for (let k = 0; k < 4; k++) {
+            let sx = math_random(w) - 1;
+            let sy = math_random(h) - 1;
+            let gx = math_random(w) - 1;
+            let gy = math_random(h) - 1;
+            let want = oracle(grid, diagonal, sx, sy, gx, gy);
+            let q = grid:request(sx, sy, gx, gy);
+            let state = run_to_end(q, math_random(6));
+            let label = "round " + round + " (" + sx + "," + sy + ")->(" + gx + "," + gy + ")";
+            if (want < 0) {
+                check(state == "unreachable", label + ": expected unreachable, got " + state);
+                check(q:getPath() == null && q:getCost() == null, label + ": with no path or cost");
+            } else {
+                reachable++;
+                check(state == "found", label + ": expected found, got " + state);
+                check(close(q:getCost(), want), label + ": cost " + q:getCost() +
+                      ", Dijkstra says " + want);
+                check_path(grid, diagonal, q, sx, sy, gx, gy, label);
+            }
+            compared++;
+        }
+    }
+    check(reachable >= 60, "only " + reachable + " of " + compared + " were reachable");
+    return 0;
+}
+
+fn test_states() {
+    let grid = love_nav_newGrid(5, 5);
+    check(grid:getWidth() == 5 && grid:getHeight() == 5, "a 5x5 grid");
+    check(grid:getNodeCount() == 25, "of 25 cells");
+    check(grid:getCellCost(2, 2) == 1, "each costing 1");
+
+    let same = grid:request(2, 2, 2, 2);
+    check(same:getState() == "found", "start == goal is found at once");
+    let one = same:getPath();
+    check(len(one) == 1 && one[0][0] == 2 && one[0][1] == 2, "with a one-node path");
+    check(same:getCost() == 0 && same:getExpansions() == 0, "costing nothing");
+
+    grid:setBlocked(4, 4, true);
+    check(grid:request(0, 0, 4, 4):getState() == "unreachable", "a blocked goal is unreachable");
+    check(grid:request(4, 4, 0, 0):getState() == "unreachable", "and so is a blocked start");
+
+    # the goal is free, but walled in
+    grid:setBlocked(4, 4, false);
+    grid:setBlocked(4, 3, true);
+    grid:setBlocked(3, 4, true);
+    let boxed = grid:request(0, 0, 4, 4);
+    check(run_to_end(boxed, 4) == "unreachable", "a walled-in goal is unreachable");
+    check(boxed:getExpansions() == 22, "after expanding all 22 reachable cells, not " +
+          boxed:getExpansions());
+    return 0;
+}
+
+fn same_result(a, b, label) {
+    check(a:getState() == b:getState(), label + ": same state");
+    check(a:getCost() == b:getCost(), label + ": same cost");
+    check(a:getExpansions() == b:getExpansions(), label + ": same expansions");
+    let pa = a:getPath();
+    let pb = b:getPath();
+    if (pa == null || pb == null) {
+        check(pa == null && pb == null, label + ": both have a path or neither");
+        return 0;
+    }
+    check(len(pa) == len(pb), label + ": same length");
+    for (let i = 0; i < len(pa); i++) {
+        check(pa[i][0] == pb[i][0] && pa[i][1] == pb[i][1], label + ": same cell " + i);
+    }
+    return 0;
+}
+
+# Stepping n nodes at a time is the same search as running it in one go, cell
+# for cell -- and keeps being so on storage an earlier search used.
+fn test_slices() {
+    math_randomseed(99);
+    let grid = random_grid(40, 30, true, 22, true);
+    for (let k = 0; k < 16; k++) {
+        let sx = math_random(40) - 1;
+        let sy = math_random(30) - 1;
+        let gx = math_random(40) - 1;
+        let gy = math_random(30) - 1;
+        let whole = grid:request(sx, sy, gx, gy);
+        run_to_end(whole, 1000000);
+        let sliced = grid:request(sx, sy, gx, gy);
+        run_to_end(sliced, 1 + k % 7);
+        same_result(whole, sliced, "query " + k + " in slices of " + (1 + k % 7));
+    }
+    return 0;
+}
+
+fn test_invalidate_and_cancel() {
+    let grid = love_nav_newGrid(30, 30);
+    let q = grid:request(0, 0, 29, 29);
+    check(q:step(10) == "pending", "partway through");
+    let r = grid:getRevision();
+    check(q:getRevision() == r, "a query remembers the revision it started on");
+
+    grid:setBlocked(15, 15, false);       # already free: not a change
+    check(grid:getRevision() == r, "a no-op does not move the revision");
+    check(q:getState() == "pending", "nor stop the query");
+
+    grid:setBlocked(15, 15, true);        # mid-query
+    check(grid:getRevision() == r + 1, "a real change moves it");
+    check(q:getState() == "invalidated", "and invalidates the pending query");
+    check(q:step(100) == "invalidated", "which does no more work");
+    check(q:getPath() == null && q:getCost() == null, "and has no result");
+    check(!q:cancel(), "nor can be cancelled");
+
+    let c = grid:request(0, 0, 29, 29);
+    c:step(5);
+    check(c:cancel(), "cancelling a pending query");
+    check(c:getState() == "cancelled", "leaves it cancelled");
+    check(c:step(1000) == "cancelled", "for good");
+    let spent = c:getExpansions();
+    check(spent == 5, "it stopped where it was: " + spent);
+
+    # a found path stays found when the map moves on; the revisions tell it
+    let done = grid:request(0, 0, 3, 0);
+    run_to_end(done, 100);
+    grid:setCellCost(1, 0, 4);
+    check(done:getState() == "found", "a found path is not taken away");
+    check(done:getRevision() != grid:getRevision(), "but it can tell it is stale");
+    return 0;
+}
+
+# One budget a frame for every pending query, the way a game would use it.
+fn test_shared_budget() {
+    math_randomseed(7);
+    let grid = random_grid(32, 32, false, 15, false);
+    let shared = [];
+    let alone = [];
+    for (let i = 0; i < 12; i++) {
+        let sx = math_random(32) - 1;
+        let sy = math_random(32) - 1;
+        let gx = math_random(32) - 1;
+        let gy = math_random(32) - 1;
+        grid:setBlocked(sx, sy, false);
+        grid:setBlocked(gx, gy, false);
+        append(alone, [sx, sy, gx, gy]);
+    }
+    for (let i = 0; i < 12; i++) {
+        let a = alone[i];
+        append(shared, grid:request(a[0], a[1], a[2], a[3]));
+    }
+    check(love_nav_getPendingCount() >= 12, "twelve queries waiting");
+
+    let frames = 0;
+    let total = 0;
+    while (love_nav_getPendingCount() > 0 && frames < 10000) {
+        let spent = love_nav_update(150);
+        check(spent <= 150, "a frame never spends more than its budget");
+        total = total + spent;
+        frames++;
+    }
+    check(love_nav_getPendingCount() == 0, "every query finished");
+    check(frames > 1, "spread over " + frames + " frames");
+
+    let expanded = 0;
+    for (let i = 0; i < 12; i++) {
+        let a = alone[i];
+        let q = grid:request(a[0], a[1], a[2], a[3]);
+        run_to_end(q, 1000000);
+        same_result(shared[i], q, "shared query " + i);
+        expanded = expanded + shared[i]:getExpansions();
+    }
+    check(total == expanded, "the budget spent is exactly the expansions done");
+    return 0;
+}
+
+fn love_load() {
+    test_states();
+    test_oracle();
+    test_slices();
+    test_invalidate_and_cancel();
+    test_shared_budget();
+    println("CLOVE_TEST_OK");
+    love_event_quit();
+}
+
+fn main() {}

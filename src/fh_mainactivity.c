@@ -49,6 +49,7 @@
 #endif
 #include "fhapi/config.h"
 #include "fhapi/physics.h"
+#include "fhapi/nav.h"
 
 #include "include/batch.h"
 #include "include/geometry.h"
@@ -460,6 +461,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     asyncload_init(0);
     fh_graphics_canvas_register(loopData.prog);
     fh_physics_register(loopData.prog);
+    fh_nav_register(loopData.prog);
     fh_love_register(loopData.prog);
 #ifdef CLOVE_3D
     scene_register(loopData.prog);
