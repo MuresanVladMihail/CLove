@@ -17,11 +17,16 @@
 | Interfață, Imagine și Sunet | hud.fh, display.fh, src/scene3d/render.c, src/fhapi/audio.c |
 | Verificare și Revizor | tests/, tools/check.sh, tools/profile_aurelia.py, docs/AUDIT.md |
 
-**Următoarea decizie îi aparține lui Vlad.** Aprobare pentru Faza 0 și direcția de
-reutilizare a editorului. Până atunci nu începe Valul 0. După acord, fixează mai
-întâi V0-01 cu cinci repere și un traseu comparabil automat. Capturile manuale
-din audit nu închid tichetul. Urmează importul fidel și valorile în date,
-editorul minim și verificările suplimentare V0-06. Ultima probă este V0-07
-pe terasa spre plajă. Păstrează restul insulei și solicită aprobarea cadrului
-înainte de extinderea stilului. Înainte de Valul 1, Vlad trebuie să confirme
-persistența a trei mutări după salvare și repornire.
+## Valul 0, aprobat
+
+Vlad a autorizat Valul 0 și folosirea a cel mult doi agenți simultan.
+V0-04 urmează direcția [editorului FH](EDITOR.md). V0-01 folosește cinci
+capturi OpenGL din 19bc98b și un traseu de 228 de pași. Referințele reduse
+din tests/aurelia/reference provin de pe Apple M4. Comanda tools/check.sh
+compară imaginile și coordonatele la șase momente, cu Pillow instalat.
+Nu regenera referințele după modificarea jocului.
+
+În lucru sunt scena, valorile din date, F8 și verificările. Ultima probă este
+V0-07 pe terasa spre plajă. Păstrează restul insulei și solicită aprobarea
+cadrului înainte de extinderea stilului. Înainte de Valul 1, Vlad trebuie
+să confirme persistența a trei mutări după salvare și repornire.

@@ -1,9 +1,9 @@
 # Editorul 2D și direcția pentru 3D
 
-**Decizie propusă spre aprobare.** Păstrăm editorul FH în joc. Extragem în pași
+**Direcție adoptată pentru Valul 0.** Păstrăm editorul FH în joc. Extragem în pași
 mici funcțiile neutre care lucrează cu ID-uri și documente. Folosim un viewport
-3D și același încărcător de scenă în editare și în joc. Aceasta este o analiză
-pentru V0-04. F8 și salvarea roverului rămân de implementat după acord.
+3D și același încărcător de scenă în editare și în joc. Auditul V0-04 stă la baza
+implementării F8 și a salvării roverului.
 
 | Cod citit în opt/packages | Ce putem păstra | Ce trebuie separat |
 |---|---|---|
