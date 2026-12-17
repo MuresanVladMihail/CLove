@@ -110,7 +110,28 @@ fn checkLedge(g,a) {
     assert(!pcall(love.scene.move,a.player,0,0,0,0,-1).ok);
     arenaReset(a);
 }
+fn checkRadar(a) {
+    let r = a.ui.radar;
+    let range = a.view.hud.range;
+    let origin = radarProject(r,0,0,0,range);
+    assert(origin[0]==r.x && origin[1]==r.y,"Zero-distance contact");
+    let ahead = radarProject(r,0,0,-range/4,range);
+    assert(ahead[0]==r.x && math_abs(ahead[1]-r.y+r.reach/2)<0.001,"Inner ring");
+    let north = radarProject(r,math_pi()/2,0,-range*2,range);
+    assert(math_abs(north[0]-r.x+r.reach)<0.001 && math_abs(north[1]-r.y)<0.001,"Heading and edge clamp");
+    let b = {"life":1,"state":"engage"};
+    assert(radarDetects(a,b,0,range) && !radarDetects(a,b,range,1),"Sensor boundary");
+    b.state = "suspicious";
+    assert(!radarDetects(a,b,0,0),"Hidden before scan");
+    a.fx.scan = a.clock+1;
+    assert(radarDetects(a,b,0,0),"Scan reveals contact");
+    b.life = 0;
+    assert(!radarDetects(a,b,0,0),"No destroyed contacts");
+    a.fx.scan = 0;
+}
+
 fn arenaCheck(g,a) {
+    checkRadar(a);
     let old = a.state.id;
     arenaUpdate(a,1.0/g.rules.hz);
     assert(a.state.tick==1);

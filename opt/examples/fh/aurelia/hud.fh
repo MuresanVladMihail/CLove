@@ -26,48 +26,7 @@ fn label(ui, str, x, y) {
     love.graphics.print(str, x, y);
 }
 
-fn radarDot(g, center, point, rover, active) {
-    let r = g.ui.radar;
-    let dx = point[0] - center[0];
-    let dz = point[2] - center[2];
-    let factor = r.reach / math_max(g.rules.radarRangeM, distance(center, point));
-    let x = r.x + factor*(dx*math_cos(g.yaw) + dz*math_sin(g.yaw));
-    let y = r.y + factor*(dz*math_cos(g.yaw) - dx*math_sin(g.yaw));
-    if (rover || active) {
-        let w = r.dotSize;
-        let color = g.ui.powered;
-        if (rover) { w = r.roverWidth; color = g.ui.ink; }
-        rect(x-w/2, y-r.dotSize/2, w, r.dotSize, color);
-    } else {
-        ink(g.ui.accent);
-        let radius = r.pulseRadius + math_sin(g.clock*r.pulseRate)*r.pulseAmplitude;
-        love.geometry.circle("fill", x, y, radius);
-    }
-}
-
-fn pointerBar(r, bar, color) {
-    rect(r.x-(bar.width-1)/2, r.y+bar.top, bar.width, bar.height, color);
-}
-
-fn radar(g, center, car) {
-    let ui = g.ui;
-    let r = ui.radar;
-    ink(ui.panel);
-    love.geometry.circle("fill", r.x, r.y, r.radius);
-    ink(ui.empty);
-    love.geometry.circle("line", r.x, r.y, r.radius);
-    love.geometry.circle("line", r.x, r.y, r.radius/2);
-    rect(r.x-r.reach, r.y, 2*r.reach, 1, ui.grid);
-    rect(r.x, r.y-r.reach, 1, 2*r.reach, ui.grid);
-    for (let i=0; i<len(g.stations); i++) {
-        let s = g.stations[i];
-        radarDot(g, center, s.pos, false, s.lit);
-    }
-    if (!g.driving) { radarDot(g, center, car, true, false); }
-    pointerBar(r, r.pointerTip, ui.powered);
-    pointerBar(r, r.pointerMiddle, ui.powered);
-    pointerBar(r, r.pointerBase, ui.powered);
-}
+include "radar.fh"
 
 fn missionPanel(g) {
     let ui = g.ui;

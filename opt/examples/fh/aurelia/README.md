@@ -18,6 +18,18 @@ Find the three orange beacons on the shore, inside the hangar and by the tower. 
 | F8 | Open the scene editor or play from the authored start |
 | Esc | Quit, with a warning for unsaved edits |
 
+### Radar and audio
+
+The radar rotates with your heading. The outer N marks north. The cyan
+sector indicates the forward view. The center is expanded for nearby
+contacts. The inner circle is one quarter of the range, 8 m on the island
+or 10 m in the yard. The outer contact ring represents 32 m or 40 m.
+Distant island beacons stay on the rim. Red diamonds mark Porters holding
+an attack token. A scan can reveal suspicious Porters within range.
+
+Aurelia currently starts muted at the listener. Simulation events, source
+levels and the WAV files remain available.
+
 ### Play the duel
 
 Press **F9** while playing, outside F7 and F8. Save any outstanding editor

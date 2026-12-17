@@ -34,9 +34,11 @@
     "radar": {
       "x": 1185, "y": 94, "radius": 65, "reach": 58, "pulseRate": 4,
       "roverWidth": 10, "dotSize": 6, "pulseRadius": 4.6, "pulseAmplitude": 0.9,
-      "pointerTip": {"top": -5, "width": 3, "height": 7},
+      "segments": 72, "ticks": 32, "tickLength": 3, "halfAngle": 0.838, "northRadius": 9,
+      "background": [5,17,22,203], "rim": [158,205,202,195], "sector": [107,231,228,39],
+      "pointerTip": {"top": -7, "width": 3, "height": 7},
       "pointerMiddle": {"top": -2, "width": 7, "height": 4},
-      "pointerBase": {"top": 1, "width": 11, "height": 2}
+      "pointerBase": {"top": 2, "width": 12, "height": 3}
     },
     "mission": {
       "x": 31, "y": 30, "width": 256, "height": 62, "barWidth": 4,

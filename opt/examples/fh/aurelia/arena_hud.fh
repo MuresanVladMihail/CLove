@@ -94,36 +94,6 @@ fn arenaDamage(a) {
     }
 }
 
-fn arenaRadar(a) {
-    let r = a.ui.radar;
-    let h = a.view.hud;
-    ink(a.ui.panel);
-    love.geometry.circle("fill",r.x,r.y,r.radius);
-    ink(a.ui.empty);
-    love.geometry.circle("line",r.x,r.y,r.radius);
-    love.geometry.circle("line",r.x,r.y,r.radius/2);
-    rect(r.x-r.reach,r.y,2*r.reach,1,a.ui.grid);
-    rect(r.x,r.y-r.reach,1,2*r.reach,a.ui.grid);
-    pointerBar(r,r.pointerTip,a.ui.powered);
-    pointerBar(r,r.pointerMiddle,a.ui.powered);
-    pointerBar(r,r.pointerBase,a.ui.powered);
-    for (let i=0;i<len(a.state.bots);i++) {
-        let b = a.state.bots[i];
-        if (b.life<=0 || (b.state=="suspicious" && a.fx.scan<=a.clock)) { continue; }
-        let dx = b.x-a.p[0];
-        let dz = b.z-a.p[2];
-        if (dx*dx+dz*dz>h.range*h.range) { continue; }
-        let scale = r.reach*1.0/h.range;
-        let x = r.x+scale*(dx*math_cos(a.yaw)+dz*math_sin(a.yaw));
-        let y = r.y+scale*(dz*math_cos(a.yaw)-dx*math_sin(a.yaw));
-        let colour = h.warn;
-        if (b.state=="work") { colour = a.ui.powered; }
-        if (b.token) { colour = h.danger; }
-        ink(colour);
-        love.geometry.circle("fill",x,y,r.pulseRadius);
-    }
-}
-
 fn arenaReason(b) {
     if (b.warning>0) { return "burst warning"; }
     if (b.sees && b.token) { return "clear shot"; }

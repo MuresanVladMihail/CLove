@@ -65,6 +65,12 @@ fn love_update(dt, g) {
     delete(data.rules, "scanRangeM");
     rejected(g, json_stringify(data), "rules.scanRangeM");
     data = json_parse(original);
+    data.ui.radar.ticks = 17;
+    rejected(g, json_stringify(data), "ui.radar.ticks");
+    data = json_parse(original);
+    data.ui.radar.segments = 5000;
+    rejected(g, json_stringify(data), "ui.radar.segments");
+    data = json_parse(original);
     data.ui.radar.reach = data.ui.radar.radius+1;
     rejected(g, json_stringify(data), "ui.radar.reach");
     data = json_parse(original);

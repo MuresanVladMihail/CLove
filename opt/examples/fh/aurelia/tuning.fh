@@ -43,6 +43,9 @@ fn hudBounds() {
     let maxFontPx = 128;
     let maxCells = 64;
     let maxPulseRate = 100;
+    let minTicks = 4;
+    let maxTicks = 96;
+    let maxSegments = 256;
     let coord = [0,maxPixels,true];
     let size = [1,maxPixels,true];
     let pointer = {"top":[-maxPixels,maxPixels,true], "width":size, "height":size};
@@ -51,7 +54,9 @@ fn hudBounds() {
         "radar":{"x":coord, "y":coord, "radius":size, "reach":size, "pulseRate":[0,maxPulseRate],
                  "roverWidth":size, "dotSize":size, "pulseRadius":[1,maxPixels],
                  "pulseAmplitude":[0,maxPixels], "pointerTip":pointer, "pointerMiddle":pointer,
-                 "pointerBase":pointer},
+                 "pointerBase":pointer, "ticks":[minTicks,maxTicks,true],
+                 "segments":[minTicks,maxSegments,true], "tickLength":size, "northRadius":size,
+                 "halfAngle":[0,math_pi()/2], "background":"rgba", "rim":"rgba", "sector":"rgba"},
         "mission":{"x":coord, "y":coord, "width":size, "height":size, "barWidth":size,
                    "titleX":coord, "titleY":coord, "countX":coord, "countY":coord,
                    "ledX":coord, "ledY":coord, "ledPitch":size, "ledWidth":size, "ledHeight":size},
@@ -126,6 +131,8 @@ fn checkTuningRelations(data) {
     requireTuning(data.rig.drivePitch >= r.drivePitchMin && data.rig.drivePitch <= r.drivePitchMax,
            "rig.drivePitch must fall between rules.drivePitchMin and rules.drivePitchMax");
     let radar = data.ui.radar;
+    requireTuning(radar.ticks%(2*2)==0, "ui.radar.ticks must divide into quarters");
+    requireTuning(radar.tickLength<radar.radius, "ui.radar.tickLength exceeds radius");
     requireTuning(radar.reach <= radar.radius, "ui.radar.reach exceeds radius");
     requireTuning(radar.pulseAmplitude < radar.pulseRadius, "ui.radar.pulseAmplitude must be below pulseRadius");
     requireTuning(data.ui.scanner.cellWidth > 2, "ui.scanner.cellWidth must allow for the outline");
