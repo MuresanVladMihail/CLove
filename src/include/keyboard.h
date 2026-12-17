@@ -13,6 +13,7 @@
 #include <stdbool.h>
 
 void keyboard_init(void);
+void keyboard_clear(void);
 char const * keyboard_getKeyName(SDL_Keycode key);
 void keyboard_keypressed(SDL_Keycode key);
 void keyboard_keyreleased(SDL_Keycode key);

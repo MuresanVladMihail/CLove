@@ -60,3 +60,14 @@ Copy an existing `fh/test_*.fh`, keep the `check()` helper and the
 through the `love_*` API. Pure-logic and data bindings (math, image data,
 quads, timers, window/version metadata) are the most reliable to assert on;
 drawing output isn't checked.
+
+## Desktop and VM regression checks
+
+Run `tools/check.sh` with CMake in PATH. It creates a separate release build,
+runs every CLove test, pushes events through SDL in a test-only executable
+and times four equivalent FH calls. In `API_NS` the columns are the legacy
+function, namespace, receiver method and cached function, in ns/iteration.
+All four must compute the same result. Timings are descriptive, with no
+machine-specific pass threshold. For the standalone interpreter, run
+`src/3rdparty/FH/run_tests` for the full ASan + UBSan suite or
+`make -C src/3rdparty/FH test-gc` for a quick collector check.

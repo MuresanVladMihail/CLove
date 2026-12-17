@@ -11,13 +11,15 @@
 #include <stdbool.h>
 
 #include "graphics.h"
+#include "shader.h"
 
 typedef enum {
   graphics_DrawMode_fill,
   graphics_DrawMode_line
 }graphics_DrawMode;
 
-void graphics_geometry_init();
+void graphics_geometry_init(void);
+graphics_Shader *graphics_geometry_colorShader(void);
 
 /*
  * Summary: Draws a rectangle

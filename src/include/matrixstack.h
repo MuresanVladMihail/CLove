@@ -17,7 +17,6 @@ void matrixstack_origin(void);
 mat4x4 * matrixstack_head(void);
 void matrixstack_translate(float x, float y, float z);
 void matrixstack_scale(float x, float y, float z);
-void matrixstack_origin(void);
 void matrixstack_rotate_3d(float r, float x, float y, float z);
 void matrixstack_rotate(float a);
 void matrixstack_multiply(mat4x4 const* matrix);

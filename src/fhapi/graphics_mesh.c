@@ -8,177 +8,173 @@
 */
 #include "graphics_mesh.h"
 
-#include "../3rdparty/FH/src/value.h"
-
+#include "graphics_args.h"
+#include "image.h"
 #include "../include/mesh.h"
 
-#include "image.h"
+enum { POSITION_UV_COMPONENTS = 4, MAX_VERTEX_COMPONENTS = 8 };
 
-static struct {
-    graphics_Vertex* vertices;
-    uint32_t verticesSize;
-    unsigned int* indices;
-    int indicesSize;
-} moduleData;
-
-static void feedVertices(uint32_t size) {
-    if (moduleData.verticesSize <  size) {
-        free(moduleData.vertices);
-        moduleData.vertices = malloc(size);
-        moduleData.verticesSize = size;
-    }
+static float colorChannel(struct fh_array *vertex, int channel) {
+    return (float)fh_optnumber(vertex->items, vertex->len, POSITION_UV_COMPONENTS + channel, 255) / 255.0f;
 }
 
-static void feedIndices(int size) {
-    if (moduleData.indicesSize <  size) {
-        free(moduleData.indices);
-        moduleData.indices = malloc(size);
-        moduleData.indicesSize = size;
+static bool readVertex(struct fh_value *value, graphics_Vertex *out) {
+    if (!fh_is_array(value))
+        return false;
+    struct fh_array *vertex = GET_VAL_ARRAY(value);
+    if (vertex->len < POSITION_UV_COMPONENTS || vertex->len > MAX_VERTEX_COMPONENTS)
+        return false;
+    for (uint32_t i = 0; i < vertex->len; i++) {
+        if (i >= POSITION_UV_COMPONENTS && fh_is_null(&vertex->items[i]))
+            continue;
+        if (!graphics_isFloat(&vertex->items[i]))
+            return false;
     }
+
+    out->pos.x = (float)fh_get_number(&vertex->items[0]);
+    out->pos.y = (float)fh_get_number(&vertex->items[1]);
+    out->uv.x = (float)fh_get_number(&vertex->items[2]);
+    out->uv.y = (float)fh_get_number(&vertex->items[3]);
+    out->color.x = colorChannel(vertex, 0);
+    out->color.y = colorChannel(vertex, 1);
+    out->color.z = colorChannel(vertex, 2);
+    out->color.w = colorChannel(vertex, 3);
+    return true;
 }
 
-static long readVertices(struct fh_program *prog, struct fh_value *args, struct fh_array *arr) {
-    feedVertices(arr->len * sizeof(graphics_Vertex));
-
-    for (uint32_t i = 0; i < arr->len; i++) {
-        if (!fh_is_array(&arr->items[i]))
-            return fh_set_error(prog, "Expected array of vertices");
-
-        struct fh_array *elm_arr = GET_VAL_ARRAY(&arr->items[i]);
-
-        for (int j = 0; j < 3; j++) {
-            if (!fh_is_number(&elm_arr->items[j]))
-                return fh_set_error(prog, "Expected number at index %d", j);
+static int readVertices(struct fh_program *prog, struct fh_array *input, graphics_Vertex **out) {
+    if (!input->len || input->len > INT_MAX || (size_t)input->len > PTRDIFF_MAX / sizeof(**out))
+        return fh_set_error(prog, "Invalid mesh vertex count");
+    graphics_Vertex *vertices = malloc(input->len * sizeof(*vertices));
+    if (!vertices)
+        return fh_set_error(prog, "out of memory");
+    for (uint32_t i = 0; i < input->len; i++) {
+        if (!readVertex(&input->items[i], &vertices[i])) {
+            free(vertices);
+            return fh_set_error(prog, "Expected [x, y, u, v] with optional RGBA at vertex %u", i);
         }
-
-        moduleData.vertices[i].pos.x = (float)fh_get_number(&elm_arr->items[0]);
-        moduleData.vertices[i].pos.y = (float)fh_get_number(&elm_arr->items[1]);
-
-        moduleData.vertices[i].uv.x = (float)fh_get_number(&elm_arr->items[2]);
-        moduleData.vertices[i].uv.y = (float)fh_get_number(&elm_arr->items[3]);
-
-        moduleData.vertices[i].color.x = (float)fh_optnumber(elm_arr->items, elm_arr->len, 4, 255.0) / 255.0f;
-        moduleData.vertices[i].color.y = (float)fh_optnumber(elm_arr->items, elm_arr->len, 5, 255.0) / 255.0f;
-        moduleData.vertices[i].color.z = (float)fh_optnumber(elm_arr->items, elm_arr->len, 6, 255.0) / 255.0f;
-        moduleData.vertices[i].color.w = (float)fh_optnumber(elm_arr->items, elm_arr->len, 7, 255.0) / 255.0f;
     }
-    return arr->len;
+    *out = vertices;
+    return 0;
 }
 
-static long readIndices(struct fh_program *prog, struct fh_value *args, struct fh_array *arr) {
-    feedIndices(arr->len * sizeof(unsigned int));
-    unsigned int *indices = moduleData.indices;
-
-    for (uint32_t i = 0; i < arr->len; i++) {
-        if (!fh_is_number(&arr->items[i]))
-            return fh_set_error(prog, "Expected indice as number");
-
-        indices[i] = (unsigned int)fh_get_number(&arr->items[i]);
+static int readIndices(struct fh_program *prog, struct fh_array *input, int vertexCount, unsigned int **out) {
+    if (input->len > INT_MAX || (size_t)input->len > PTRDIFF_MAX / sizeof(**out))
+        return fh_set_error(prog, "Invalid mesh index count");
+    unsigned int *indices = input->len ? malloc(input->len * sizeof(*indices)) : NULL;
+    if (input->len && !indices)
+        return fh_set_error(prog, "out of memory");
+    for (uint32_t i = 0; i < input->len; i++) {
+        if (!graphics_isIntegerInRange(&input->items[i], 0, vertexCount - 1)) {
+            free(indices);
+            return fh_set_error(prog, "Expected an integer mesh index in [0, %d] at %u", vertexCount - 1, i);
+        }
+        indices[i] = (unsigned int)fh_get_number(&input->items[i]);
     }
-
-    return arr->len;
+    *out = indices;
+    return 0;
 }
 
-static fh_c_obj_gc_callback on_gc(graphics_Mesh *mesh) {
-    graphics_Mesh_free(mesh);
-    free(mesh);
-    return (fh_c_obj_gc_callback)1;
+static void mesh_gc(void *data) {
+    graphics_Mesh_free(data);
+    free(data);
 }
 
 static int fn_love_graphics_newMesh(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
-    if (n_args < 2)
-        return fh_set_error(prog, "love_graphics_newMesh(): expected at least 2 arguments, got %d", n_args);
+    if (n_args < 2 || !fh_is_array(&args[0]) || !fh_is_array(&args[1]))
+        return fh_set_error(prog, "Expected an array of vertices and an array of indices");
+    if (n_args > 2 && !fh_is_null(&args[2]) && !fh_is_string(&args[2]))
+        return fh_set_error(prog, "Expected a mesh draw mode string");
 
-    if (!fh_is_array(&args[0]) || !fh_is_array(&args[1]))
-        return fh_set_error(prog, "Expected array of vertices and array of indices");
-
-    struct fh_array *arrVertices = GET_VAL_ARRAY(&args[0]);
-    int vertexCount = readVertices(prog, args, arrVertices);
-
-    struct fh_array *arrIndices = GET_VAL_ARRAY(&args[1]);
-
-    readIndices(prog, args, arrIndices);
-
-    const char *mode_str = fh_optstring(args, n_args, 2, "fan");
-    graphics_MeshDrawMode mode = graphics_MeshDrawMode_fan;
-    if (strcmp(mode_str, "fan") == 0) {
+    const char *name = fh_optstring(args, n_args, 2, "fan");
+    graphics_MeshDrawMode mode;
+    if (strcmp(name, "fan") == 0)
         mode = graphics_MeshDrawMode_fan;
-    } else if (strcmp(mode_str, "strip") == 0) {
+    else if (strcmp(name, "strip") == 0)
         mode = graphics_MeshDrawMode_strip;
-    } else if (strcmp(mode_str, "triangles") == 0) {
+    else if (strcmp(name, "triangles") == 0)
         mode = graphics_MeshDrawMode_triangles;
-    } else if (strcmp(mode_str, "points") == 0) {
+    else if (strcmp(name, "points") == 0)
         mode = graphics_MeshDrawMode_points;
-    } else {
-        return fh_set_error(prog, "Cannot handle mesh draw mode '%s'\n", mode_str);
+    else
+        return fh_set_error(prog, "Unknown mesh draw mode '%s'", name);
+
+    struct fh_array *positions = GET_VAL_ARRAY(&args[0]);
+    struct fh_array *order = GET_VAL_ARRAY(&args[1]);
+    graphics_Vertex *vertices;
+    unsigned int *indices;
+    int status = readVertices(prog, positions, &vertices);
+    if (status)
+        return status;
+    status = readIndices(prog, order, (int)positions->len, &indices);
+    if (status) {
+        free(vertices);
+        return status;
     }
-    graphics_Mesh *mesh = malloc(sizeof(graphics_Mesh));
-    graphics_Mesh_new(mesh, vertexCount, (graphics_Vertex*)moduleData.vertices, arrIndices->len, moduleData.indices, mode);
 
-    fh_c_obj_gc_callback *callback = on_gc;
+    graphics_Mesh *mesh = malloc(sizeof(*mesh));
+    if (mesh)
+        graphics_Mesh_new(mesh, (int)positions->len, vertices, (int)order->len, indices, mode);
+    free(vertices);
+    free(indices);
+    if (!mesh)
+        return fh_set_error(prog, "out of memory");
 
-    *ret = fh_new_c_obj(prog, mesh, callback, FH_GRAPHICS_MESH);
+    *ret = fh_new_c_obj(prog, mesh, mesh_gc, FH_GRAPHICS_MESH);
+    if (fh_is_null(ret)) {
+        mesh_gc(mesh);
+        return fh_set_error(prog, "out of memory");
+    }
     return 0;
 }
 
 static int fn_love_mesh_setTexture(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
-    if (n_args != 2)
-        return fh_set_error(prog, "love_mesh_setTexture(): expected 2 arguments, got %d", n_args);
-
-    // We also enable the user to pass "null" as texture param which results in having a blank mesh
-    if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_MESH))
-        return fh_set_error(prog, "Expected mesh");
+    if (n_args != 2 || !fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_MESH))
+        return fh_set_error(prog, "Expected a mesh and a texture");
     if (!fh_is_c_obj_of_type(&args[1], FH_IMAGE_TYPE) && !fh_is_null(&args[1]))
         return fh_set_error(prog, "Expected image or null");
 
-    graphics_Mesh *mesh = fh_get_c_obj_value(&args[0]);
-
-    if (!fh_is_null(&args[1])) {
-        fh_image_t *image = fh_get_c_obj_value(&args[1]);
-        graphics_Mesh_setTexture(mesh, image->img);
-    } else {
-        graphics_Mesh_setTexture(mesh, NULL);
-    }
-
+    fh_image_t *image = fh_is_null(&args[1]) ? NULL : fh_get_c_obj_value(&args[1]);
+    graphics_Mesh_setTexture(fh_get_c_obj_value(&args[0]), image ? image->img : NULL);
+    fh_get_c_obj(&args[0])->retained = args[1];
     *ret = fh_new_null();
     return 0;
 }
 
 static int fn_love_mesh_setVertices(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
-    if (n_args != 2)
-        return fh_set_error(prog, "love_mesh_setVertices(): expected 2 arguments, got %d", n_args);
-
-    if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_MESH) || !fh_is_array(&args[1]))
+    if (n_args != 2 || !fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_MESH) || !fh_is_array(&args[1]))
         return fh_set_error(prog, "Expected mesh and array of vertices");
 
     graphics_Mesh *mesh = fh_get_c_obj_value(&args[0]);
-    struct fh_array *arr = GET_VAL_ARRAY(&args[1]);
-    int vertexCount = readVertices(prog, args, arr);
-
-    graphics_Mesh_setVertices(mesh, moduleData.vertices, vertexCount);
-
+    struct fh_array *input = GET_VAL_ARRAY(&args[1]);
+    if (mesh->indexCount && mesh->maxIndex >= input->len)
+        return fh_set_error(prog, "Existing mesh indices exceed the new vertex count");
+    graphics_Vertex *vertices;
+    int status = readVertices(prog, input, &vertices);
+    if (status)
+        return status;
+    graphics_Mesh_setVertices(mesh, vertices, (int)input->len);
+    free(vertices);
     *ret = fh_new_null();
     return 0;
 }
 
 static int fn_love_mesh_setIndices(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
-    if (n_args != 2)
-        return fh_set_error(prog, "love_mesh_setIndices(): expected 2 arguments, got %d", n_args);
-
-    if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_MESH) || !fh_is_array(&args[1]))
-        return fh_set_error(prog, "Expected mesh and array of vertices");
+    if (n_args != 2 || !fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_MESH) || !fh_is_array(&args[1]))
+        return fh_set_error(prog, "Expected mesh and array of indices");
 
     graphics_Mesh *mesh = fh_get_c_obj_value(&args[0]);
-    struct fh_array *arr = GET_VAL_ARRAY(&args[1]);
-
-    int indexCount = readIndices(prog, args, arr);
-
-    graphics_Mesh_setIndices(mesh, moduleData.indices, indexCount);
-
+    struct fh_array *input = GET_VAL_ARRAY(&args[1]);
+    unsigned int *indices;
+    int status = readIndices(prog, input, mesh->vertexCount, &indices);
+    if (status)
+        return status;
+    graphics_Mesh_setIndices(mesh, indices, (int)input->len);
+    free(indices);
     *ret = fh_new_null();
     return 0;
 }
@@ -192,7 +188,5 @@ static const struct fh_named_c_func c_funcs[] = {
 };
 
 void fh_graphics_mesh_register(struct fh_program *prog) {
-    moduleData.indicesSize = 0;
-    moduleData.verticesSize = 0;
     fh_add_c_funcs(prog, c_funcs, sizeof(c_funcs)/sizeof(c_funcs[0]));
 }

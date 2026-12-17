@@ -10,7 +10,7 @@
 
 #include <math.h>
 
-#include "../3rdparty/FH/src/value.h"
+#include "graphics_args.h"
 
 #include "../include/batch.h"
 #include "../include/quad.h"
@@ -18,7 +18,8 @@
 #include "graphics_quad.h"
 #include "image.h"
 
-static void batch_gc(graphics_Batch *batch) {
+static void batch_gc(void *data) {
+    graphics_Batch *batch = data;
     graphics_Batch_free(batch);
     free(batch);
 }
@@ -31,13 +32,21 @@ static int fn_love_graphics_newSpriteBatch(struct fh_program *prog,
         return fh_set_error(prog, "Expected image type");
     }
     fh_image_t *image = fh_get_c_obj_value(&args[0]);
+    if (n_args > 1 && !fh_is_null(&args[1]) && !graphics_isBatchSize(&args[1]))
+        return fh_set_error(prog, "Expected a positive integer sprite batch size");
     int count = (int) fh_optnumber(args, n_args, 1, 128);
 
     graphics_Batch *batch = malloc(sizeof(graphics_Batch));
+    if (!batch)
+        return fh_set_error(prog, "out of memory");
     graphics_Batch_new(batch, image->img, count, graphics_BatchUsage_dynamic);
 
-    fh_c_obj_gc_callback *callback = batch_gc;
-    *ret = fh_new_c_obj(prog, batch, callback, FH_GRAPHICS_BATCH);
+    *ret = fh_new_c_obj(prog, batch, batch_gc, FH_GRAPHICS_BATCH);
+    if (fh_is_null(ret)) {
+        batch_gc(batch);
+        return fh_set_error(prog, "out of memory");
+    }
+    fh_get_c_obj(ret)->retained = args[0];
     return 0;
 }
 
@@ -186,6 +195,8 @@ static int fn_love_graphics_batch_setBufferSize(struct fh_program *prog,
         return fh_set_error(prog, "Expected spritebatch and new size:number");
     }
     graphics_Batch *batch = fh_get_c_obj_value(&args[0]);
+    if (!graphics_isBatchSize(&args[1]))
+        return fh_set_error(prog, "Expected a positive integer sprite batch size");
     int newsize = (int) fh_get_number(&args[1]);
     graphics_Batch_changeBufferSize(batch, newsize);
     *ret = fh_new_null();
@@ -212,13 +223,10 @@ static int fn_love_graphics_batch_setTexture(struct fh_program *prog,
         return fh_set_error(prog, "Expected spritebatch and image");
     }
     graphics_Batch *batch = fh_get_c_obj_value(&args[0]);
-    // FH_IMAGE_TYPE c_objs wrap an fh_image_t*, not a graphics_Image*
-    // directly (see fh_image_t in image.h and newSpriteBatch() above,
-    // which unwraps the same way) - unwrap it here too, or batch->texture
-    // ends up pointing at the wrong struct entirely.
     fh_image_t *image = fh_get_c_obj_value(&args[1]);
 
     batch->texture = image->img;
+    fh_get_c_obj(&args[0])->retained = args[1];
 
     *ret = fh_new_null();
     return 0;
@@ -231,15 +239,7 @@ static int fn_love_graphics_batch_getTexture(struct fh_program *prog,
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_BATCH)) {
         return fh_set_error(prog, "Expected spritebatch");
     }
-    graphics_Batch *batch = fh_get_c_obj_value(&args[0]);
-
-    // Wrap in a proper fh_image_t (see setTexture above for why) with a
-    // NULL free callback: the batch still owns the underlying
-    // graphics_Image, this handle only borrows it.
-    fh_image_t *image = malloc(sizeof(fh_image_t));
-    image->data = NULL;
-    image->img = batch->texture;
-    *ret = fh_new_c_obj(prog, image, NULL, FH_IMAGE_TYPE);
+    *ret = fh_get_c_obj(&args[0])->retained;
     return 0;
 }
 

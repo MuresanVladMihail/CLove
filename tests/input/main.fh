@@ -1,0 +1,22 @@
+let clicks = 0;
+let wheel = 0;
+let escaped = false;
+fn love_load() { return {"status":"alive"}; }
+fn love_mousepressed(mouse) { clicks = clicks + 1; }
+fn love_wheelmoved(y) { wheel = wheel + 1; }
+fn love_keypressed(key) {
+    if (key[0] == "escape") {
+        gc();
+        escaped = love.keyboard.isDown("esc") && love.keyboard.isDown("escape");
+    }
+}
+fn love_update(dt, state) {
+    if (clicks > 0) {
+        assert(state.status == "alive");
+        assert(escaped && clicks == 2 && wheel == 1);
+        assert(!love.mouse.isDown("l") && love.mouse.isDown("r"));
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+fn main() {}

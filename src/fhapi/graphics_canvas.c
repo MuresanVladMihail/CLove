@@ -6,16 +6,16 @@
 #   This project is free software; you can redistribute it and/or modify it
 #   under the terms of the MIT license. See LICENSE.md for details.
 */
-#include "../3rdparty/FH/src/value.h"
+#include "graphics_args.h"
 
 #include "../include/canvas.h"
 
 #include "graphics_canvas.h"
 
-static fh_c_obj_gc_callback gcCanvas(graphics_Canvas *c) {
+static void gcCanvas(void *data) {
+    graphics_Canvas *c = data;
     graphics_Canvas_free(c);
     free(c);
-    return (fh_c_obj_gc_callback)1;
 }
 
 static int fn_love_graphics_newCanvas(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
@@ -25,8 +25,8 @@ static int fn_love_graphics_newCanvas(struct fh_program *prog, struct fh_value *
     }
 
     for (int i = 0; i < 2; i++) {
-        if (!fh_is_number(&args[i])) {
-            return fh_set_error(prog, "Expected number at argument %d", i);
+        if (!graphics_isIntegerInRange(&args[i], 1, INT_MAX)) {
+            return fh_set_error(prog, "Expected a positive integer dimension at argument %d", i);
         }
     }
 
@@ -42,9 +42,7 @@ static int fn_love_graphics_newCanvas(struct fh_program *prog, struct fh_value *
 
     graphics_Canvas_new(c, width, height);
 
-    fh_c_obj_gc_callback *callback = gcCanvas;
-
-    *ret = fh_new_c_obj(prog, c, callback, FH_GRAPHICS_CANVAS);
+    *ret = fh_new_c_obj(prog, c, gcCanvas, FH_GRAPHICS_CANVAS);
     return 0;
 }
 

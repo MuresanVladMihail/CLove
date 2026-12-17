@@ -15,6 +15,8 @@
 
 #include "3rdparty/FH/src/value.h"
 
+#include "include/keyboard.h"
+#include "include/mouse.h"
 #include "fhapi/keyboard.h"
 #include "fhapi/mouse.h"
 #include "fhapi/joystick.h"
@@ -42,6 +44,9 @@
 #include "fhapi/graphics_canvas.h"
 
 #include "include/error_screen.h"
+#ifdef CLOVE_3D
+#include "scene3d/scene.h"
+#endif
 #include "fhapi/config.h"
 #include "fhapi/physics.h"
 
@@ -142,6 +147,9 @@ static int clove_finish(int exit_code) {
      * nobody has collected, and joining first means nothing is being written
      * while the rest of this tears down. */
     asyncload_shutdown();
+#ifdef CLOVE_3D
+    scene_close();
+#endif
 
     fh_deinit(loopData.prog);
     joystick_close();
@@ -271,6 +279,8 @@ void fh_main_loop(int argc, char **argv) {
                 focus_callback("love_mousefocus", false);
                 break;
             case SDL_EVENT_WINDOW_FOCUS_LOST:
+                keyboard_clear();
+                mouse_setButton(0);
                 graphics_setFocus(false);
                 focus_callback("love_focus", false);
                 break;
@@ -293,19 +303,13 @@ void fh_main_loop(int argc, char **argv) {
             default:
                 break;
         }
-        switch (event.wheel.type) {
-            case SDL_EVENT_MOUSE_WHEEL: {
-                ui_input_scroll(0, event.wheel.y * -30);
-                mouse_mousewheel(event.wheel.y);
-                int _what = event.wheel.y == 1 ? SDL_EVENT_MOUSE_BUTTON_UP : SDL_EVENT_MOUSE_BUTTON_DOWN;
-                mouse_mousepressed(event.button.x, event.button.y, _what);
-                mouse_setButton(event.button.button);
-                break;
-            }
-            default:
-                break;
-        }
         switch (event.type) {
+            case SDL_EVENT_MOUSE_WHEEL:
+                // A wheel event is not a button event. Don't read its union as
+                // a click or reset held buttons when scrolling on a trackpad.
+                ui_input_scroll(0, -event.wheel.y * 30);
+                mouse_mousewheel(event.wheel.y);
+                break;
             case SDL_EVENT_KEY_DOWN: {
                 int c = ui_key_map[event.key.key & 0xff];
                 if (c) {
@@ -343,8 +347,8 @@ void fh_main_loop(int argc, char **argv) {
                 if (ui_btn) {
                     ui_input_mouse_down(ui_btn, x, y);
                 }
+                mouse_updateButton(btn, true);
                 mouse_mousepressed(x, y, btn);
-                mouse_setButton(btn);
                 break;
             }
             case SDL_EVENT_MOUSE_BUTTON_UP: {
@@ -355,8 +359,8 @@ void fh_main_loop(int argc, char **argv) {
                 if (ui_btn) {
                     ui_input_mouse_up(ui_btn, x, y);
                 }
+                mouse_updateButton(btn, false);
                 mouse_mousereleased(x, y, btn);
-                mouse_setButton(0);
                 break;
             }
             case SDL_EVENT_JOYSTICK_ADDED:
@@ -457,7 +461,11 @@ int fh_main_activity_load(int argc, char *argv[]) {
     fh_graphics_canvas_register(loopData.prog);
     fh_physics_register(loopData.prog);
     fh_love_register(loopData.prog);
+#ifdef CLOVE_3D
+    scene_register(loopData.prog);
+#endif
 
+    if (fh_namespace_register(loopData.prog) < 0) return clove_fail();
     bool dump_bytecode = false;
     bool run_package = false;
 
@@ -468,7 +476,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
             clove_error("ERROR: couldn't find pack named \"%s\" to run\n", argv[1]);
     }
 
-    if (argv[2] && strcmp(argv[2], "true") == 0) {
+    if (argc > 2 && argv[2] && strcmp(argv[2], "true") == 0) {
         dump_bytecode = true;
     }
 
@@ -491,6 +499,9 @@ int fh_main_activity_load(int argc, char *argv[]) {
         return clove_fail();
     }
 
+    // SDL on macOS may wait indefinitely for a display link on inactive displays.
+    if (SDL_getenv("CLOVE_SCREENSHOT")) graphics_setVsync(false);
+
     loopData.delta = fh_new_number(1);
     loopData.focus = fh_new_bool(false);
 
@@ -504,7 +515,15 @@ int fh_main_activity_load(int argc, char *argv[]) {
         return clove_fail();
     }
 
+    // Events can collect garbage between update and draw, even when the game
+    // has no global reference to the value returned by love_load.
+    if (fh_add_global_var(loopData.prog, "$clove.state", &loopData.opt) < 0)
+        return clove_fail();
 
+#ifdef CLOVE_TEST_INPUT
+    extern bool clove_test_input(void);
+    if (!clove_test_input()) return clove_fail();
+#endif
 #ifdef USE_NATIVE
     game_load();
 #endif

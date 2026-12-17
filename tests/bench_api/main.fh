@@ -1,0 +1,23 @@
+# Compare the cost of the same native operation through each FH call style.
+fn run(image, count) {
+    let cached = love.image.getWidth;
+    let total = 0;
+    let t0 = os_monotonic();
+    for (let i=0; i<count; i++) { total = total + love_image_getWidth(image); }
+    let t1 = os_monotonic();
+    for (let i=0; i<count; i++) { total = total + love.image.getWidth(image); }
+    let t2 = os_monotonic();
+    for (let i=0; i<count; i++) { total = total + image:getWidth(); }
+    let t3 = os_monotonic();
+    for (let i=0; i<count; i++) { total = total + cached(image); }
+    let t4 = os_monotonic();
+    assert(total == 4 * count * 7);
+    let ns = 1000000000.0 / count;
+    print("API_NS ", (t1-t0)*ns, " ", (t2-t1)*ns, " ", (t3-t2)*ns, " ", (t4-t3)*ns, "\n");
+}
+fn love_load() {
+    let image = love.graphics.newImageData(7, 9);
+    for (let i=0; i<8; i++) { run(image, 300000); }
+    love.event.quit();
+}
+fn main() {}

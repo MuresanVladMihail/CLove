@@ -30,6 +30,7 @@
  */
 
 #include "physics.h"
+#include "../3rdparty/FH/src/program.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -75,6 +76,7 @@ static struct fh_value new_c_obj_pinned(struct fh_program *prog, void *ptr,
     if (!obj)
         return fh_new_null();
     obj->type = type;
+    if (prog->c_obj_methods) obj->methods = prog->c_obj_methods(prog, type, ptr);
     return (struct fh_value){ .data = { .obj = obj }, .type = FH_VAL_C_OBJ };
 }
 

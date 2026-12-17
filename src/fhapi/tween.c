@@ -23,10 +23,10 @@ typedef struct {
     bool         isArray;
 } fh_tween_t;
 
-static fh_c_obj_gc_callback tween_gc(fh_tween_t *w) {
+static void tween_gc(void *ptr) {
+    fh_tween_t *w = ptr;
     tween_free(w->tween);
     free(w);
-    return (fh_c_obj_gc_callback) 1;
 }
 
 // Reads a number or an array of numbers into a float buffer the caller owns.
@@ -177,8 +177,7 @@ static int fn_love_tween_new(struct fh_program *prog,
     w->tween = t;
     w->isArray = fromArray || toArray;
 
-    fh_c_obj_gc_callback *callback = tween_gc;
-    *ret = fh_new_c_obj(prog, w, callback, FH_TWEEN_TYPE);
+    *ret = fh_new_c_obj(prog, w, tween_gc, FH_TWEEN_TYPE);
     return 0;
 }
 

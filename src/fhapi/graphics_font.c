@@ -10,7 +10,7 @@
 #include "graphics_font.h"
 #include "graphics_bitmapfont.h"
 
-#include "../3rdparty/FH/src/value.h"
+#include "graphics_args.h"
 
 #include "../include/font.h"
 #include "../include/matrixstack.h"
@@ -28,10 +28,10 @@ static struct {
     bool isBitmapFont;
 } moduleData;
 
-static fh_c_obj_gc_callback gcFont(graphics_Font *font) {
+static void gcFont(void *data) {
+    graphics_Font *font = data;
     graphics_Font_free(font);
     free(font);
-    return (fh_c_obj_gc_callback) 1;
 }
 
 static int fn_love_graphics_newFont(struct fh_program *prog,
@@ -46,10 +46,12 @@ static int fn_love_graphics_newFont(struct fh_program *prog,
         enum fh_value_type type = args[0].type;
         if (type == FH_VAL_STRING) {
             filename = fh_get_string(&args[0]);
-            if (fh_is_number(&args[1])) {
+            if (n_args > 1 && !fh_is_null(&args[1])) {
+                if (!graphics_isIntegerInRange(&args[1], 1, INT_MAX))
+                    return fh_set_error(prog, "Expected a positive integer font size");
                 moduleData.currentFontSize = (int) fh_get_number(&args[1]);
             }
-        } else if (fh_is_number(&args[0])) {
+        } else if (graphics_isIntegerInRange(&args[0], 1, INT_MAX)) {
             moduleData.currentFontSize = (int) fh_get_number(&args[0]);
         } else {
             return fh_set_error(prog, "Illegal parameter, expected null, string or number for the first argument");
@@ -58,11 +60,12 @@ static int fn_love_graphics_newFont(struct fh_program *prog,
 
     graphics_Font *font = malloc(sizeof(graphics_Font));
     int err = graphics_Font_new(font, filename, moduleData.currentFontSize);
-    if (err != 0)
+    if (err != 0) {
+        free(font);
         return fh_set_error(prog, "Error loading font");
+    }
 
-    fh_c_obj_gc_callback *callback = gcFont;
-    *ret = fh_new_c_obj(prog, font, callback, FH_FONT_TYPE);
+    *ret = fh_new_c_obj(prog, font, gcFont, FH_FONT_TYPE);
     return 0;
 }
 

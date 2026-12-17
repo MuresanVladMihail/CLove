@@ -10,14 +10,9 @@
 
 #include <stdlib.h>
 
-#include "../3rdparty/FH/src/value.h"
+#include "graphics_args.h"
 
 #include "../include/quad.h"
-
-static fh_c_obj_gc_callback quad_gc(graphics_Quad *quad) {
-    free(quad);
-    return (fh_c_obj_gc_callback)1;
-}
 
 static int fn_love_graphics_newQuad(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
@@ -27,7 +22,7 @@ static int fn_love_graphics_newQuad(struct fh_program *prog,
     }
 
     for (int i = 0; i < 6; i++) {
-        if (!fh_is_number(&args[i]))
+        if (!graphics_isFloat(&args[i]))
             return fh_set_error(prog, "Argument %d must be a number", i);
     }
 
@@ -38,12 +33,13 @@ static int fn_love_graphics_newQuad(struct fh_program *prog,
     float rw = (float)fh_get_number(&args[4]);
     float rh = (float)fh_get_number(&args[5]);
 
+    if (rw <= 0 || rh <= 0)
+        return fh_set_error(prog, "Expected positive reference dimensions");
+
     graphics_Quad *quad = malloc(sizeof(graphics_Quad));
     graphics_Quad_newWithRef(quad, x, y, w, h, rw, rh);
 
-    fh_c_obj_gc_callback *callback = quad_gc;
-
-    *ret = fh_new_c_obj(prog, quad, callback, FH_GRAPHICS_QUAD);
+    *ret = fh_new_c_obj(prog, quad, free, FH_GRAPHICS_QUAD);
     return 0;
 }
 
@@ -87,7 +83,7 @@ static int fn_love_quad_setViewport(struct fh_program *prog,
     }
 
     for (int i = 1; i < 5; i++) {
-        if (!fh_is_number(&args[i]))
+        if (!graphics_isFloat(&args[i]))
             return fh_set_error(prog, "Expected number as argument %d", i);
     }
 
