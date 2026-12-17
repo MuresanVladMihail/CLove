@@ -11,7 +11,7 @@ fn check_scene(g,which){
     advance(g,30,0,0);
     let p=love_scene_position(g.player);
     assert(math_abs(p[1]-0.9)<0.02);
-    g.jump=7.1;
+    g.jump=g.rules.jumpMps;
     advance(g,19,0,0);
     assert(love_scene_position(g.player)[1]>1.95);
     advance(g,58,0,0);
@@ -45,7 +45,7 @@ fn check_scene(g,which){
     print("PASS  cargo impulse\n");
     reset(g);
     let i=0;
-    while(i<3){
+    while(i<len(g.stations)){
         let s=g.stations[i];
         love_scene_place(g.player,s.pos[0],0.9,s.pos[2]+4,0,1);
         g.yaw=0;
@@ -58,6 +58,8 @@ fn check_scene(g,which){
         advance(g,30,0,0);
         i=i+1;
     }
+    assert(promptFor(g, love.scene.position(g.player), g.rover.position()) ==
+           "Station 07 online    /    R to restart");
     print("PASS  3/3 single activations\n");
     if(which=="inside"){
         love_scene_place(g.player,10.7,0.9,-10,0,1);

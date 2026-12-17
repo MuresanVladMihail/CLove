@@ -1,0 +1,79 @@
+fn say(g, text) {
+    g.notice = text;
+    g.noticeEnd = g.clock + g.rules.messageSeconds;
+}
+
+fn exitRover(g, p, side) {
+    let r = g.rules;
+    let x = math_cos(g.heading)*side;
+    let z = math_sin(g.heading)*side;
+    let reach = r.exitOffsetM + r.clearanceM;
+    let wall = love.scene.trace(p[0], p[1], p[2], x*reach, 0, z*reach, g.skipRiders, 0);
+    if (wall[0] != 0) { return false; }
+    let px = p[0] + x*r.exitOffsetM;
+    let pz = p[2] + z*r.exitOffsetM;
+    let ground = love.scene.trace(px, p[1], pz, 0, -1, 0, g.skipRiders, 0);
+    if (ground[0] == 0) { return false; }
+    let floorY = p[1] - ground[1];
+    let headroom = love.scene.trace(px, floorY + 0.02, pz, 0, 2, 0, g.skipRiders, 0);
+    if (headroom[0] != 0) { return false; }
+    love.scene.place(g.player, px, floorY + g.layout.start[1], pz, g.heading, 1);
+    g.driving = false;
+    g.speed = 0;
+    g.pitch = 0;
+    return true;
+}
+
+fn car_toggle(g) {
+    let p = g.rover.position();
+    if (g.driving) {
+        if (!exitRover(g, p, 1) && !exitRover(g, p, -1)) { say(g, "No room to exit. Move the rover."); }
+        return;
+    }
+    if (distance(love.scene.position(g.player), p) > g.rules.entryRangeM) {
+        say(g, "Move closer to the rover");
+        return;
+    }
+    love.scene.place(g.player, 0, 0, 0, 0, 0);
+    g.driving = true;
+    g.yaw = g.heading;
+    g.pitch = g.rig.drivePitch;
+    g.jump = 0;
+}
+
+fn scanTarget(g) {
+    let p = love.scene.position(g.player);
+    let reach = g.rules.scanRangeM;
+    let x = reach*math_cos(g.pitch)*math_sin(g.yaw);
+    let y = reach*math_sin(g.pitch);
+    let z = -reach*math_cos(g.pitch)*math_cos(g.yaw);
+    let eye = p[1] + g.rules.eyeHeightM;
+    let hit = love.scene.trace(p[0], eye, p[2], x, y, z, g.skipPlayer, g.rules.pushNs);
+    g.impactX = p[0] + x*hit[1];
+    g.impactY = eye + y*hit[1];
+    g.impactZ = p[2] + z*hit[1];
+    return hit[0];
+}
+
+fn pulse(g) {
+    if (g.cool > 0 || g.driving || g.paused) { return; }
+    g.cool = g.rules.rechargeSeconds;
+    let id = scanTarget(g);
+    for (let i=0; i<len(g.stations); i++) {
+        let station = g.stations[i];
+        if (station.id == id && !station.lit) {
+            station.lit = true;
+            g.online++;
+            say(g, "Beacon online");
+            g.link:play();
+            return;
+        }
+    }
+    for (let i=0; i<len(g.bots); i++) {
+        if (g.bots[i].id == id) {
+            g.bots[i].hold = g.rules.offlineSeconds;
+            say(g, "Robot offline    /    " + g.rules.offlineSeconds + " s");
+        }
+    }
+    g.scan:play();
+}

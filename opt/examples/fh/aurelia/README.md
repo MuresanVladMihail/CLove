@@ -60,6 +60,33 @@ Units are metres, seconds and radians. Y is up. At zero yaw and pitch, the camer
 | `love_scene_drawBody(id, mesh)` | Draw the mesh at the body's current position and rotation. |
 | `love_scene_finish()` | Restore 2D render state for the HUD. |
 
+### Model instances and Orbit
+
+All `love_scene_*` calls also work through `love.scene.*`. Create a model once in
+`love_load`. Position and scale belong to the instance, mesh data to the scene.
+Use a GLB path alone for a single named mesh, or specify both the path and the
+mesh name. After loading a library, a bare mesh name selects the primary GLB.
+Load another scene to release every library, body and model in the old scene.
+
+```fh
+let rover = love.model.new("aurelia.glb", "rover");
+rover:setPosition(0, 0.84, 0);
+rover:setRotation(0, 0.9, 0);
+rover:setScale(1.5);
+# Inside love_draw
+love.scene.begin(0, 2, 6, 0, 0, 0);
+rover:draw();
+love.scene.finish();
+```
+
+Rotation is pitch, yaw, roll in radians. A native resource uses a colon.
+The same call can be written as `love.model.draw(rover)` or
+`love_graphics_drawModel(rover)`. [Orbit](../../../packages/orbit/README.md)
+uses bound closures, so its equivalent is `OrbitModel("rover").setScale(1.5)`.
+Open [the offline guide](../../../packages/orbit/index.html) for two full examples.
+The package link in this directory resolves to the shared source. On filesystems
+without symlinks, copy the four runtime FH files into `packages/orbit/`.
+
 ## Tests and screenshots
 
 Run this from the example directory with a display available. Replace `all` with `inside`, `drive`, `complete` or `pause` to capture a specific state. Unset AURELIA_TEST for interactive play.
@@ -72,7 +99,10 @@ The tests position the player at the start of each scenario. They cover jumping,
 
 ## Assets and limitations
 
-- [main.fh](main.fh) defines the mission, controls and patrols. [display.fh](display.fh) draws the scene, animations and HUD. [checks.fh](checks.fh) contains the tests.
+- [main.fh](main.fh) owns callbacks, [motion.fh](motion.fh) owns the fixed step and [actions.fh](actions.fh) handles the rover and scanner.
+- [tuning.fh](tuning.fh) holds the current demo rules. [level.fh](level.fh) places the original demo objects. The production JSON migration is still pending.
+- [display.fh](display.fh) draws the scene and [hud.fh](hud.fh) draws the overlay. [checks.fh](checks.fh) replays the mission tests.
+- From the repository root, `tools/check.sh` exercises both runtimes. After building the release executable, run `python3 tools/profile_aurelia.py` for a 1080p sample without changing your game files.
 - `generate.py` and `export.py` build the mesh library, textures, static colliders in `terrain.fh`, sounds and icon. Regenerating with Python 3 and Pillow 11.3 overwrites those files. Save any manual edits separately. The game runs without Python.
 - `aurelia.glb` stores local-space meshes. In Blender, select one object and press Numpad / to isolate it. Moving parts share an origin until FH positions them. Keep mesh names and apply transforms on export. The renderer reads triangles, positions, UVs, vertex colours and embedded base-colour textures. It ignores glTF scene hierarchies and skeletal animations. External textures are unsupported.
 - `src/scene3d/render.c` uploads geometry to the GPU. The scene module calls Box3D directly in C. FH receives scene IDs and never handles native pointers.

@@ -1,0 +1,88 @@
+include "terrain.fh"
+
+# This is the original demo layout. Keep the physics origins together until
+# the approved scene migration can replace them without changing the map.
+fn demoLayout() {
+    return {
+        "start":[-2, 0.905, 16], "yaw":0.07, "pitch":0.096,
+        "car":[2.5, 0.85, 5], "heading":-0.86,
+        "beacons":[[-5, 0.9, 5], [7.5, 0.9, -13], [-2, 0.9, -26]],
+        "patrols":[[-2.5, 0.92, 7], [-2, 0.92, -11], [7, 0.92, 23]], "patrolYaw":3.54,
+        "crates":[[3, 0.51, -2, 0.1], [3, 1.55, -2, 0.21], [1.7, 0.51, -2, -0.19],
+                  [11, 0.51, -8, 0.23], [10.9, 1.55, -8, 0.02], [9.6, 0.51, -9, -0.27],
+                  [-3, 0.51, -18, 0.22], [1, 0.51, -28, 0.44], [3, 0.51, 24, 0]]
+    };
+}
+
+fn buildLevel(g) {
+    love.scene.load("aurelia.glb");
+    let kinds = bodyKinds();
+    g.skipPlayer = 1 << kinds.player;
+    g.skipRiders = g.skipPlayer | (1 << kinds.rover);
+    g.buildings = OrbitGroup();
+    g.buildings.add(OrbitModel("island"));
+    g.buildings.add(OrbitModel("station"));
+    let walls = terrain_boxes();
+    for (let i=0; i<len(walls); i++) {
+        let w = walls[i];
+        love.scene.body(kinds.wall, w[0], w[1], w[2], w[3], w[4], w[5], 0);
+    }
+    let layout = g.layout;
+    let start = layout.start;
+    g.player = love.scene.body(kinds.player, start[0], start[1], start[2], 0.35, 0.90, 0.35, 0);
+    let car = layout.car;
+    g.car = love.scene.body(kinds.rover, car[0], car[1], car[2], 1.2, 0.84, 1.75, layout.heading);
+    g.rover = OrbitBody(g.car, "rover");
+    g.stations = [];
+    for (let i=0; i<len(layout.beacons); i++) {
+        let p = layout.beacons[i];
+        let id = love.scene.body(kinds.wall, p[0], 1.14, p[2], 0.42, 1.14, 0.42, 0);
+        append(g.stations, {"id":id, "pos":p, "lit":false});
+    }
+    g.cargo = [];
+    for (let i=0; i<len(layout.crates); i++) {
+        let p = layout.crates[i];
+        let id = love.scene.body(kinds.cargo, p[0], p[1], p[2], 0.5, 0.5, 0.5, p[3]);
+        append(g.cargo, {"id":id, "start":p});
+    }
+    g.bots = [];
+    for (let i=0; i<len(layout.patrols); i++) {
+        let p = layout.patrols[i];
+        let id = love.scene.body(kinds.patrol, p[0], p[1], p[2], 0.64, 0.9, 0.43, layout.patrolYaw);
+        append(g.bots, {"id":id, "start":p});
+    }
+}
+
+fn reset(g) {
+    let layout = g.layout;
+    g.yaw = layout.yaw;
+    g.pitch = layout.pitch;
+    g.heading = layout.heading;
+    g.speed = 0;
+    g.driving = false;
+    g.paused = false;
+    g.jump = 0;
+    g.walk = 0;
+    g.clock = 0;
+    g.online = 0;
+    g.cool = 0;
+    g.notice = "";
+    g.noticeEnd = 0;
+    g.timer = OrbitClock(g.rules.hz, g.rules.maxCatchUp);
+    let p = layout.start;
+    love.scene.place(g.player, p[0], p[1], p[2], 0, 1);
+    g.rover.place(layout.car[0], layout.car[1], layout.car[2], g.heading);
+    for (let i=0; i<len(g.stations); i++) { g.stations[i].lit = false; }
+    for (let i=0; i<len(g.cargo); i++) {
+        let box = g.cargo[i].start;
+        love.scene.place(g.cargo[i].id, box[0], box[1], box[2], box[3], 1);
+    }
+    for (let i=0; i<len(g.bots); i++) {
+        let b = g.bots[i];
+        b.hold = 0;
+        b.phase = 0;
+        b.angle = layout.patrolYaw;
+        love.scene.place(b.id, b.start[0], b.start[1], b.start[2], b.angle, 1);
+    }
+    love.scene.capture(1);
+}

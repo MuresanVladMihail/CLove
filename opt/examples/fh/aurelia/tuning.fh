@@ -1,0 +1,23 @@
+# Distances in metres, angles in radians, time in seconds.
+fn demoRules() {
+    return {
+        "hz":60, "maxCatchUp":6, "fallLimitM":-3, "messageSeconds":2,
+        "walkMps":5, "sprintMps":8, "jumpMps":7.1, "stridePerMetre":2.22,
+        "patrolMps":1.24, "patrolRate":0.54, "patrolFacing":-0.79,
+        "driveMps":10, "boostMps":16, "steeringRate":1.74, "accelerationBlend":0.07,
+        "entryRangeM":3.8, "exitOffsetM":2.16, "clearanceM":0.48,
+        "scanRangeM":16, "rechargeSeconds":0.36, "pushNs":47, "offlineSeconds":4,
+        "eyeHeightM":0.78, "sensitivity":0.0026, "turnRate":1.8, "lookRate":1.45,
+        "pitchLimit":1.32, "drivePitchMin":-0.74, "drivePitchMax":0.13, "recentreRate":3,
+        "radarRangeM":32, "introSeconds":9
+    };
+}
+
+fn bodyKinds() {
+    return {"wall":0, "player":1, "cargo":2, "rover":3, "patrol":4};
+}
+
+fn cameraRig() {
+    return {"followM":6.66, "liftM":1.44, "pivotM":0.9, "pitchTravelM":5,
+            "clearanceFraction":0.045, "drivePitch":-0.22, "walkBobM":0.021};
+}

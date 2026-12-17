@@ -1,4 +1,5 @@
 """Check the real 3D-enabled CLove VM against the editor catalogue."""
+
 import json
 import os
 from pathlib import Path
@@ -20,7 +21,7 @@ def exercise(names, binary):
     for start in range(0, len(names), 25):
         code.append(f"    part{start}();")
         helpers.append(f"fn part{start}() {{")
-        for name in names[start:start + 25]:
+        for name in names[start : start + 25]:
             alias = api.dotted(name)
             helpers.append(f'    assert(type({alias}) == "cfunc", "{alias}");')
             helpers.append(f'    assert({name} == {alias}, "{name}");')
@@ -28,9 +29,15 @@ def exercise(names, binary):
     code.extend(['    print("CLOVE_TEST_OK\\n");', "    love.event.quit();", "}", "fn main() {}"])
     with tempfile.TemporaryDirectory() as tmp:
         Path(tmp, "main.fh").write_text("\n".join(helpers + code))
-        result = subprocess.run([binary], cwd=tmp, stdout=subprocess.PIPE, text=True,
-                                env=dict(os.environ, CLOVE_NO_ERROR_SCREEN="1"),
-                                timeout=30, check=True)
+        result = subprocess.run(
+            [binary],
+            cwd=tmp,
+            stdout=subprocess.PIPE,
+            text=True,
+            env=dict(os.environ, CLOVE_NO_ERROR_SCREEN="1"),
+            timeout=30,
+            check=True,
+        )
         assert "CLOVE_TEST_OK" in result.stdout
 
 

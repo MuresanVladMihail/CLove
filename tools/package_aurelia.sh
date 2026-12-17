@@ -12,7 +12,10 @@ fi
 resources="$out/Contents/Resources"
 mkdir -p "$resources/licenses" "$out/Contents/MacOS"
 cp "$bin" "$out/Contents/MacOS/Aurelia"
-for f in main.fh minimal.fh config.fh terrain.fh display.fh checks.fh scan.wav link.wav icon.png aurelia.glb; do
+mkdir -p "$resources/packages/orbit"
+cp opt/packages/orbit/*.fh "$resources/packages/orbit/"
+cp "$game"/*.fh "$resources/"
+for f in scan.wav link.wav icon.png aurelia.glb; do
     cp "$game/$f" "$resources/"
 done
 cp -R licenses/ "$resources/licenses/"
