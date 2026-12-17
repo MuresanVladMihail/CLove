@@ -106,7 +106,11 @@ elseif(APPLE)
 elseif(UNIX)
     find_package(OpenGL REQUIRED)
 
-    set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} -std=c99 -g -Wall -Wvla -static-libgcc -fPIC -DLINUX")
+    # -std=c99 is strict ISO C, which hides POSIX from the C library headers:
+    # without _DEFAULT_SOURCE, glibc declares no strdup (src/system.c), lstat
+    # or readlink (PhysFS). An undeclared strdup is implicitly `int` and cuts
+    # the pointer it returns to 32 bits; GCC 14 refuses all three outright.
+    set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} -std=c99 -D_DEFAULT_SOURCE -g -Wall -Wvla -static-libgcc -fPIC -DLINUX")
     set(CMAKE_C_FLAGS_DEBUG   "${CMAKE_C_FLAGS_DEBUG} -D__Debug__")
     set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -O3")
     set(CMAKE_CXX_FLAGS         "${CMAKE_CXX_FLAGS} -fPIC -DLINUX")
