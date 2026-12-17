@@ -1,0 +1,95 @@
+# A TTF print that needs a new glyph page halfway through must not crash.
+#
+# Glyphs live on 128x128 texture pages, one draw batch per page. print()
+# sized its batches first and created missing glyphs while it drew; a glyph
+# that opened a new page was then added to a batch that did not exist yet
+# (moduleData.batches[textureIdx], past the end), and the process died in
+# m3x3_mulV2 -- or scribbled on the heap and died later inside the GL driver.
+# At 120 px one glyph fills most of a page, so a fresh alphabet opens a page
+# almost every character.
+#
+# Several fonts with different page counts also take turns, frame after
+# frame: the batch bookkeeping used to forget batches it had already made
+# and build them again, leaking GL buffers on every switch.
+#
+# The screenshot then checks that the glyphs on the later pages really drew.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+let T = {"n": 0, "small": null, "mid": null, "big": null, "huge": null};
+let ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+let MIXED = "Quick zephyrs blow, vexing daft Jim! 0123456789 @#&";
+
+fn love_load() {
+    T.small = love_graphics_newFont("assets/vera.ttf", 12);
+    T.mid = love_graphics_newFont("assets/vera.ttf", 48);
+    T.big = love_graphics_newFont("assets/vera.ttf", 120);
+    T.huge = love_graphics_newFont("assets/vera.ttf", 160);
+    return T;
+}
+
+fn differs(a, b) {
+    let d = 0;
+    for (let i = 0; i < 3; i++) {
+        let x = a[i] - b[i];
+        if (x < 0) { x = 0 - x; }
+        d = d + x;
+    }
+    return d > 60;
+}
+
+fn ink_in(shot, bg, x0, x1, y0, y1) {
+    for (let y = y0; y < y1; y = y + 2) {
+        for (let x = x0; x < x1; x = x + 2) {
+            if (differs(love_image_getPixel(shot, x, y), bg)) { return true; }
+        }
+    }
+    return false;
+}
+
+fn love_draw(self) {
+    love_graphics_setBackgroundColor(0, 0, 0);
+    love_graphics_setColor(255, 255, 255);
+
+    # Every frame: the alphabet in the big font, a quarter size, on one
+    # line. On the first frame every one of these glyphs is new.
+    love_graphics_setFont(T.big);
+    love_graphics_print(ABC, 10, 10, 0, 0.25, 0.25);
+
+    # Then fonts with other page counts, in an order that changes per frame.
+    let order = [T.small, T.huge, T.mid];
+    for (let i = 0; i < 3; i++) {
+        love_graphics_setFont(order[(i + T.n) % 3]);
+        love_graphics_print(MIXED, 10, 80 + i * 60, 0, 0.3, 0.3);
+    }
+
+    # Wrapped text goes through printf, which had the same bug.
+    love_graphics_setFont(T.huge);
+    love_graphics_printf("wrapped text with new glyphs: xyz QWERTY", 10, 300, 1600, "left", 0, 0.2, 0.2);
+}
+
+fn love_update(dt, self) {
+    T.n++;
+    if (T.n == 20) { love_graphics_captureScreenshot("font_pages_shot.png"); }
+    if (T.n == 22) {
+        let shot = love_graphics_newImage("font_pages_shot.png");
+        let bg = love_image_getPixel(shot, 790, 590);
+
+        # The alphabet line: the first letters were on the first pages, the
+        # last ones on pages made during the very first print.
+        love_graphics_setFont(T.big);
+        let w = tointeger(love_font_getWidth(ABC) * 0.25);
+        check(w > 100, "the alphabet should be wide");
+        check(ink_in(shot, bg, 10, 10 + w / 4, 10, 45), "the first letters should be drawn");
+        check(ink_in(shot, bg, 10 + (w * 3) / 4, 10 + w, 10, 45),
+              "the last letters, on pages created mid-print, should be drawn");
+
+        println("CLOVE_TEST_OK");
+        love_event_quit();
+    }
+    if (T.n > 60) {
+        error("the screenshot never came back");
+    }
+}
+
+fn main() {}

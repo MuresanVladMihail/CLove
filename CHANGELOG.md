@@ -1,5 +1,17 @@
 version 0.8.0 not yet released
 ========================
+* fixed: printing with a TTF font crashed when a glyph seen for the first
+	time needed a new 128x128 glyph page in the middle of the text. Batches
+	were sized for the pages that existed before the print, and the glyph
+	was then added to a batch past the end of the array: a segfault in
+	graphics_Batch_add/m3x3_mulV2, or a corrupted heap that crashed later
+	inside the GL driver. Big font sizes hit it within a few characters.
+	print and printf now load every glyph of the text first. Switching
+	between TTF fonts with different page counts also stopped recreating
+	(and leaking) the text batches on every switch -- alternating two
+	fonts for 3000 frames peaked at 527 MB, now 103 MB -- and a batch is no
+	longer reallocated on every print. tests/fh/test_font_pages_mid_print.fh
+	prints fresh glyphs at 120 and 160 px across alternating fonts.
 * changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
 	PR #25), still a plain copy. Two interpreter bugs are fixed. A division
 	whose result went back into its own dividend (`speed = speed / stride`
