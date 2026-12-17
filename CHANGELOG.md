@@ -1,5 +1,11 @@
 version 0.8.0 not yet released
 ========================
+* changed: CLove now needs macOS 10.15 or later (it was 10.13).
+	Box2D's core.c allocates with aligned_alloc(), which macOS only has
+	from 10.15, so on 10.13 and 10.14 the first Box2D allocation called a
+	function the OS does not have. CMakeLists.txt builds with
+	-mmacosx-version-min=10.15 and tools/make_app_bundle.sh writes 10.15 as
+	LSMinimumSystemVersion.
 * fixed: love_graphics_setFont() kept only a C pointer to the font, so a
 	script that set a font without holding its own reference
 	(setFont(newFont(...))) had it garbage-collected while it was still the
