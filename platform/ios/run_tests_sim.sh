@@ -196,8 +196,9 @@ launch_once() {
 }
 
 run_one() {
-	local name=$1 log="$logs/$1.log" expect_fail=0 note=""
+	local name=$1 log="$logs/$1.log" expect_fail=0 note="" t0 secs
 	case "$name" in xfail_*) expect_fail=1 ;; esac
+	t0=$(date +%s)
 
 	launch_once "$name" "$log"
 	# An empty console means the app never got as far as the engine's first
@@ -207,6 +208,7 @@ run_one() {
 		launch_once "$name" "$log"
 	fi
 
+	secs=$(( $(date +%s) - t0 ))
 	local ok_marker=0 err_line=0
 	grep -aq 'CLOVE_TEST_OK' "$log" && ok_marker=1
 	grep -aq '^ERROR:' "$log" && err_line=1
@@ -221,11 +223,11 @@ run_one() {
 
 	if [ $ok -eq 1 ]; then
 		pass=$((pass + 1))
-		printf '  PASS  %s%s\n' "$name" "$note"
+		printf '  PASS  %s (%ds)%s\n' "$name" "$secs" "$note"
 	else
 		fail=$((fail + 1))
 		failed_list="$failed_list $name"
-		printf '  FAIL  %s (%s)%s\n' "$name" "$why" "$note"
+		printf '  FAIL  %s (%s, %ds)%s\n' "$name" "$why" "$secs" "$note"
 		tr -d '\r' < "$log" | grep -aiE 'error|expected|should|assert' | grep -v 'Unbalanced calls' \
 			| head -8 | sed 's/^/        /'
 	fi
