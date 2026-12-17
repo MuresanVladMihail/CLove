@@ -333,12 +333,21 @@ if(CLOVE_STRICT_PORTABILITY)
         list(FILTER CLOVE_OWN_SOURCES INCLUDE REGEX "\\.c$")
         list(FILTER CLOVE_OWN_SOURCES EXCLUDE REGEX "/src/3rdparty/")
         list(FILTER CLOVE_OWN_SOURCES EXCLUDE REGEX "/src/include/stb_[^/]*\\.c$")
-        set_property(SOURCE ${CLOVE_OWN_SOURCES} APPEND PROPERTY COMPILE_OPTIONS
+        set(CLOVE_STRICT_FLAGS
             -Werror=implicit-function-declaration
             -Werror=implicit-int
             -Werror=int-conversion
             -Werror=incompatible-pointer-types
             -Werror=return-type)
+        if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+            # Clang only (GCC has no such warning): a call to an API newer
+            # than the deployment target, e.g. -mmacosx-version-min, or an
+            # iOS/Android minimum. It links, and fails at run time on the
+            # older OS the build claims to support.
+            list(APPEND CLOVE_STRICT_FLAGS -Werror=unguarded-availability)
+        endif()
+        set_property(SOURCE ${CLOVE_OWN_SOURCES} APPEND PROPERTY COMPILE_OPTIONS
+            ${CLOVE_STRICT_FLAGS})
         list(LENGTH CLOVE_OWN_SOURCES CLOVE_OWN_SOURCE_COUNT)
         message(STATUS "CLOVE_STRICT_PORTABILITY: portability warnings are errors in ${CLOVE_OWN_SOURCE_COUNT} CLove sources")
     endif()
