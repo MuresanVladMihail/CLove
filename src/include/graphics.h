@@ -168,6 +168,12 @@ void graphics_reset(void);
 
 double graphics_getDPIScale(void);
 
+/* The part of the window no system UI covers -- on a phone, clear of the
+ * notch / Dynamic Island, the rounded corners and the home indicator -- in
+ * the units of graphics_getWidth() (pixels on iOS). On desktop it is the
+ * whole window. Returns false, and the whole window, if there is none. */
+bool graphics_getSafeArea(int *x, int *y, int *w, int *h);
+
 void graphics_shear(float kx, float ky);
 
 /* Writes the framebuffer as it currently stands to a .png. Returns 0 if the

@@ -1,5 +1,11 @@
 version 0.8.0 not yet released
 ========================
+* added: love_window_getSafeArea() -> [x, y, w, h], the part of the window
+	no system UI covers (a phone's notch / Dynamic Island and home
+	indicator), as LOVE's love.window.getSafeArea. On desktop it is the whole
+	window. It lands ahead of the iOS port, which fills in the phone case,
+	so that games written for both can already call it.
+	tests/fh/test_window_safearea.fh.
 * changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
 	PR #27), still a plain copy. io_read() no longer fails on a file with
 	CRLF line endings read through a text-mode handle on Windows, so the
