@@ -4,6 +4,16 @@
 [AUDIT](AUDIT.md) · [CONTRACTS](CONTRACTS.md) · [EDITOR](EDITOR.md) ·
 [brief și tichete](../BRIEF_AURELIA_V3.md) · [reguli de lucru](../AGENTS.md).
 
+## Decizii de producție · 17 decembrie 2026
+
+Aceste decizii sunt consemnate pentru campanie. Buildul jucabil rămâne cel din Valul 1.
+
+- [Ilinca în cască](../BRIEF_AURELIA_V3.md#ilinca-în-cască) este AI-ul local al costumului și singura interlocutoare a lui Sava. El răspunde prin privire și acțiuni. Jocul rămâne în engleză. [Izolarea din Depozit](../BRIEF_AURELIA_V3.md#când-dispare-vocea) se păstrează la reluare.
+- [Direcția vizuală](../BRIEF_AURELIA_V3.md#direcția-artistică) este low-poly, industrială și sumbră încă din timpul coborârii. Ce s-a întâmplat pe insulă se descoperă treptat. Aprobarea F7 și F9 rămâne valabilă pentru materialele istorice.
+- **Așteptăm ca Vlad să spună că a instalat Blender.** Abia atunci începe [prima comparație](../BRIEF_AURELIA_V3.md#prima-comparație-după-confirmarea-instalării-blender) dintr-un singur punct, înainte de extinderea direcției. Verificarea arenei pentru Valul 2 rămâne separată.
+
+## Starea proiectului
+
 - În master au intrat [#27](https://github.com/MuresanVladMihail/CLove/pull/27) pentru FH, input și 2D și [#29](https://github.com/MuresanVladMihail/CLove/pull/29) pentru biblioteca standard FH. [#28](https://github.com/MuresanVladMihail/CLove/pull/28) păstrează aceste actualizări și adaugă scene, Orbit, Aurelia și auditul. Comanda `python3 -B tools/Sublime/CLove/update_api.py` generează resursele CLove și apoi apelează generatorul FH pentru funcțiile standard și pachetul VSIX.
 - Au trecut verificările locale descrise în audit. Folosește `tools/check.sh` pentru repetare. Buildul de test are un injectător SDL separat. Pentru joc, urmează [README-ul Aurelia](../opt/examples/fh/aurelia/README.md).
 - Jocul și editorul F8 folosesc aceeași [scenă](../opt/examples/fh/aurelia/data/README.md). Istoricul editărilor este comun cu editorul 2D. Auditul descrie starea de la începutul proiectului.
@@ -39,7 +49,7 @@ V0-07 are [opt capturi la 1080p și timpii pe M4](terrace/README.md).
 Deschide [galeria interactivă](terrace/index.html) local sau apasă F7 în joc.
 Tab comută între variante, 1–4 aleg lumina, iar săgețile schimbă lumina
 treptat. Previzualizarea folosește un GLB separat. Insula jucabilă a rămas
-neschimbată. Vlad a aprobat direcția vizuală pe 17 decembrie 2026.
+neschimbată. Vlad a aprobat acest studiu pentru arena Valului 1.
 
 ## Probe de performanță și editor
 

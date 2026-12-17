@@ -89,6 +89,12 @@ conține valori simple, fără referințe mutabile la lume. Câmpurile agreate s
 | Populare | spawn_squad(prefab, zone), squad_set_order(squad, order), herd_set_state(herd, state), faction_set(a, b, relation) |
 | Prezentare | radio_play(key), sky_phase(name, seconds), flowers_react(position, radius_m) |
 
+Pentru campanie, separă recepția radio de la *Prag*, vocea locală a Ilincăi
+și înregistrările de arhivă. Pierderea contactului cu nava nu întrerupe
+automat legătura din cască. Întreruperea locală din Depozit oprește vocea
+și subtitrările Ilincăi și anulează replicile în așteptare. Sunetele private
+din cască nu emit `noise`. Vezi [regulile de dialog](../BRIEF_AURELIA_V3.md#ilinca-în-cască).
+
 Validează comenzile la granița FH/C. Păstrează intenția sigură când un script
 eșuează. Raportează fișierul, linia, ID-ul și numele funcției. F5 compilează și
 validează o versiune separată înainte de schimb. Dacă eșuează, păstrează
@@ -123,8 +129,10 @@ sunt incrementale, validate separat. O eroare lasă documentul activ intact.
 Valorile de joc se grupează după domeniu, fiecare cu versiune, tip, unitate
 și limite. Pentru vizual, `palette.json` conține 4–6 tonuri per material și
 densitatea comună de 16 texeli/m. `sky.json` conține patru stări cu top,
-horizon, light și shadow, în ordinea și culorile exacte din secțiunea 2 a
-brief-ului. Interpolarea durează 20–30 s. Aplicarea în afara terasei este blocată.
+horizon, light și shadow. Interpolarea durează 20–30 s. Valorile istorice
+din secțiunea 2 a brief-ului păstrează reproductibile capturile F7 și F9.
+Noua probă de iluminare se face separat, după ce Vlad confirmă instalarea
+Blender. Până atunci nu se modifică paleta, cerul, modelele sau scenele.
 
 ## 6. Salvare propusă
 
@@ -134,4 +142,6 @@ mission, checkpoint, beacon_order, player, inventory, rover, difficulty, statist
 balizelor nu admite duplicate, iar C necesită A și B. Verifică integritatea
 înainte de înlocuire. Un fișier corupt dezactivează Continue și afișează un mesaj.
 Nu salva în cădere sau în timpul unei lupte. Verifică ambele ordini, reluarea
-fiecărui checkpoint și absența duplicării după reîncărcări repetate.
+fiecărui checkpoint și absența duplicării după reîncărcări repetate. În
+campanie, păstrează și starea legăturii din cască și identificatorii replicilor
+consumate. După geamul din Depozit, o reîncărcare păstrează tăcerea Ilincăi.

@@ -4,11 +4,13 @@ FPS sci-fi single-player construit pe CLove + FH + Box3D. Ia acțiunea deschisă
 
 **Ținta:** demonstratorul actual devine un vertical slice: meniu principal, Nivelul 1 complet (16-20 minute), roboți și creaturi infectate, 3 arme, rover, salvare și final.
 
-**Regula de bază:** Aurelia există deja și arată bine. Se extinde, nu se reia de la zero și nu i se schimbă stilul.
+**Decizii creative · 17 decembrie 2026.** Ilinca este AI-ul din casca lui Sava și singura lui interlocutoare. Sava nu are replici. Jocul este integral în engleză. Direcția vizuală devine industrială, sobră și low-poly. Secțiunile 2, 3, 7 și 10 descriu experiența pe care o construim.
+
+**Stadiu.** Valul 1 se poate juca pe F9. Păstrăm jocul, editorul, amplasările și capturile de referință. Revizia grafică așteaptă confirmarea explicită a lui Vlad că a instalat Blender. Până atunci consemnăm direcția în documentație. Proba de zece minute a arenei rămâne condiția separată pentru Valul 2.
 
 ---
 
-## 0. Prompt de pornire
+## 0. Prompt de reluare
 
 Pune fișierul în rădăcina proiectului și dă-i lui Codex textul de mai jos:
 
@@ -19,23 +21,21 @@ Lucrezi pe branch-ul local curent, inclusiv pe modificările necomise.
 Sursa de adevăr pentru API-ul FH, CLove și motor este codul din acest
 working tree, nu repo-urile publice de pe GitHub, care sunt în urmă.
 
-Începe cu Faza 0 și fă-o singur, fără subagenți. Nu rescrie sistemele
-care funcționează deja și nu schimba stilul vizual. La final arată-mi
-docs/AUDIT.md, docs/CONTRACTS.md și abaterile de la brief, apoi
-așteaptă OK-ul meu.
+Citește AGENTS.md, docs/PROGRES.md și docs/CONTRACTS.md. Reia de la ultima
+etapă verificată. Păstrează sistemele funcționale și modificările locale.
+Lucrează singur după Valul 0, conform indicației lui Vlad.
 
-Primul val este Valul 0: scena în fișier și editorul, înainte de orice
-luptă nouă. Fiecare commit respectă secțiunea 12.
-
-După OK, pornește câte un subagent pentru fiecare pachet din valul curent,
-maximum 2 simultan, fiecare în propriul git worktree și doar în folderele
-lui. Așteaptă-i pe toți, integrează pe rând, rulează testele, joacă buildul,
-apoi treci la valul următor.
+Așteaptă ca Vlad să spună că a instalat Blender înainte de orice revizie
+grafică. Începe atunci cu un singur cadru comparativ din secțiunea 2.
+Verifică separat condițiile de trecere între valuri din secțiunea 15.
+Fiecare commit respectă secțiunea 12.
 ```
 
 ---
 
 ## 1. De unde pornim
+
+Mai jos este baza tehnică a insulei. Arena F9, editorul F8 și studiul F7 sunt documentate în [progresul proiectului](docs/PROGRES.md). Aspectul lor actual rămâne disponibil pentru comparație.
 
 Există deja, pe branch-ul local, rulând nativ pe un Mac cu Apple M4:
 
@@ -45,8 +45,8 @@ Există deja, pe branch-ul local, rulând nativ pe un Mac cu Apple M4:
 - **roverul** portocaliu cu șase roți, cameră din spate, viteză pe ecran, coborâre cu E
 - **roboți** bipezi verde închis, cu vizor cyan, animați
 - **scannerul** portocaliu ținut în mână, cu patru celule cyan; click sau F scanează balizele
-- **trei balize** portocalii, contor `BALIZE 0/3`
-- HUD în română, radar rotund dreapta sus, energie stânga jos, sunete
+- **trei balize** portocalii, contor `BEACONS 0/3`
+- HUD în engleză, radar rotund dreapta sus, energie stânga jos, sunete
 - cameră FPS, mers, sprint, săritură
 
 Ce lipsește ca demonstratorul să devină joc:
@@ -63,7 +63,7 @@ Ce lipsește ca demonstratorul să devină joc:
 
 ## 2. Viziunea
 
-> O zi frumoasă, pe o insulă superbă. Florile roz sunt peste tot. Nu sunt flori.
+> Din capsulă vezi luminile stației prin ceață. Pe plajă, o turmă își croiește drum prin vânt. Înăuntru, cineva tocmai a făcut cafea pentru nouă oameni. De unsprezece zile, nimeni nu răspunde.
 
 ### Pilonii (orice idee care nu servește unul dintre ei se taie)
 
@@ -72,8 +72,9 @@ Ce lipsește ca demonstratorul să devină joc:
 3. **Roboții văd, fungusul aude.** Două feluri de inamici, două feluri de a juca.
 4. **Tu ai făcut-o.** Dezastrul pornește din mâna jucătorului, făcând exact ce i s-a cerut.
 5. **Controlul nu se ia niciodată.** Povestea se întâmplă în jurul tău, nu în filmulețe.
+6. **În cască sunteți doi.** Îi răspunzi Ilincăi prin ceea ce privești și faci. Când ea tace, îți dai seama cât de mult te bazai pe prezența ei.
 
-### Ce luăm din cele trei jocuri (principii, nu conținut)
+### Repere de atmosferă și de joc
 
 | Joc | Principiul | Cum îl folosim |
 |---|---|---|
@@ -84,15 +85,25 @@ Ce lipsește ca demonstratorul să devină joc:
 | | mediul povestește ce s-a întâmplat | cele nouă căni, baricada întoarsă invers |
 | | fizica rezolvă probleme | pompele, lăzile, obiectele aruncate ca momeală |
 | **Halo 1** | spațiu deschis, vehicul, lupte mici combinate liber | Releul și Pompele |
+| | scară monumentală și o inteligență apropiată în cască | gigantul gazos, coasta văzută din coborâre, relația dintre Ilinca și Sava |
 | | la mijloc, jocul se schimbă sub tine | apare o a treia tabără, iar foștii inamici nu mai sunt inamici |
+| **Thief 1 și 2** | penumbră, ecou și tăcere care schimbă felul în care mergi | trecerea de pe nisip pe grătare metalice, pasul care se aude prea departe, pauza dinaintea deschiderii unei uși |
+| **Dishonored** | arhitectură expresivă, patină, culori reținute și melancolie | macarale și pasarele care descriu munca oamenilor, camere îngrijite de roboți după dispariția echipajului |
 
-**Curba nivelului:** liniște frumoasă, curiozitate, acțiune, neliniște, groază, haos, fugă.
+**Curba nivelului.** De sus, lumea pare aspră și liniștită. La sol, rutina e credibilă. Curiozitatea devine neliniște, apoi vin lupta, izolarea, groaza, haosul și fuga. Cauza dezastrului se dezvăluie treptat.
 
 **Interzis:** nume, siluete, armuri, sunete, muzică, HUD sau texte din Halo, Half-Life ori alte jocuri. Fără lume-inel, fără supersoldat în armură verde, fără paraziți care sar pe cap, fără rangă, fără costum portocaliu de protecție, fără armă gravitațională, fără bărbat misterios în costum. Fără asset-uri extrase din alte jocuri.
 
 ### Direcția artistică
 
-Se păstrează stilul din demonstrator: low-poly cubic, curat, saturat, însorit, aproape de jucărie. **Frumusețea este masca.** Neliniștea vine din detalii: ce fac roboții, cum stau animalele, încotro se întorc florile.
+**O lume străină, locuită până de curând.** Renunțăm la FEZ ca reper vizual. Păstrăm geometria low-poly și lizibilitatea la distanță. Urmărim proporții credibile, utilaje care par grele și lumină dramatică. Frumusețea vine din scară, vreme și contrastul dintre peisajul rece și puținele locuri unde oamenii și-au făcut un cămin.
+
+- **De pe orbită.** Gigantul gazos roz se pierde parțial în nori. Prin geamul zgâriat al capsulei apar fâșii de ocean rece, cu reflexe metalice. Iluminatul cald al instrumentelor se reflectă discret în geam. Titlurile lasă orizontul liber.
+- **Sub plafonul de nori.** Stâncile masive ies pe rând din ceață. Vegetația stranie se apleacă în vânt. O turmă uriașă înaintează lent, iar la capătul plajei se vede turnul stației. Citim scara după distanța dintre turmă, rover și instalații. Din aer nu se vede ce a pățit echipajul.
+- **Pe platformă.** Stâlpii susțin pasarelele, conductele duc spre pompe, macaralele deservesc Depozitul. Pe balustrade, trepte și mânere vopseaua s-a tocit prin folosire. Sarea a lăsat urme sub îmbinări. Marcajele de siguranță indică margini, tensiune și sarcini. Fiecare urmă are o cauză.
+- **La scară umană.** O lampă de lucru rămasă aprinsă, o haină la uscat, un caiet și aburul cafelei sugerează o tură obișnuită. Discrepanța dintre grija roboților și absența oamenilor apare înaintea oricărei explicații. Evităm ruinele ostentative, sângele, alarmele generale și indiciile care dezvăluie carantina la aterizare.
+- **În mișcare.** Hamalii sunt utilaje de marfă. Se văd prinderile, pistoanele, cadrul de transport și articulațiile care preiau sarcina. Talpa se așază înainte ca greutatea să treacă pe picior. Roverul, armele și ușile au aceeași logică mecanică. Evităm volumele de jucărie, culorile de plastic și decorul presărat uniform.
+- **Lumină și culoare.** Domină oțelul albastru-gri, piatra umedă, verdele stins și lumina rece filtrată de nori. Lămpile calde desenează trasee prin penumbră. Rozul discret leagă florile de gigantul gazos. Portocaliul, cyanul, galbenul și roșul rămân accente funcționale. Din umbră trebuie să poți citi un vizor, un adăpost și o ieșire.
 
 | Culoare | Cod orientativ | Semnificație |
 |---|---|---|
@@ -104,7 +115,7 @@ Se păstrează stilul din demonstrator: low-poly cubic, curat, saturat, însorit
 | Alb-gri | `#E6E4DC` | stație, text |
 | Bleumarin | `#141C28` | panouri HUD, umbre |
 
-Codurile exacte se iau din materialele existente.
+Tabelul păstrează semnificațiile și reperele cromatice ale demonstratorului. Nuanțele pentru noul cadru se evaluează împreună, în lumină și la umbră. Nicio valoare nouă de paletă nu este aprobată încă.
 
 **Florile roz** sunt plasate din primul minut: pe stânci, pe pervaz, pe spatele animalelor. Reguli fixe, pe care jucătorul le poate descoperi:
 
@@ -113,34 +124,38 @@ Codurile exacte se iau din materialele existente.
 - roboții le tund în fiecare zi, iar a doua zi sunt la loc
 - nu cresc niciodată pe metal curat
 
-**Vizorul robotului este starea lui:** cyan muncește, galben bănuiește, roșu atacă, pâlpâind e confuz, stins a renunțat. Se citește de departe și refolosește modelul actual.
+**Vizorul robotului îi arată starea.** Cyan când muncește, galben când bănuiește, roșu când atacă. Pâlpâie când e confuz și se stinge când a renunțat. Se citește de departe și după schimbarea siluetei.
 
 **Lumina urmează povestea.** Azi e zi de eclipsă. Ilinca o spune din primul minut, ca pe o curiozitate. Cerul avansează odată cu balizele:
 
 | Balize aprinse | Cerul |
 |---|---|
-| 0 | amiază, ca acum |
-| 1 | după-amiază aurie, umbre lungi |
-| 2 | marginea planetei atinge soarele |
+| 0 | dimineață rece, plafon jos de nori, o dungă palidă de lumină pe ocean |
+| 1 | soare jos printre nori, reflexe de chihlimbar pe metal, umbre lungi |
+| 2 | marginea planetei atinge soarele, coasta se răcește, se disting luminile de lucru |
 | 3 | **eclipsă**: lumină violet, stele, balizele sunt cele mai puternice lumini |
 
 Tehnic: patru seturi de parametri pentru cer, soare, ceață și apă, interpolate în 20-30 s.
 
-#### Cadrul-etalon și direcția vizuală actualizată
+#### Prima comparație după confirmarea instalării Blender
 
-Reperul pentru frumusețe este FEZ. Folosim numai principiile vizuale. Aurelia își păstrează identitatea. Sunt interzise personajul, fesul, cubul auriu, rotirea lumii ca mecanică, alfabetul, simbolurile, clădirile și muzica din FEZ.
+**Până la mesajul lui Vlad, revizia vizuală rămâne în așteptare.** Nici aprobarea istorică a terasei, nici detectarea aplicației pe disc nu pornesc această etapă.
 
-**Prima problemă vizuală de rezolvat** este diferența dintre stația și roverul curate, cubice, și zgomotul fin, aproape fotografic, de pe stânci și iarbă. Totul trebuie să pară din aceeași materie. V0-07 testează schimbarea exclusiv pe terasa stației cu vedere spre plajă. Până la aprobarea lui Vlad, restul insulei rămâne neatins.
+După confirmare, pregătim **un singur cadru înainte/după**. Păstrăm poziția camerei, unghiurile, câmpul vizual și rezoluția. Ca punct de comparație propunem [flancul dinspre plajă](docs/duel/flank.png). Aici se văd simultan Hamalul, arma, stația, stânca și oceanul. Evaluăm greutatea mecanică, scara, materialele, atmosfera și lizibilitatea luptei. Vlad vede perechea înainte de extinderea direcției. Păstrăm referințele F7 și F9 și facem capturi reale în CLove la fiecare pas 3D important.
+
+#### Continuitate tehnică și referințe istorice
+
+V0-07 a rezolvat în cadrul de studiu nepotrivirea dintre stația cubică și zgomotul fotografic de pe stânci și iarbă. [Cele patru comparații](docs/terrace/README.md) și [arena Valului 1](docs/duel/README.md) sunt martori ai etapelor trecute. Tehnic, păstrăm următoarele reguli până la o decizie explicită de schimbare.
 
 - Densitate unică de 16 texeli/metru pe stânci, iarbă, stație, rover, animale și armă.
 - Fiecare material folosește 4–6 tonuri din paleta comună `data/palette.json`. Un script din `tools/` semnalează densitățile greșite și texturile cu prea multe culori.
-- Stânci în terase și blocuri pe grilă de 0,5 m. Iarba atârnă 2–3 texeli peste muchie. Coliziunea rămâne netedă dedesubt.
+- Păstrăm grila de construcție de 0,5 m și iarba care atârnă 2–3 texeli peste muchie. Terasele și blocurile de piatră formează siluete geologice credibile. Coliziunea rămâne netedă dedesubt.
 - Iarba are pete late de culoare și smocuri rare. Se elimină zgomotul uniform.
 - Umbre colorate, niciodată negre. Ocluzie ambientală discretă coaptă în vârfuri. Ceața preia culoarea orizontului.
 - Texeli clari, mipmap-uri și MSAA pentru stabilitate în depărtare. Totul trebuie să ruleze pe OpenGL 4.1 pe macOS.
 - Fără lens flare, bloom puternic, aberație cromatică sau granulație.
 
-**Lumina** se citește din `data/sky.json`. Trecerea dintre stări durează 20–30 s.
+**Referință V0-07.** Acestea sunt valorile actuale din `data/sky.json`, păstrate pentru reproducerea capturilor. Viitoarea probă de lumină va folosi o variantă separată. Trecerea dintre stări rămâne de 20–30 s.
 
 | Balize | Cer sus | Orizont | Lumină | Umbră |
 |---|---|---|---|---|
@@ -155,7 +170,7 @@ Reperul pentru frumusețe este FEZ. Folosim numai principiile vizuale. Aurelia �
 
 **Secrete (P1).** Uneori florile roz formează un desen repetat care conduce la o înregistrare ascunsă. Jocul nu îi anunță existența.
 
-Muzică: synth cald și rar la început, tot mai rece; percuție doar în luptă.
+Muzica pornește cu câteva note calde de sintetizator în interiorul capsulei. Pe măsură ce se răcește, lasă tot mai mult loc vântului, utilajelor și pașilor. Percuția intră doar în luptă.
 
 ---
 
@@ -163,7 +178,7 @@ Muzică: synth cald și rar la început, tot mai rece; percuție doar în luptă
 
 ### Pe scurt
 
-Ești trimis să repari trei balize pe o insulă superbă. Roboții stației nu te lasă și te atacă. Îi învingi și aprinzi balizele. Atunci afli că roboții țineau insula în carantină: un fungus a pus stăpânire pe animale, iar semnalul pe care tocmai l-ai pornit îl trezește.
+Cobori cu o capsulă de pe *Prag* ca să repari trei balize pe o insulă izolată. Ilinca îți ține companie în cască. Echipajul stației lipsește, iar roboții încearcă să te oprească. Abia când aprinzi balizele înțelegi că roboții țineau insula în carantină. Un fungus a pus stăpânire pe animale, iar semnalul pe care tocmai l-ai pornit îl trezește.
 
 ### Lumea
 
@@ -171,10 +186,41 @@ Ești trimis să repari trei balize pe o insulă superbă. Roboții stației nu 
 
 ### Personaje
 
-- **Sava Corvin**, jucătorul. Balizor, adică tehnician, nu soldat. Nu vorbește.
-- **Ilinca Dragoș**, dispecer pe nava *Prag*, pe orbită. Voce la radio: calmă, obosită, ironică. Are 312 oameni adormiți la bord și rezerve pentru câteva ore. Nu minte; nici ea nu știe.
-- **Dr. Anca Vlaicu**, biologul stației. O cunoști doar din înregistrări. Întâi e fascinată, apoi șoptește.
-- **Nea Tudose**, cel mai vechi robot al stației. Nu luptă. Vorbește foarte încet, și la final înțelegi de ce.
+- **Sava Corvin** este balizor, un tehnician trimis la o intervenție. Pe tot parcursul jocului, inclusiv în introducere, la avarie, la moarte și în final, Sava nu are voce, replici scrise, monolog interior sau opțiuni de dialog. Se pot auzi respirația în mască și mișcările costumului. Privirea, ezitarea și acțiunile sunt răspunsurile lui.
+- **Ilinca Dragoș** este inteligența artificială integrată în casca lui Sava și singura lui interlocutoare în timp real. Are acces la imaginea din vizor, microfoane, senzori și funcțiile vitale. Prin radio ține legătura cu sistemele navei *Prag*, unde dorm 312 oameni și mai sunt rezerve pentru câteva ore. Locul vocii ei este în cască. O întrerupere a legăturii cu orbita o lasă fără date noi de pe navă.
+- **Dr. Anca Vlaicu**, biologul stației, apare în înregistrări și în documente. La început e fascinată. În ultimele înregistrări abia îndrăznește să șoptească.
+- **Nea Tudose**, cel mai vechi robot al stației, nu luptă. Îl recunoști după felul atent în care așază un obiect fără să-l lase să cadă. Te avertizează și te ajută prin gesturi. La final înțelegi de ce se mișca atât de încet.
+
+### Ilinca în cască
+
+**Relația este miza.** La început ai încredere în priceperea ei. Pe plajă descoperi că poate fi la fel de curioasă ca tine. Pe drum te tachinează. În stație începe să se îndoiască de explicația ei. Când se teme pentru tine, își pierde pentru o clipă siguranța și îți spune pe nume. Abia când rămâi singur îți dai seama cât te liniștea vocea ei.
+
+Ilinca e inteligentă, calmă și atentă, cu un umor sec, uneori sarcastic. Are propriile temeri, mai ales pentru Sava și oamenii de pe *Prag*. Poate greși sincer. Trage concluzii din ce a văzut, auzit sau primit prin telemetrie. Nu știe ce este dincolo de ușă, ce intenții au roboții ori ce va declanșa semnalul. Când nu înțelege ceva, poate să lase întrebarea deschisă.
+
+**Cum se poartă conversația**
+
+- Ilinca observă, întreabă sau sugerează. Jucătorul poate privi într-o direcție, se poate apropia, scana, opri roverul sau continua drumul. Reacția ei depinde de gestul real. Dacă jucătorul ignoră o invitație, își păstrează controlul, iar scena continuă fără reproșuri sau reluări în buclă.
+- În luptă intervine scurt, când vede un pericol sau o oportunitate pe care jucătorul o poate rata. Lasă HUD-ul să comunice valorile obișnuite. Păstrează tăcerea când jucătorul descoperă singur o legătură.
+- Fiecare observație are un context. O glumă despre condus expiră dacă începe o luptă. Replicile personale nu se repetă la fiecare incident sau după fiecare moarte. Ordinea Releu–Pompe ori Pompe–Releu nu schimbă ce putea afla deja.
+- Alte destine ajung la jucător prin înregistrări, documente, obiecte, gesturi și urme în lume. Nicio altă voce nu îl ia pe Sava în conversație. Toate replicile, înregistrările, subtitrările și textele afișate sunt în engleză.
+
+**Repere de scriitură și interpretare.** Aceste exemple păstrează tonul convenit. Pauzele sunt la fel de importante ca textul.
+
+| Moment și condiție | Replica Ilincăi în engleză | Ce rămâne în mâna jucătorului |
+|---|---|---|
+| Capsula tocmai s-a așezat pe nisip | “Good morning, Sava. Let's see if everything survived the descent.” Apoi “Look at the blue light above the hatch.” | Îți miști liber privirea. Lumina albastră e parte din capsulă. |
+| Sava privește lumina | “There you are.” | Confirmarea vine numai după gest. Trapa poate fi folosită și dacă nu te uiți. |
+| Primul molcom se apropie | “Oh…” O pauză. “Hold on. I want to get a better look at this.” Dacă rămâi lângă el, “Beautiful, isn't it?” | Poți lăsa animalul să te miroasă sau poți merge mai departe. |
+| O manevră riscantă cu roverul, în afara luptei | “You do remember I'm in here with you, right?” | Moment scurt de complicitate, o singură dată. |
+| Sava observă masa pregătită și cafeaua | “Nine crew members. Eleven days without contact.” Pauză. “And somebody made coffee this morning.” | Rămâne timp să vezi cine schimbă cana. |
+| Păsările au amuțit după a doua baliză | “Sava…” Pauză. “I've been comparing the ambient recordings since we landed.” Pauză. “When was the last time you heard a bird?” | Ascultă. Ilinca nu explică motivul. Replica apare doar dacă pe plajă s-au auzit păsări și acum lipsesc. |
+| Revenirea după izolarea din Depozit | “Sava?” Pauză. “I'm here.” | Poți să te oprești sau să continui. Nicio explicație tehnică peste acest moment. |
+
+### Când dispare vocea
+
+La intrarea în Depozit se întrerupe treptat conexiunea locală a Ilincăi cu senzorii și canalul audio al căștii. Semnalul de la navă și legătura internă a costumului sunt distincte. Un sunet scurt se pierde, apoi urmează câteva minute fără ea. Cât timp legătura este căzută, Ilinca nu observă acțiuni și nu trimite replici, subtitrări, alerte vocale ori mesaje de consolare după moarte.
+
+Pașii, respirația, servomotoarele costumului, un obiect care cade după un geam și fâșâitul dintr-o hală întunecată țin locul muzicii. Sava trebuie să învețe singur cum aude creatura. La restabilirea legăturii, primele cuvinte sunt cele din tabel. Jocul îi lasă câteva clipe înainte să reia misiunea. Această absență pregătește alegerea de mai târziu din „Țineți liniștea”.
 
 ### Fungusul
 
@@ -194,7 +240,7 @@ Când au înțeles, cei nouă au oprit balizele și le-au dat roboților ultimul
 
 | Moment | Ce crede | Ce vede, de fapt |
 |---|---|---|
-| Plaja | ce loc frumos | florile se întorc după el |
+| Plaja | locul e aspru, dar turma e liniștită | florile se întorc după pașii lui |
 | Stația | echipajul e plecat la lucru | roboții pun masa pentru nouă și cafeaua e caldă |
 | Releul | roboții sunt defecți | trag mai ales în baliză, nu în el |
 | Pompele | animalele dorm în picioare | toată turma stă cu fața spre baliză |
@@ -205,7 +251,7 @@ Fiecare rând trebuie să fie vizibil în joc, dar niciodată explicat de vreun 
 
 ### Arcul complet (context; se construiește **doar Nivelul 1**)
 
-1. **O zi frumoasă.** Aprinzi balizele. Insula se trezește.
+1. **O zi frumoasă** (*A Beautiful Day*). Titlul capătă un sens ironic. Aprinzi balizele. Insula se trezește.
 2. **Reflux.** Pe fundul mării, prin pânză, spre far. Roboții sunt acum aliații tăi.
 3. **Nouă căni.** Laboratorul doctoriței Vlaicu și ce s-a întâmplat cu echipajul.
 4. **Coborârea.** *Prag* aterizează ghidat de balizele tale, cu 312 oameni și motoare care se aud pe toată luna.
@@ -324,11 +370,11 @@ Cele două tabere se atacă între ele. După a treia baliză, roboții nu mai t
 
 ### A. Roboții
 
-Toți sunt roboți de stație, în același stil cubic cu cel existent. Silueta spune rolul, vizorul spune starea, ambele de la 40 m.
+Toți sunt utilaje ale aceleiași stații. Construcția lor arată ce muncă făceau. Silueta spune rolul, vizorul spune starea, ambele de la 40 m.
 
 ### Hamalul (comun)
 
-- **Aspect:** **robotul verde existent**, cu cadru de cărat pe spate și număr pictat pe lateral.
+- **Aspect.** Hamal verde industrial, cu cadru de cărat pe spate, ancoraje, articulații portante și număr de inventar vopsit pe lateral. Păstrăm semnele de recunoaștere ale robotului existent.
 - **Valori:** 45 carcasă, 4,2 m/s, rafală de 3 x 8 avarie la 45 m/s, pauză 1,6 s.
 - **Caracter:** curajos în grup, pierdut singur.
 - **Semnătura:** când moare Maistrul din echipa lui, **își pierde ordinul** 4-6 s: vizorul pâlpâie, arma coboară. Apoi o parte fug, o parte reiau lupta, iar câte unul ridică o ladă și se întoarce la muncă. Cel care muncește nu mai atacă decât dacă este lovit.
@@ -353,11 +399,11 @@ Toți sunt roboți de stație, în același stil cubic cu cel existent. Silueta 
 
 ### B. Creaturile
 
-Fauna e simpatică înainte de a fi înfricoșătoare. Aceeași siluetă, aceeași paletă; infectarea se vede prin postură, flori și mișcare, nu prin sânge sau carne.
+Fauna sănătoasă inspiră curiozitate prin scara, greutatea și calmul mișcărilor. Păstrăm silueta și paleta când apare infectarea. Postura, florile și schimbarea mersului o fac înfricoșătoare.
 
 **Molcomul (sănătos)**
 
-- **Aspect:** între zimbru și elefant, în același stil cubic. Adultul are 3,2 m la greabăn și 4,5 m lungime: umeri masivi, cocoașă, blană brun-crem până la genunchi, frunte lată, trompă scurtă. Puiul are 1,5 m. Siluetă și anatomie proprii, nu un zimbru cu trompă lipită.
+- **Aspect.** Între zimbru și elefant, cu anatomie proprie, exprimată prin volume low-poly. Adultul are 3,2 m la greabăn și 4,5 m lungime, umeri masivi, cocoașă, blană brun-crem până la genunchi, frunte lată și trompă scurtă. Puiul are 1,5 m.
 - **Mers:** 1,0 m/s, greu și lin. Pasul se simte în pământ și se aude jos, ca o tobă îndepărtată. Nimic brusc.
 - **Turma:** 5 adulți și 2-3 pui. Adulții țin puii la mijloc. Când se opresc, se opresc toți.
 - **Caracter:** cel mai liniștit lucru de pe insulă. Nu se teme de tine. Dacă stai în calea lui, se oprește, coboară capul până la ochii tăi, te miroase, apoi ocolește.
@@ -420,7 +466,7 @@ MUNCEȘTE/PATRULEAZĂ -> BĂNUIEȘTE -> INVESTIGHEAZĂ -> LUPTĂ -> CAUTĂ -> re
 **Echipa**
 
 - O echipă are 3-6 roboți și, opțional, un lider.
-- **Jetoane de atac:** câți inamici pot trage simultan. Ucenic 1, Calfă 2, Meșter 3. Cei fără jeton se mișcă, strigă și se repoziționează.
+- **Jetoane de atac:** câți inamici pot trage simultan. Ucenic 1, Calfă 2, Meșter 3. Cei fără jeton semnalizează și se repoziționează.
 - Maximum un robot flanchează. Maximum o grenadă în aer per echipă.
 - Doi roboți nu rezervă același punct de acoperire.
 
@@ -432,16 +478,13 @@ MUNCEȘTE/PATRULEAZĂ -> BĂNUIEȘTE -> INVESTIGHEAZĂ -> LUPTĂ -> CAUTĂ -> re
 - Niciun inamic nu apare în câmpul vizual sau la mai puțin de 25 m.
 - Precizie de bază: Hamal 50%, Maistru 55%, redusă când jucătorul se mișcă lateral.
 
-**Voce** (text și sunet robotic procesat; maximum o replică la 2,5 s per echipă)
+**Semnale între roboți.** Poziția corpului, vizorul și semnalele mecanice scurte transmit intenția. Limităm semnalele ambientale la unul la 2,5 s pe echipă. Avertismentele de atac au prioritate.
 
-- Bănuială: „Cine umblă la balize?” / „S-a auzit ceva.”
-- Luptă: „Opriți-l!” / „Nu-l lăsați la baliză!”
-- Flanc: „Pe la spate, încet.”
-- Grenadă: „Fitil!”
-- Lider mort: „Cine... cine dă ordinul?”
-- Întors la muncă: „Lada paisprezece. Lada paisprezece.”
+- La bănuială, Hamalul întrerupe lucrul și orientează vizorul spre sursa zgomotului.
+- În luptă, Maistrul indică baliza sau flancul cu brațul. Lansarea grenadei are un declic și un semnal luminos distinct.
+- Când cade liderul, răspunsul la ordin întârzie, vizoarele pâlpâie. Un Hamal își reia traseul cu aceeași ladă numerotată.
 
-Replicile repetă ideea de *liniște* și *ordin*. Jucătorul le înțelege abia la final.
+Gesturile repetă ideea de *liniște* și *ordin*. Jucătorul le înțelege abia la final. Ilinca rămâne singura voce care i se adresează.
 
 Fungusul nu vorbește. Are un singur sunet comun, un fâșâit care trece dintr-un animal în altul. La a treia baliză se aude pe toată insula deodată.
 
@@ -476,7 +519,7 @@ fn hamal_decide(s) {
 
 ---
 
-## 7. Nivelul 1: „O zi frumoasă”
+## 7. Nivelul 1 · A Beautiful Day
 
 ### Harta, insula existentă, extinsă la aproximativ 450 x 450 m
 
@@ -496,22 +539,24 @@ fn hamal_decide(s) {
 - Cu roverul, 20-35 s între zone. Distanțe de luptă: Releul 25-50 m, Pompele 10-30 m, Depozitul 2-12 m.
 - Dacă balizele actuale sunt în alte poziții, se adaptează zonele la ele când se poate.
 
-### 1. Coborârea (0:00-1:30) · frumos
+### 1. Coborârea (0:00–1:30) · calm sub un cer greu
 
-Începi în capsulă, cu controlul privirii. Prin hublou: oceanul, planeta, insula, o turmă de animale uriașe care trece încet pe plajă. Ilinca, relaxată: verificări, o glumă, „ai prins zi de eclipsă, norocosule”. Titlurile apar pe geam. Atingi nisipul.
+Începi în capsulă, cu controlul privirii din prima clipă. Nava *Prag* rămâne pe orbită. Prin hubloul zgâriat vezi gigantul gazos și, prin rupturile din nori, oceanul metalic. Ilinca își face verificările. În primul minut strecoară o observație despre eclipsă și reflux. Pare o zi obișnuită de lucru.
+
+Sub nori apar coasta, turnul și turma care trece pe plajă. Titlurile se reflectă pe geam. Capsula atinge nisipul. Motoarele se opresc unul câte unul. Pentru prima dată auzi vântul. Abia acum Ilinca îți cere să privești lumina albastră de deasupra trapei, conform secțiunii 3. La hublou nu apare niciun obiectiv.
 
 ### 2. O zi de lucru (1:30-5:00) · liniște și curiozitate
 
-- Plaja: înveți mișcarea, săritura, ghemuitul și F, scanând capsula. Turma de molcomi trece pe lângă capsulă. Pământul vibrează. Unul coboară capul și te miroase. Nu apare niciun text, niciun obiectiv: doar îi lași să treacă.
+- Pe plajă se aud păsările peste vânt și valuri. Înveți mișcarea, săritura, ghemuitul și F, scanând capsula. Turma de molcomi trece pe lângă tine. Pământul vibrează. Unul coboară capul și te miroase. Ilinca se oprește din verificări ca să-l vadă și ea. Nu apare niciun obiectiv peste scenă. Subtitrările rămân disponibile.
 - Roboții te văd și **își văd de treabă**. Unul tunde flori roz. Unul pune degetul la vizor.
-- Stația: nouă căni aburinde, nouă farfurii, nimeni. Un robot înlocuiește cafeaua rece cu una caldă.
-- Prima înregistrare a doctoriței Vlaicu: încântată de „florile care ascultă muzică”.
-- Scanezi panoul principal, care scoate un țiuit. Toți roboții se opresc. „Vă rugăm, liniște.” Îl oprește unul. Ilinca te roagă să-l pornești din nou.
+- În stație găsești nouă căni aburinde și nouă farfurii. Un robot înlocuiește cafeaua rece cu una caldă. Ilinca remarcă nepotrivirea după ce ai văzut masa.
+- În prima înregistrare, doctorița Vlaicu e încântată de felul în care florile par să asculte muzică.
+- Scanezi panoul principal, care scoate un țiuit. Toți roboții se opresc. Unul duce degetul la vizor și întrerupe alimentarea. Ilinca te roagă să repornești panoul.
 - **Îl pornești tu.** Vizoarele devin roșii. Prima luptă, cu trei Hamali, cu Arcul din mână. Nituitorul e în dulapul din spate.
 
 ### 3. Releul și Pompele (5:00-11:30) · acțiune
 
-Roverul, soare, spațiu larg. Aici jocul este cel mai aproape de Halo.
+Drumul se deschide între faleze. Roverul intră în bătaia vântului. O rază joasă de soare alunecă pe metalul umed al conductelor. Gluma Ilincăi despre condus poate apărea pe drumul liber.
 
 | | **A. Releul** | **B. Pompele** |
 |---|---|---|
@@ -525,15 +570,17 @@ Pornirea: cureți sau ocolești zona, rezolvi problema fizică, scanezi 4 s, rez
 
 **Între ele, pe drum:** vezi de departe o echipă de roboți trăgând în ceva din spatele unei stânci. Când ajungi, nu mai e nimeni. Doar flori.
 
+După a doua baliză, oricare ar fi ordinea, lasă mai întâi jucătorul să audă lipsa păsărilor. Întrebarea Ilincăi vine într-un moment de liniște, înainte de intrarea în Depozit. Dacă sunetele de luptă acoperă momentul, replica poate fi omisă.
+
 ### 4. Depozitul (11:30-15:00) · groază
 
 Soarele e pe jumătate acoperit. Muzica dispare.
 
-1. **Baricada.** Lăzi, tablă, robot dezactivat. Totul e îndreptat spre ușă, nu spre drum. Nea Tudose, în șoaptă: „Băiete, dacă intri, calcă ușor. Și nu vorbi nici în gând.” Îți dă **Abatajul**: „Asta face zgomot. O dată.”
-2. **Coridorul.** 60 s fără niciun inamic. Flori pe pereți. Înregistrarea a doua, șoptită: „Nu ne vede. Să nu vorbiți.”
+1. **Baricada.** Lăzile, tabla și robotul dezactivat sunt îndreptate spre ușă. Nea Tudose îți oferă **Abatajul**. Îi prinde cureaua înainte ca metalul să atingă podeaua. Își duce un deget la vizor și se dă la o parte. La trecerea pragului, Ilinca pierde legătura cu senzorii și vocea ei se stinge.
+2. **Coridorul.** 60 s fără niciun inamic. Flori pe pereți. În liniștea căștii îți auzi respirația, pasul pe grătar și un zgomot greu de localizat. În a doua înregistrare, doctorița șoptește “It can't see us. Don't speak.” Alegi dacă o asculți acum sau mai târziu. Nimic nu pornește automat în locul Ilincăi.
 3. **Geamul (înveți în siguranță).** Un Înflorit, într-o cameră închisă. Un recipient cade de pe raft și el se izbește exact acolo. Înțelegi singur: aude.
 4. **Sala de sortare (sub presiune).** Hală înaltă de 8 m, cu patru Înfloriți și, la mijloc, un Înflorit mare, toți nemișcați. Ușa din capăt e blocată cu lăzi: dacă îl atragi, o sparge el. Poți trece ghemuit, poți arunca un obiect, poți trage și suporta urmarea. Există și un ocol pe schelă. Toate variantele funcționează.
-5. **Camera balizei.** Nouă scaune în cerc, nouă haine împăturite, flori. A treia înregistrare începe: „Dacă mai vine cineva, să nu pornească...” și se întrerupe. Ilinca: „Sava, asta e ultima. Hai să-i aducem acasă.”
+5. **Camera balizei.** După sala de sortare revine legătura locală. Auzi “Sava?” și, după o pauză, “I'm here.” Nouă scaune în cerc, nouă haine împăturite, flori. A treia înregistrare se întrerupe la “If anyone else comes here, don't let them turn on…” Când privești consola, Ilinca spune “Last one, Sava. Let's bring them home.” Ea încă încearcă să salveze oamenii de pe *Prag*.
 6. **O pornești.** Nu există altă cale, iar jucătorul trebuie să ezite.
 
 ### 5. Eclipsa (15:00-17:00) · haos
@@ -542,7 +589,7 @@ Soarele e pe jumătate acoperit. Muzica dispare.
 - Ieși din tunel: insula e violet și **toate florile luminează**. Turma de la Pompe aleargă.
 - Roboții luptă cu ei. Primul robot care te vede ridică arma, trage **pe lângă tine**, în Înfloritul din spate. Vizorul îi e cyan.
 - Luptă în trei tabere până la rover, cu tot ce ai învățat. Balizele încă sună: îi atrag pe infectați, deci roverul e de partea mai sigură.
-- Nea Tudose, prin stația radio: „Nu mai e nevoie să șoptim, băiete. Fugi la far.”
+- Nea Tudose aprinde pe rând lămpile de ghidaj spre far. Ilinca vede direcția prin vizor și îți confirmă traseul. Lămpile trebuie să fie suficiente pentru orientare și fără voce.
 
 ### 6. Refluxul (17:00-18:30) · fugă
 
@@ -559,7 +606,9 @@ Tehnic: planul de apă coboară lin; fundul mării este geometrie ascunsă pân�
 
 Poarta farului. Nea Tudose rămâne afară și o ține închisă cu umărul. Liniște.
 
-Ilinca, fericită: „Sava, te aud perfect. Toate trei balizele sunt verzi. **Am pornit coborârea. Ajungem într-o oră.**”
+În cască, Ilinca primește confirmarea de la *Prag*. O auzi ușurată pentru prima dată după Depozit.
+
+> **ILINCA** — “Sava, all three beacons are green. I've got a clean signal from Prag. **They've started their descent. One hour to touchdown.**”
 
 Prin geam, pe cer, o luminiță se desprinde de pe orbită. Toate florile se întorc spre ea.
 
@@ -578,7 +627,7 @@ Orice element nou se arată în siguranță, apoi sub presiune, apoi combinat. S
 
 ### Checkpointuri
 
-După plajă, la ieșirea din stație, după fiecare baliză, la intrarea în Depozit, după geam, la ieșirea din tunel, la începutul fugii. Reluarea după moarte durează sub 3 s. Nu se salvează în timpul luptei sau al căderii.
+După plajă, la ieșirea din stație, după fiecare baliză, la intrarea în Depozit, după geam, la ieșirea din tunel, la începutul fugii. Reluarea după moarte durează sub 3 s. Nu se salvează în timpul luptei sau al căderii. Checkpointul păstrează starea conexiunii Ilincăi și replicile deja consumate. La reluarea după geam, casca rămâne tăcută până la ieșirea din sala de sortare.
 
 ### Cazuri-limită de tratat
 
@@ -616,22 +665,22 @@ Condusul, camera și afișarea vitezei există. Se adaugă doar ce lipsește de 
 
 Nu este o imagine, ci o **scenă 3D vie**: roverul parcat în fața Stației 07, valuri, planeta uriașă pe cer, un robot care mătură liniștit în fundal. Camera se mișcă foarte lent. Meniul e în stânga, în panouri bleumarin ca HUD-ul existent, cu o linie portocalie la selecție.
 
-**Scena reflectă salvarea:** cerul din meniu este cel al progresului tău. La 0 balize e amiază, robotul tunde florile și un molcom paște lângă rover, mai înalt decât el; la 2, stă nemișcat, cu fața spre baliză; după final e eclipsă, florile luminează și se întorc după cursorul mouse-ului.
+**Scena reflectă salvarea.** La 0 balize, în lumina rece a dimineții, robotul tunde florile și un molcom paște lângă rover, mai înalt decât el. La 2, animalul stă nemișcat, cu fața spre baliză. După final e eclipsă, florile luminează și se întorc după cursorul mouse-ului.
 
 ```text
 AURELIA
-STAȚIA 07
+STATION 07
 
-CONTINUĂ          O zi frumoasă · 2/3 balize · 08:41
-JOC NOU
-MISIUNI
-OPȚIUNI
-MULȚUMIRI
-IEȘIRE
+CONTINUE          A Beautiful Day · 2/3 beacons · 08:41
+NEW GAME
+MISSIONS
+OPTIONS
+CREDITS
+QUIT
 ```
 
-- **Continuă** apare doar dacă există o salvare validă și este selecția implicită.
-- **Joc nou** alege dificultatea și cere confirmare dacă suprascrie.
+- **Continue** apare doar dacă există o salvare validă și este selecția implicită.
+- **New Game** deschide alegerea dificultății și cere confirmare dacă suprascrie.
 - La selectarea jocului, camera se ridică spre planetă până umple ecranul: tranziția ascunde încărcarea.
 - Complet navigabil din tastatură și mouse.
 
@@ -640,7 +689,7 @@ IEȘIRE
 ### Opțiuni
 
 - **Imagine:** rezoluție, mod fereastră, VSync, câmp vizual 70-110, umbre, scară de randare, luminozitate.
-- **Sunet:** general, muzică, efecte, voce, radio.
+- **Sunet.** Volum general, muzică, efecte, vocea din cască, radio și înregistrări.
 - **Comenzi:** remapare, sensibilitate, inversare Y, ține apăsat sau comută pentru ochire, sprint, ghemuit.
 - **Accesibilitate:** subtitrări cu vorbitor și mărime, culori alternative pentru scut/pericol, reducerea tremuratului și a flashurilor, țintă reglabilă, reducerea balansului camerei.
 
@@ -648,29 +697,31 @@ IEȘIRE
 
 Se păstrează stilul și așezarea existente:
 
-- Stânga sus: panoul `AURELIA / STAȚIA 07` cu `BALIZE 0/3`.
+- Stânga sus, panoul `AURELIA / STATION 07` cu `BEACONS 0/3`.
 - Dreapta sus: radarul rotund, rază 40 m. Roboții apar în culoarea vizorului; inamicii doar dacă se mișcă sau trag.
 - Stânga jos: segmentele de energie devin **scutul** (cyan); sub ele se adaugă viața (alb).
-- Jos: panoul contextual (`F / Scanează`, `E / Urcă`, viteza roverului).
+- Jos, panoul contextual (`F / Scan`, `E / Enter rover`, viteza roverului).
 - Dreapta jos, nou: arma, muniția, grenadele. Căldura Arcului se vede pe celulele scannerului.
 - Nou: țintă în centru, direcția avariei ca arc roșu, marcaj de lovitură.
 - Scut spart: marginile ecranului se răcesc, sunetul se înfundă, pulsul se aude.
 - Textele mici se măresc: în capturile actuale panoul de jos e greu de citit. Minimum 18 px la 1080p, reglabil.
 
-Diacritice corecte peste tot (ș și ț cu virgulă). Toate textele vin dintr-un singur fișier `strings_ro.json`.
+**Limba jocului este engleza.** Meniurile, obiectivele, dialogul, înregistrările, subtitrările și semnalizarea din lume folosesc engleza. Numele proprii își păstrează diacriticele. Pentru campanie se prevede un singur catalog, `data/strings_en.json`. În documentație putem folosi denumirile românești.
 
 **Pauză:** reia, ultimul checkpoint, opțiuni, meniu principal.
-**După moarte:** fără ecran „game over”. Ecranul trece în portocaliu, apoi negru, o replică radio scurtă, apoi reluare.
+**După moarte, în campanie**, ecranul trece în portocaliu, apoi în negru. Ilinca poate avea o reacție scurtă dacă legătura funcționează. În secvența de izolare se păstrează tăcerea. Reluarea nu așteaptă o replică.
 **Final:** timp, balize în ordinea aprinsă, precizie, roboți doborâți și **roboți cruțați** (afli abia atunci că se numărau).
 
 ---
 
 ## 10. Sunetul
 
-- Magistrale: muzică, efecte, voce, radio, ambient. Volumul muzicii și al efectelor scade când vorbește Ilinca.
+- **Ilinca.** O voce caldă, umană, aproape de ureche, cu respirații, ezitări și pauze naturale. Se înțelege clar peste motor și ploaie. Poziția ei rămâne stabilă când întorci capul. Înregistrările și recepția de pe orbită au o textură distinctă. La vorbire, muzica și ambianța coboară discret. Avertismentele de atac rămân clare.
+- **Ce aude lumea.** Vocea din cască, mesajele interne și respirația auzită în interiorul măștii sunt private. Nu generează evenimente `noise`. Pașii pe grătare, impacturile, scanarea și motoarele au surse fizice în lume. Indiciile sonore trebuie să funcționeze și cu muzica oprită.
+- **Ce vede jucătorul.** Subtitrările în engleză identifică `ILINCA` și deosebesc înregistrările arhivate. Respectă pauza dintre “Sava?” și “I'm here.” A doua replică nu apare în avans. În perioada fără legătură se opresc inclusiv replicile rămase în coadă.
 - Muzică pe straturi sincronizate: explorare, tensiune, luptă. Trecerea urmează starea echipelor inamice.
 - Minimum 4 variante pentru foc și pași, cu mici variații de ton.
-- **Sunetul este mecanică:** orice zgomot care alertează creaturile trece prin același eveniment `noise` ca sunetul auzit. Dacă jucătorul îl aude tare, îl aud și ele.
+- **Sunetul este mecanică.** Pentru zgomotele din lume, percepția creaturilor și redarea audio folosesc același eveniment `noise`. Volumul ales de jucător în meniu nu schimbă ce detectează creaturile.
 - HUD: când ești ghemuit în Depozit, un cerc fin în jurul țintei arată cât zgomot faci.
 - Filtru de ocluzie când sunetul vine din spatele unui perete.
 - Maximum 32 de voci simultane, cu priorități: avaria primită și semnalele de atac nu se pierd niciodată.
@@ -730,7 +781,7 @@ Instantaneul AI conține doar valori simple: viață, scut, distanță, `sees_pl
 
 ```text
 data/weapons.json     data/enemies.json    data/difficulty.json
-data/creatures.json   data/rover.json      data/strings_ro.json
+data/creatures.json   data/rover.json      data/strings_en.json
 data/prefabs/*.json   data/scenes/nivel_01.json
 scripts/ai/*.fh       scripts/missions/nivel_01.fh
 ```
@@ -749,19 +800,19 @@ Exemplu de inamic:
 
 ### Salvarea
 
-JSON cu număr de versiune: misiune, checkpoint, balize, ordine, arme, muniție, viață, rover, dificultate, statistici, roboți cruțați. Scriere în fișier temporar, apoi înlocuire. O salvare coruptă duce la un mesaj clar, nu la o eroare fatală.
+JSON cu număr de versiune. Se păstrează misiunea, checkpointul, balizele și ordinea lor, armele, muniția, viața, roverul, dificultatea, statisticile, roboții cruțați, starea legăturii din cască și identificatorii replicilor consumate. Scriere în fișier temporar, apoi înlocuire. O salvare coruptă produce un mesaj clar și permite revenirea la meniu.
 
 ### Bugete (build de release, 1080p, pe Mac-ul cu Apple M4)
 
 | | Țintă |
 |---|---|
-| Cadru total | sub 16,6 ms |
+| Cadru total | sub 16,6 ms (peste 60,2 FPS) |
 | FH, toate scripturile | sub 1,5 ms |
 | Fizică | sub 3 ms |
 | Entități cu decizii, simultan | 12, plus o turmă de 8 molcomi |
 | Încărcarea misiunii | sub 10 s |
 
-În Faza 0 se notează valorile actuale, ca referință.
+Raportăm întotdeauna timpul unui cadru complet împreună cu echivalentul în FPS, calculat ca `1000 / ms`. Distingem echivalentul unui singur cadru de media întregii probe. Timpii FH și ai fizicii sunt costuri parțiale. Valorile din Faza 0 rămân referință.
 
 ### Instrumente de dezvoltare
 
@@ -925,14 +976,14 @@ Dacă nucleul 2D este prea legat de hărți cu pătrate, se extrage doar ce se p
 
 ## 14. Asset-uri
 
-Codul nu așteaptă arta. Orice model lipsă devine o formă simplă, cu dimensiunile corecte.
+Pentru prototipuri se pot folosi forme simple cu dimensiunile corecte. Revizia artistică din secțiunea 2 pornește numai după confirmarea lui Vlad că Blender e instalat.
 
-- **Blender face formele, editorul face așezarea** (secțiunea 13). Din Blender se citesc doar geometria, coliziunile (`col_`), punctele de prindere (`socket_`) și animațiile. Numele necunoscute se semnalează, nu se ignoră.
+- **Blender face formele, editorul face așezarea** (secțiunea 13). Pentru prima probă folosim piese denumite, proporții la scară și export GLB cu texturi incluse. Verificarea se face în CLove. Importatorul curent citește geometrie statică. Mișcările picioarelor, reculul și reîncărcarea se pot testa cu piese rigide articulate. Importul animațiilor scheletale, al coliziunilor (`col_`) și al punctelor de prindere (`socket_`) se verifică separat înainte să depindem de ele. Numele necunoscute se semnalează.
 - Refolosește roboții animați existenți: întâi scalare, culori și accesorii diferite, apoi modele dedicate.
 - Animații minime pe robot: `idle`, `walk`, `run`, `aim`, `fire`, `hit`, `death`, plus cea specifică: `work`, `confused`, `order`, `bash`. Creaturi: `idle`, `graze`, `walk`, `run`, `sniff`, `frozen`, `bloom`, `hit`, `down`, `rise`. Înfloritul folosește modelul și scheletul molcomului, cu flori atașate. Puiul are proporții proprii, nu este adultul micșorat. Dacă una lipsește, se folosește `idle` și se scrie în jurnal.
 - 1 unitate = 1 metru. Originea între tălpi. Axa „înainte” se documentează o singură dată, în CONTRACTS.md.
 - `assets/LICENTE.md`: sursă, autor, licență și modificări pentru fiecare fișier. Fără licență clară nu intră în build.
-- Voci: Nivelul 1 poate ieși doar cu subtitrări și sunet de radio.
+- **Voce.** Prototipul poate folosi subtitrări englezești temporizate. Pentru a evalua relația cu Ilinca și efectul revenirii ei, proba narativă are nevoie de o voce în cască, inclusiv în introducere și în final. Sava nu are înregistrări vocale.
 
 ---
 
@@ -964,29 +1015,29 @@ Codul nu așteaptă arta. Orice model lipsă devine o formă simplă, cu dimensi
 | **Verificare** | teste, robot de joc, rapoarte | cod de producție |
 | **Revizor** | citește fiecare schimbare (secțiunea 12) | nu scrie cod |
 
-### Valurile (maximum 2 agenți în paralel)
+### Valurile
 
-Vlad a atins deja limita de utilizare, iar fiecare subagent consumă separat. De aceea: doi odată, pachete mici, rezultat jucabil și commit după fiecare pereche. Dacă limita se termină la mijloc, proiectul rămâne într-o stare bună.
+După Valul 0, Vlad a cerut să se lucreze individual. Perechile din tabel indică ordinea responsabilităților. Dacă Vlad cere din nou delegare, limita este de doi subagenți în paralel. Fiecare etapă se încheie cu un rezultat jucabil, verificat și salvat în Git.
 
 | Val | Perechi, în ordine | Rezultat jucabil |
 |---|---|---|
 | **0. Temelia** | Punte + Atelier, apoi Atelier + Verificare | jocul de azi, identic, dar încărcat din scenă; F8 mută roverul și îl salvează |
 | **1. Duelul** | Punte + Luptă, apoi Minte + Verificare | în fața stației: Arc și Nituitor contra Hamali, scut, moarte, reluare |
 | **2. Echipa** | Luptă + Minte, apoi Interfață + Sunet | toți inamicii, toate armele, HUD, jetoane, confuzia |
-| **3. Insula** | Lume + Punte, apoi Imagine + Minte | plaja, stația, Releul și Pompele; turma de molcomi; cerul care se schimbă |
-| **4. Liniștea** | Minte + Lume, apoi Sunet + Imagine | Înfloritul, zgomotul, Depozitul, eclipsa |
-| **5. Fuga** | Lume + Imagine, apoi Interfață + Verificare | refluxul, finalul, meniul viu |
+| **3. Insula** | Lume + Punte, apoi Imagine + Minte | coborârea, Ilinca și răspunsul prin privire, plaja, stația, Releul, Pompele, turma, schimbarea cerului și dispariția păsărilor |
+| **4. Liniștea** | Minte + Lume, apoi Sunet + Imagine | Înfloritul, zgomotul, Depozitul, absența și revenirea Ilincăi, eclipsa |
+| **5. Fuga** | Lume + Imagine, apoi Interfață + Verificare | refluxul, mesajul de la Prag transmis de Ilinca, finalul, meniul viu |
 | **6. Finisarea** | Verificare, apoi reparații țintite | build de release, 30 de minute fără erori grave |
 
 La fiecare val: `docs/PROGRES.md` spune ce e gata, ce e în lucru și următorul pas, ca o sesiune nouă să poată continua fără istoric.
 
-Atelierul completează editorul în paralel cu valurile 1-3, doar când o funcție lipsă încurcă pe cineva. Revizorul intră la finalul fiecărei perechi, nu ocupă un loc permanent.
+În valurile 1–3, editorul se completează doar când lipsește o funcție necesară. Revizia se face la finalul fiecărei etape.
 
-**Poarta după valul 0:** Vlad mută trei obiecte, salvează, repornește și le găsește acolo. Valul 0 are voie să conțină doar tichetele lui; dacă se întinde, se taie din editor, nu din temelie.
+**Valul 0 încheiat.** Vlad a acceptat testul automat de mutare, salvare și regăsire a trei obiecte la repornire. Aprobarea vizuală a terasei privește studiul V0-07 și arena Valului 1.
 
 **Poarta după valul 1:** Vlad joacă arena 10 minute. Dacă lupta cu un singur tip de inamic nu este plăcută, nu se trece mai departe; se reglează. Este cea mai importantă decizie din plan.
 
-**Poarta după valul 4:** Vlad joacă Depozitul cu căști, pe întuneric. Dacă sala de sortare nu ține respirația în loc, se reglează ritmul și sunetul înainte de fugă.
+**Poarta după valul 4.** Vlad joacă Depozitul cu căști, pe întuneric. Verificăm dacă îi lipsește vocea Ilincăi, dacă încă se poate orienta singur și dacă revenirea ei aduce ușurare. Dacă sala de sortare nu ține respirația în loc, se reglează ritmul și sunetul înainte de fugă.
 
 ### Reguli pentru toți
 
@@ -1026,6 +1077,8 @@ Dacă versiunea locală de Codex nu recunoaște câmpul, verifică documentația
 
 ## 16. Priorități
 
+**P0 narativ.** Ilinca în cască, protagonistul fără voce, răspunsul prin privire și acțiune, izolarea din Depozit și revenirea ei fac parte din experiența de bază. Nicio tăiere de conținut nu mută dialogul către alt personaj.
+
 **P0, fără ele nu există slice:** scena în fișier, editorul 3D versiunea 1, porțile automate; pas fix și evenimente; Nituitor și Arc; scut/viață; Hamal și Maistru; jetoane și percepție; culorile vizorului; confuzia Hamalilor; turma de molcomi și Înfloritul; auzul; balizele A și B în orice ordine, apoi C; cerul pe etape; tabere; checkpoint; meniu, HUD, pauză; refluxul și finalul.
 
 **P1, îl fac bun:** Înfloritul mare, Săltărețul, Bătrâna turmei, Scutier, Iscoadă, Abataj, grenadă, muzică pe straturi, meniul care reflectă salvarea, Nea Tudose, roboți cruțați, gamepad, accesibilitate completă.
@@ -1054,13 +1107,13 @@ Dacă timpul nu ajunge, se taie în ordinea: P2, Iscoada, Abataj, pasul fizic al
 
 **V0-06 Porțile automate (Verificare).** `tools/check.sh`. Gata când: un număr magic și o coordonată puse intenționat sunt respinse.
 
-**V0-07 Cadrul-etalon (Imagine + Verificare).** Ultimul tichet al Valului 0. Se reface un singur loc, terasa stației cu vedere spre plajă, conform direcției vizuale actualizate din secțiunea 2. Restul insulei rămâne neatins.
+**V0-07 Cadrul-etalon (Imagine + Verificare), încheiat.** Studiul a refăcut un singur loc, terasa stației cu vedere spre plajă. Se păstrează [capturile și măsurătorile originale](docs/terrace/README.md). Noua probă industrială din secțiunea 2 este separată.
 
-Gata când sunt îndeplinite toate cele trei condiții:
+Condițiile verificate la încheierea studiului au fost următoarele.
 
 - Există patru perechi de capturi înainte/după din același punct și cu aceeași orientare, câte una pentru fiecare lumină.
-- Cadrul rămâne sub 16,6 ms pe Mac-ul cu Apple M4, în condițiile din secțiunea 11.
-- Vlad a aprobat cadrul. **Nu extinde stilul în alte zone înainte de OK-ul lui explicit.**
+- Cadrul rămâne sub 16,6 ms (peste 60,2 FPS) pe Mac-ul cu Apple M4, în condițiile din secțiunea 11.
+- Vlad a aprobat cadrul pentru Valul 1. Următoarea direcție se evaluează separat.
 
 ### Valul 1
 
@@ -1091,7 +1144,11 @@ Automat:
 - [ ] compilare curată, teste trecute, fără erori la verificarea memoriei
 - [ ] ambele ordini ale balizelor (A-B, B-A) duc la final
 - [ ] salvare și încărcare la fiecare checkpoint, în fiecare ordine
-- [ ] niciun text lipsă în `strings_ro.json`
+- [ ] niciun text lipsă în catalogul campaniei `data/strings_en.json`
+- [ ] privirea spre lampă, ignorarea lămpii și plecarea de lângă molcom produc reacții potrivite, fără a bloca jucătorul
+- [ ] ambele ordini ale balizelor respectă indiciile observate și starea păsărilor
+- [ ] în Depozit, inclusiv după încărcare sau moarte, nu scapă nicio replică ori subtitrare a Ilincăi până la restabilirea legăturii
+- [ ] vocea din cască nu declanșează percepția creaturilor
 - [ ] nicio coordonată și niciun număr magic în codul nou
 - [ ] scena salvată, încărcată și salvată din nou este identică
 - [ ] bugetele din secțiunea 11 respectate în cea mai grea luptă
@@ -1104,6 +1161,10 @@ Pentru Vlad:
 
 Jucat de un om:
 
+- [ ] coborârea sugerează un loc străin, apăsător și încă funcțional, fără să dezvăluie cauza dezastrului
+- [ ] în cadrul comparativ, Hamalul pare capabil să ridice încărcătura, iar silueta, vizorul și căile de acces se disting în umbră
+- [ ] jucătorul simte că i-a răspuns Ilincăi printr-un gest, deși Sava nu rostește nimic
+- [ ] îi simte lipsa în Depozit și recunoaște imediat vocea care revine
 - [ ] cineva care n-a văzut jocul termină nivelul fără ajutor
 - [ ] după o moarte poate spune ce l-a ucis
 - [ ] înțelege singur, la geam, că fungusul aude

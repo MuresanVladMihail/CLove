@@ -8,9 +8,10 @@ The architecture owner resolves contract changes before implementation.
 
 ## Current gates
 
-- Vlad approved the terrace direction and requested Wave 1. Vlad accepted the three-object restart test in place of manual editor verification. Wave 2 waits for his ten-minute F9 playtest.
+- Wave 1 is playable. Vlad accepted the three-object restart test for Wave 0. Wave 2 waits for his ten-minute F9 playtest.
 - No new combat before the file-backed scene and in-game editor. Keep the current demo playable. Preserve English in the demo. Capture a real frame for every meaningful 3D change, including primitive rendering.
-- Keep the original island intact. V0-07 is limited to the terrace facing the beach. Compare the same camera before/after in each of four light states and measure at 1080p on M4. The terrace direction is approved for the new arena. Preserve the reference views.
+- Preserve the island, F7 comparisons and F9 gallery. Their earlier art approval applies to Waves 0 and 1. Wait for Vlad to explicitly confirm Blender is installed before starting the new art pass. Then compare a single matching view in CLove and show Vlad before extending it. See [the industrial low-poly direction](BRIEF_AURELIA_V3.md#direcția-artistică).
+- [Ilinca](BRIEF_AURELIA_V3.md#ilinca-în-cască) is the local helmet AI and Sava's only live conversation partner. Sava is silent. The player responds through gaze and action. Preserve the warehouse silence across checkpoint reloads. All in-game text and dialogue is in English.
 - After Vlad edits the layout, keep existing placements unchanged unless asked. Protect all local work. No reset, clean or stash deletion. Push or merge only as explicitly authorised. The current two review branches belong to the requested PRs. Keep the reference tag local.
 - Use the existing stack. CLove and Box3D use C. FH owns orchestration. Orbit is the shared package. Keep the 2D editor working. Review [the reuse plan](docs/EDITOR.md) before touching editor code.
 
@@ -66,7 +67,7 @@ result, records a small working commit and updates PROGRES.md.
 | Verificare | Tests, deterministic replay, profiling and reports |
 | Revizor | Read-only review, no edits |
 
-Follow section 15 of the brief. Wave 0 pairs are Punte + Atelier, then Atelier +
-Verificare. Finish V0-07 with Imagine + Verificare. Vlad must verify persistence of
-three edits after restart. Wave 1 requires his ten-minute arena review. Wave 4
-requires his headphone review of the sorting hall. No later wave bypasses those gates.
+Follow section 15 of the brief. Vlad asked for solo work after Wave 0.
+The roles above describe responsibilities if he requests delegation again.
+Wave 1 requires his ten-minute arena review. Wave 4 requires his headphone
+review of the sorting hall and Ilinca's absence and return.
