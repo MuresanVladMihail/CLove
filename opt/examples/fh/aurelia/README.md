@@ -13,8 +13,23 @@ Find the three orange beacons on the shore, inside the hangar and by the tower. 
 | P | Pause, show controls and release the cursor |
 | R | Restart the mission |
 | F5 | Reload movement, view and HUD settings from [tuning.json](data/tuning.json) |
+| F7 | Enter or leave the terrace preview during play |
 | F8 | Open the scene editor or play from the authored start |
 | Esc | Quit, with a warning for unsaved edits |
+
+### Compare the terrace
+
+Press F7 during play. The preview starts at the current beacon count. Tab
+switches between the original and the study with the same camera and light.
+Keys 1–4 jump to daylight, sunset, dusk and eclipse. The left and right arrows
+fade between neighbouring states over 24 seconds. The controls disappear after
+three seconds. F7 resumes the game with the same progress and island.
+
+Open the [offline comparison](../../../../docs/terrace/index.html) from a
+local checkout for eight full-size captures. Run `python3 tools/check_art.py`
+from the repository root to verify the GLB against [palette.json](data/palette.json).
+Use `python3 tools/profile_aurelia.py --terrace 0` for the animated preview at
+1080p. Repeat with 1, 2 and 3 for the other lighting states.
 
 ### Edit the scene
 
@@ -32,7 +47,7 @@ the simulation.
 
 In the project, the editor updates [nivel_01.json](data/scenes/nivel_01.json).
 The signed Mac app writes a separate copy to
-`~/Library/Application Support/CLove/Aurelia/data/scenes/nivel_01.json`.
+`~/Library/Application Support/Aurelia/data/scenes/nivel_01.json`.
 On a Mac keyboard with media controls you may need Fn with the function keys.
 
 ## Build from the CLove root
@@ -46,7 +61,7 @@ cmake --build build --target clove -j 6
 tools/package_aurelia.sh
 ```
 
-On macOS, double-click `build/Aurelia.app` in Finder. The local bundle is ad-hoc signed. The packaged game mounts the CLove/Aurelia folder under Application Support above the signed resources. You can place an edited copy of `data/tuning.json` there and press F5. The CLI uses the project files directly.
+On macOS, double-click `build/Aurelia.app` in Finder. The local bundle is ad-hoc signed. The packaged game mounts the Aurelia folder under Application Support above the signed resources. You can place an edited copy of `data/tuning.json` there and press F5. The CLI uses the project files directly.
 
 ## A minimal 3D scene in FH
 
@@ -77,6 +92,7 @@ Units are metres, seconds and radians. Y is up. At zero yaw and pitch, the camer
 | `love_scene_capture(enabled)` | Use 1 to capture the mouse or 0 to release it. Screenshot mode keeps it free. |
 | `love_scene_mouse()` | Return relative motion `[dx, dy]` since the previous read. |
 | `love_scene_begin(x, y, z, yaw, pitch, time)` | Set the camera, clear depth and start the 3D pass. Time drives the ocean texture. |
+| `love_scene_lighting(a, b, blend, azimuth, elevation, radius, eclipse)` | Set lighting for this pass before drawing. Each palette is an array of four `#RRGGBB` strings ordered by sky top, horizon, light and shadow. Blend and eclipse are fractions in [0, 1]. The sun angles use radians with a radius in [0, 1]. |
 | `love_scene_draw(mesh, x, y, z, yaw, pitch, scale, layer)` | Draw a named GLB mesh. Layers are 0 world, 1 sky, 2 water and 3 first-person overlay. Draw the overlay last because it clears depth. |
 | `love_scene_drawBody(id, mesh)` | Draw the mesh at the body's current position and rotation. |
 | `love_scene_finish()` | Restore 2D render state for the HUD. |

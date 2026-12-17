@@ -1,10 +1,14 @@
 # Station 07 · contracte pentru integrare
 
-**Stare la Faza 0.** Secțiunea 1 descrie interfața executabilă. Secțiunile
-2–6 propun contractele pentru valurile următoare. Numele propuse nu sunt
-apelabile până la implementare și testare. Modificările trec prin Arhitect.
+**Valul 0.** Secțiunea 1 descrie interfața executabilă. Secțiunile
+2–6 păstrează și propunerile pentru valurile următoare. Pentru limitele
+actuale ale documentelor consultă [formatul scenei](../opt/examples/fh/aurelia/data/README.md).
+Modificările trec prin Arhitect.
 
 ## 1. Interfața de azi
+
+- F5 validează configurația înainte să schimbe starea. F8 editează poziții în planul XZ. F6 scrie scena prin `love.filesystem.saveDocument(path, originalText, nextText)` și refuză o versiune originală depășită. Salvarea progresului din secțiunea 6 rămâne o propunere.
+- F7 suspendă simularea pentru [cadrul-etalon](terrace/README.md). `love.scene.lighting` se apelează după `begin` și înainte de desenare. Paletele se aplică numai în cadrul curent. Modelul secundar `terrace.glb` nu adaugă corpuri fizice.
 
 - Coordonate carteziene dreptace. Unitatea scenei este metrul. +X spre dreapta, +Y în sus, −Z înainte la orientare zero. Unghiurile din API sunt în radiani, timpul în secunde, vitezele în m/s. Yaw pozitiv virează spre dreapta, pitch pozitiv ridică privirea. Culorile HUD folosesc canale RGBA în intervalul 0–255.
 - Poziția unui corp Box3D este centrul. Hx, hy, hz sunt semidimensiuni. Pentru o capsulă hx este raza. `rover` și `cargo` au originea în centrul fizic. Pentru actori noi originea vizuală va fi între tălpi. Un decalaj local din prefab aliniază cele două origini.

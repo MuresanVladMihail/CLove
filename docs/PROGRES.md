@@ -1,12 +1,12 @@
 # Stația 07 · punct de reluare
 
-**Faza 0.** Referință jucabilă `d924586`, tag local `aurelia-phase0-reference`.
+**Valul 0 așteaptă verificarea lui Vlad.** Referință jucabilă `d924586`, tag local `aurelia-phase0-reference`.
 [AUDIT](AUDIT.md) · [CONTRACTS](CONTRACTS.md) · [EDITOR](EDITOR.md) ·
 [brief și tichete](../BRIEF_AURELIA_V3.md) · [reguli de lucru](../AGENTS.md).
 
 - Există două PR-uri spre master. [#27](https://github.com/MuresanVladMihail/CLove/pull/27) acoperă FH, input și 2D. [#28](https://github.com/MuresanVladMihail/CLove/pull/28) îl include și adaugă scene, Orbit, Aurelia și auditul. Nu integra #28 separat de fundația #27.
 - Au trecut verificările locale descrise în audit. Folosește `tools/check.sh` pentru repetare. Buildul de test are un injectător SDL separat. Pentru joc, urmează [README-ul Aurelia](../opt/examples/fh/aurelia/README.md).
-- Motorul, aplicația macOS, editorul 2D și biblioteca Orbit sunt funcționale în limitele din audit. Următoarele directoare au fost rezervate prin documentație și exemple de structură. Nu există un al doilea încărcător sau un editor 3D fictiv.
+- Jocul și editorul F8 folosesc aceeași [scenă](../opt/examples/fh/aurelia/data/README.md). Istoricul editărilor este comun cu editorul 2D. Auditul descrie starea de la începutul proiectului.
 
 | Pachet | Punct de pornire în tree |
 |---|---|
@@ -17,7 +17,7 @@
 | Interfață, Imagine și Sunet | hud.fh, display.fh, src/scene3d/render.c, src/fhapi/audio.c |
 | Verificare și Revizor | tests/, tools/check.sh, tools/profile_aurelia.py, docs/AUDIT.md |
 
-## Valul 0, aprobat
+## Implementare și verificări automate
 
 Vlad a autorizat Valul 0 și folosirea a cel mult doi agenți simultan.
 V0-04 urmează direcția [editorului FH](EDITOR.md). V0-01 folosește cinci
@@ -33,7 +33,20 @@ traseul coincid pe M4. V0-05 și V0-06 sunt integrate. F8 schimbă modul,
 F6 salvează, Z și Y refac istoricul în ambele sensuri. Verificarea automată
 a anulat 100 de mutări și a regăsit trei obiecte după o relansare. Editorul
 2D păstrează formatul original. Porțile native folosesc Clang 18. Probele
-introduc voit o coordonată, un număr magic și o funcție prea lungă. Ultima probă este
-V0-07 pe terasa spre plajă. Păstrează restul insulei și solicită aprobarea
-cadrului înainte de extinderea stilului. Înainte de Valul 1, Vlad trebuie
-să confirme persistența a trei mutări după salvare și repornire.
+introduc voit o coordonată, un număr magic și o funcție prea lungă.
+
+V0-07 are [opt capturi la 1080p și timpii pe M4](terrace/README.md).
+Deschide [galeria interactivă](terrace/index.html) local sau apasă F7 în joc.
+Tab comută între variante, 1–4 aleg lumina, iar săgețile schimbă lumina
+treptat. Previzualizarea folosește un GLB separat. Insula jucabilă a rămas
+neschimbată. La ultima măsurare pe terasă, cu animațiile pornite și jocul
+suspendat, maximul a fost 13,751 ms în 2.400 de intervale.
+
+## Înainte de Valul 1
+
+- [ ] Vlad mută trei obiecte în F8, salvează cu F6, închide jocul, îl
+  repornește și confirmă pozițiile în editor. Păstrează apoi plasările lui.
+- [ ] Vlad aprobă cadrul-etalon al terasei în cele patru lumini. Păstrează
+  studiul izolat până la aprobare.
+
+Verificările automate nu bifează aceste două puncte.

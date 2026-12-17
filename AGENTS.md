@@ -17,7 +17,7 @@ The architecture owner resolves contract changes before implementation.
 ## Engineering rules for engine, VM, packages and games
 
 1. Look for an existing implementation first. Keep each file about one responsibility. Prefer composition, short functions and explicit dependencies. Review functions over 40 lines and modules over 400. Exclude generated data and unchanged vendor code from mechanical rewriting.
-2. Name meaningful values with units. Use literal 0, 1, 2 and clear mathematical identities directly. Put new gameplay values under the game's data folder and author placement in the scene. The remaining demo layout, generator and tuning debt is inventoried in AUDIT.md. Keep fixture coordinates inside tests.
+2. Name meaningful values with units. Use literal 0, 1, 2 and clear mathematical identities directly. Author placements in `data/scenes/nivel_01.json` and live settings in `data/tuning.json`. Follow the [data guide](opt/examples/fh/aurelia/data/README.md) for units and constraints. Keep fixture coordinates inside tests.
 3. Validate external data once. Use C enums internally. Check argument count, types, finite ranges, resource lifetime and errors. Report actionable file and field names. Keep object creation and destruction paired.
 4. Keep simulation independent of windows and rendering. Pass state into functions. Avoid additional singleton state. Keep hot loops allocation-light. Profile rather than assuming an API spelling is faster.
 5. Native resources that hold FH values must trace them for GC. Keep C roots alive across nested callbacks. Never keep raw VM stack addresses across calls that can resize it. Document pin ownership and test forced collection.

@@ -41,6 +41,11 @@ fn main() {}
 
 Build with `-DUSE_FH=ON -DCLOVE_3D=ON` for the desktop example. See the
 [3D API](opt/examples/fh/aurelia/README.md) for units, transforms and constraints.
+Between `love.scene.begin` and the first draw call, optionally set
+`love.scene.lighting(a, b, blend, azimuth, elevation, radius, eclipse)`.
+Each palette contains four `#RRGGBB` strings in sky, horizon, light and
+shadow order. See [the terrace pass](opt/examples/fh/aurelia/terrace.fh)
+for the interpolation and the separate GLB used only in F7.
 Use [the visual guide](opt/packages/orbit/index.html) for 2D and 3D examples.
 Run `tools/check.sh` after code changes. Regenerate editor catalogues using
 `python3 -B tools/Sublime/CLove/update_api.py` after a change to the API.
