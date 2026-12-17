@@ -1,5 +1,6 @@
 include "scene_data.fh"
 include "scene_text.fh"
+include "service.fh"
 
 fn spawnBody(entity, prefab, kinds, yaw) {
     let p = entity.position;
@@ -31,15 +32,13 @@ fn spawnEntity(g, entity, kinds) {
         append(g.cargo, {"id":id, "start":entity.position, "yaw":yaw});
     }
     elif (entity.prefab == "patrol") {
-        append(g.bots, {"id":id, "start":entity.position, "yaw":yaw});
+        append(g.bots, {"id":id,"key":entity.id, "start":entity.position, "yaw":yaw});
     }
 }
 
 fn buildLevel(g) {
     love.scene.load(g.layout.document.terrain);
-    g.surveyor = love.model.new("maintenance.glb","surveyor");
     g.tracks = love.model.new("maintenance.glb","undercarriage");
-    g.pallet = love.model.new("maintenance.glb","pallet");
     g.stationWear = love.model.new("maintenance.glb","station");
     g.hauler = love.model.new("maintenance.glb","hauler");
     g.wheel = love.model.new("maintenance.glb","wheel");
@@ -55,6 +54,7 @@ fn buildLevel(g) {
     g.layout.bodies = {};
     let entities = g.layout.document.entities;
     for (let i=0; i<len(entities); i++) { spawnEntity(g, entities[i], kinds); }
+    buildService(g,kinds);
 }
 
 fn reset(g) {
@@ -83,12 +83,6 @@ fn reset(g) {
         let box = g.cargo[i].start;
         love.scene.place(g.cargo[i].id, box[0], box[1], box[2], g.cargo[i].yaw, 1);
     }
-    for (let i=0; i<len(g.bots); i++) {
-        let b = g.bots[i];
-        b.hold = 0;
-        b.phase = 0;
-        b.angle = b.yaw;
-        love.scene.place(b.id, b.start[0], b.start[1], b.start[2], b.angle, 1);
-    }
+    startShift(g);
     love.scene.capture(1);
 }

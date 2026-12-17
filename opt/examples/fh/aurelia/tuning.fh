@@ -16,6 +16,7 @@ fn ruleBounds() {
     let maxImpulseNs = 10000;
     let maxRate = 100;
     let minPositive = 0.0001;
+    let maxArrivalM = 0.01;
     let maxPitchRadians = 1.57;
     let speed = [minPositive,maxSpeedMps];
     let radius = [minPositive,maxRadiusM];
@@ -26,7 +27,14 @@ fn ruleBounds() {
         "hz":[physicsHz,physicsHz], "maxCatchUp":[1,maxCatchUpSteps,true],
         "fallLimitM":[-maxRadiusM,-minPositive], "messageSeconds":duration,
         "walkMps":speed, "sprintMps":speed, "jumpMps":speed, "stridePerMetre":rate,
-        "patrolMps":speed, "patrolRate":rate, "patrolFacing":[-maxSpeedMps,maxSpeedMps],
+        "service":{
+            "travelMps":speed, "dockMps":speed, "turnRadPerS":rate, "arriveM":[minPositive,maxArrivalM],
+            "brakeM":radius, "liftS":duration, "gripS":duration, "repairS":duration,
+            "inspectS":duration, "pulseHz":rate, "forkReachM":radius, "forkSeatM":radius,
+            "skidHalfWidthM":radius, "skidHalfDepthM":radius, "skidHalfHeightM":radius,
+            "clawSideM":radius, "clawReachM":radius, "cellHeightM":radius, "standOffM":radius, "reverseM":radius,
+            "panelHalfWidthM":radius, "panelHalfHeightM":radius, "panelDepthM":radius
+        },
         "driveMps":speed, "boostMps":speed, "steeringRate":rate, "accelerationBlend":[minPositive,1],
         "entryRangeM":radius, "exitOffsetM":radius, "clearanceM":radius,
         "exitHeightM":radius, "floorProbeM":radius, "floorGapM":radius, "headroomM":radius,
@@ -77,7 +85,10 @@ fn tuningBounds() {
     let signed = [-maxMagnitude,maxMagnitude];
     let rig = {"followM":positive, "liftM":signed, "pivotM":signed, "pitchTravelM":signed,
                "clearanceFraction":[0,1], "drivePitch":signed, "walkBobM":magnitude};
-    let robot = {"bearingM":positive, "lowForkM":positive, "liftM":magnitude, "cycles":magnitude};
+    let robot = {"bearingM":positive, "lowForkM":positive, "liftM":positive,
+                 "bitStrokeM":positive, "bitSlopeRad":positive,
+                 "pivotUpM":positive, "pivotBackM":positive, "curlRad":positive,
+                 "toolHeightM":positive, "toolSideM":positive, "toolReachM":positive};
     let scanner = {"x":signed, "y":signed, "z":signed, "yaw":signed, "pitch":signed,
                    "scale":positive, "walkM":magnitude, "idleM":magnitude, "idleRate":magnitude,
                    "liftRate":signed, "travelRate":signed, "flashSeconds":magnitude,
@@ -128,6 +139,10 @@ fn checkTuningRelations(data) {
            "rules.drivePitchMin and rules.drivePitchMax must fit rules.pitchLimit");
     requireTuning(data.rig.drivePitch >= r.drivePitchMin && data.rig.drivePitch <= r.drivePitchMax,
            "rig.drivePitch must fall between rules.drivePitchMin and rules.drivePitchMax");
+    let work = r.service;
+    requireTuning(work.dockMps<=work.travelMps, "rules.service.dockMps exceeds travelMps");
+    requireTuning(work.forkSeatM>data.art.robot.lowForkM, "rules.service.forkSeatM must clear the forks");
+    requireTuning(work.reverseM>work.forkReachM, "rules.service.reverseM must clear the pallet");
     let radar = data.ui.radar;
     requireTuning(radar.ticks%(2*2)==0, "ui.radar.ticks must divide into quarters");
     requireTuning(radar.tickLength<radar.radius, "ui.radar.tickLength exceeds radius");
@@ -151,6 +166,14 @@ fn readTuning(path) {
 fn applyTuning(g, path) {
     let data = readTuning(path);
     # F5 runs between ticks. Keep the clock and font unless their inputs changed.
+    # Body dimensions, tool anchors and active routes must change together.
+    if (g.shift!=null) {
+        let w = g.rules.service;
+        let live = {"travelMps":true,"dockMps":true,"turnRadPerS":true,"brakeM":true,"pulseHz":true};
+        for (let k=next_key(w,null);k!=null;k=next_key(w,k)) {
+            requireTuning(contains_key(live,k) || w[k]==data.rules.service[k], "rules.service."+k+" requires a restart");
+        }
+    }
     let timer = g.timer;
     if (timer != null && g.rules.maxCatchUp != data.rules.maxCatchUp) {
         timer = OrbitClock(data.rules.hz, data.rules.maxCatchUp);

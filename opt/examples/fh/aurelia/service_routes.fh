@@ -1,0 +1,114 @@
+# A service order links two distinct machines by stable editor IDs. The
+# station owns the loading marks, even when a vehicle's start is edited.
+fn assignWorker(plan, layout, id, path) {
+    assert(contains_key(layout.byId,id) && layout.byId[id].prefab=="patrol", path+" missing robot "+id);
+    assert(!contains_key(plan,id), path+" duplicate worker "+id);
+    plan[id] = true;
+}
+
+fn servicePoint(point,path,limit) {
+    sceneVector(point,-limit,limit,path);
+    assert(point[1]==0,path+" must be on the dock floor");
+}
+
+fn servicePlan(layout) {
+    let path = "data/scenes/service.json";
+    return validateService(layout,parseSceneJson(love.filesystem.read(path),path),path);
+}
+
+fn validateService(layout,doc,path) {
+    sceneOnlyKeys(doc,["version","technician","deliveries"],path);
+    let list = sceneField(doc,"deliveries","array",path);
+    let assigned = {};
+    let limits = sceneLimits();
+    assignWorker(assigned,layout,sceneField(doc,"technician","string",path),path);
+    assert(len(list)>0 && 2*len(list)+len(layout.document.entities)<=limits.bodies,path+" capacity");
+    for (let i=0;i<len(list);i++) {
+        let d = list[i];
+        let field = path+" deliveries["+i+"]";
+        assignWorker(assigned,layout,sceneField(d,"driver","string",field),field);
+        sceneOnlyKeys(d,["driver","pickup","dock","cabinet","via"],field);
+        let marks = ["pickup","dock","cabinet"];
+        for (let k=0;k<len(marks);k++) {
+            let key = marks[k];
+            servicePoint(d[key],field+"."+key,limits.limitM);
+        }
+        let via = sceneField(d,"via","array",field);
+        assert(len(via)>0,field+" missing turning point");
+        for (let j=0;j<len(via);j++) { servicePoint(via[j],field+".via",limits.limitM); }
+        assert(via[0][0]==d.pickup[0] && via[0][2]<d.pickup[2],field+" pickup approach");
+        let last = via[len(via)-1];
+        assert(last[0]==d.dock[0] && last[2]>d.dock[2],field+" delivery approach");
+    }
+    return doc;
+}
+
+fn travel(route, target, reverse=false, slow=false) {
+    append(route,{"kind":"travel","x":target[0],"z":target[2],"reverse":reverse,"slow":slow});
+}
+
+fn operation(route,kind,seconds=0) {
+    append(route,{"kind":kind,"seconds":seconds});
+}
+
+fn approach(route,mark,offset) {
+    travel(route,[mark[0],0,mark[2]+offset],false,true);
+}
+
+fn freightRoute(order,work) {
+    let route = [];
+    let path = order.via;
+    let last = len(path)-1;
+    travel(route,path[0]);
+    approach(route,order.pickup,-work.forkReachM);
+    operation(route,"lift",work.liftS);
+    travel(route,path[0],true);
+    for (let i=1;i<=last;i++) { travel(route,path[i]); }
+    let clear = [order.dock[0],0,order.dock[2]+work.forkReachM+work.reverseM];
+    travel(route,clear);
+    approach(route,order.dock,work.forkReachM);
+    operation(route,"lower",work.liftS);
+    travel(route,clear,true,true);
+    operation(route,"release");
+    # Do not reclaim an empty skid until the technician has backed clear.
+    operation(route,"wait");
+    approach(route,order.dock,work.forkReachM);
+    operation(route,"retrieve",work.liftS);
+    travel(route,clear,true,true);
+    for (let i=last;i>=0;i--) { travel(route,path[i]); }
+    approach(route,order.pickup,-work.forkReachM);
+    operation(route,"unload",work.liftS);
+    travel(route,path[0],true);
+    operation(route,"park");
+    return route;
+}
+
+fn repairRoute(order,work,inspect) {
+    let route = [];
+    let panel = order.cabinet;
+    let stop = panel[0]-work.standOffM;
+    let approachX = stop-work.reverseM;
+    if (!inspect) {
+        let x = order.dock[0]-work.clawSideM;
+        let z = order.dock[2]-work.clawReachM;
+        let staging = [x,0,z-work.reverseM];
+        travel(route,[approachX,0,staging[2]]);
+        travel(route,staging);
+        travel(route,[x,0,z],false,true);
+        operation(route,"grip",work.gripS);
+        travel(route,staging,true,true);
+        operation(route,"clear");
+        travel(route,[approachX,0,staging[2]]);
+    }
+    let entry = [approachX,0,panel[2]];
+    travel(route,entry);
+    travel(route,[stop,0,panel[2]],false,true);
+    if (inspect) { operation(route,"inspect",work.inspectS); }
+    else {
+        operation(route,"insert",work.gripS);
+        operation(route,"repair",work.repairS);
+        operation(route,"test",work.inspectS);
+    }
+    travel(route,entry,true,true);
+    return route;
+}

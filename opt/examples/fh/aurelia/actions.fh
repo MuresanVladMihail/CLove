@@ -71,8 +71,16 @@ fn pulse(g) {
         }
     }
     for (let i=0; i<len(g.bots); i++) {
-        if (g.bots[i].id == id) {
-            g.bots[i].hold = g.rules.offlineSeconds;
+        let b = g.bots[i];
+        if (g.cabinets[b.key]==id) {
+            let job = b.order;
+            if (job.powered) { say(g,"West feed    /    Online"); }
+            elif (job.cell=="socket") { say(g,"West feed    /    Repair in progress"); }
+            else { say(g,"West feed    /    Cartridge missing"); }
+            break;
+        }
+        if (b.id==id || (g.skids[b.key]==id && b.order.carrier)) {
+            b.hold = g.rules.offlineSeconds;
             say(g, "Robot offline    /    " + g.rules.offlineSeconds + " s");
         }
     }

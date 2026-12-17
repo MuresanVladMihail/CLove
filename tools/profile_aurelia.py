@@ -129,9 +129,12 @@ def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES, arena=Fa
             env["PROFILE_DUEL"] = "1"
         if phase is not None:
             env.update(AURELIA_TERRACE="after", AURELIA_PHASE=phase)
+        # At the 120 FPS cap, a full maintenance run exceeds the short
+        # smoke test timeout. Allow slow samples to complete and report them.
+        timeout_s = max(60, 30 + (warmup + samples) / 30)
         start = time.monotonic()
         result = subprocess.run(
-            [binary], cwd=tmp, env=env, text=True, stdout=subprocess.PIPE, timeout=60, check=True
+            [binary], cwd=tmp, env=env, text=True, stdout=subprocess.PIPE, timeout=timeout_s, check=True
         )
         print("Process including capture (s)", round(time.monotonic() - start, 3))
     lines = result.stdout.splitlines()

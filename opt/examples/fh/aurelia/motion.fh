@@ -27,20 +27,6 @@ fn walkPlayer(g, forward, strafe, sprint, dt) {
     g.rover.move(0, 0, 0, g.heading);
 }
 
-fn patrol(g, dt) {
-    for (let i=0; i<len(g.bots); i++) {
-        let bot = g.bots[i];
-        let speed = 0;
-        if (bot.hold > 0) { bot.hold = bot.hold - dt; }
-        else {
-            bot.phase = bot.phase + g.rules.patrolRate*dt;
-            speed = g.rules.patrolMps*math_cos(bot.phase);
-            bot.angle = math_atan2(speed, g.rules.patrolFacing);
-        }
-        love.scene.move(bot.id, speed, 0, 0, bot.angle);
-    }
-}
-
 fn tick(g, forward, strafe, boost) {
     let dt = 1.0 / g.rules.hz;
     g.clock = g.clock + dt;
@@ -48,10 +34,11 @@ fn tick(g, forward, strafe, boost) {
     g.cool = math_max(0, g.cool - dt);
     if (g.driving) { driveRover(g, forward, strafe, boost, dt); }
     else { walkPlayer(g, forward, strafe, boost, dt); }
-    patrol(g, dt);
+    workShift(g,dt);
     let start = null;
     if (g.driving) { start = g.rover.position(); }
     love.scene.step();
+    syncSkids(g);
     if (g.driving) {
         let p = g.rover.position();
         let travel = (p[0]-start[0])*math_sin(g.heading)-(p[2]-start[2])*math_cos(g.heading);

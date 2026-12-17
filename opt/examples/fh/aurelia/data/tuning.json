@@ -3,7 +3,16 @@
   "rules": {
     "hz": 60, "maxCatchUp": 6, "fallLimitM": -3, "messageSeconds": 2,
     "walkMps": 5, "sprintMps": 8, "jumpMps": 7.1, "stridePerMetre": 2.22,
-    "patrolMps": 1.24, "patrolRate": 0.54, "patrolFacing": -0.79,
+    "service": {
+      "travelMps": 1.72, "dockMps": 0.86, "turnRadPerS": 1.82,
+      "arriveM": 0.002, "brakeM": 0.34, "liftS": 1.28, "gripS": 1.1,
+      "repairS": 4.2, "inspectS": 3.2, "pulseHz": 3.6,
+      "forkReachM": 1.1, "forkSeatM": 0.12, "skidHalfWidthM": 0.52,
+      "skidHalfDepthM": 0.35, "skidHalfHeightM": 0.314,
+      "clawSideM": 0.514, "clawReachM": 0.86, "cellHeightM": 0.76,
+      "standOffM": 1.205, "reverseM": 1.85,
+      "panelHalfWidthM": 0.753, "panelHalfHeightM": 0.855, "panelDepthM": 0.285
+    },
     "driveMps": 10, "boostMps": 16, "steeringRate": 1.74, "accelerationBlend": 0.07,
     "entryRangeM": 4.35, "exitOffsetM": 2.43, "clearanceM": 0.48,
     "exitHeightM": 0.905, "floorProbeM": 2, "floorGapM": 0.02, "headroomM": 2,
@@ -19,7 +28,9 @@
   "art": {
     "hauler": {"tyreRadiusM": 0.665, "wheelOffsetM": 1.111, "frontM": -2.08,
                "middleM": 0.486, "rearM": 2.083, "shadowScale": 1.34},
-    "robot": {"bearingM": 0.56, "lowForkM": 0.36, "liftM": 0.345, "cycles": 2},
+    "robot": {"bearingM": 0.56, "lowForkM": 0.074, "liftM": 0.46, "bitStrokeM": 0.11, "bitSlopeRad": 0.135,
+              "pivotUpM": 0.848, "pivotBackM": 0.132, "curlRad": 0.205,
+              "toolHeightM": 0.92, "toolSideM": 0.507, "toolReachM": 0.824},
     "scanner": {
       "x": 0.345, "y": -0.311, "z": -0.68, "yaw": -0.34, "pitch": 0.08,
       "scale": 0.68, "walkM": 0.009, "idleM": 0.002, "idleRate": 2.7,

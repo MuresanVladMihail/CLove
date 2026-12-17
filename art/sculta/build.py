@@ -7,7 +7,8 @@ import subprocess
 
 from bake import GAME, ROOT, convert, read_glb, view_bytes
 from plates import Assembly
-from machinery import porter, surveyor, undercarriage, pallet, lens
+from machinery import porter, surveyor, undercarriage, lens, service_head, nailer, grapple
+from service import carriage, pallet, cartridge, cabinet, fault, powered, dock, weld
 from derelict import station, yard
 from hauler import hauler, wheel
 
@@ -38,6 +39,16 @@ def build(out):
         (wheel, 312),
         (undercarriage, 204),
         (pallet, 409),
+        (carriage, 413),
+        (cartridge, 414),
+        (cabinet, 415),
+        (fault, 416),
+        (powered, 417),
+        (dock, 418),
+        (weld, 419),
+        (service_head, 172),
+        (nailer, 421),
+        (grapple, 422),
     ):
         part = Assembly(model.__name__, palette, seed)
         model(part)

@@ -56,6 +56,12 @@ fn love_update(dt, g) {
         rejected(g, json_stringify(data), "rules.walkMps");
     }
     data = json_parse(original);
+    data.rules.service.skidHalfHeightM = data.rules.service.skidHalfHeightM*2;
+    rejected(g, json_stringify(data), "rules.service.skidHalfHeightM");
+    data = json_parse(original);
+    data.rules.service.dockMps = data.rules.service.travelMps+1;
+    rejected(g, json_stringify(data), "rules.service.dockMps");
+    data = json_parse(original);
     data.rules.hz++;
     rejected(g, json_stringify(data), "rules.hz");
     data = json_parse(original);

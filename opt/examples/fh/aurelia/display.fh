@@ -6,17 +6,7 @@ fn drawWeather(t,x,y,z,art) {
     love.scene.draw("rain"+frame,0,0,0,0,0,1,art.layer.world);
 }
 
-fn drawRobot(g,bot) {
-    let p = love.scene.position(bot.id);
-    let rig = g.art.robot;
-    let floor = p[1]-g.layout.prefabs.patrol.half_extents[1];
-    let fork = rig.lowForkM+rig.liftM*(1-math_cos(bot.phase*rig.cycles))/2;
-    let yaw = -bot.angle;
-    love.scene.draw("contact",p[0],0,p[2],yaw,0,1,g.art.layer.world);
-    g.tracks:setPosition(p[0],floor,p[2]):setRotation(0,yaw,0):draw();
-    g.surveyor:setPosition(p[0],floor+rig.bearingM,p[2]):setRotation(0,yaw,0):draw();
-    g.pallet:setPosition(p[0],floor+fork,p[2]):setRotation(0,yaw,0):draw();
-}
+include "service_view.fh"
 
 fn axle(g,car,yaw,base,z,roll) {
     let c = math_cos(yaw);

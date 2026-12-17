@@ -137,9 +137,14 @@ def nailer(m):
 
 
 def porter(m):
+    service_head(m, armed=True)
+
+
+def service_head(m, armed=False):
     mast(m)
-    grapple(m)
-    nailer(m)
+    if armed:
+        grapple(m)
+        nailer(m)
     p = m.plate
     # Recessed optical bar behind a dented off-centre weather visor.
     p("iron", (0, 0.849, 0.113), (0.514, 0.292, 0.363), 0.018)
@@ -195,25 +200,6 @@ def surveyor(m):
     p("steel", (0.292, 1.133, -0.12), (0.079, 0.222, 0.078))
     p("amber", (0.292, 1.275, -0.12), (0.129, 0.105, 0.135))
     m.rust((0.052, 1.122, 0.023), 0.554, 0.092, 8)
-
-
-def pallet(m):
-    p = m.plate
-    p("iron", (0, 0.168, 0.224), (0.807, 0.541, 0.091), 0.013)
-    for s in (-1, 1):
-        x = s * 0.286
-        p("brass", (x, 0.181, 0.291), (0.113, 0.651, 0.116))
-        p("steel", (x, -0.122, 0.598), (0.138, 0.065, 0.739))
-        p("nickel", (x, -0.117, 0.971), (0.137, 0.03, 0.137), tilt=-12)
-    # A sealed load with worn hatching, held to the rack by two straps.
-    p("olive", (0, 0.139, 0.584), (0.926, 0.459, 0.527), 0.023)
-    for x in (-0.329, 0.329):
-        p("rubber", (x, 0.142, 0.584), (0.067, 0.494, 0.565))
-        p("brass", (x, 0.154, 0.883), (0.097, 0.079, 0.037))
-    p("iron", (0, 0.236, 0.857), (0.438, 0.139, 0.058))
-    for i in range(4):
-        p("ochre", ((i - 1.5) * 0.083, 0.238, 0.895), (0.041, 0.108, 0.023), roll=-24)
-    m.scar((0, 0.06, 0.861), 0.559, 0.132, 10)
 
 
 def lens(m, material):

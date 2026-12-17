@@ -81,6 +81,7 @@ fn arenaReturn(g) {
         g.bots[i] = b;
         love.scene.place(b.id,p[0],p[1],p[2],b.angle,1);
     }
+    syncSkids(g);
     pause_game(g,g.paused);
 }
 
