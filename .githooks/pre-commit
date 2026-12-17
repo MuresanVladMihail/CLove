@@ -24,7 +24,9 @@ cd "$root" || exit 1
 # Docs-only commits can't break the engine, so don't make the author wait.
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -z "$staged" ] && exit 0
-if ! printf '%s\n' "$staged" | grep -qvE '\.(md|txt)$|^docs/|^licenses/|^LICENSE'; then
+# CMakeLists.txt ends in .txt, but it is the build, not its documentation.
+if ! printf '%s\n' "$staged" | grep -qE '(^|/)CMakeLists\.txt$' &&
+   ! printf '%s\n' "$staged" | grep -qvE '\.(md|txt)$|^docs/|^licenses/|^LICENSE'; then
     echo "pre-commit: docs-only change, skipping tests."
     exit 0
 fi
