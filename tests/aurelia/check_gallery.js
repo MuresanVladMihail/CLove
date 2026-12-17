@@ -84,3 +84,30 @@ function checkDuelGallery() {
     console.log("Combat gallery, keyboard controls, local links and report passed");
 }
 checkDuelGallery();
+
+function checkCoastGallery() {
+    const dir = path.join(gallery, "../coast");
+    const page = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+    for (const [, file] of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
+        assert.ok(fs.statSync(path.join(dir, file)).isFile(), file);
+    }
+    const elements = Object.fromEntries([...page.matchAll(/ id="(\w+)"/g)]
+        .map(([, id]) => [id, control()]));
+    const doc = { getElementById: id => elements[id] };
+    elements.range.value = page.match(/type="range"[^>]+value="(\d+)"/)[1];
+    vm.runInNewContext(page.match(/<script>([\s\S]+?)<\/script>/)[1], { document: doc });
+    const { frame, range, seam } = elements;
+    assert.equal(frame.style["--split"], range.value + "%");
+    for (const [mode, expected] of [["after", 0], ["before", 100], ["split", 50]]) {
+        elements[mode].click();
+        assert.equal(elements[mode]["aria-pressed"], "true");
+        assert.equal(range.value, String(expected));
+        assert.equal(seam.hidden, mode !== "split");
+    }
+    range.value = "73";
+    range.input();
+    assert.equal(frame.style["--split"], "73%");
+    assert.equal(range["aria-valuetext"], "73% before, 27% after");
+    console.log("Coast comparison, endpoints and local links passed");
+}
+checkCoastGallery();

@@ -131,8 +131,10 @@ Valorile de joc se grupează după domeniu, fiecare cu versiune, tip, unitate
 densitatea comună de 16 texeli/m. `sky.json` conține patru stări cu top,
 horizon, light și shadow. Interpolarea durează 20–30 s. Valorile istorice
 din secțiunea 2 a brief-ului păstrează reproductibile capturile F7 și F9.
-Noua probă de iluminare se face separat, după ce Vlad confirmă instalarea
-Blender. Până atunci nu se modifică paleta, cerul, modelele sau scenele.
+Vlad a confirmat instalarea Blender. [Proba de coastă](coast/README.md)
+folosește `art/coast/data` și un GLB separat. Se înlocuiesc doar cerul și
+biblioteca de modele într-o copie temporară a jocului. Captura după schimbare
+trebuie să reproducă toate transformările primului cadru.
 
 ## 6. Salvare propusă
 

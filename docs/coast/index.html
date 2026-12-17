@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station 07 • The breakwater</title>
+<style>
+:root { color-scheme:dark; --paper:#edf0ea; --light:#a0b0b6; --signal:#ffaf55; --rule:#34424b }
+* { box-sizing:border-box }
+body { margin:0; background:#0b1319; color:var(--paper); font:16px/1.5 system-ui,sans-serif }
+main { width:min(94vw,1536px,144vh); margin:3.3vh auto }
+header,footer,nav,.status { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap }
+.status,footer { font:600 12px/1.6 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.09em }
+.status { color:var(--light); padding-bottom:.9rem; border-bottom:1px solid var(--rule) }
+.status b::before { content:""; display:inline-block; background:var(--signal); height:.84em; width:.84em; margin-right:.75rem }
+header { padding:clamp(16px,2vh,28px) 0 }
+h1 { margin:0; font-size:clamp(1.7rem,3vw,2.7rem); font-weight:550; letter-spacing:-.043em }
+nav { gap:3px; border:1px solid var(--rule); border-radius:5px; padding:3px }
+button,a { color:var(--paper); cursor:pointer }
+button { font:600 14px system-ui; border:0; padding:.52em 1.2em; background:transparent; border-radius:3px }
+button[aria-pressed=true] { color:#1e2426; background:var(--signal) }
+button:hover:not([aria-pressed=true]) { background:var(--rule) }
+a { text-underline-offset:.32em; text-decoration-color:#758890 }
+a:hover { color:var(--signal) }
+#frame { --split:32%; position:relative; aspect-ratio:16/9; overflow:hidden; background:#101e26 }
+#frame img { display:block; width:100%; height:100%; position:absolute; inset:0; pointer-events:none }
+#original { clip-path:inset(0 calc(100% - var(--split)) 0 0) }
+#range { position:absolute; width:100%; height:100%; inset:0; margin:0; cursor:ew-resize; opacity:0 }
+#frame:focus-within { outline:3px solid var(--signal); outline-offset:3px }
+#seam { position:absolute; top:0; bottom:0; left:var(--split); width:2px; background:white; box-shadow:0 0 4px #0711168a }
+#seam::before { content:"‹  ›"; white-space:pre; text-align:center; font:bold 21px/38px system-ui; width:38px; height:38px; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); border-radius:50%; color:#12212a; background:white; box-shadow:0 2px 6px #07111679 }
+footer { padding:1.2rem 0; color:var(--light); border-bottom:1px solid var(--rule) }
+footer div { display:flex; gap:1.3rem }
+p { color:var(--light); font-size:.96rem; margin:.9rem 0 }
+@media(max-width:720px) { main { margin-top:1rem } .status,footer { font-size:10px; gap:.625rem } button { padding:.5em .95em } }
+</style>
+<main>
+<div class="status"><b>Aurelia &nbsp;/&nbsp; Station 07</b><span>Visual study &nbsp; 01</span></div>
+<header>
+<h1>The breakwater</h1>
+<nav aria-label="View">
+<button id="before" type="button">Before</button>
+<button id="split" type="button">Compare</button>
+<button id="after" type="button">After</button>
+</nav>
+</header>
+<div id="frame">
+<img src="after.png" alt="The industrial study with a hydraulic Porter, a stormy coast and the Riveter firing.">
+<img id="original" src="before.png" alt="The original bright, blocky combat yard seen from the same place.">
+<div id="seam" aria-hidden="true"></div>
+<input id="range" type="range" min="0" max="100" value="32" aria-label="Portion of the original frame visible">
+</div>
+<footer>
+<span>CLove &nbsp; / &nbsp; 1920 × 1080 &nbsp; / &nbsp; Tick 227</span>
+<div><a href="before.png">Before PNG ↗</a><a href="after.png">After PNG ↗</a></div>
+</footer>
+<p>Drag across the frame or use the arrow keys. Both views replay the same shot from the beach flank with the same camera, HUD and recoil.</p>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const slider = byId("range");
+function show(value) {
+    slider.value = String(value);
+    byId("frame").style.setProperty("--split", value + "%");
+    const mode = value === 0 ? "after" : value === 100 ? "before" : "split";
+    for (const id of ["before","split","after"]) {
+        byId(id).setAttribute("aria-pressed", String(mode === id));
+    }
+    byId("seam").hidden = mode !== "split";
+    slider.setAttribute("aria-valuetext", value + "% before, " + (100-value) + "% after");
+}
+for (const [id, value] of [["before",100],["split",50],["after",0]]) {
+    byId(id).addEventListener("click", () => show(value));
+}
+slider.addEventListener("input", () => show(Number(slider.value)));
+show(Number(slider.value));
+</script>
+</html>

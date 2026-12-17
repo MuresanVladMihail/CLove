@@ -6,7 +6,7 @@ FPS sci-fi single-player construit pe CLove + FH + Box3D. Ia acțiunea deschisă
 
 **Decizii creative · 17 decembrie 2026.** Ilinca este AI-ul din casca lui Sava și singura lui interlocutoare. Sava nu are replici. Jocul este integral în engleză. Direcția vizuală devine industrială, sobră și low-poly. Secțiunile 2, 3, 7 și 10 descriu experiența pe care o construim.
 
-**Stadiu.** Valul 1 se poate juca pe F9. Păstrăm jocul, editorul, amplasările și capturile de referință. Revizia grafică așteaptă confirmarea explicită a lui Vlad că a instalat Blender. Până atunci consemnăm direcția în documentație. Proba de zece minute a arenei rămâne condiția separată pentru Valul 2.
+**Stadiu.** Valul 1 se poate juca pe F9. Păstrăm jocul, editorul, amplasările și capturile de referință. Vlad a confirmat instalarea Blender. [Prima comparație pe coastă](docs/coast/README.md) este gata pentru evaluare. Proba de zece minute a arenei rămâne condiția separată pentru Valul 2.
 
 ---
 
@@ -25,8 +25,8 @@ Citește AGENTS.md, docs/PROGRES.md și docs/CONTRACTS.md. Reia de la ultima
 etapă verificată. Păstrează sistemele funcționale și modificările locale.
 Lucrează singur după Valul 0, conform indicației lui Vlad.
 
-Așteaptă ca Vlad să spună că a instalat Blender înainte de orice revizie
-grafică. Începe atunci cu un singur cadru comparativ din secțiunea 2.
+Vlad a confirmat instalarea Blender. Vezi comparația din docs/coast.
+Păstrează proba separată până când Vlad evaluează noul cadru.
 Verifică separat condițiile de trecere între valuri din secțiunea 15.
 Fiecare commit respectă secțiunea 12.
 ```
@@ -139,9 +139,9 @@ Tehnic: patru seturi de parametri pentru cer, soare, ceață și apă, interpola
 
 #### Prima comparație după confirmarea instalării Blender
 
-**Până la mesajul lui Vlad, revizia vizuală rămâne în așteptare.** Nici aprobarea istorică a terasei, nici detectarea aplicației pe disc nu pornesc această etapă.
+**17 decembrie 2026.** Vlad a confirmat instalarea Blender. Am refăcut [flancul dinspre plajă](docs/coast/README.md) în Blender 5.3.1 și am capturat ambele variante în CLove la 1920 × 1080. Poziția camerei, unghiurile, câmpul vizual, reculul și momentul loviturii sunt aceleași.
 
-După confirmare, pregătim **un singur cadru înainte/după**. Păstrăm poziția camerei, unghiurile, câmpul vizual și rezoluția. Ca punct de comparație propunem [flancul dinspre plajă](docs/duel/flank.png). Aici se văd simultan Hamalul, arma, stația, stânca și oceanul. Evaluăm greutatea mecanică, scara, materialele, atmosfera și lizibilitatea luptei. Vlad vede perechea înainte de extinderea direcției. Păstrăm referințele F7 și F9 și facem capturi reale în CLove la fiecare pas 3D important.
+În [comparația interactivă](docs/coast/index.html) urmărim greutatea mecanică a Hamalului, lizibilitatea armei și a vizorului, scara instalațiilor, materialele și atmosfera coastei. Studiul rămâne separat până la evaluarea lui Vlad. Păstrăm referințele F7 și F9 și facem capturi reale în CLove la fiecare pas 3D important.
 
 #### Continuitate tehnică și referințe istorice
 
@@ -976,7 +976,7 @@ Dacă nucleul 2D este prea legat de hărți cu pătrate, se extrage doar ce se p
 
 ## 14. Asset-uri
 
-Pentru prototipuri se pot folosi forme simple cu dimensiunile corecte. Revizia artistică din secțiunea 2 pornește numai după confirmarea lui Vlad că Blender e instalat.
+Pentru prototipuri se pot folosi forme simple cu dimensiunile corecte. Prima probă artistică din secțiunea 2 se regenerează cu `python3 -B art/coast/build.py`.
 
 - **Blender face formele, editorul face așezarea** (secțiunea 13). Pentru prima probă folosim piese denumite, proporții la scară și export GLB cu texturi incluse. Verificarea se face în CLove. Importatorul curent citește geometrie statică. Mișcările picioarelor, reculul și reîncărcarea se pot testa cu piese rigide articulate. Importul animațiilor scheletale, al coliziunilor (`col_`) și al punctelor de prindere (`socket_`) se verifică separat înainte să depindem de ele. Numele necunoscute se semnalează.
 - Refolosește roboții animați existenți: întâi scalare, culori și accesorii diferite, apoi modele dedicate.
