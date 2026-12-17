@@ -19,6 +19,7 @@ import glob
 import json
 import os
 import re
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
@@ -36,7 +37,7 @@ AREA_ORDER = ['graphics', 'geometry', 'image', 'quad', 'font', 'mesh', 'shader',
               'physics', 'world', 'body', 'shape', 'fixture', 'contact', 'joint',
               'distancejoint', 'frictionjoint', 'motorjoint', 'mousejoint',
               'prismaticjoint', 'revolutejoint', 'ropejoint', 'weldjoint',
-              'wheeljoint',
+              'wheeljoint', 'scene', 'model',
               'misc']
 
 # Lifecycle callbacks: (name, snippet body, short description).  The input
@@ -127,6 +128,13 @@ def read_api():
         names = re.findall(r'DEF_FN\((\w+)\)', parts[1].split('};')[0])
         if names:
             groups[os.path.basename(path)] = sorted(set(names))
+    scene = Path(ROOT) / 'src/scene3d'
+    for path in sorted(scene.glob('*.c')):
+        table = path.read_text().partition('fh_named_c_func api[] = {')[2].partition('};')[0]
+        names = re.findall(r'"(love_\w+)"', table)
+        names.extend('love_scene_' + name for name in re.findall(r'API\((\w+)\)', table))
+        if names:
+            groups['../scene3d/' + path.name] = sorted(set(names))
     if not groups:
         raise SystemExit(f'no bindings found under {ROOT}/src/fhapi')
     return groups
@@ -135,6 +143,25 @@ def read_api():
 def area_of(name):
     parts = name.split('_')
     return parts[1] if len(parts) > 2 else 'misc'
+
+
+def dotted(name):
+    """Match src/fhapi/namespace.c, including the compound UI suffixes."""
+    if name.startswith('love_graphics_batch_'):
+        return name.replace('_', '.', 3)
+    return name.replace('_', '.', 2)
+
+
+def orbit_names():
+    for path in sorted((Path(ROOT) / 'opt/packages/orbit').glob('*.fh')):
+        yield from re.findall(r'^fn (Orbit\w+)\(', path.read_text(), re.M)
+
+
+def method_names(names):
+    methods = {dotted(n).rsplit('.', 1)[-1] for n in names}
+    for path in (Path(ROOT) / 'opt/packages/orbit').glob('*.fh'):
+        methods.update(re.findall(r'\.(\w+) = fn\(', path.read_text()))
+    return sorted(methods)
 
 
 def render_variables(names):
@@ -165,6 +192,9 @@ def render_variables(names):
     out.append("  clove_api: '%s'"
                % '|'.join('{{clove_%s}}' % a.lower()
                           for a in AREA_ORDER if areas[a]))
+    out.append("  clove_dotted: '%s'" % '|'.join(re.escape(dotted(n)) for n in names))
+    out.append("  clove_orbit: '%s'" % '|'.join(sorted(orbit_names())))
+    out.append("  clove_method: '%s'" % '|'.join(method_names(names)))
     out.append(END)
     return '\n'.join(out)
 
@@ -202,6 +232,9 @@ def write_completions(groups):
             'kind': ['function', 'f', 'CLove API'],
             'details': f'src/fhapi/{source_of[name]}',
         })
+    for name in [dotted(n) for n in names] + sorted(orbit_names()):
+        completions.append({'trigger': name, 'contents': name + '($0)',
+                            'annotation': 'Orbit' if name.startswith('Orbit') else 'CLove'})
     for key, value, doc in CONFIG_KEYS:
         completions.append({
             'trigger': key,
@@ -231,7 +264,10 @@ def main():
     names = sorted({n for v in groups.values() for n in v})
     write_syntax(names)
     total, api = write_completions(groups)
-    print(f'{api} API functions from {len(groups)} modules in src/fhapi/')
+    print(f'{api} API functions from {len(groups)} modules')
+    from editors import sync
+    sync(Path(ROOT), names, [dotted(n) for n in names], method_names(names),
+         sorted(orbit_names()) + [callback[0] for callback in CALLBACKS])
     print(f'{total} completions written')
 
 

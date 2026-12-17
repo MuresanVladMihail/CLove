@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+bin=$(cd "$(dirname "$1")" && pwd)/clove
+out=$(mktemp -d "${TMPDIR:-/tmp}/clove-3d.XXXXXX")
+trap 'rm -rf "$out"' EXIT
+export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=4
+export CLOVE_SCREENSHOT="$out/timeout.png"
+python3 -B tests/check_api.py "$bin"
+cp tests/models/main.fh opt/examples/fh/aurelia/aurelia.glb opt/packages/orbit/examples/3d/harbor.glb "$out/"
+(cd "$out" && "$bin") > "$out/model.log"
+grep CLOVE_TEST_OK "$out/model.log"
+(cd opt/packages/orbit/tests && "$bin") > "$out/orbit.log"
+grep CLOVE_TEST_OK "$out/orbit.log"
+(cd opt/packages/orbit/examples/2d && CLOVE_SCREENSHOT="$out/sunskip.png" "$bin")
+(cd opt/packages/orbit/examples/3d && ORBIT_TEST=1 CLOVE_SCREENSHOT="$out/harbor.png" "$bin") > "$out/harbor.log"
+grep ORBIT_3D_OK "$out/harbor.log"
+for demo in sunskip harbor; do test -s "$out/$demo.png"; done
+cd opt/examples/fh/aurelia
+for state in all drive inside complete pause; do
+    AURELIA_TEST="$state" CLOVE_SCREENSHOT="$out/$state.png" "$bin" > "$out/$state.log"
+    test -s "$out/$state.png"
+done
+grep 'restart and 600 steps' "$out/all.log"
+# The test build delivers Escape through the SDL queue. If the callback ignores
+# it, screenshot_tick produces the sentinel on frame four and fails the test.
+CLOVE_TEST_INPUT=escape CLOVE_SCREENSHOT="$out/active.png" "$bin"
+test ! -e "$out/active.png"
+AURELIA_TEST=pause CLOVE_TEST_INPUT=escape CLOVE_SCREENSHOT="$out/paused.png" "$bin"
+test ! -e "$out/paused.png"
+echo "Orbit, models, Aurelia and Escape checks passed"

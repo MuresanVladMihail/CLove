@@ -3,7 +3,7 @@
   "displayName": "FH Script Language",
   "description": "A small embedded script language.",
   "version": "0.1.0",
-  "publisher": "Mureşan Vlad Mihail",
+  "publisher": "gwl",
   "engines": {
     "vscode": "^1.80.0"
   },

@@ -2158,6 +2158,17 @@
       "details": "src/fhapi/graphics.c"
     },
     {
+      "trigger": "love_graphics_drawModel",
+      "contents": "love_graphics_drawModel($0)",
+      "annotation": "graphics",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/model.c"
+    },
+    {
       "trigger": "love_graphics_getBackgroundColor",
       "contents": "love_graphics_getBackgroundColor($0)",
       "annotation": "graphics",
@@ -3157,6 +3168,61 @@
         "CLove API"
       ],
       "details": "src/fhapi/graphics_mesh.c"
+    },
+    {
+      "trigger": "love_model_draw",
+      "contents": "love_model_draw($0)",
+      "annotation": "model",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/model.c"
+    },
+    {
+      "trigger": "love_model_new",
+      "contents": "love_model_new($0)",
+      "annotation": "model",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/model.c"
+    },
+    {
+      "trigger": "love_model_setPosition",
+      "contents": "love_model_setPosition($0)",
+      "annotation": "model",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/model.c"
+    },
+    {
+      "trigger": "love_model_setRotation",
+      "contents": "love_model_setRotation($0)",
+      "annotation": "model",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/model.c"
+    },
+    {
+      "trigger": "love_model_setScale",
+      "contents": "love_model_setScale($0)",
+      "annotation": "model",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/model.c"
     },
     {
       "trigger": "love_motorjoint_getAngularOffset",
@@ -4743,6 +4809,149 @@
       "details": "src/fhapi/physics.c"
     },
     {
+      "trigger": "love_scene_begin",
+      "contents": "love_scene_begin($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_body",
+      "contents": "love_scene_body($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_capture",
+      "contents": "love_scene_capture($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_draw",
+      "contents": "love_scene_draw($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_drawBody",
+      "contents": "love_scene_drawBody($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_finish",
+      "contents": "love_scene_finish($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_load",
+      "contents": "love_scene_load($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_mouse",
+      "contents": "love_scene_mouse($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_move",
+      "contents": "love_scene_move($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_place",
+      "contents": "love_scene_place($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_position",
+      "contents": "love_scene_position($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_step",
+      "contents": "love_scene_step($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
+      "trigger": "love_scene_trace",
+      "contents": "love_scene_trace($0)",
+      "annotation": "scene",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/../scene3d/scene.c"
+    },
+    {
       "trigger": "love_shader_send",
       "contents": "love_shader_send($0)",
       "annotation": "shader",
@@ -6292,6 +6501,2946 @@
         "CLove API"
       ],
       "details": "src/fhapi/physics.c"
+    },
+    {
+      "trigger": "love.asset.loadImage",
+      "contents": "love.asset.loadImage($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.asset.pending",
+      "contents": "love.asset.pending($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.asset.status",
+      "contents": "love.asset.status($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.asset.take",
+      "contents": "love.asset.take($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.getDuration",
+      "contents": "love.audio.getDuration($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.getPitch",
+      "contents": "love.audio.getPitch($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.getType",
+      "contents": "love.audio.getType($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.getVolume",
+      "contents": "love.audio.getVolume($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.isLooping",
+      "contents": "love.audio.isLooping($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.isPaused",
+      "contents": "love.audio.isPaused($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.isPlaying",
+      "contents": "love.audio.isPlaying($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.isStopped",
+      "contents": "love.audio.isStopped($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.newSource",
+      "contents": "love.audio.newSource($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.pause",
+      "contents": "love.audio.pause($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.play",
+      "contents": "love.audio.play($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.resume",
+      "contents": "love.audio.resume($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.seek",
+      "contents": "love.audio.seek($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.setGlobalVolume",
+      "contents": "love.audio.setGlobalVolume($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.setLooping",
+      "contents": "love.audio.setLooping($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.setPitch",
+      "contents": "love.audio.setPitch($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.setPosition",
+      "contents": "love.audio.setPosition($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.setVelocity",
+      "contents": "love.audio.setVelocity($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.setVolume",
+      "contents": "love.audio.setVolume($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.stop",
+      "contents": "love.audio.stop($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.tell",
+      "contents": "love.audio.tell($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.applyAngularImpulse",
+      "contents": "love.body.applyAngularImpulse($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.applyForce",
+      "contents": "love.body.applyForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.applyLinearImpulse",
+      "contents": "love.body.applyLinearImpulse($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.applyTorque",
+      "contents": "love.body.applyTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.destroy",
+      "contents": "love.body.destroy($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getAngle",
+      "contents": "love.body.getAngle($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getAngularDamping",
+      "contents": "love.body.getAngularDamping($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getAngularVelocity",
+      "contents": "love.body.getAngularVelocity($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getFixtures",
+      "contents": "love.body.getFixtures($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getGravityScale",
+      "contents": "love.body.getGravityScale($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getInertia",
+      "contents": "love.body.getInertia($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getJoints",
+      "contents": "love.body.getJoints($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getLinearDamping",
+      "contents": "love.body.getLinearDamping($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getLinearVelocity",
+      "contents": "love.body.getLinearVelocity($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getLinearVelocityFromLocalPoint",
+      "contents": "love.body.getLinearVelocityFromLocalPoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getLinearVelocityFromWorldPoint",
+      "contents": "love.body.getLinearVelocityFromWorldPoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getLocalCenter",
+      "contents": "love.body.getLocalCenter($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getLocalPoint",
+      "contents": "love.body.getLocalPoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getLocalVector",
+      "contents": "love.body.getLocalVector($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getMass",
+      "contents": "love.body.getMass($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getMassData",
+      "contents": "love.body.getMassData($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getPosition",
+      "contents": "love.body.getPosition($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getType",
+      "contents": "love.body.getType($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getUserData",
+      "contents": "love.body.getUserData($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getWorld",
+      "contents": "love.body.getWorld($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getWorldCenter",
+      "contents": "love.body.getWorldCenter($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getWorldPoint",
+      "contents": "love.body.getWorldPoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getWorldPoints",
+      "contents": "love.body.getWorldPoints($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getWorldVector",
+      "contents": "love.body.getWorldVector($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getX",
+      "contents": "love.body.getX($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.getY",
+      "contents": "love.body.getY($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.isActive",
+      "contents": "love.body.isActive($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.isAwake",
+      "contents": "love.body.isAwake($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.isBullet",
+      "contents": "love.body.isBullet($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.isDestroyed",
+      "contents": "love.body.isDestroyed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.isFixedRotation",
+      "contents": "love.body.isFixedRotation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.isSleepingAllowed",
+      "contents": "love.body.isSleepingAllowed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.resetMassData",
+      "contents": "love.body.resetMassData($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setActive",
+      "contents": "love.body.setActive($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setAngle",
+      "contents": "love.body.setAngle($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setAngularDamping",
+      "contents": "love.body.setAngularDamping($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setAngularVelocity",
+      "contents": "love.body.setAngularVelocity($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setAwake",
+      "contents": "love.body.setAwake($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setBullet",
+      "contents": "love.body.setBullet($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setFixedRotation",
+      "contents": "love.body.setFixedRotation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setGravityScale",
+      "contents": "love.body.setGravityScale($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setLinearDamping",
+      "contents": "love.body.setLinearDamping($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setLinearVelocity",
+      "contents": "love.body.setLinearVelocity($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setPosition",
+      "contents": "love.body.setPosition($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setSleepingAllowed",
+      "contents": "love.body.setSleepingAllowed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setTransform",
+      "contents": "love.body.setTransform($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setType",
+      "contents": "love.body.setType($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setUserData",
+      "contents": "love.body.setUserData($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setX",
+      "contents": "love.body.setX($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.body.setY",
+      "contents": "love.body.setY($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.canvas.getDimensions",
+      "contents": "love.canvas.getDimensions($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.canvas.getHeight",
+      "contents": "love.canvas.getHeight($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.canvas.getWidth",
+      "contents": "love.canvas.getWidth($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.contact.getFixtures",
+      "contents": "love.contact.getFixtures($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.contact.getFriction",
+      "contents": "love.contact.getFriction($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.contact.getNormal",
+      "contents": "love.contact.getNormal($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.contact.getPositions",
+      "contents": "love.contact.getPositions($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.contact.getRestitution",
+      "contents": "love.contact.getRestitution($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.contact.isTouching",
+      "contents": "love.contact.isTouching($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.distancejoint.getDampingRatio",
+      "contents": "love.distancejoint.getDampingRatio($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.distancejoint.getFrequency",
+      "contents": "love.distancejoint.getFrequency($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.distancejoint.getLength",
+      "contents": "love.distancejoint.getLength($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.distancejoint.setDampingRatio",
+      "contents": "love.distancejoint.setDampingRatio($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.distancejoint.setFrequency",
+      "contents": "love.distancejoint.setFrequency($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.distancejoint.setLength",
+      "contents": "love.distancejoint.setLength($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.event.quit",
+      "contents": "love.event.quit($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.event.reload",
+      "contents": "love.event.reload($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.append",
+      "contents": "love.filesystem.append($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.enumerate",
+      "contents": "love.filesystem.enumerate($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.exists",
+      "contents": "love.filesystem.exists($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.getCurrentDirectory",
+      "contents": "love.filesystem.getCurrentDirectory($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.getHomeDirectory",
+      "contents": "love.filesystem.getHomeDirectory($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.getInfo",
+      "contents": "love.filesystem.getInfo($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.getSaveDirectory",
+      "contents": "love.filesystem.getSaveDirectory($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.getSource",
+      "contents": "love.filesystem.getSource($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.getUsrDir",
+      "contents": "love.filesystem.getUsrDir($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.getWorkingDirectory",
+      "contents": "love.filesystem.getWorkingDirectory($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.isDir",
+      "contents": "love.filesystem.isDir($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.isSymLink",
+      "contents": "love.filesystem.isSymLink($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.list",
+      "contents": "love.filesystem.list($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.mkDir",
+      "contents": "love.filesystem.mkDir($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.read",
+      "contents": "love.filesystem.read($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.remove",
+      "contents": "love.filesystem.remove($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.rename",
+      "contents": "love.filesystem.rename($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.setIdentity",
+      "contents": "love.filesystem.setIdentity($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.setSource",
+      "contents": "love.filesystem.setSource($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.state",
+      "contents": "love.filesystem.state($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.filesystem.write",
+      "contents": "love.filesystem.write($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.destroy",
+      "contents": "love.fixture.destroy($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getBody",
+      "contents": "love.fixture.getBody($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getBoundingBox",
+      "contents": "love.fixture.getBoundingBox($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getCategory",
+      "contents": "love.fixture.getCategory($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getDensity",
+      "contents": "love.fixture.getDensity($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getFilterData",
+      "contents": "love.fixture.getFilterData($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getFriction",
+      "contents": "love.fixture.getFriction($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getGroupIndex",
+      "contents": "love.fixture.getGroupIndex($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getMask",
+      "contents": "love.fixture.getMask($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getMassData",
+      "contents": "love.fixture.getMassData($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getRestitution",
+      "contents": "love.fixture.getRestitution($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getShape",
+      "contents": "love.fixture.getShape($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.getUserData",
+      "contents": "love.fixture.getUserData($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.isDestroyed",
+      "contents": "love.fixture.isDestroyed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.isSensor",
+      "contents": "love.fixture.isSensor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.rayCast",
+      "contents": "love.fixture.rayCast($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.setCategory",
+      "contents": "love.fixture.setCategory($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.setDensity",
+      "contents": "love.fixture.setDensity($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.setFilterData",
+      "contents": "love.fixture.setFilterData($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.setFriction",
+      "contents": "love.fixture.setFriction($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.setGroupIndex",
+      "contents": "love.fixture.setGroupIndex($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.setMask",
+      "contents": "love.fixture.setMask($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.setRestitution",
+      "contents": "love.fixture.setRestitution($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.setSensor",
+      "contents": "love.fixture.setSensor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.setUserData",
+      "contents": "love.fixture.setUserData($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.fixture.testPoint",
+      "contents": "love.fixture.testPoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.font.getAscent",
+      "contents": "love.font.getAscent($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.font.getBaseline",
+      "contents": "love.font.getBaseline($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.font.getDescent",
+      "contents": "love.font.getDescent($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.font.getFilter",
+      "contents": "love.font.getFilter($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.font.getHeight",
+      "contents": "love.font.getHeight($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.font.getWidth",
+      "contents": "love.font.getWidth($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.font.getWrap",
+      "contents": "love.font.getWrap($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.font.setFilter",
+      "contents": "love.font.setFilter($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.frictionjoint.getMaxForce",
+      "contents": "love.frictionjoint.getMaxForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.frictionjoint.getMaxTorque",
+      "contents": "love.frictionjoint.getMaxTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.frictionjoint.setMaxForce",
+      "contents": "love.frictionjoint.setMaxForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.frictionjoint.setMaxTorque",
+      "contents": "love.frictionjoint.setMaxTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.geometry.circle",
+      "contents": "love.geometry.circle($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.geometry.getLineWidth",
+      "contents": "love.geometry.getLineWidth($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.geometry.line",
+      "contents": "love.geometry.line($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.geometry.points",
+      "contents": "love.geometry.points($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.geometry.polygon",
+      "contents": "love.geometry.polygon($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.geometry.rectangle",
+      "contents": "love.geometry.rectangle($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.geometry.setLineWidth",
+      "contents": "love.geometry.setLineWidth($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.getVersion",
+      "contents": "love.getVersion($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.add",
+      "contents": "love.graphics.batch.add($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.bind",
+      "contents": "love.graphics.batch.bind($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.clear",
+      "contents": "love.graphics.batch.clear($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.flush",
+      "contents": "love.graphics.batch.flush($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.getBufferSize",
+      "contents": "love.graphics.batch.getBufferSize($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.getColor",
+      "contents": "love.graphics.batch.getColor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.getCount",
+      "contents": "love.graphics.batch.getCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.getTexture",
+      "contents": "love.graphics.batch.getTexture($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.set",
+      "contents": "love.graphics.batch.set($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.setBufferSize",
+      "contents": "love.graphics.batch.setBufferSize($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.setColor",
+      "contents": "love.graphics.batch.setColor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.setTexture",
+      "contents": "love.graphics.batch.setTexture($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.batch.unbind",
+      "contents": "love.graphics.batch.unbind($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.captureScreenshot",
+      "contents": "love.graphics.captureScreenshot($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.clear",
+      "contents": "love.graphics.clear($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.draw",
+      "contents": "love.graphics.draw($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.drawModel",
+      "contents": "love.graphics.drawModel($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getBackgroundColor",
+      "contents": "love.graphics.getBackgroundColor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getBlendMode",
+      "contents": "love.graphics.getBlendMode($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getColor",
+      "contents": "love.graphics.getColor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getColorMask",
+      "contents": "love.graphics.getColorMask($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getDPIScale",
+      "contents": "love.graphics.getDPIScale($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getFont",
+      "contents": "love.graphics.getFont($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getHeight",
+      "contents": "love.graphics.getHeight($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getMaxAnisotropy",
+      "contents": "love.graphics.getMaxAnisotropy($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getMaxTextureUnits",
+      "contents": "love.graphics.getMaxTextureUnits($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getScissor",
+      "contents": "love.graphics.getScissor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getShader",
+      "contents": "love.graphics.getShader($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getShaderWarnings",
+      "contents": "love.graphics.getShaderWarnings($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.getWidth",
+      "contents": "love.graphics.getWidth($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.newBitmapFont",
+      "contents": "love.graphics.newBitmapFont($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.newCanvas",
+      "contents": "love.graphics.newCanvas($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.newFont",
+      "contents": "love.graphics.newFont($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.newImage",
+      "contents": "love.graphics.newImage($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.newImageData",
+      "contents": "love.graphics.newImageData($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.newMesh",
+      "contents": "love.graphics.newMesh($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.newParticleSystem",
+      "contents": "love.graphics.newParticleSystem($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.newQuad",
+      "contents": "love.graphics.newQuad($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.newShader",
+      "contents": "love.graphics.newShader($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.newSpriteBatch",
+      "contents": "love.graphics.newSpriteBatch($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.origin",
+      "contents": "love.graphics.origin($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.pop",
+      "contents": "love.graphics.pop($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.print",
+      "contents": "love.graphics.print($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.printf",
+      "contents": "love.graphics.printf($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.push",
+      "contents": "love.graphics.push($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.reset",
+      "contents": "love.graphics.reset($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.rotate",
+      "contents": "love.graphics.rotate($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.scale",
+      "contents": "love.graphics.scale($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.setBackgroundColor",
+      "contents": "love.graphics.setBackgroundColor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.setBlendMode",
+      "contents": "love.graphics.setBlendMode($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.setCanvas",
+      "contents": "love.graphics.setCanvas($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.setColor",
+      "contents": "love.graphics.setColor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.setColorMask",
+      "contents": "love.graphics.setColorMask($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.setFont",
+      "contents": "love.graphics.setFont($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.setScissor",
+      "contents": "love.graphics.setScissor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.setShader",
+      "contents": "love.graphics.setShader($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.shear",
+      "contents": "love.graphics.shear($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.graphics.translate",
+      "contents": "love.graphics.translate($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getChannels",
+      "contents": "love.image.getChannels($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getDimensions",
+      "contents": "love.image.getDimensions($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getFilter",
+      "contents": "love.image.getFilter($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getHeight",
+      "contents": "love.image.getHeight($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getMipmapFilter",
+      "contents": "love.image.getMipmapFilter($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getPath",
+      "contents": "love.image.getPath($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getPixel",
+      "contents": "love.image.getPixel($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getVectorContours",
+      "contents": "love.image.getVectorContours($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getVectorScale",
+      "contents": "love.image.getVectorScale($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getWidth",
+      "contents": "love.image.getWidth($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.getWrap",
+      "contents": "love.image.getWrap($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.isVector",
+      "contents": "love.image.isVector($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.refresh",
+      "contents": "love.image.refresh($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.save",
+      "contents": "love.image.save($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.setFilter",
+      "contents": "love.image.setFilter($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.setMipmapFilter",
+      "contents": "love.image.setMipmapFilter($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.setPixel",
+      "contents": "love.image.setPixel($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.setVectorScale",
+      "contents": "love.image.setVectorScale($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.image.setWrap",
+      "contents": "love.image.setWrap($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joint.destroy",
+      "contents": "love.joint.destroy($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joint.getAnchors",
+      "contents": "love.joint.getAnchors($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joint.getBodies",
+      "contents": "love.joint.getBodies($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joint.getCollideConnected",
+      "contents": "love.joint.getCollideConnected($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joint.getReactionForce",
+      "contents": "love.joint.getReactionForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joint.getReactionTorque",
+      "contents": "love.joint.getReactionTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joint.getType",
+      "contents": "love.joint.getType($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joint.isDestroyed",
+      "contents": "love.joint.isDestroyed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.getAxis",
+      "contents": "love.joystick.getAxis($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.getAxisCount",
+      "contents": "love.joystick.getAxisCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.getBallCount",
+      "contents": "love.joystick.getBallCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.getButtonCount",
+      "contents": "love.joystick.getButtonCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.getCount",
+      "contents": "love.joystick.getCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.getGamepadAxis",
+      "contents": "love.joystick.getGamepadAxis($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.getHat",
+      "contents": "love.joystick.getHat($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.getHatCount",
+      "contents": "love.joystick.getHatCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.getName",
+      "contents": "love.joystick.getName($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.isConnected",
+      "contents": "love.joystick.isConnected($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.isDown",
+      "contents": "love.joystick.isDown($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.joystick.isGamepad",
+      "contents": "love.joystick.isGamepad($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.keyboard.hasKeyRepeat",
+      "contents": "love.keyboard.hasKeyRepeat($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.keyboard.hasTextInput",
+      "contents": "love.keyboard.hasTextInput($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.keyboard.isDown",
+      "contents": "love.keyboard.isDown($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.keyboard.setKeyRepeat",
+      "contents": "love.keyboard.setKeyRepeat($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.keyboard.setTextInput",
+      "contents": "love.keyboard.setTextInput($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.math.isConvex",
+      "contents": "love.math.isConvex($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.math.noise",
+      "contents": "love.math.noise($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.math.triangulate",
+      "contents": "love.math.triangulate($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mesh.setIndices",
+      "contents": "love.mesh.setIndices($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mesh.setTexture",
+      "contents": "love.mesh.setTexture($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mesh.setVertices",
+      "contents": "love.mesh.setVertices($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.model.draw",
+      "contents": "love.model.draw($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.model.new",
+      "contents": "love.model.new($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.model.setPosition",
+      "contents": "love.model.setPosition($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.model.setRotation",
+      "contents": "love.model.setRotation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.model.setScale",
+      "contents": "love.model.setScale($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.motorjoint.getAngularOffset",
+      "contents": "love.motorjoint.getAngularOffset($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.motorjoint.getCorrectionFactor",
+      "contents": "love.motorjoint.getCorrectionFactor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.motorjoint.getLinearOffset",
+      "contents": "love.motorjoint.getLinearOffset($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.motorjoint.getMaxForce",
+      "contents": "love.motorjoint.getMaxForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.motorjoint.getMaxTorque",
+      "contents": "love.motorjoint.getMaxTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.motorjoint.setAngularOffset",
+      "contents": "love.motorjoint.setAngularOffset($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.motorjoint.setCorrectionFactor",
+      "contents": "love.motorjoint.setCorrectionFactor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.motorjoint.setLinearOffset",
+      "contents": "love.motorjoint.setLinearOffset($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.motorjoint.setMaxForce",
+      "contents": "love.motorjoint.setMaxForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.motorjoint.setMaxTorque",
+      "contents": "love.motorjoint.setMaxTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mouse.getPosition",
+      "contents": "love.mouse.getPosition($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mouse.getX",
+      "contents": "love.mouse.getX($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mouse.getY",
+      "contents": "love.mouse.getY($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mouse.isDown",
+      "contents": "love.mouse.isDown($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mouse.isVisible",
+      "contents": "love.mouse.isVisible($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mouse.setPosition",
+      "contents": "love.mouse.setPosition($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mouse.setVisible",
+      "contents": "love.mouse.setVisible($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mouse.setX",
+      "contents": "love.mouse.setX($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mouse.setY",
+      "contents": "love.mouse.setY($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mousejoint.getDampingRatio",
+      "contents": "love.mousejoint.getDampingRatio($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mousejoint.getFrequency",
+      "contents": "love.mousejoint.getFrequency($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mousejoint.getMaxForce",
+      "contents": "love.mousejoint.getMaxForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mousejoint.getTarget",
+      "contents": "love.mousejoint.getTarget($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mousejoint.setDampingRatio",
+      "contents": "love.mousejoint.setDampingRatio($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mousejoint.setFrequency",
+      "contents": "love.mousejoint.setFrequency($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mousejoint.setMaxForce",
+      "contents": "love.mousejoint.setMaxForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.mousejoint.setTarget",
+      "contents": "love.mousejoint.setTarget($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.clone",
+      "contents": "love.particleSystem.clone($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.emit",
+      "contents": "love.particleSystem.emit($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getAreaSpread",
+      "contents": "love.particleSystem.getAreaSpread($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getBufferSize",
+      "contents": "love.particleSystem.getBufferSize($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getColors",
+      "contents": "love.particleSystem.getColors($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getCount",
+      "contents": "love.particleSystem.getCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getDirection",
+      "contents": "love.particleSystem.getDirection($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getEmissionArea",
+      "contents": "love.particleSystem.getEmissionArea($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getEmissionRate",
+      "contents": "love.particleSystem.getEmissionRate($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getEmitterLifetime",
+      "contents": "love.particleSystem.getEmitterLifetime($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getInsertMode",
+      "contents": "love.particleSystem.getInsertMode($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getLinearAcceleration",
+      "contents": "love.particleSystem.getLinearAcceleration($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getLinearDamping",
+      "contents": "love.particleSystem.getLinearDamping($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getOffset",
+      "contents": "love.particleSystem.getOffset($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getParticleLifetime",
+      "contents": "love.particleSystem.getParticleLifetime($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getPosition",
+      "contents": "love.particleSystem.getPosition($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getQuads",
+      "contents": "love.particleSystem.getQuads($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getRadialAcceleration",
+      "contents": "love.particleSystem.getRadialAcceleration($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getRotation",
+      "contents": "love.particleSystem.getRotation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getSizeVariation",
+      "contents": "love.particleSystem.getSizeVariation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getSizes",
+      "contents": "love.particleSystem.getSizes($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getSpeed",
+      "contents": "love.particleSystem.getSpeed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getSpin",
+      "contents": "love.particleSystem.getSpin($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getSpinVariation",
+      "contents": "love.particleSystem.getSpinVariation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getSpread",
+      "contents": "love.particleSystem.getSpread($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getTangentialAcceleration",
+      "contents": "love.particleSystem.getTangentialAcceleration($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.getTexture",
+      "contents": "love.particleSystem.getTexture($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.hasRelativeRotation",
+      "contents": "love.particleSystem.hasRelativeRotation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.isActive",
+      "contents": "love.particleSystem.isActive($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.isPaused",
+      "contents": "love.particleSystem.isPaused($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.isStopped",
+      "contents": "love.particleSystem.isStopped($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.moveTo",
+      "contents": "love.particleSystem.moveTo($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.pause",
+      "contents": "love.particleSystem.pause($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.reset",
+      "contents": "love.particleSystem.reset($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setAreaSpread",
+      "contents": "love.particleSystem.setAreaSpread($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setBufferSize",
+      "contents": "love.particleSystem.setBufferSize($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setColors",
+      "contents": "love.particleSystem.setColors($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setDirection",
+      "contents": "love.particleSystem.setDirection($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setEmissionArea",
+      "contents": "love.particleSystem.setEmissionArea($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setEmissionRate",
+      "contents": "love.particleSystem.setEmissionRate($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setEmitterLifetime",
+      "contents": "love.particleSystem.setEmitterLifetime($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setInsertMode",
+      "contents": "love.particleSystem.setInsertMode($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setLinearAcceleration",
+      "contents": "love.particleSystem.setLinearAcceleration($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setLinearDamping",
+      "contents": "love.particleSystem.setLinearDamping($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setOffset",
+      "contents": "love.particleSystem.setOffset($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setParticleLifetime",
+      "contents": "love.particleSystem.setParticleLifetime($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setPosition",
+      "contents": "love.particleSystem.setPosition($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setQuads",
+      "contents": "love.particleSystem.setQuads($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setRadialAcceleration",
+      "contents": "love.particleSystem.setRadialAcceleration($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setRelativeRotation",
+      "contents": "love.particleSystem.setRelativeRotation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setRotation",
+      "contents": "love.particleSystem.setRotation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setSizeVariation",
+      "contents": "love.particleSystem.setSizeVariation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setSizes",
+      "contents": "love.particleSystem.setSizes($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setSpeed",
+      "contents": "love.particleSystem.setSpeed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setSpin",
+      "contents": "love.particleSystem.setSpin($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setSpinVariation",
+      "contents": "love.particleSystem.setSpinVariation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setSpread",
+      "contents": "love.particleSystem.setSpread($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setTangentialAcceleration",
+      "contents": "love.particleSystem.setTangentialAcceleration($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.setTexture",
+      "contents": "love.particleSystem.setTexture($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.start",
+      "contents": "love.particleSystem.start($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.stop",
+      "contents": "love.particleSystem.stop($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.particleSystem.update",
+      "contents": "love.particleSystem.update($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.getMeter",
+      "contents": "love.physics.getMeter($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newBody",
+      "contents": "love.physics.newBody($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newChainShape",
+      "contents": "love.physics.newChainShape($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newCircleShape",
+      "contents": "love.physics.newCircleShape($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newDistanceJoint",
+      "contents": "love.physics.newDistanceJoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newEdgeShape",
+      "contents": "love.physics.newEdgeShape($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newFixture",
+      "contents": "love.physics.newFixture($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newFrictionJoint",
+      "contents": "love.physics.newFrictionJoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newMotorJoint",
+      "contents": "love.physics.newMotorJoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newMouseJoint",
+      "contents": "love.physics.newMouseJoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newPolygonShape",
+      "contents": "love.physics.newPolygonShape($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newPrismaticJoint",
+      "contents": "love.physics.newPrismaticJoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newRectangleShape",
+      "contents": "love.physics.newRectangleShape($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newRevoluteJoint",
+      "contents": "love.physics.newRevoluteJoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newRopeJoint",
+      "contents": "love.physics.newRopeJoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newWeldJoint",
+      "contents": "love.physics.newWeldJoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newWheelJoint",
+      "contents": "love.physics.newWheelJoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.newWorld",
+      "contents": "love.physics.newWorld($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.physics.setMeter",
+      "contents": "love.physics.setMeter($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.areLimitsEnabled",
+      "contents": "love.prismaticjoint.areLimitsEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.getJointSpeed",
+      "contents": "love.prismaticjoint.getJointSpeed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.getJointTranslation",
+      "contents": "love.prismaticjoint.getJointTranslation($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.getLimits",
+      "contents": "love.prismaticjoint.getLimits($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.getLowerLimit",
+      "contents": "love.prismaticjoint.getLowerLimit($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.getMaxMotorForce",
+      "contents": "love.prismaticjoint.getMaxMotorForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.getMotorForce",
+      "contents": "love.prismaticjoint.getMotorForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.getMotorSpeed",
+      "contents": "love.prismaticjoint.getMotorSpeed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.getUpperLimit",
+      "contents": "love.prismaticjoint.getUpperLimit($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.isMotorEnabled",
+      "contents": "love.prismaticjoint.isMotorEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.setLimits",
+      "contents": "love.prismaticjoint.setLimits($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.setLimitsEnabled",
+      "contents": "love.prismaticjoint.setLimitsEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.setMaxMotorForce",
+      "contents": "love.prismaticjoint.setMaxMotorForce($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.setMotorEnabled",
+      "contents": "love.prismaticjoint.setMotorEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.prismaticjoint.setMotorSpeed",
+      "contents": "love.prismaticjoint.setMotorSpeed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.quad.getViewport",
+      "contents": "love.quad.getViewport($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.quad.setViewport",
+      "contents": "love.quad.setViewport($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.areLimitsEnabled",
+      "contents": "love.revolutejoint.areLimitsEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.getJointAngle",
+      "contents": "love.revolutejoint.getJointAngle($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.getJointSpeed",
+      "contents": "love.revolutejoint.getJointSpeed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.getLimits",
+      "contents": "love.revolutejoint.getLimits($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.getLowerLimit",
+      "contents": "love.revolutejoint.getLowerLimit($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.getMaxMotorTorque",
+      "contents": "love.revolutejoint.getMaxMotorTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.getMotorSpeed",
+      "contents": "love.revolutejoint.getMotorSpeed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.getMotorTorque",
+      "contents": "love.revolutejoint.getMotorTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.getUpperLimit",
+      "contents": "love.revolutejoint.getUpperLimit($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.isMotorEnabled",
+      "contents": "love.revolutejoint.isMotorEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.setLimits",
+      "contents": "love.revolutejoint.setLimits($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.setLimitsEnabled",
+      "contents": "love.revolutejoint.setLimitsEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.setLowerLimit",
+      "contents": "love.revolutejoint.setLowerLimit($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.setMaxMotorTorque",
+      "contents": "love.revolutejoint.setMaxMotorTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.setMotorEnabled",
+      "contents": "love.revolutejoint.setMotorEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.setMotorSpeed",
+      "contents": "love.revolutejoint.setMotorSpeed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.revolutejoint.setUpperLimit",
+      "contents": "love.revolutejoint.setUpperLimit($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ropejoint.getMaxLength",
+      "contents": "love.ropejoint.getMaxLength($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ropejoint.setMaxLength",
+      "contents": "love.ropejoint.setMaxLength($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.begin",
+      "contents": "love.scene.begin($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.body",
+      "contents": "love.scene.body($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.capture",
+      "contents": "love.scene.capture($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.draw",
+      "contents": "love.scene.draw($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.drawBody",
+      "contents": "love.scene.drawBody($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.finish",
+      "contents": "love.scene.finish($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.load",
+      "contents": "love.scene.load($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.mouse",
+      "contents": "love.scene.mouse($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.move",
+      "contents": "love.scene.move($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.place",
+      "contents": "love.scene.place($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.position",
+      "contents": "love.scene.position($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.step",
+      "contents": "love.scene.step($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.scene.trace",
+      "contents": "love.scene.trace($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shader.send",
+      "contents": "love.shader.send($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shader.sendBool",
+      "contents": "love.shader.sendBool($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shader.sendFloat",
+      "contents": "love.shader.sendFloat($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shader.sendInteger",
+      "contents": "love.shader.sendInteger($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shader.sendMatrice",
+      "contents": "love.shader.sendMatrice($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shader.sendTexture",
+      "contents": "love.shader.sendTexture($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shader.sendVector",
+      "contents": "love.shader.sendVector($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shape.getChildCount",
+      "contents": "love.shape.getChildCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shape.getPoint",
+      "contents": "love.shape.getPoint($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shape.getPoints",
+      "contents": "love.shape.getPoints($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shape.getRadius",
+      "contents": "love.shape.getRadius($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.shape.getType",
+      "contents": "love.shape.getType($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.system.getClipboardText",
+      "contents": "love.system.getClipboardText($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.system.getOS",
+      "contents": "love.system.getOS($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.system.getPowerInfo",
+      "contents": "love.system.getPowerInfo($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.system.getProcessorCount",
+      "contents": "love.system.getProcessorCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.system.setClipboardText",
+      "contents": "love.system.setClipboardText($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.timer.getAverageDelta",
+      "contents": "love.timer.getAverageDelta($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.timer.getDelta",
+      "contents": "love.timer.getDelta($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.timer.getFPS",
+      "contents": "love.timer.getFPS($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.timer.getTime",
+      "contents": "love.timer.getTime($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.timer.sleep",
+      "contents": "love.timer.sleep($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.timer.step",
+      "contents": "love.timer.step($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.ease",
+      "contents": "love.tween.ease($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.get",
+      "contents": "love.tween.get($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.getDuration",
+      "contents": "love.tween.getDuration($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.getEasings",
+      "contents": "love.tween.getEasings($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.getProgress",
+      "contents": "love.tween.getProgress($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.isDone",
+      "contents": "love.tween.isDone($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.isPaused",
+      "contents": "love.tween.isPaused($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.new",
+      "contents": "love.tween.new($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.reset",
+      "contents": "love.tween.reset($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.seek",
+      "contents": "love.tween.seek($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.setLoops",
+      "contents": "love.tween.setLoops($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.setPaused",
+      "contents": "love.tween.setPaused($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.then",
+      "contents": "love.tween.then($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.tween.update",
+      "contents": "love.tween.update($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.align",
+      "contents": "love.ui.align($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.begin",
+      "contents": "love.ui.begin($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.begin_panel",
+      "contents": "love.ui.begin_panel($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.begin_popup",
+      "contents": "love.ui.begin_popup($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.begin_tree",
+      "contents": "love.ui.begin_tree($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.begin_window",
+      "contents": "love.ui.begin_window($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.bringToFront",
+      "contents": "love.ui.bringToFront($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.button",
+      "contents": "love.ui.button($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.capturesKeyboard",
+      "contents": "love.ui.capturesKeyboard($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.checkbox",
+      "contents": "love.ui.checkbox($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.clear_textbox",
+      "contents": "love.ui.clear_textbox($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.control_text",
+      "contents": "love.ui.control_text($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.end",
+      "contents": "love.ui.end($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.end_panel",
+      "contents": "love.ui.end_panel($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.end_popup",
+      "contents": "love.ui.end_popup($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.end_tree",
+      "contents": "love.ui.end_tree($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.end_window",
+      "contents": "love.ui.end_window($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.getColor",
+      "contents": "love.ui.getColor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.getContainerContentSize",
+      "contents": "love.ui.getContainerContentSize($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.getContainerInfo",
+      "contents": "love.ui.getContainerInfo($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.getContainerScroll",
+      "contents": "love.ui.getContainerScroll($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.hasFocus",
+      "contents": "love.ui.hasFocus($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.header",
+      "contents": "love.ui.header($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.hovered",
+      "contents": "love.ui.hovered($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.label",
+      "contents": "love.ui.label($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.last_id",
+      "contents": "love.ui.last_id($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.layout_begin_column",
+      "contents": "love.ui.layout_begin_column($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.layout_end_column",
+      "contents": "love.ui.layout_end_column($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.layout_height",
+      "contents": "love.ui.layout_height($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.layout_next",
+      "contents": "love.ui.layout_next($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.layout_row",
+      "contents": "love.ui.layout_row($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.layout_setNext",
+      "contents": "love.ui.layout_setNext($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.layout_width",
+      "contents": "love.ui.layout_width($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.mouse_over",
+      "contents": "love.ui.mouse_over($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.newContainer",
+      "contents": "love.ui.newContainer($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.number",
+      "contents": "love.ui.number($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.open_popup",
+      "contents": "love.ui.open_popup($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.opt",
+      "contents": "love.ui.opt($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.popId",
+      "contents": "love.ui.popId($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.popup_open",
+      "contents": "love.ui.popup_open($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.pushId",
+      "contents": "love.ui.pushId($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.rect",
+      "contents": "love.ui.rect($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.res_state",
+      "contents": "love.ui.res_state($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.setColor",
+      "contents": "love.ui.setColor($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.setContainerInfo",
+      "contents": "love.ui.setContainerInfo($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.setContainerScroll",
+      "contents": "love.ui.setContainerScroll($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.setFocus",
+      "contents": "love.ui.setFocus($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.setWindowOpen",
+      "contents": "love.ui.setWindowOpen($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.setWindowRect",
+      "contents": "love.ui.setWindowRect($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.slider",
+      "contents": "love.ui.slider($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.text",
+      "contents": "love.ui.text($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.ui.textbox",
+      "contents": "love.ui.textbox($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.weldjoint.getDampingRatio",
+      "contents": "love.weldjoint.getDampingRatio($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.weldjoint.getFrequency",
+      "contents": "love.weldjoint.getFrequency($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.weldjoint.getLinearDampingRatio",
+      "contents": "love.weldjoint.getLinearDampingRatio($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.weldjoint.getLinearFrequency",
+      "contents": "love.weldjoint.getLinearFrequency($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.weldjoint.setDampingRatio",
+      "contents": "love.weldjoint.setDampingRatio($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.weldjoint.setFrequency",
+      "contents": "love.weldjoint.setFrequency($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.weldjoint.setLinearDampingRatio",
+      "contents": "love.weldjoint.setLinearDampingRatio($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.weldjoint.setLinearFrequency",
+      "contents": "love.weldjoint.setLinearFrequency($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.getMaxMotorTorque",
+      "contents": "love.wheeljoint.getMaxMotorTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.getMotorSpeed",
+      "contents": "love.wheeljoint.getMotorSpeed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.getMotorTorque",
+      "contents": "love.wheeljoint.getMotorTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.getSpringDampingRatio",
+      "contents": "love.wheeljoint.getSpringDampingRatio($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.getSpringFrequency",
+      "contents": "love.wheeljoint.getSpringFrequency($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.isMotorEnabled",
+      "contents": "love.wheeljoint.isMotorEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.setMaxMotorTorque",
+      "contents": "love.wheeljoint.setMaxMotorTorque($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.setMotorEnabled",
+      "contents": "love.wheeljoint.setMotorEnabled($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.setMotorSpeed",
+      "contents": "love.wheeljoint.setMotorSpeed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.setSpringDampingRatio",
+      "contents": "love.wheeljoint.setSpringDampingRatio($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.wheeljoint.setSpringFrequency",
+      "contents": "love.wheeljoint.setSpringFrequency($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.getDesktopDimension",
+      "contents": "love.window.getDesktopDimension($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.getDimensions",
+      "contents": "love.window.getDimensions($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.getDisplayCount",
+      "contents": "love.window.getDisplayCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.getDisplayName",
+      "contents": "love.window.getDisplayName($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.getHeight",
+      "contents": "love.window.getHeight($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.getIcon",
+      "contents": "love.window.getIcon($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.getTitle",
+      "contents": "love.window.getTitle($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.getWidth",
+      "contents": "love.window.getWidth($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.hasFocus",
+      "contents": "love.window.hasFocus($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.hasMouseFocus",
+      "contents": "love.window.hasMouseFocus($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.isCreated",
+      "contents": "love.window.isCreated($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.setFullscreen",
+      "contents": "love.window.setFullscreen($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.setIcon",
+      "contents": "love.window.setIcon($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.setMode",
+      "contents": "love.window.setMode($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.setPosition",
+      "contents": "love.window.setPosition($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.setTitle",
+      "contents": "love.window.setTitle($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.window.setVsync",
+      "contents": "love.window.setVsync($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.destroy",
+      "contents": "love.world.destroy($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.getBodies",
+      "contents": "love.world.getBodies($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.getBodyCount",
+      "contents": "love.world.getBodyCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.getCallbacks",
+      "contents": "love.world.getCallbacks($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.getGravity",
+      "contents": "love.world.getGravity($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.getJointCount",
+      "contents": "love.world.getJointCount($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.getJoints",
+      "contents": "love.world.getJoints($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.isDestroyed",
+      "contents": "love.world.isDestroyed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.isSleepingAllowed",
+      "contents": "love.world.isSleepingAllowed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.queryBoundingBox",
+      "contents": "love.world.queryBoundingBox($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.rayCast",
+      "contents": "love.world.rayCast($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.rayCastClosest",
+      "contents": "love.world.rayCastClosest($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.setCallbacks",
+      "contents": "love.world.setCallbacks($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.setGravity",
+      "contents": "love.world.setGravity($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.setSleepingAllowed",
+      "contents": "love.world.setSleepingAllowed($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.world.update",
+      "contents": "love.world.update($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "OrbitActor2D",
+      "contents": "OrbitActor2D($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitBody",
+      "contents": "OrbitBody($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitCamera",
+      "contents": "OrbitCamera($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitClock",
+      "contents": "OrbitClock($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitGroup",
+      "contents": "OrbitGroup($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitInput",
+      "contents": "OrbitInput($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitModel",
+      "contents": "OrbitModel($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitNode",
+      "contents": "OrbitNode($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitRect",
+      "contents": "OrbitRect($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitSheet",
+      "contents": "OrbitSheet($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitSprite",
+      "contents": "OrbitSprite($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitView3D",
+      "contents": "OrbitView3D($0)",
+      "annotation": "Orbit"
+    },
+    {
+      "trigger": "OrbitWorld3D",
+      "contents": "OrbitWorld3D($0)",
+      "annotation": "Orbit"
     },
     {
       "trigger": "window_title",

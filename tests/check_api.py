@@ -1,0 +1,58 @@
+"""Check the real 3D-enabled CLove VM against the editor catalogue."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools/Sublime/CLove"))
+import update_api as api
+
+
+def exercise(names, binary):
+    code = ["fn love_load() {"]
+    # Separate functions keep each literal table within the FH bytecode limit.
+    helpers = []
+    for start in range(0, len(names), 25):
+        code.append(f"    part{start}();")
+        helpers.append(f"fn part{start}() {{")
+        for name in names[start:start + 25]:
+            alias = api.dotted(name)
+            helpers.append(f'    assert(type({alias}) == "cfunc", "{alias}");')
+            helpers.append(f'    assert({name} == {alias}, "{name}");')
+        helpers.append("}")
+    code.extend(['    print("CLOVE_TEST_OK\\n");', "    love.event.quit();", "}", "fn main() {}"])
+    with tempfile.TemporaryDirectory() as tmp:
+        Path(tmp, "main.fh").write_text("\n".join(helpers + code))
+        result = subprocess.run([binary], cwd=tmp, stdout=subprocess.PIPE, text=True,
+                                env=dict(os.environ, CLOVE_NO_ERROR_SCREEN="1"),
+                                timeout=30, check=True)
+        assert "CLOVE_TEST_OK" in result.stdout
+
+
+def check_editors(names):
+    tools = ROOT / "src/3rdparty/FH/tools"
+    extension = tools / "VSCode/extensions/gwl.fh-0.1.0"
+    path = "syntaxes/fh.tmLanguage.json"
+    with ZipFile(extension / "fh-0.1.0.vsix") as archive:
+        assert archive.read("extension/" + path) == (extension / path).read_bytes()
+    grammar = json.loads((extension / path).read_text())
+    regex = re.compile(grammar["repository"]["clove"]["patterns"][0]["match"])
+    sublime = json.loads(Path(api.COMPLETIONS).read_text())
+    triggers = {item["trigger"] for item in sublime["completions"]}
+    expected = names + [api.dotted(name) for name in names] + list(api.orbit_names())
+    for name in expected:
+        assert name in triggers and regex.fullmatch(name), name
+    assert "love_model_new" in names and "love_scene_drawBody" in names
+    assert not regex.fullmatch("love.scene.bogus")
+
+
+if __name__ == "__main__":
+    names = sorted({n for group in api.read_api().values() for n in group})
+    check_editors(names)
+    exercise(names, Path(sys.argv[1]).resolve())
+    print(f"Matched {len(names)} CLove functions and aliases")
