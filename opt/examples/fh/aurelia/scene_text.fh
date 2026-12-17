@@ -1,0 +1,39 @@
+# Keep each authored record on its own line. Sort nested map keys because FH
+# hash order may change when an edit or undo reconstitutes the document.
+fn sceneRecordText(record) {
+    if (type(record) != "map") { return json_stringify(record); }
+    let keys = [];
+    for (let k=next_key(record,null); k!=null; k=next_key(record,k)) { append(keys,k); }
+    sort(keys);
+    let text = "{";
+    for (let i=0; i<len(keys); i++) {
+        if (i > 0) { text = text + ", "; }
+        let key = keys[i];
+        text = text + json_stringify(key) + ": " + sceneRecordText(record[key]);
+    }
+    return text + "}";
+}
+
+fn sceneListText(items) {
+    if (len(items) == 0) { return "[]"; }
+    let text = "[\n";
+    for (let i=0; i<len(items); i++) {
+        if (i > 0) { text = text + ",\n"; }
+        text = text + "    " + sceneRecordText(items[i]);
+    }
+    return text + "\n  ]";
+}
+
+fn sceneText(document) {
+    let keys = sceneKeys();
+    let text = "{\n";
+    for (let i=0; i<len(keys); i++) {
+        if (i > 0) { text = text + ",\n"; }
+        let key = keys[i];
+        let value = document[key];
+        text = text + "  " + json_stringify(key) + ": ";
+        if (type(value) == "array") { text = text + sceneListText(value); }
+        else { text = text + json_stringify(value); }
+    }
+    return text + "\n}\n";
+}
