@@ -80,6 +80,19 @@ static int graphics_Image_rasterizeVector(graphics_Image *img, float scale) {
 #endif
     free(pixels);
 
+    /* A new level 0 of another size strands a mip chain built for the old
+     * one (the texture is incomplete and draws black): rebuild it, keeping
+     * the wrap mode, which graphics_Texture_setFilter() resets. */
+    graphics_Filter filter;
+    graphics_Texture_getFilter(img->texID, &filter);
+    if (filter.mipmapMode != graphics_FilterMode_none) {
+        graphics_Wrap wrap;
+        graphics_Image_getWrap(img, &wrap);
+        graphics_Texture_setFilter(img->texID, &filter, w, h);
+        graphics_Image_setWrap(img, &wrap);
+    }
+    graphics_checkGLError("vector image upload");
+
     img->texWidth = w;
     img->texHeight = h;
     img->vectorScale = scale;
@@ -304,6 +317,7 @@ void graphics_Image_refresh(graphics_Image *img, image_ImageData *data) {
 
     graphics_Image_setFilter(img, &defaultFilter);
     graphics_Image_setWrap(img, &defaultWrap);
+    graphics_checkGLError("image upload");
 }
 
 void graphics_Image_free(graphics_Image *obj) {
@@ -318,7 +332,7 @@ void graphics_Image_free(graphics_Image *obj) {
 }
 
 void graphics_Image_setFilter(graphics_Image *img, graphics_Filter const *filter) {
-    graphics_Texture_setFilter(img->texID, filter);
+    graphics_Texture_setFilter(img->texID, filter, img->texWidth, img->texHeight);
 }
 
 void graphics_Image_getFilter(graphics_Image *img, graphics_Filter *filter) {
@@ -346,7 +360,9 @@ void graphics_Image_draw(graphics_Image *image, graphics_Quad const *quad,
     glBindBuffer(GL_ARRAY_BUFFER, image->vbo);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, image->ibo);
 
-    glBufferData(GL_ARRAY_BUFFER, sizeof(imageData), imageData, GL_STATIC_DRAW);
+    /* The unit quad was uploaded once, when the image (or canvas) was made,
+     * and nothing writes to it since. Re-uploading it on every draw, as this
+     * used to, reallocated the buffer once per sprite. */
 
     m4x4_newTransform2d(&image->tr2d, x, y, r, sx, sy, ox, oy, kx, ky);
 

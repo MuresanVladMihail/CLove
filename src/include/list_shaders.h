@@ -10,9 +10,14 @@
 #ifdef CLOVE_ES
 #define CLOVE_GLSL_VERTEX_PREAMBLE "#version 300 es\nprecision highp float;\n"
 #define CLOVE_GLSL_FRAGMENT_PREAMBLE "#version 300 es\nprecision highp float;\nprecision highp int;\n"
+/* GL_POINTS: desktop GL takes the size from glPointSize (1), OpenGL ES only
+ * from the vertex shader -- without it a point's size is undefined and may
+ * draw nothing. */
+#define CLOVE_GLSL_POINT_SIZE "  gl_PointSize = 1.0;\n"
 #else
 #define CLOVE_GLSL_VERTEX_PREAMBLE "#version 330 core\n"
 #define CLOVE_GLSL_FRAGMENT_PREAMBLE "#version 330 core\n"
+#define CLOVE_GLSL_POINT_SIZE ""
 #endif
 
 static GLchar const defaultVertexSource[] =
@@ -47,6 +52,7 @@ static GLchar const vertexFooter[] =
          * (0,0,1,1), which leaves the coordinates untouched. */
         "  fUV = textureRect[0] + vUV * textureRect[1];\n"
         "  fColor = vColor;\n"
+        CLOVE_GLSL_POINT_SIZE
         "}\n";
 
 static GLchar const defaultFragmentSource[] =
