@@ -22,18 +22,22 @@ MAX_POSITION_ERROR_M = 0.01
 MAX_CLOCK_ERROR_S = 0.00001
 
 
-def sample(path):
+def sample(path, expected_size=(1280, 720)):
     with Image.open(path) as frame:
-        assert frame.size == (1280, 720), (path, frame.size)
+        assert frame.size == expected_size, (path, frame.size)
         return frame.convert("RGB").resize(SAMPLE_SIZE, Image.Resampling.BOX)
+
+
+def compare_samples(view, baseline, actual):
+    diff = ImageChops.difference(baseline, actual)
+    error = max(ImageStat.Stat(diff).mean)
+    print(f"{view} max channel mean difference {error:.4f}/255")
+    assert error <= MAX_MEAN_DELTA, (view, error)
 
 
 def compare_view(view, path):
     with Image.open(REFERENCE / (view + ".png")) as baseline:
-        diff = ImageChops.difference(baseline, sample(path))
-    error = max(ImageStat.Stat(diff).mean)
-    print(f"{view} max channel mean difference {error:.4f}/255")
-    assert error <= MAX_MEAN_DELTA, (view, error)
+        compare_samples(view, baseline, sample(path))
 
 
 def route(binary, folder):

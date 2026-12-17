@@ -7,9 +7,13 @@ import subprocess
 import sys
 import tempfile
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import ImageChops, ImageStat
+from compare import compare_samples, sample
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+ROOT = Path(__file__).resolve().parents[2]
+GALLERY = ROOT / "docs/terrace"
+CAPTURE_SIZE = (1920, 1080)
+sys.path.insert(0, str(ROOT / "tools"))
 from profile_aurelia import stage
 
 CONTROLS = """
@@ -57,9 +61,7 @@ def render(binary, folder, output, phase, mode):
     )
     if result.returncode or f"TERRACE {mode} {phase}" not in result.stdout:
         raise SystemExit(result.stdout + f"Failed to render {png}")
-    with Image.open(png) as frame:
-        assert frame.size == (1920, 1080), frame.size
-        return frame.convert("RGB").resize((160, 90), Image.Resampling.BOX)
+    return sample(png, CAPTURE_SIZE)
 
 
 def different(a, b):
@@ -68,6 +70,8 @@ def different(a, b):
 
 
 def review(binary, output):
+    if output.resolve() == GALLERY.resolve():
+        raise SystemExit("Capture to a separate directory to preserve the review images")
     output.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
@@ -77,6 +81,8 @@ def review(binary, output):
             pair = {}
             for mode in ("before", "after"):
                 pair[mode] = render(binary, folder, output, phase, mode)
+                reference = GALLERY / f"{mode}-{phase}.png"
+                compare_samples(reference.name, sample(reference, CAPTURE_SIZE), pair[mode])
                 if phase:
                     different(previous[mode], pair[mode])
             different(pair["before"], pair["after"])

@@ -35,11 +35,17 @@ Use the [release build instructions](../../opt/examples/fh/aurelia/README.md)
 and Pillow, then run these commands from the repository root.
 
 ```sh
+node tests/aurelia/check_gallery.js
 python3 tools/check_art.py
 for phase in 0 1 2 3; do
     python3 tools/profile_aurelia.py --terrace "$phase" "build/terrace-$phase.png"
 done
 ```
+
+GitHub Actions runs the gallery control test with Node.js. The desktop
+test suite renders all eight frames again and compares them with this
+directory at reduced resolution to tolerate GPU differences. Use a
+separate output directory when running `tests/aurelia/check_terrace.py`.
 
 ## Scene editor check
 
