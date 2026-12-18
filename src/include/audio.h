@@ -20,3 +20,9 @@ typedef enum {
 void audio_init(bool stats);
 void audio_setVolume(float value);
 void audio_close(void);
+
+/* Background / foreground (iOS): stop and restart all mixing; every source
+ * keeps its position and state. See audio.c. */
+void audio_suspend(void);
+void audio_resume(void);
+bool audio_isSuspended(void);

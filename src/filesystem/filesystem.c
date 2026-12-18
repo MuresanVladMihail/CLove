@@ -44,7 +44,20 @@ static struct {
      * before executing a function
      */
     bool hasIdentitySet;
+
+    /* The save directory's two names, for SDL_GetPrefPath(): config.fh's
+     * c.organization and c.identity (and, on iOS, setIdentity()). NULL means
+     * the default, which is what love_filesystem_getSaveDirectory() with no
+     * arguments has always used. */
+    char* saveOrganization;
+    char* saveIdentity;
+    /* the directory filesystem_useSaveDirectory() mounted, to unmount it if
+     * the identity changes */
+    char* mountedSaveDir;
 } moduleData;
+
+#define SAVE_ORGANIZATION_DEFAULT "CLove"
+#define SAVE_IDENTITY_DEFAULT "myGame"
 
 void filesystem_init(char* argv0, bool stats) {
 #ifdef CLOVE_MACOSX
@@ -71,6 +84,9 @@ void filesystem_init(char* argv0, bool stats) {
 
 #endif
     moduleData.hasIdentitySet = false;
+    moduleData.saveOrganization = NULL;
+    moduleData.saveIdentity = NULL;
+    moduleData.mountedSaveDir = NULL;
 }
 
 void filesystem_free()
@@ -79,6 +95,12 @@ void filesystem_free()
     if (PHYSFS_isInit())
         PHYSFS_deinit();
 #endif
+    free(moduleData.saveOrganization);
+    free(moduleData.saveIdentity);
+    free(moduleData.mountedSaveDir);
+    moduleData.saveOrganization = NULL;
+    moduleData.saveIdentity = NULL;
+    moduleData.mountedSaveDir = NULL;
 }
 
 const char* filesystem_getOS() {
@@ -87,6 +109,111 @@ const char* filesystem_getOS() {
 
 const char* filesystem_getSaveDirectory(const char* company, const char* projName) {
     return SDL_GetPrefPath(company, projName);
+}
+
+static char* copy_string(const char* s) {
+    if (s == NULL) {
+        return NULL;
+    }
+    char* copy = malloc(strlen(s) + 1);
+    if (copy) {
+        strcpy(copy, s);
+    }
+    return copy;
+}
+
+const char* filesystem_getSaveOrganization(void) {
+    return moduleData.saveOrganization ? moduleData.saveOrganization : SAVE_ORGANIZATION_DEFAULT;
+}
+
+const char* filesystem_getSaveIdentity(void) {
+    return moduleData.saveIdentity ? moduleData.saveIdentity : SAVE_IDENTITY_DEFAULT;
+}
+
+/* The same rule setIdentity() has always applied to its folder name: one
+ * plain path component, which is all SDL_GetPrefPath() takes too. */
+static bool is_plain_name(const char* name) {
+    return name != NULL && name[0] != '\0'
+        && strcmp(name, ".") != 0 && strcmp(name, "..") != 0
+        && strchr(name, '/') == NULL && strchr(name, '\\') == NULL;
+}
+
+bool filesystem_setSaveIdentity(const char* organization, const char* identity) {
+    if (organization != NULL && !is_plain_name(organization)) {
+        clove_error("Error: the save organization '%s' is not a plain folder name\n", organization);
+        return false;
+    }
+    if (identity != NULL && !is_plain_name(identity)) {
+        clove_error("Error: the save identity '%s' is not a plain folder name\n", identity);
+        return false;
+    }
+    if (organization != NULL) {
+        char* copy = copy_string(organization);
+        if (!copy) { return false; }
+        free(moduleData.saveOrganization);
+        moduleData.saveOrganization = copy;
+    }
+    if (identity != NULL) {
+        char* copy = copy_string(identity);
+        if (!copy) { return false; }
+        free(moduleData.saveIdentity);
+        moduleData.saveIdentity = copy;
+    }
+    return true;
+}
+
+bool filesystem_useSaveDirectory(void) {
+#ifdef USE_PHYSFS
+    /* SDL_GetPrefPath() creates the directory if it is missing and ends it
+     * with a separator: <user data>/<organization>/<identity>/. On iOS that
+     * is <app container>/Library/Application Support/<org>/<identity>/,
+     * which is writable, backed up, and survives app updates -- unlike the
+     * app bundle, which a device does not let the app write at all. */
+    char* dir = SDL_GetPrefPath(filesystem_getSaveOrganization(), filesystem_getSaveIdentity());
+    if (dir == NULL) {
+        clove_error("Error: no save directory: %s\n", SDL_GetError());
+        return false;
+    }
+
+    if (! PHYSFS_setWriteDir(dir)) {
+        clove_error("Error: cannot write to the save directory %s: %s\n", dir, PHYSFS_getLastError());
+        SDL_free(dir);
+        return false;
+    }
+
+    /* Readable too, and ahead of the game's own files, so a saved file
+     * shadows a shipped default of the same name (setIdentity() mounts the
+     * same way). An earlier save directory goes away first. */
+    if (moduleData.mountedSaveDir && strcmp(moduleData.mountedSaveDir, dir) != 0) {
+        PHYSFS_unmount(moduleData.mountedSaveDir);
+        free(moduleData.mountedSaveDir);
+        moduleData.mountedSaveDir = NULL;
+    }
+    if (moduleData.mountedSaveDir == NULL) {
+        if (! PHYSFS_mount(dir, NULL, 0)) {
+            clove_error("Error: cannot read the save directory %s: %s\n", dir, PHYSFS_getLastError());
+            PHYSFS_setWriteDir(NULL);
+            SDL_free(dir);
+            return false;
+        }
+        moduleData.mountedSaveDir = copy_string(dir);
+    }
+
+    SDL_free(dir);
+    moduleData.hasIdentitySet = true;
+    return true;
+#else
+    clove_error("the save directory needs PhysFS.");
+    return false;
+#endif
+}
+
+bool filesystem_hasWriteDirectory(void) {
+#ifdef USE_PHYSFS
+    return PHYSFS_isInit() && PHYSFS_getWriteDir() != NULL;
+#else
+    return false;
+#endif
 }
 
 bool filesystem_contain(const char* a, const char* b) {
@@ -469,6 +596,15 @@ bool filesystem_setIdentity(const char* name)
         clove_error("Error in filesystem set identity: the identity must be a folder name\n");
         return false;
     }
+
+#ifdef CLOVE_IOS
+    /* The desktop branch below writes to <user dir>/<name>, the user's home
+     * directory -- on iOS that is the root of the app's container, which is
+     * not a place an app is meant to write. So here the identity names the
+     * save directory instead: SDL_GetPrefPath(organization, name), the
+     * directory love_filesystem_getSaveDirectory() then reports. */
+    return filesystem_setSaveIdentity(NULL, name) && filesystem_useSaveDirectory();
+#endif
 
     // PhysFS rejects "." and anything with a separator in it as an unsafe
     // filename, and the message it gives back ("filename is illegal or

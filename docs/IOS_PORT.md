@@ -681,7 +681,181 @@ numbers sets a vec4, glyphs of fonts above ~90 px draw.
   runs ~72 fps unpaced at 1x, so 60 paced.
 
 #### ios-runtime
-Not started.
+Done, on branch `claude/ios-runtime`. FH upstream PR:
+https://github.com/MuresanVladMihail/FH/pull/28 (open, not merged).
+
+**Contract (2.6, 2.7, 2.11): implemented as written.** The additions and the
+places where behaviour goes beyond the contract are listed under
+"Deviations and additions" below. None of them removes or renames anything the
+game worker codes against.
+
+What is in the engine:
+
+- **Touch** (`src/touch.c`, `src/include/touch.h`, `src/fhapi/touch.c`):
+  `love_touchpressed/moved/released(t)`, `t = [id, x, y, dx, dy, pressure]`.
+  `id` is an integer, the lowest free one starting at 1, and stays the same
+  while the finger is down. x/y/dx/dy are in the pixels of
+  `love_graphics_getWidth/Height` (SDL's 0..1 times the window size, rounded
+  to 1/100 px). A cancelled finger is released. Polling:
+  `love_touch_getTouches() -> [[id, x, y, pressure], ...]` and
+  `love_touch_getPosition(id) -> [x, y] | null`. Mouse callbacks get
+  `m[3] = istouch` (`which == SDL_TOUCH_MOUSEID`), and SDL still turns the
+  first finger into the mouse. Trackpad fingers (SDL's indirect touch
+  devices) are ignored. `CLOVE_MOUSE_TOUCH=1` sets
+  `SDL_HINT_MOUSE_TOUCH_EVENTS`.
+- **Lifecycle** (`src/platform/lifecycle.c`): SDL3 does **not** queue the
+  app events. It only hands them to event watchers, from inside the UIKit
+  callback, so an `SDL_AddEventWatch` is the only way to see them. The
+  watch sets the background flag straight away (from any thread). It runs
+  the handler on the spot when the main loop is inside `SDL_PollEvent`,
+  which is where UIKit delivers these on iOS; otherwise it queues the event
+  for the next frame. While in the background the loop blocks in
+  `SDL_WaitEventTimeout` (no `love_update`/`love_draw`/swap/GL). A
+  resize that arrives meanwhile waits until the app is back. `glFinish()`
+  runs on entering the background. Audio: `alcSuspendContext` stops mojoAL's
+  mixer, so every source keeps its sample position, and `alcProcessContext`
+  starts it again (no mojoAL patch). Touches still down are released. The
+  first `dt` back is the last ordinary frame's (1/60 s if there was none),
+  never the time away and never 0. Order: leaving `love_focus(false)`,
+  `love_visible(false)`; back `love_visible(true)`, `love_focus(true)`.
+  `LOW_MEMORY` calls `love_lowmemory()` and then FH's collector.
+  `TERMINATING` calls `love_quit()` once and ignores its veto.
+- **SDL on iOS sends every transition twice** (the UIScene delegate *and*
+  the UIApplication notifications both call `SDL_OnApplication*`). The watch
+  keeps a phase (active / inactive / background) and drops repeats, and
+  `love_focus` is called only when the focus actually changes, so a script
+  hears each change once. The first simulator run, before this, logged
+  `love_visible(false)` twice.
+- **Audio session:** `platform_init` sets `SDL_HINT_AUDIO_CATEGORY=ambient`
+  before the device opens: the silent switch mutes the game and it mixes with
+  the player's music. An environment variable still wins
+  (`SIMCTL_CHILD_SDL_AUDIO_CATEGORY=playback`). Interruptions (a call, an
+  alarm) are SDL's: `SDL_coreaudio.m` pauses the AudioQueue when the
+  interruption begins and restarts it when it ends or the app becomes
+  active. The simulator cannot simulate a call, so that path is read from
+  SDL's code, not tested.
+- **Saves:** `c.identity` / `c.organization` in `config.fh` name
+  `SDL_GetPrefPath(organization, identity)` and make it the PhysFS write
+  directory, mounted ahead of the game for reading. On iOS that directory
+  is set up before `main.fh` runs even without them (defaults `CLove` /
+  `myGame`), and `setIdentity(name)` means `identity = name`. On desktop the
+  old `~/<name>` path stays as it was.
+  `love_filesystem_getSaveDirectory()` with no arguments returns that
+  directory. The argument form is unchanged.
+- **Quit:** `love_event_quit()` works on iOS and the process now ends (see
+  below). `love_system_getOS()` is `"iOS"`.
+
+Deviations and additions (beyond the 2.11 table), all iOS-only or opt-in
+unless noted:
+
+1. **`main()` calls `exit(code)` on iOS** (`src/main.c`). SDL3's UIKit
+   glue does not exit when `SDL_main` returns (its `exit()` is commented
+   out), so after `love_event_quit()` the app stayed alive with no window: a
+   black screen for a player, and no end for a test. Now the process ends
+   with the game's exit code, so `launchctl list` shows a test finishing.
+2. **stdout is line-buffered on iOS** (`setvbuf` in `platform_init`), so
+   `simctl launch --stdout=<file>` gets `println` output as it happens
+   instead of at exit.
+3. **`love_filesystem_read()` of a missing file returns `null`** on every
+   platform. Before, it passed a NULL buffer to `fh_new_string()` and
+   crashed, which is what any game reading its save on the first run would
+   hit. This is a desktop change, but only to a path that used to crash.
+4. **`love_focus` on iOS comes from the lifecycle** (scene resigns or
+   becomes active), not only from SDL's window focus events. SDL does send
+   those on iOS (through `SDL_SetKeyboardFocus`, verified), but they are
+   queued, and the `FOCUS_LOST` would reach the script after
+   `love_visible(false)`. The queued copy is then a no-op because of the
+   once-per-change rule.
+5. **`pressure` is 1 when the screen reports 0** (most screens and the
+   Simulator), LÖVE's rule. A release reports the finger's last pressure.
+6. **An error in `config.fh`'s `love_config` now stops the game right
+   away** (error screen, exit 1). Before, the return value was ignored and
+   the game ran on with `fh_running` false. Exit code 1 either way.
+7. `love_touch_getTouches()` / `love_touch_getPosition()` are new bindings
+   (in the brief, not in the 2.11 table). The game does not need them.
+
+Verified:
+
+- Desktop (macOS): the suite passes, 84 tests including the four new ones
+  (`test_touch_events`, `test_lifecycle_background`,
+  `test_lifecycle_terminate`, `test_save_directory`). The
+  `-DCLOVE_TEST_INPUT=ON` fixture scenarios pass too:
+  `CLOVE_TEST_INPUT=touch` (6 finger events, id reuse, cancel, polling,
+  istouch true/false), `lifecycle` (background, then foreground 400 ms
+  later from a timer thread, each transition sent twice: one callback per
+  change, no update or draw while away, 0.41 s waited, first dt 1/60) and
+  `terminate`, plus the old `buttons` one. Stuck in the Box
+  `tools/shot.sh` (arena, autoplay, seed 1, 3600 frames) exits 0 and its
+  PNG is **byte-identical** (`cmp`) to the one from an engine built from
+  `origin/claude/ios-port`.
+- iPhone 17 simulator (iOS 26.2), scratch probe game, console logs:
+  - A two-finger `touch2_path` reached the script as ids 1 and 2 at the
+    right pixels (tap point 600,300 → 1003,502 on 2622x1206), with motion
+    deltas. The mouse copy of finger 1 had `istouch` true. A screenshot
+    taken mid-gesture shows both fingers from `getTouches()`.
+  - The Mac keyboard (hardware keyboard) gave `love_keypressed`
+    `["left",...]` and `["a",...]`.
+  - Background through Settings and back: same pid (78141). Log:
+    `focus false`, `visible false draws=3795 frames=3795 tell=0.954`, 8 s
+    away, `visible true draws=3795 frames=3795 tell=0.954`, first dt 0.016,
+    `focus true`: no update and no draw while away, and the audio position
+    did not move, then advanced again.
+  - Saves: `probe_save.json` ("launches" counter, read back on every launch)
+    and `probe_log.txt` are in
+    `<container>/Library/Application Support/CLoveRuntime/runtime_probe/`.
+    `find <App>.app -newer <marker>` lists nothing. They survived reinstalls.
+  - All 84 engine tests (`test_*` and `xfail_*`) pass inside the app, one
+    launch each with `CLOVE_IOS_GAME=<test>`, verdict read from the console,
+    and every process ended by itself.
+- Not verifiable here: `TERMINATING` (`simctl terminate` kills without
+  `applicationWillTerminate`; desktop fixture only); `LOW_MEMORY` (no CLI
+  to simulate it, and the Simulator's menu acts on whichever device is in
+  front, which may be another worker's; desktop fixture only); a game
+  controller (no hardware. SDL's MFi backend is compiled in and
+  `SDL_INIT_GAMEPAD` succeeds); interruptions (no call in the Simulator).
+
+Open issues found on the way (not fixed, outside this worker's scope or
+needing a decision):
+
+- **FH joystick callbacks never fire, on any platform.**
+  `joystick_buttonDown/Up` (src/joystick.c) only call the Lua callbacks.
+  `fh_joystick_pressed/released` exist but nothing calls them. On top of
+  that, `joystick_added` keeps a single slot and never updates the count,
+  so a controller connected after launch (the usual case for Bluetooth on
+  iOS) is not counted. Stuck in the Box polls instead and stays
+  keyboard-only with more than one pad. Fixing it changes desktop behaviour
+  (the game's `love_joystickpressed` would start firing), so it needs its
+  own change.
+- `love_audio_tell()` reports half the time for a 22050 Hz mono WAV (0.51
+  after 1.0 s, with the baseline engine too). It is probably in the mojoAL
+  offset backport or the WAV path. Not iOS-specific.
+- `CLOVE_IOS_LOW_DPI` is checked for presence, so `=0` also turns it on
+  (graphics.c, ios-render).
+
+Changes needed in files this worker does not own:
+
+- **src/error/error_screen.c** (ios-render): its loop draws every 16 ms,
+  so it would draw in the background and a device would kill the app.
+  Before `draw()`, add
+  `if (lifecycle_inBackground()) { SDL_WaitEventTimeout(&event, 250); continue; }`
+  (`#include "../platform/lifecycle.h"`; the watch stays installed until
+  `clove_finish`). On iOS it also needs a tap to close (there is no Escape
+  key).
+- **tools/check.sh**: run the new fixture scenarios with the
+  `CLOVE_TEST_INPUT` build. For each `sc:test` in
+  `touch:test_touch_events lifecycle:test_lifecycle_background
+  terminate:test_lifecycle_terminate`, copy `tests/fh/<test>.fh` to a
+  scratch dir as `main.fh`, run `CLOVE_TEST_INPUT=<sc> "$bin"` there, and
+  require exit 0 plus `CLOVE_TEST_OK`. The plain suite already runs these
+  tests without events.
+- **tests/README.md**: add the four tests to the table.
+- **.github/workflows/ios.yml** (ios-build): the runner idea above (bundle
+  the tests as subdirectories, one launch each with
+  `SIMCTL_CHILD_CLOVE_IOS_GAME=<test>` and `--stdout=<container>/tmp/x.log`,
+  wait for the pid to leave `launchctl list`, grep `CLOVE_TEST_OK`) gives
+  CI a real iOS test run now that the process ends.
+- After FH PR #28 merges and CLove re-syncs FH: delete
+  `src/platform/fh_ios_compat.h` and its `-include` in CMakeLists.txt.
 
 #### game-mobile
 Not started.

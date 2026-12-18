@@ -59,6 +59,24 @@ void timer_step(void) {
   }
 }
 
+/* The app was away (iOS background) and the loop stood still. Without this
+ * the first love_update after it comes back would get the whole time away as
+ * its dt -- minutes, maybe -- and a game would move everything by that much
+ * in one step. So the clock starts again as if one ordinary frame had just
+ * gone by: the last frame's dt, or 1/60 s if there was none worth copying
+ * (backgrounded before the first frame, or after a long load). Not 0 -- a
+ * game may divide by dt. The FPS count starts a fresh second. */
+void timer_resume(void) {
+  float now = timer_getTime();
+  float frame = moduleData.deltaTime;
+  if (!(frame > 0.0f && frame <= 0.25f)) {
+    frame = 1.0f / 60.0f;
+  }
+  moduleData.currentTime = now - frame;
+  moduleData.lastFpsUpdate = now;
+  moduleData.frames = 0;
+}
+
 void timer_sleep(uint32_t ms) {
     SDL_Delay(ms);
 }

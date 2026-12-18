@@ -1,0 +1,200 @@
+/*
+#   clove
+#
+#   Copyright (C) 2026 Muresan Vlad
+#
+#   This project is free software; you can redistribute it and/or modify it
+#   under the terms of the MIT license. See LICENSE.md for details.
+*/
+
+#include "include/touch.h"
+
+#include <string.h>
+
+#include "include/graphics.h"
+
+#ifdef USE_FH
+#include "fhapi/touch.h"
+#endif
+
+/* Slot i holds the finger whose script id is i + 1, so taking the lowest free
+ * slot is what hands out the lowest free id. */
+typedef struct {
+    bool down;
+    SDL_TouchID device;
+    SDL_FingerID finger;
+    float x, y;
+    float pressure;
+} Slot;
+
+static struct {
+    Slot slots[TOUCH_MAX_FINGERS];
+} moduleData;
+
+void touch_init(void) {
+    memset(&moduleData, 0, sizeof(moduleData));
+
+    /* Opt-in, for trying touch code with a mouse: SDL then reports the mouse
+     * as one more finger (device SDL_MOUSE_TOUCHID). Nothing changes unless
+     * it is asked for. */
+    const char *mouse_touch = SDL_getenv("CLOVE_MOUSE_TOUCH");
+    if (mouse_touch && SDL_strcmp(mouse_touch, "1") == 0) {
+        SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
+    }
+}
+
+/* A trackpad's fingers are in trackpad space, not window space, and a game
+ * written for a touch screen would read them as touches all over the window.
+ * Everything else counts: a real screen, the mouse when CLOVE_MOUSE_TOUCH
+ * asks for it, and devices SDL does not know (the test fixture's). */
+static bool is_screen_touch(SDL_TouchID device) {
+    if (device == SDL_MOUSE_TOUCHID) {
+        return true;
+    }
+    SDL_TouchDeviceType type = SDL_GetTouchDeviceType(device);
+    return type != SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE &&
+           type != SDL_TOUCH_DEVICE_INDIRECT_RELATIVE;
+}
+
+/* 0..1 of the window to pixels. In double, and to a hundredth of a pixel:
+ * a float product carries noise in its last bits (a tap at pixel 1672 came
+ * out as 1672.0001220703125), which is no use to anyone and spoils logs. */
+static float to_pixels(float normalized, double size) {
+    double v = (double) normalized * size;
+    return (float) (SDL_floor(v * 100.0 + 0.5) / 100.0);
+}
+
+static int find_slot(SDL_TouchID device, SDL_FingerID finger) {
+    for (int i = 0; i < TOUCH_MAX_FINGERS; i++) {
+        if (moduleData.slots[i].down &&
+            moduleData.slots[i].device == device &&
+            moduleData.slots[i].finger == finger) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int take_slot(SDL_TouchID device, SDL_FingerID finger) {
+    for (int i = 0; i < TOUCH_MAX_FINGERS; i++) {
+        if (!moduleData.slots[i].down) {
+            moduleData.slots[i].down = true;
+            moduleData.slots[i].device = device;
+            moduleData.slots[i].finger = finger;
+            return i;
+        }
+    }
+    return -1;
+}
+
+void touch_handleEvent(const SDL_Event *event) {
+    const SDL_TouchFingerEvent *f = &event->tfinger;
+    switch (event->type) {
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+            break;
+        default:
+            return;
+    }
+    if (!is_screen_touch(f->touchID)) {
+        return;
+    }
+
+    /* SDL gives 0..1 of the window; the script draws in the pixels
+     * love_graphics_getWidth()/getHeight() report. */
+    double w = (double) graphics_getWidth();
+    double h = (double) graphics_getHeight();
+    float x = to_pixels(f->x, w);
+    float y = to_pixels(f->y, h);
+    float dx = to_pixels(f->dx, w);
+    float dy = to_pixels(f->dy, h);
+    /* Most touch screens (and the Simulator) cannot measure pressure and
+     * report 0 for a finger that is plainly down; LOVE's rule is 1 then. */
+    float pressure = f->pressure > 0.0f ? f->pressure : 1.0f;
+
+    int slot = find_slot(f->touchID, f->fingerID);
+
+    if (event->type == SDL_EVENT_FINGER_DOWN || (slot < 0 && event->type == SDL_EVENT_FINGER_MOTION)) {
+        /* A motion for a finger we never saw go down (it was down before the
+         * window had focus, say) starts it, so it is not lost. */
+        if (slot < 0) {
+            slot = take_slot(f->touchID, f->fingerID);
+        }
+        if (slot < 0) {
+            return;   /* more fingers than TOUCH_MAX_FINGERS */
+        }
+        Slot *s = &moduleData.slots[slot];
+        s->x = x;
+        s->y = y;
+        s->pressure = pressure;
+#ifdef USE_FH
+        fh_touch_pressed(slot + 1, x, y, dx, dy, pressure);
+#endif
+        return;
+    }
+
+    if (slot < 0) {
+        return;   /* up / moved / cancelled for a finger that is not down */
+    }
+
+    Slot *s = &moduleData.slots[slot];
+    s->x = x;
+    s->y = y;
+
+    if (event->type == SDL_EVENT_FINGER_MOTION) {
+        s->pressure = pressure;
+#ifdef USE_FH
+        fh_touch_moved(slot + 1, x, y, dx, dy, pressure);
+#endif
+        return;
+    }
+
+    /* Up or cancelled: a lifting finger reads 0 on every screen, so it is
+     * reported with the pressure it last had. The id is free again only
+     * after the callback, so the script can still ask
+     * love_touch_getPosition() about it in there. */
+#ifdef USE_FH
+    fh_touch_released(slot + 1, x, y, dx, dy, s->pressure);
+#endif
+    s->down = false;
+}
+
+void touch_releaseAll(void) {
+    for (int i = 0; i < TOUCH_MAX_FINGERS; i++) {
+        Slot *s = &moduleData.slots[i];
+        if (!s->down) {
+            continue;
+        }
+#ifdef USE_FH
+        fh_touch_released(i + 1, s->x, s->y, 0.0f, 0.0f, s->pressure);
+#endif
+        s->down = false;
+    }
+}
+
+int touch_getTouches(touch_Touch *out, int max) {
+    int n = 0;
+    for (int i = 0; i < TOUCH_MAX_FINGERS && n < max; i++) {
+        const Slot *s = &moduleData.slots[i];
+        if (!s->down) {
+            continue;
+        }
+        out[n].id = i + 1;
+        out[n].x = s->x;
+        out[n].y = s->y;
+        out[n].pressure = s->pressure;
+        n++;
+    }
+    return n;
+}
+
+bool touch_getPosition(int id, float *x, float *y) {
+    if (id < 1 || id > TOUCH_MAX_FINGERS || !moduleData.slots[id - 1].down) {
+        return false;
+    }
+    *x = moduleData.slots[id - 1].x;
+    *y = moduleData.slots[id - 1].y;
+    return true;
+}

@@ -18,7 +18,7 @@ static struct {
     struct fh_program *prog;
 } moduleData;
 
-void fh_mouse_pressed(int x, int y, int button) {
+void fh_mouse_pressed(int x, int y, int button, bool istouch) {
     /* Optional callback: a game that doesn't handle the mouse isn't an error. */
     if (!fh_function_exists(moduleData.prog, "love_mousepressed")) {
         return;
@@ -28,19 +28,20 @@ void fh_mouse_pressed(int x, int y, int button) {
     struct fh_value _button = fh_new_string(moduleData.prog, mouse_button_to_str(button));
 
     struct fh_value args = fh_new_array(moduleData.prog);
-    fh_grow_array(moduleData.prog, &args, 3);
+    fh_grow_array(moduleData.prog, &args, 4);
 
     struct fh_array *arr = (struct fh_array *) args.data.obj;
     arr->items[0] = _x;
     arr->items[1] = _y;
     arr->items[2] = _button;
+    arr->items[3] = fh_new_bool(istouch);
 
     if (fh_call_function(moduleData.prog, "love_mousepressed", &args, 1, NULL) < 0) {
-        fh_set_error(moduleData.prog, fh_get_error(moduleData.prog));
+        fh_set_error(moduleData.prog, "%s", fh_get_error(moduleData.prog));
     }
 }
 
-void fh_mouse_released(int x, int y, int button) {
+void fh_mouse_released(int x, int y, int button, bool istouch) {
     if (!fh_function_exists(moduleData.prog, "love_mousereleased")) {
         return;
     }
@@ -49,15 +50,16 @@ void fh_mouse_released(int x, int y, int button) {
     struct fh_value _button = fh_new_string(moduleData.prog, mouse_button_to_str(button));
 
     struct fh_value args = fh_new_array(moduleData.prog);
-    fh_grow_array(moduleData.prog, &args, 3);
+    fh_grow_array(moduleData.prog, &args, 4);
 
     struct fh_array *arr = (struct fh_array *) args.data.obj;
     arr->items[0] = _x;
     arr->items[1] = _y;
     arr->items[2] = _button;
+    arr->items[3] = fh_new_bool(istouch);
 
     if (fh_call_function(moduleData.prog, "love_mousereleased", &args, 1, NULL) < 0) {
-        fh_set_error(moduleData.prog, fh_get_error(moduleData.prog));
+        fh_set_error(moduleData.prog, "%s", fh_get_error(moduleData.prog));
     }
 }
 
@@ -68,7 +70,7 @@ void fh_mouse_wheelmoved(int y) {
     struct fh_value _y = fh_new_number(y);
 
     if (fh_call_function(moduleData.prog, "love_wheelmoved", &_y, 1, NULL) < 0) {
-        fh_set_error(moduleData.prog, fh_get_error(moduleData.prog));
+        fh_set_error(moduleData.prog, "%s", fh_get_error(moduleData.prog));
     }
 }
 
