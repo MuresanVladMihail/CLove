@@ -36,12 +36,6 @@ function(clove_ios_write path content)
     file(WRITE "${path}" "${content}")
 endfunction()
 
-# FH's os_command() calls system(), which iOS declares unavailable. The
-# vendored FH stays unpatched; this shim is force-included instead until FH
-# upstream guards it (see the header).
-set_source_files_properties(src/3rdparty/FH/src/c_funcs.c PROPERTIES
-    COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/platform/fh_ios_compat.h")
-
 # ----------------------------------------------------------------------------
 # Names. CLOVE_IOS_APP_NAME names the executable and the .app (no spaces);
 # CLOVE_IOS_DISPLAY_NAME is what the home screen shows under the icon.

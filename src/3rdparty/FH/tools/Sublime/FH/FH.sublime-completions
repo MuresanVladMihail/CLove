@@ -900,7 +900,7 @@
         "f",
         "FH os"
       ],
-      "details": "Runs <code>cmd</code> through the system shell; returns <code>true</code> if it exited with status 0. Also <code>os.command</code>."
+      "details": "Runs <code>cmd</code> through the system shell; returns <code>true</code> if it exited with status 0. On iOS, where an app may not start other programs, it runs nothing and returns <code>false</code>. Also <code>os.command</code>."
     },
     {
       "trigger": "os_difftime",
@@ -920,7 +920,7 @@
         "f",
         "FH os"
       ],
-      "details": "Returns the host OS name: <code>\"linux\"</code>, <code>\"macOS\"</code>, <code>\"windows\"</code> or <code>\"bsd\"</code>. Also <code>os.getOS</code>."
+      "details": "Returns the host OS name: <code>\"linux\"</code>, <code>\"macOS\"</code>, <code>\"iOS\"</code>, <code>\"windows\"</code> or <code>\"bsd\"</code>. Also <code>os.getOS</code>."
     },
     {
       "trigger": "os_getenv",
