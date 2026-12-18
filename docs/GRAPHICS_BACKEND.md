@@ -110,7 +110,8 @@ src/graphics/backend/metal/metal_backend.m   Metal: the whole backend, one Objec
 src/graphics/shaderxc/           GLSL -> SPIR-V -> MSL, and reflection (C over glslang's and SPIRV-Cross's C APIs)
 src/3rdparty/{glslang,SPIRV-Cross}   pinned, unpatched; built only where something links shaderxc
 cmake/gfx_metal.cmake, cmake/shaderxc.cmake   the Metal backend's and the translator's builds
-tests/gfx_metal/                 the Metal backend's tests (files of their own, not in the backend's file)
+tests/gfx_cases/                 the backends' shared test cases (each backend runs all of them, through a profile of traits)
+tests/gfx_gl/, tests/gfx_metal/  each backend's test driver (main.c: its profile), runner and iOS Simulator build
 ```
 
 `backend/metal/` holds `metal_backend.m` and nothing else (§1 decision 9):
@@ -1262,11 +1263,9 @@ against this draft header (§15). Everything above binds it. Additionally:
   run in CI (W1's `.github/workflows/metal.yml`). The day-1 probe this
   section asked for is answered, and the owner need not be asked about
   Metal runs on the Mac (§18 item 9).
-- **`tests/gfx_metal/spike/`**: the spike's scene is expressed as
-  `static const` data tables. Only if the native gate still flags those
-  tables does `tools/check_native.py`'s `owned()` exempt that directory,
-  with a comment saying why; that file is the architect's, so W1 asks for
-  the exemption (§14).
+- **`tests/gfx_cases/spike/`** (moved from `tests/gfx_metal/spike/` when the
+  cases became shared, #71): the spike's scene is expressed as `static
+  const` data tables, which the native gate accepts as they are.
 - **`clove_gfx_metal_stat(name)`**: exported for tests only (passes, breaks,
   texture-write paths, buffer moves, pipelines built). Documented as
   test-only in `metal_backend.m`; not part of the function table, not in

@@ -419,6 +419,10 @@ include(cmake/shaderxc.cmake)
 # phase 0b-c links it into clove.
 include(cmake/gfx_gl.cmake)
 
+# The Metal backend and its test driver (CLOVE_GFX_METAL, Apple only, off by
+# default until phase 2; not linked into clove until phase 1).
+include(cmake/gfx_metal.cmake)
+
 # ----------------------------------------------------------------------------
 # Targets
 # ----------------------------------------------------------------------------
