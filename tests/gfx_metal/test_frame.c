@@ -256,7 +256,13 @@ static bool msaa_edge_blended(gfx_test *t) {
 static bool test_msaa_readback(gfx_test *t) {
     clove_gfx_caps caps;
     t->gfx->caps(&caps);
-    gt_check(t, caps.screen_samples == GT_MSAA, "caps.screen_samples is 4");
+    /* A GPU without StoreAndMultisampleResolve (CI's paravirtual Intel GPU,
+     * which reports neither Apple3 nor Mac2) gets a 1-sample screen. */
+    bool msaa = caps.screen_samples == GT_MSAA;
+    if (!msaa) {
+        printf("  note: no MSAA on this GPU (%d sample), the 1-sample path is checked\n",
+               caps.screen_samples);
+    }
     if (!gt_shaders(t)) {
         return false;
     }
@@ -271,7 +277,8 @@ static bool test_msaa_readback(gfx_test *t) {
         gt_png(t, NULL);
         expect(t, GT_INSET, GT_INSET, WHITE, "inside the triangle: white");
         expect(t, t->width - GT_INSET, t->height - GT_INSET, BLACK, "outside: black");
-        gt_check(t, msaa_edge_blended(t), "a pixel on the edge is between black and white");
+        gt_check(t, !msaa || msaa_edge_blended(t),
+                 "a pixel on the edge is between black and white");
         pixels_same(t, during, "the mid-frame read equals the read after the frame");
     }
     free(during);

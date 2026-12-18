@@ -35,7 +35,10 @@ enum { SPIKE_ERROR_LEN = 1024, SPIKE_PATH_LEN = 1024 };
 /* A pixel differs when a channel is off by more than this; at most this many
  * pixels per thousand may differ (the spikes: 100 of 153,600, all from one
  * NEAREST tie that Mesa and Apple GPUs round apart). */
-enum { SPIKE_TOLERANCE = 8, SPIKE_PER_MILLE = 1, SPIKE_MILLE = 1000, SPIKE_PERCENT = 100 };
+/* The golden images' tolerance (tests/gfx_metal/run_golden_metal.sh): 8/255
+ * per channel and 0.5% of the pixels. Apple GPUs differ from llvmpipe in 100
+ * nearest-sampling ties here, CI's paravirtual Intel GPU in 200. */
+enum { SPIKE_TOLERANCE = 8, SPIKE_PER_MILLE = 5, SPIKE_MILLE = 1000, SPIKE_PERCENT = 100 };
 
 /* reference_gl.png, next to this file (or GFX_METAL_SPIKE_REFERENCE). */
 static void reference_path(char *path, size_t size) {
