@@ -461,7 +461,10 @@ static bool restart(gfx_test *t, bool layer) {
     } else {
         unsetenv("CLOVE_METAL_TEST_LAYER");
     }
-    return gt_check(t, t->gfx->init(&desc, &window) && (window == NULL) == gt_windowless(),
+    /* A window whenever SDL's video is up (GFX_TEST_VIDEO=1 too); none only
+     * on a windowless start. */
+    bool video = SDL_WasInit(SDL_INIT_VIDEO) != 0;
+    return gt_check(t, t->gfx->init(&desc, &window) && (window != NULL) == video,
                     "the backend restarts");
 }
 
