@@ -94,6 +94,7 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_save_directory` | `getSaveDirectory()` with no arguments, a save round trip, and a missing save read as a catchable error |
 | `test_save_identity` | with a `config.fh` naming `c.organization` / `c.identity`, `getSaveDirectory()` with no arguments is that directory, where `love.filesystem.write()` puts the file |
 | `test_window_safearea` | `love.window.getSafeArea()` is inside the window, and the whole window on desktop |
+| `test_window_visible` | `love.window.isVisible()`: on desktop false in `config.fh` (its own, in `fh/configs/`), in `love_load` after `setMode`, and in the first `love_draw`; true from the next `love_update` on, at `love_load`'s size. A hidden run answers as a window on screen would; with `CLOVE_HIDDEN=0` (which `tools/check.sh` runs too, in CI on every OS) it reads SDL's flags |
 | `xfail_setpixel_argcount` | `setPixel` with missing channels must error |
 | `xfail_getpixel_argcount` | `getPixel` without coords must error |
 | `xfail_setviewport_argcount` | `setViewport` with a missing component must error |
@@ -140,6 +141,30 @@ or Linux, else but for a smoothed edge (`compare_shots()` in
 `tests/hidden/main.fh`); `tests/run_3d.sh` compares a 3D frame the same way
 (`tests/hidden/compare.py`).
 
+`tests/first_frame/watch_x11.py` is run by `tools/check.sh` on Linux in CI,
+and with `CLOVE_CHECK_VISIBLE=1`, under Xvfb only: its windows are real. It
+starts `tests/first_frame/main.fh` with `CLOVE_HIDDEN=0` and watches the window
+from outside on the X server, every 10 ms: the window must stay unmapped while
+`love_load` runs (400 ms), come up at the size `love_load` set and show frame
+1 before any later frame, with nothing else in it past the moment between the
+map and the first present (30 ms); and an error in `love_load` must come up on
+the error screen in a mapped window, which then ends with exit 1 on SIGTERM.
+Frame 1 is slow to draw, in its `love_draw` (300 ms) and on the GPU (a shader
+made in that `love_draw` loops for each pixel), so a window shown before frame
+1 was drawn, or before `glFinish()`, shows black far past those 30 ms: built
+with either mistake, the watcher fails.
+
+`tests/first_frame/fullscreen` asks for full screen before the first frame, in
+its `config.fh` and, with `FULLSCREEN_FROM=load`, in `love_load`.
+`tools/check.sh` runs both with `CLOVE_HIDDEN=0` on Linux and Windows in CI,
+and with `CLOVE_CHECK_VISIBLE=1`: `love_load` must see the desktop size; on
+Windows the first frame must be drawn at it with the window still off screen,
+the window must be full screen after, and leaving full screen must give back
+`config.fh`'s size. Elsewhere the window is shown before the first frame (on
+Linux under Xvfb no window manager makes it full screen at all). Not on macOS,
+where full screen is an animated change of Space that no run here has
+watched.
+
 `tests/audio_device` is run by `tools/check.sh` too, because it needs that
 test-only executable: `CLOVE_TEST_INPUT=audio-format` changes the format of
 SDL's dummy audio device under a playing sound, as unplugging a monitor or
@@ -159,6 +184,14 @@ that runs, and its error must be reported once, as FH made it, with one
 traceback. The callbacks used to set the error again from its own rendered
 text, which gave `error: main.fh:...: error: boom` with two tracebacks, and
 the rest of the frame's input still ran the script.
+
+On Linux, `tools/check.sh` runs `tests/linux_libs/check.sh` right after its
+build, and so do `tests/golden/run_golden.sh` and the lua CI job on theirs:
+every one of the clove binary's ELF NEEDED entries must be on its list, which
+is `libGL.so.1` (every desktop Linux with OpenGL has it, and the clove must
+need it), the C library and its parts, zlib and the C++ runtime. GLVND's
+`libOpenGL.so.0` (a package of its own that many systems lack), `libGLX.so.0`,
+`libGLU.so.1`, `libEGL.so.1` or X11's libraries fail it. It runs nothing.
 
 The A* core is plain C with no engine around it, so it has a test of its own:
 `sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds

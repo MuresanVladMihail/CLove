@@ -421,7 +421,26 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   `getDimensions`, `setTitle`, `setVsync`, `setIcon`, `getDisplayCount`, ...
   `love.window.getSafeArea()` -> `[x, y, w, h]`: the part of the window no
   system UI covers (a phone's notch / Dynamic Island and home indicator); the
-  whole window on desktop. On iOS every size and pointer position is in
+  whole window on desktop.
+  On desktop the window appears with the game's first frame: it is made
+  hidden, `config.fh` and `love_load` size and place it unseen, and it is
+  shown with the first frame drawn, at that size, so load assets in
+  `love_load` without worrying about an empty window. Full screen asked for
+  before the first frame (`c.window_fullscreen` / `c.window_fullscreentype`
+  in `config.fh`, or `setFullscreen` in `love_load`) is applied as the window
+  is shown, but `love_load` already gets the full-screen size from
+  `love.window.getDimensions()` and `love.graphics.getWidth()` /
+  `getHeight()`, and the first frame is drawn at it. On Windows that window
+  too appears with its first frame, full screen. On macOS and Linux full
+  screen comes after the show (an animated change of Space, the window
+  manager), so such a window is shown just before its first frame is drawn
+  and is black until then. `love.window.isVisible()` -> bool: whether the
+  window is on screen, shown and not minimized; false in `love_load` on
+  desktop, true from the first frame on -- and already in the first
+  `love_draw` for a full-screen window on macOS and Linux. A hidden run
+  (`CLOVE_HIDDEN`) answers what a window on screen would, as `hasFocus()`
+  does, but its window is never shown, so it never goes full screen and
+  keeps its windowed size. On iOS every size and pointer position is in
   pixels and `love.graphics.getDPIScale()` is pixels per point -- see
   `docs/IOS_PORT.md`. On iOS:
   - the window is the screen: `love.window.getDesktopDimension()` is the

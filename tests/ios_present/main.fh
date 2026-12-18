@@ -1,0 +1,66 @@
+# What a multisampled iOS screen presents when a frame does not end on the
+# plain screen. tests/ios_present/run.sh runs it in the iOS Simulator with
+# CLOVE_IOS_MSAA=4 and takes the simulator's screenshot in each phase: it
+# must be this red, the whole screen.
+#
+#   0-10 s  every frame ends with a scissor box on (32 x 32)
+#   10 s on every frame ends with a 256 x 256 green canvas bound, until
+#           run.sh ends the app after its screenshot (at 120 s at the latest)
+#
+# PRESENT_CANVAS_START marks the switch, so run.sh can tell that its
+# scissor screenshot was taken before it.
+#
+# SDL's UIKit swap resolves the MSAA screen from whatever framebuffer is
+# bound for reading, under the scissor: before graphics_swap() bound the
+# screen for it, the canvas phase showed the canvas: a green corner.
+
+let P = { "t": 0.0, "canvas": null, "said": 0 };
+
+fn love_load() {
+	P.canvas = love.graphics.newCanvas(256, 256);
+	println("PRESENT_START");
+	return {};
+}
+
+fn love_update(dt, s) {
+	P.t = P.t + dt;
+	if (P.t > 120.0) {
+		println("PRESENT_END");
+		love.event.quit();
+	}
+	return 0;
+}
+
+# The whole screen red, whatever the last frame left bound or set.
+fn red_screen() {
+	love.graphics.setCanvas();
+	love.graphics.setScissor();
+	love.graphics.setColor(255, 0, 0, 255);
+	love.geometry.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight());
+}
+
+fn love_draw(s) {
+	red_screen();
+	if (P.t < 10.0) {
+		love.graphics.setScissor(0, 0, 32, 32);
+		if (P.t > 2.0 && P.said == 0) {
+			println("PRESENT_SCISSOR_READY");
+			P.said = 1;
+		}
+	} else {
+		if (P.said < 2) {
+			println("PRESENT_CANVAS_START");
+			P.said = 2;
+		}
+		love.graphics.setCanvas(P.canvas);
+		love.graphics.setColor(0, 255, 0, 255);
+		love.geometry.rectangle("fill", 0, 0, 256, 256);
+		if (P.t > 12.0 && P.said == 2) {
+			println("PRESENT_CANVAS_READY");
+			P.said = 3;
+		}
+	}
+	return 0;
+}
+
+fn main() {}

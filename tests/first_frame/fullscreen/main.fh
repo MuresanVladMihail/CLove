@@ -1,0 +1,87 @@
+# A full-screen request made before the first frame, in config.fh or (with
+# FULLSCREEN_FROM=load) in love_load. SDL applies one only as it shows the
+# window, and a desktop window is shown with its first frame. Run with
+# CLOVE_HIDDEN=0: a hidden run never shows its window, so its request is
+# never applied and it keeps the windowed size. tools/check.sh runs it in CI
+# on Linux and Windows, and with CLOVE_CHECK_VISIBLE=1.
+#
+#  - love_load sees the full-screen size already, as it did when the window
+#    was shown, and made full screen, at once: getDimensions() and
+#    love.graphics.getWidth() / getHeight() are getDesktopDimension() (one
+#    display in CI).
+#  - On Windows SDL makes the window full screen inside SDL_ShowWindow(), so
+#    the first frame is drawn hidden at the full-screen size and the window
+#    is shown with it: off screen in the first love_draw, at that size; on
+#    screen and full screen after.
+#  - Elsewhere the window is shown before its first frame is drawn, because
+#    the change comes after the show (macOS: an animated change of Space;
+#    X11: the window manager, which Xvfb in CI has none of, so there only
+#    love_load's size and the early show are checked).
+#  - Leaving full screen gives back config.fh's windowed size on Windows.
+
+let WINDOWED = [640, 400];
+let LEAVE_AT = 5;
+let QUIT_AT = 12;
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn str(d) { return tostring(d[0]) + "x" + tostring(d[1]); }
+
+fn yn(b) { if (b) { return "yes"; } return "no"; }
+
+fn same(a, b) { return a[0] == b[0] && a[1] == b[1]; }
+
+fn windows() { return love.system.getOS() == "Windows"; }
+
+fn graphics_size() { return [love.graphics.getWidth(), love.graphics.getHeight()]; }
+
+fn love_load() {
+    if (os_getenv("FULLSCREEN_FROM") == "load") {
+        love.window.setFullscreen(true, "desktop");
+    }
+    let desk = love.window.getDesktopDimension();
+    let d = love.window.getDimensions();
+    check(same(d, desk), "love_load sees " + str(d) + ", not the full-screen size " + str(desk));
+    check(same(graphics_size(), desk),
+          "love.graphics in love_load sees " + str(graphics_size()) + ", not " + str(desk));
+    check(!love.window.isVisible(), "the window is on screen while love_load runs");
+    return {"frame": 0, "drawn": 0, "desk": desk};
+}
+
+fn first_draw(self) {
+    let size = graphics_size();
+    let shown = love.window.isVisible();
+    println("FULLSCREEN first love_draw: " + str(size) + ", on screen " + yn(shown));
+    if (windows()) {
+        check(!shown, "on Windows the window is shown with its first frame, not before");
+        check(same(size, self.desk), "the first frame is drawn at " + str(size) + ", not " + str(self.desk));
+    } else {
+        check(shown, "the window is shown before its first frame where full screen comes after the show");
+    }
+}
+
+fn love_draw(self) {
+    self.drawn++;
+    if (self.drawn == 1) { first_draw(self); }
+    love.graphics.setColor(0, 160, 80);
+    love.geometry.rectangle("fill", 0, 0, 8000, 8000);
+}
+
+fn love_update(dt, self) {
+    self.frame++;
+    if (self.frame == 3 && windows()) {
+        let d = love.window.getDimensions();
+        check(love.window.isVisible(), "the window is not on screen after its first frame");
+        check(same(d, self.desk), "the window is " + str(d) + " after its first frame, not " + str(self.desk));
+    }
+    if (self.frame == LEAVE_AT) { love.window.setFullscreen(false, "desktop"); }
+    if (self.frame == QUIT_AT) {
+        let d = love.window.getDimensions();
+        check(!windows() || same(d, WINDOWED),
+              "leaving full screen gives " + str(d) + ", not config.fh's " + str(WINDOWED));
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

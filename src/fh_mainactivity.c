@@ -339,7 +339,13 @@ static int clove_fail_graphics(void) {
         "Updating the graphics driver usually fixes this.";
     clove_error("ERROR: %s\n", message);
     if (SDL_getenv("CLOVE_NO_ERROR_SCREEN") == NULL) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "CLove", message, graphics_getWindow());
+        /* A window that never had a frame was never shown, and on macOS the
+         * box would be a sheet on it: then it stands alone. */
+        SDL_Window *owner = graphics_getWindow();
+        if (!graphics_isHidden() && !graphics_isVisible()) {
+            owner = NULL;
+        }
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "CLove", message, owner);
     }
 
     fh_deinit(loopData.prog);
@@ -614,6 +620,7 @@ static void wait_while_in_background(void) {
 /* love_draw, the UI and the swap; false if love_draw failed. `present` is
  * when drawing ended and the swap began (CLOVE_FRAME_TRACE). */
 static bool draw_frame(Uint64 *present) {
+    graphics_beginFrame();
     graphics_clear();
     /* love_draw is optional too. */
     if (fh_function_exists(loopData.prog, "love_draw") &&

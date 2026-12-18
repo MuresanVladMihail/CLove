@@ -1,0 +1,43 @@
+# Mip sampling, deferred from the first golden set (docs/GRAPHICS_BACKEND.md
+# §13) until #67 made master's mipmaps draw their colours. One 128 x 128
+# checker of 8-pixel red and white cells, squeezed 8:1, four times: linear
+# mips at LOD bias 0, linear mips at bias 1.5 (a "sharpness" of -1.5), linear
+# mips with 16x anisotropic filtering, and nearest mips. Each strip shows a
+# different part of the sampler state a backend must reproduce: the mip
+# filter, the LOD bias and the anisotropy. On top, the checker at 1:1.
+include "golden.fh"
+
+fn cells(x, y) {
+    if ((math_floor(x / 8) + math_floor(y / 8)) % 2 == 0) { return [220, 40, 40, 255]; }
+    return [250, 250, 250, 255];
+}
+
+fn love_load() {
+    let s = {};
+    s.plain = golden_image(128, 128, cells);
+    s.bias0 = golden_image(128, 128, cells);
+    love.image.setMipmapFilter(s.bias0, "linear", 0);
+    s.bias = golden_image(128, 128, cells);
+    love.image.setMipmapFilter(s.bias, "linear", -1.5);
+    s.aniso = golden_image(128, 128, cells);
+    love.image.setFilter(s.aniso, "linear", "linear", 16);
+    love.image.setMipmapFilter(s.aniso, "linear", 0);
+    s.nearest = golden_image(128, 128, cells);
+    love.image.setMipmapFilter(s.nearest, "nearest", 0);
+    return s;
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(40, 44, 52);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.plain, 10, 10, 0, 0.5, 0.5);
+    let strips = [self.plain, self.bias0, self.bias, self.aniso, self.nearest];
+    for (let i = 0; i < len(strips); i++) {
+        love.graphics.draw(strips[i], 90, 10 + i * 56, 0, 2.3, 2.3 / 8);
+    }
+    golden_reset();
+}
+
+fn main() {}

@@ -147,31 +147,34 @@ void lua_main_loop(void) {
     pcall(loopData.luaState, 1);
 
 #ifdef USE_NATIVE
-game_update((float)timer_getDelta());
+    game_update((float)timer_getDelta());
 #endif
 
-if (swap_At== 1){
-        if(luaL_dofile(loopData.luaState, "main.lua")) {
+    if (swap_At == 1) {
+        if (luaL_dofile(loopData.luaState, "main.lua")) {
             printf("Error: %s\n", lua_tostring(loopData.luaState, -1));
         }
     }
 
-graphics_clear();
+    /* As the FH loop does: readies a window that waits for its first frame
+     * (graphics.h). */
+    graphics_beginFrame();
+    graphics_clear();
 
-lua_pushstring(loopData.luaState, "draw");
-lua_rawget(loopData.luaState, -2);
+    lua_pushstring(loopData.luaState, "draw");
+    lua_rawget(loopData.luaState, -2);
 
-pcall(loopData.luaState, 0);
+    pcall(loopData.luaState, 0);
 
 #ifdef USE_NATIVE
-game_draw();
+    game_draw();
 #endif
 
-graphics_swap();
+    graphics_swap();
 
-lua_pop(loopData.luaState, 1);
+    lua_pop(loopData.luaState, 1);
 
-SDL_Event event;
+    SDL_Event event;
     while(SDL_PollEvent(&event)) {
         // SDL3 has no SDL_WINDOWEVENT: each window event is an event type.
         switch (event.type) {

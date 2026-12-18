@@ -138,6 +138,18 @@ jobs:
           apt-get install -y --no-install-recommends build-essential cmake clang xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth git ca-certificates
       - uses: actions/checkout@v6
       - run: sh tests/gfx_backend/check.sh
+      # The GL backend (src/graphics/backend/gl/gl_backend.c) against the shared
+      # cases in tests/gfx_cases, on the window's own framebuffer and on
+      # offscreen.c's, under this job's Xvfb and llvmpipe. Nothing links the
+      # backend into clove yet (phase 0b-c); this keeps it passing until then.
+      - name: GL backend cases (tests/gfx_gl)
+        run: sh tests/gfx_gl/run.sh
+      - name: Keep the GL backend pictures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gfx-gl-out
+          path: build/gfx_gl/out
       - name: Draw and compare
         run: |
           code=0
@@ -174,6 +186,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
       - run: cmake -S . -B build/lua -DUSE_LUA=ON -DUSE_FH=OFF -DCLOVE_3D=OFF -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build/lua --target clove -j 4
+      - name: The clove needs libGL.so.1 and the C library, nothing else
+        run: sh tests/linux_libs/check.sh build/lua/clove
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tests/lua/run.sh build/lua/clove
 
   # macOS on Apple Silicon and on Intel: Apple clang, Cocoa and the system

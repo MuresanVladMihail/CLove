@@ -813,6 +813,7 @@
      "hasFocus": "src/fhapi/graphics_window.c",
      "hasMouseFocus": "src/fhapi/graphics_window.c",
      "isCreated": "src/fhapi/graphics_window.c",
+     "isVisible": "src/fhapi/graphics_window.c",
      "setFullscreen": "src/fhapi/graphics_window.c",
      "setIcon": "src/fhapi/graphics_window.c",
      "setMode": "src/fhapi/graphics_window.c",
