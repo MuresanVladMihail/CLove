@@ -982,6 +982,14 @@ GL calls that change in phase 0b and draw no pixel differently
   framebuffer goes before its texture, and the bound one leaves the screen
   bound instead of framebuffer 0 (the same on desktop; on iOS 0 is not the
   screen).
+- The clear colour goes with each clear (`clear()` sends `glClearColor`
+  every time) instead of when the background colour is set; every
+  `glClear` gets the colour it got on master, GL's initial (0, 0, 0, 0)
+  included.
+- The scissor is sent again, as the same GL box, after a target change
+  and after a resize (Metal needs it per pass; on GL it is the same
+  `glScissor` again). A box with a negative size is not sent: GL refused
+  it with `GL_INVALID_VALUE` and kept the old one, which is what happens.
 
 Changed deliberately in phase 0c (each in the CHANGELOG; none is in a golden,
 because each depends on what GL happens to have bound or on undefined
