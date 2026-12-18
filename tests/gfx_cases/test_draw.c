@@ -659,9 +659,10 @@ static void check_entry(gfx_test *t, const clove_gfx_reflection *r, const char *
     }
     const clove_gfx_uniform *u = &r->uniforms[i];
     bool is_builtin = (u->flags & CLOVE_GFX_UNIFORM_BUILTIN) != 0;
-    bool offset_ok = type == CLOVE_GFX_UNIFORM_SAMPLER_2D || builtin
-                         ? u->offset == -1
-                         : u->offset >= 0 && u->offset < r->user_block_size;
+    /* A backend without a user block (GL: user_block_size 0) reports -1 for
+     * every offset, as for samplers and built-ins (backend.h). */
+    bool no_offset = type == CLOVE_GFX_UNIFORM_SAMPLER_2D || builtin || r->user_block_size == 0;
+    bool offset_ok = no_offset ? u->offset == -1 : u->offset >= 0 && u->offset < r->user_block_size;
     snprintf(what, sizeof what, "reflection of %s: type %d (want %d), elements %d, offset %d", name,
              (int)u->type, (int)type, u->elements, u->offset);
     gt_check(t, u->type == type && u->elements == elements && is_builtin == builtin && offset_ok,
@@ -762,7 +763,7 @@ static void uniforms_later_frames(gfx_test *t, clove_gfx_shader *s) {
 
 /* GL's count rules and an unset extra slot: a count of 2 on the non-array
  * `amount` writes nothing; four values into float[3] set the first three;
- * slot 1 unset samples (0, 0, 0, 1), as an unbound GL unit. */
+ * slot 1 set to NULL samples the 1x1 white texture (docs 5.14). */
 static const float AMOUNT_TWICE[2] = {0.1f, 0.1f};
 static const float ARR_LONG[4] = {0.1f, 0.3f, 0.5f, 0.7f};
 static const float SHOWN_ARR_LONG[GT_RGBA] = {0.1f, 0.3f, 0.5f, 1.0f};
@@ -786,14 +787,14 @@ static void uniforms_edge_frame(gfx_test *t, clove_gfx_shader *s, const clove_gf
 }
 
 static void uniforms_probe_edge(gfx_test *t) {
-    static const unsigned char BLACK_TEXEL[GT_RGBA] = {0, 0, 0, BYTE_MAX};
+    static const unsigned char WHITE_TEXEL[GT_RGBA] = {BYTE_MAX, BYTE_MAX, BYTE_MAX, BYTE_MAX};
     const float amount[GT_RGBA] = {AMOUNT_SECOND, OFF[0], OFF[1], 1.0f};
     unsigned char want[GT_RGBA];
     gt_bytes(amount, want);
     expect_cell(t, SHOW_AMOUNT, want, GT_EXACT, "count 2 on a non-array: nothing written");
     gt_bytes(SHOWN_ARR_LONG, want);
     expect_cell(t, SHOW_ARRAY, want, GT_EXACT, "four values into float[3]: the first three");
-    expect_cell(t, SHOW_TEXTURE, BLACK_TEXEL, GT_EXACT, "an unset extra slot is (0, 0, 0, 1)");
+    expect_cell(t, SHOW_TEXTURE, WHITE_TEXEL, GT_EXACT, "an unset extra slot samples white");
 }
 
 /* User uniforms: send, persist across draws and frames, re-upload only when

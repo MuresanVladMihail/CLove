@@ -909,9 +909,9 @@ static void free_slot_texture(gfx_test *t) {
     t->image = image;
     frame_read(t);
     probe(t, FREE_MID, FREE_MID, BLUE, "the slot's texture before its free");
-    /* An unset extra slot samples (0, 0, 0, 1), as an unbound GL unit does. */
-    gt_expect(t, FREE_STEP + FREE_MID, FREE_MID, TEXEL_BLACK, GT_EXACT,
-              "after the free the slot samples black, as an unset slot");
+    /* An unset extra slot samples the 1x1 white texture (docs 5.14). */
+    gt_expect(t, FREE_STEP + FREE_MID, FREE_MID, TEXEL_WHITE, GT_EXACT,
+              "after the free the slot samples white, as an unset slot");
     t->gfx->shader_free(shader);
 }
 
