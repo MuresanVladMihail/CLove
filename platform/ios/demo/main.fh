@@ -3,14 +3,14 @@
 #
 # Touch arrives as the mouse: SDL turns the first finger into the left
 # button, and on iOS the engine reports it in pixels, the same space
-# love_graphics_getWidth()/getHeight() and drawing use.
+# love.graphics.getWidth()/getHeight() and drawing use.
 
 # An all-capital global is a constant binding in FH; the map it holds is not.
 let DEMO = { "w": 0, "h": 0, "t": 0.0, "taps": 0, "last": null };
 
 fn love_load() {
-	love_graphics_setBackgroundColor(24, 20, 37);
-	love_graphics_setFont(love_graphics_newFont(48));   # the built-in Vera
+	love.graphics.setBackgroundColor(24, 20, 37);
+	love.graphics.setFont(love.graphics.newFont(48));   # the built-in Vera
 	return {};
 }
 
@@ -23,8 +23,8 @@ fn love_mousepressed(m) {
 
 fn love_update(dt, s) {
 	DEMO.t = DEMO.t + dt;
-	DEMO.w = love_graphics_getWidth();
-	DEMO.h = love_graphics_getHeight();
+	DEMO.w = love.graphics.getWidth();
+	DEMO.h = love.graphics.getHeight();
 	return 0;
 }
 
@@ -36,40 +36,40 @@ fn love_draw(s) {
 	let tx = math_floor(W / 8);
 
 	# a frame the size of the screen: the viewport covers all of it
-	love_graphics_setColor(227, 60, 119, 255);
-	love_geometry_rectangle("line", 4, 4, W - 8, H - 8);
+	love.graphics.setColor(227, 60, 119, 255);
+	love.geometry.rectangle("line", 4, 4, W - 8, H - 8);
 
 	# a spinning square in the middle
-	love_graphics_push();
-	love_graphics_translate(W / 2, H / 2);
-	love_graphics_rotate(DEMO.t);
-	love_graphics_setColor(251, 120, 172, 255);
-	love_geometry_rectangle("fill", -120, -120, 240, 240);
-	love_graphics_pop();
+	love.graphics.push();
+	love.graphics.translate(W / 2, H / 2);
+	love.graphics.rotate(DEMO.t);
+	love.graphics.setColor(251, 120, 172, 255);
+	love.geometry.rectangle("fill", -120, -120, 240, 240);
+	love.graphics.pop();
 
 	# circles in two corners
-	love_graphics_setColor(80, 200, 255, 255);
-	love_geometry_circle("fill", 120, 120, 60, 32);
-	love_geometry_circle("fill", W - 120, H - 120, 60, 32);
+	love.graphics.setColor(80, 200, 255, 255);
+	love.geometry.circle("fill", 120, 120, 60, 32);
+	love.geometry.circle("fill", W - 120, H - 120, 60, 32);
 
-	love_graphics_setColor(255, 255, 255, 255);
-	let os = love_system_getOS();
-	love_graphics_print("CLove on ${os}  ${W} x ${H}", tx, 160);
-	let fps = love_timer_getFPS();
-	love_graphics_print("fps ${fps}", tx, 220);
+	love.graphics.setColor(255, 255, 255, 255);
+	let os = love.system.getOS();
+	love.graphics.print("CLove on ${os}  ${W} x ${H}", tx, 160);
+	let fps = love.timer.getFPS();
+	love.graphics.print("fps ${fps}", tx, 220);
 
 	if (DEMO.last != null) {
 		let lx = DEMO.last[0];
 		let ly = DEMO.last[1];
 		let n = DEMO.taps;
-		love_graphics_setColor(120, 255, 120, 255);
-		love_geometry_circle("line", lx, ly, 70, 32);
-		love_graphics_print("tap ${n} at ${lx}, ${ly}", tx, 280);
+		love.graphics.setColor(120, 255, 120, 255);
+		love.geometry.circle("line", lx, ly, 70, 32);
+		love.graphics.print("tap ${n} at ${lx}, ${ly}", tx, 280);
 	}
 
-	if (love_mouse_isDown(1)) {
-		love_graphics_setColor(255, 230, 0, 255);
-		love_geometry_circle("fill", love_mouse_getX(), love_mouse_getY(), 40, 24);
+	if (love.mouse.isDown(1)) {
+		love.graphics.setColor(255, 230, 0, 255);
+		love.geometry.circle("fill", love.mouse.getX(), love.mouse.getY(), 40, 24);
 	}
 	return 0;
 }

@@ -47,7 +47,7 @@ static struct {
 
     /* The save directory's two names, for SDL_GetPrefPath(): config.fh's
      * c.organization and c.identity (and, on iOS, setIdentity()). NULL means
-     * the default, which is what love_filesystem_getSaveDirectory() with no
+     * the default, which is what love.filesystem.getSaveDirectory() with no
      * arguments has always used. */
     char* saveOrganization;
     char* saveIdentity;
@@ -602,7 +602,7 @@ bool filesystem_setIdentity(const char* name)
      * directory -- on iOS that is the root of the app's container, which is
      * not a place an app is meant to write. So here the identity names the
      * save directory instead: SDL_GetPrefPath(organization, name), the
-     * directory love_filesystem_getSaveDirectory() then reports. */
+     * directory love.filesystem.getSaveDirectory() then reports. */
     return filesystem_setSaveIdentity(NULL, name) && filesystem_useSaveDirectory();
 #endif
 

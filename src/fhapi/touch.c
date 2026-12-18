@@ -18,8 +18,8 @@
  *
  * Polling:
  *
- *     love_touch_getTouches()     -> [[id, x, y, pressure], ...]  by id
- *     love_touch_getPosition(id)  -> [x, y], or null if that finger is up
+ *     love.touch.getTouches()     -> [[id, x, y, pressure], ...]  by id
+ *     love.touch.getPosition(id)  -> [x, y], or null if that finger is up
  */
 
 #include "touch.h"
@@ -73,13 +73,13 @@ void fh_touch_released(int id, double x, double y, double dx, double dy, float p
     call_touch("love_touchreleased", id, x, y, dx, dy, pressure);
 }
 
-/* love_touch_getTouches() -> [[id, x, y, pressure], ...], lowest id first;
+/* love.touch.getTouches() -> [[id, x, y, pressure], ...], lowest id first;
  * [] when no finger is down (always, on a machine with no touch screen). */
 static int fn_love_touch_getTouches(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     UNUSED(args);
     if (n_args != 0)
-        return fh_set_error(prog, "love_touch_getTouches(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.touch.getTouches(): expected no arguments, got %d", n_args);
 
     touch_Touch touches[TOUCH_MAX_FINGERS];
     int n = touch_getTouches(touches, TOUCH_MAX_FINGERS);
@@ -88,13 +88,13 @@ static int fn_love_touch_getTouches(struct fh_program *prog,
      * the inner ones are reachable through the outer one after that. */
     struct fh_value list = fh_new_array(prog);
     if (n > 0 && !fh_grow_array(prog, &list, (uint32_t) n))
-        return fh_set_error(prog, "love_touch_getTouches(): out of memory");
+        return fh_set_error(prog, "love.touch.getTouches(): out of memory");
 
     for (int i = 0; i < n; i++) {
         struct fh_value t = fh_new_array(prog);
         struct fh_value *items = fh_grow_array(prog, &t, 4);
         if (!items)
-            return fh_set_error(prog, "love_touch_getTouches(): out of memory");
+            return fh_set_error(prog, "love.touch.getTouches(): out of memory");
         items[0] = fh_new_integer(touches[i].id);
         items[1] = fh_new_number(touches[i].x);
         items[2] = fh_new_number(touches[i].y);
@@ -106,15 +106,15 @@ static int fn_love_touch_getTouches(struct fh_program *prog,
     return 0;
 }
 
-/* love_touch_getPosition(id) -> [x, y], or null if no finger with that id is
+/* love.touch.getPosition(id) -> [x, y], or null if no finger with that id is
  * down -- which is the normal answer the frame after it lifts, so it is not
  * an error. A non-number id is. */
 static int fn_love_touch_getPosition(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_touch_getPosition(): expected 1 argument (the touch id), got %d", n_args);
+        return fh_set_error(prog, "love.touch.getPosition(): expected 1 argument (the touch id), got %d", n_args);
     if (!fh_is_number(&args[0]))
-        return fh_set_error(prog, "love_touch_getPosition(): the touch id must be a number, got %s",
+        return fh_set_error(prog, "love.touch.getPosition(): the touch id must be a number, got %s",
                             fh_type_to_str(prog, args[0].type));
 
     double x, y;
@@ -126,7 +126,7 @@ static int fn_love_touch_getPosition(struct fh_program *prog,
     struct fh_value pos = fh_new_array(prog);
     struct fh_value *items = fh_grow_array(prog, &pos, 2);
     if (!items)
-        return fh_set_error(prog, "love_touch_getPosition(): out of memory");
+        return fh_set_error(prog, "love.touch.getPosition(): out of memory");
     items[0] = fh_new_number(x);
     items[1] = fh_new_number(y);
 

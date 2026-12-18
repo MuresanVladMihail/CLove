@@ -192,11 +192,11 @@ inside the callback, where the key that triggered it is still down, and carry
 it with the event. Keep polling for what is genuinely held, like an arrow key
 panning a camera.
 
-`love_event_quit()` ends the game; `love_event_reload()` requests a reload.
-On iOS `love_event_quit()` ends the app process too (the tests rely on it),
+`love.event.quit()` ends the game; `love.event.reload()` requests a reload.
+On iOS `love.event.quit()` ends the app process too (the tests rely on it),
 but a game shipped to the App Store must not offer a way to quit: Apple
 rejects apps that close themselves. Leave the quit button out of the iOS
-menu (`love_system_getOS() == "iOS"`).
+menu (`love.system.getOS() == "iOS"`).
 
 ### Touch — `src/fhapi/touch.c`
 
@@ -205,14 +205,14 @@ fn love_touchpressed(t)  { }   # t = [id, x, y, dx, dy, pressure]
 fn love_touchmoved(t)    { }
 fn love_touchreleased(t) { }
 
-let all = love_touch_getTouches();   # [[id, x, y, pressure], ...], lowest id first
-let p = love_touch_getPosition(1);   # [x, y], or null if finger 1 is not down
+let all = love.touch.getTouches();   # [[id, x, y, pressure], ...], lowest id first
+let p = love.touch.getPosition(1);   # [x, y], or null if finger 1 is not down
 ```
 
 - `id` is a small integer: the lowest one no other finger holds, starting at
   1, and the same for as long as that finger stays down. Two fingers are 1
   and 2; if 1 lifts while 2 stays, the next finger down is 1 again.
-- `x`, `y`, `dx`, `dy` are in the pixels `love_graphics_getWidth()` /
+- `x`, `y`, `dx`, `dy` are in the pixels `love.graphics.getWidth()` /
   `getHeight()` use — the same space as drawing and the mouse callbacks (on
   iOS every one of those is in pixels, 2622 x 1206 on an iPhone 17).
 - `pressure` is 0..1, and 1 on screens that cannot measure it (most of them,
@@ -316,19 +316,19 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
 
 ## Graphics — `src/fhapi/graphics*.c`
 
-- **Drawing & transforms** (`graphics.c`): `love_graphics_draw`,
-  `love_graphics_clear`, `love_graphics_push` / `love_graphics_pop`,
-  `love_graphics_translate` / `rotate` / `scale` / `shear` / `origin` / `reset`.
-- **Primitives** (`graphics_geometry.c`): `love_geometry_rectangle`, `circle`,
-  `line`, `polygon`, `points`. `love_geometry_setLineWidth(w)` is in
+- **Drawing & transforms** (`graphics.c`): `love.graphics.draw`,
+  `love.graphics.clear`, `love.graphics.push` / `love.graphics.pop`,
+  `love.graphics.translate` / `rotate` / `scale` / `shear` / `origin` / `reset`.
+- **Primitives** (`graphics_geometry.c`): `love.geometry.rectangle`, `circle`,
+  `line`, `polygon`, `points`. `love.geometry.setLineWidth(w)` is in
   framebuffer pixels whatever the transform (glLineWidth's meaning). On iOS
   (OpenGL ES) a line wider than 1 is drawn as triangles with mitred joins;
   desktop core-profile GL draws every line 1 pixel wide whatever the width.
   Geometry always draws with its own plain-colour shader, not the one set
-  with `love_graphics_setShader`.
-- **Images** (`image.c`): `love_graphics_newImage(path | imagedata [, scale])`,
-  `love_graphics_newImageData(w, h)`, `love_image_setPixel(d,x,y,r,g,b,a)`,
-  `love_image_getPixel(d,x,y) -> [r,g,b,a]`, width/height/filter/wrap getters.
+  with `love.graphics.setShader`.
+- **Images** (`image.c`): `love.graphics.newImage(path | imagedata [, scale])`,
+  `love.graphics.newImageData(w, h)`, `love.image.setPixel(d,x,y,r,g,b,a)`,
+  `love.image.getPixel(d,x,y) -> [r,g,b,a]`, width/height/filter/wrap getters.
 - **Vector art** (`image.c`, `graphics/svg.c`): a `.svg` path given to
   `love.graphics.newImage()` is loaded as vector art - same function, same
   `love.graphics.draw()`, see the section below.
@@ -340,19 +340,19 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   `love.graphics.printf(text, x, y, limit [, align [, r, sx, sy, ...]])` wraps
   to `limit` pixels and aligns each line inside that width — `"left"`,
   `"center"`, `"right"`. It works with a bitmap font too.
-  Metrics work without a font of your own: `love_font_getWidth(text)` and
-  `love_font_getHeight()` measure with the default font, and
-  `love_graphics_print` loads it on demand. Pass a font first
-  (`love_font_getWidth(font, text)`) to measure with that one instead.
-- **Saving an image**: `love_image_save(imageData, "out.png")` writes a PNG.
-  `love_graphics_captureScreenshot(path)` writes the framebuffer instead --
+  Metrics work without a font of your own: `love.font.getWidth(text)` and
+  `love.font.getHeight()` measure with the default font, and
+  `love.graphics.print` loads it on demand. Pass a font first
+  (`love.font.getWidth(font, text)`) to measure with that one instead.
+- **Saving an image**: `love.image.save(imageData, "out.png")` writes a PNG.
+  `love.graphics.captureScreenshot(path)` writes the framebuffer instead --
   call it in `love_draw`, after drawing: once a frame is presented its
   contents are undefined (iOS discards them). On iOS a relative path is
   written to the app's Documents folder (the bundle the game runs from is
-  read-only on a device), and `love_graphics_newImage` / `newImageData` with
+  read-only on a device), and `love.graphics.newImage` / `newImageData` with
   a relative path look there when the game has no such file, so a capture
   can be loaded back by the name it was taken with.
-- **Mipmaps**: `love_image_setMipmapFilter(img, "linear" | "nearest", sharpness)`
+- **Mipmaps**: `love.image.setMipmapFilter(img, "linear" | "nearest", sharpness)`
   (or `null` to turn them off) builds the mip chain from the image as
   uploaded. (It used to draw the image black: the chain was built before
   its top level was set.)
@@ -365,13 +365,13 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   fragmentSrc)` — either argument may be GLSL source or a path to a file
   holding it, and a fragment shader may be passed on its own. Uniforms are
   declared with LOVE's `extern` (it maps to `uniform`) and set with
-  `love_shader_send(shader, name, value)`, which dispatches on the value:
+  `love.shader.send(shader, name, value)`, which dispatches on the value:
   a number, a bool, an image, or an array -- a vector or a matrix as the
   uniform is declared (4 numbers are a `vec4` or a `mat2`; a uniform the
   shader does not use falls back to guessing by length: 2-3 vector, 4/9/16
-  matrix). An integer uniform takes `love_shader_sendInteger`. The typed forms — `love_shader_sendFloat`,
+  matrix). An integer uniform takes `love.shader.sendInteger`. The typed forms — `love.shader.sendFloat`,
   `sendInteger`, `sendBool`, `sendVector`, `sendMatrice`, `sendTexture` —
-  are still there when you want to be explicit. `love_graphics_setShader`
+  are still there when you want to be explicit. `love.graphics.setShader`
   with `null` goes back to the default one. On iOS shaders are GLSL ES 3.00
   (float and int at highp in both stages): there is no implicit int -> float
   conversion, so write `1.0`, not `1`, where a float is meant -- desktop GLSL
@@ -383,15 +383,15 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   `love.window.getSafeArea()` -> `[x, y, w, h]`: the part of the window no
   system UI covers (a phone's notch / Dynamic Island and home indicator); the
   whole window on desktop. On iOS every size and pointer position is in
-  pixels and `love_graphics_getDPIScale()` is pixels per point -- see
+  pixels and `love.graphics.getDPIScale()` is pixels per point -- see
   `docs/IOS_PORT.md`. On iOS:
-  - the window is the screen: `love_window_getDesktopDimension()` is the
+  - the window is the screen: `love.window.getDesktopDimension()` is the
     window size in pixels (2868 x 1320 on an iPhone 17 Pro Max in
     landscape), `setMode` / `setFullscreen` / `setPosition` change nothing;
   - the safe area is the same in both landscape orientations (iOS reports
     equal insets left and right, 62 points, wherever the Dynamic Island is),
     so a layout made in it survives a rotation unchanged;
-  - `love_window_setVsync(true)` (the default) paces the loop to the
+  - `love.window.setVsync(true)` (the default) paces the loop to the
     display, 60 frames a second on an iPhone (120 on a ProMotion iPad, or on
     an iPhone whose Info.plist sets `CADisableMinimumFrameDurationOnPhone`);
     `false` runs unpaced. `CLOVE_SCREENSHOT` runs turn vsync off;
@@ -658,8 +658,8 @@ And the input callbacks do **not** receive `love_load`'s state — they take
 only their own arguments — so anything they touch has to live in a
 module-level map. See `opt/examples/fh/input`.
 
-Poll state with `love_keyboard_isDown(key)`, `love_mouse_getX/getY`,
-`love_mouse_isDown(button)`, `love_touch_getTouches()`, `love_joystick_*`, or
+Poll state with `love.keyboard.isDown(key)`, `love.mouse.getX/getY`,
+`love.mouse.isDown(button)`, `love.touch.getTouches()`, `love.joystick.*`, or
 react via the callbacks above. On iOS a hardware keyboard (the Mac's, in the
 Simulator) reaches `love_keypressed` as on desktop; touches are above.
 
@@ -863,7 +863,7 @@ save directory, writes go to the save directory only.
   `rename(old, new)`. `read` of a file that does not exist is an error that
   names the file, which `pcall` catches; to load a save that may not be there
   yet, ask `exists(name)` first.
-- **Directories:** `love_filesystem_mkDir(name)`, `isDir(name)`,
+- **Directories:** `love.filesystem.mkDir(name)`, `isDir(name)`,
   `isSymLink(name)`, `enumerate(path) -> [names]` (list a directory's
   contents; requires `setIdentity` to have been called first).
 - **Metadata:** `love.filesystem.getInfo(path) -> [type, size, modtime,
@@ -895,18 +895,18 @@ fn love_config(c) {
 }
 
 # anywhere in the game:
-love_filesystem_write("save.json", json_stringify(state));
-if (love_filesystem_exists("save.json")) {      # not on the first run
-    let s = love_filesystem_read("save.json");
+love.filesystem.write("save.json", json_stringify(state));
+if (love.filesystem.exists("save.json")) {      # not on the first run
+    let s = love.filesystem.read("save.json");
 }
-let dir = love_filesystem_getSaveDirectory();   # where that is, trailing /
+let dir = love.filesystem.getSaveDirectory();   # where that is, trailing /
 ```
 
-`love_filesystem_getSaveDirectory()` with no arguments is
+`love.filesystem.getSaveDirectory()` with no arguments is
 `SDL_GetPrefPath(organization, identity)` — `"CLove"` and `"myGame"` when
 `config.fh` names neither, which is what it has always returned. With two
 arguments it is that path for any pair, as before. Setting `c.identity` or
-`c.organization` also makes that directory the one `love_filesystem_write`
+`c.organization` also makes that directory the one `love.filesystem.write`
 and friends write to and read from (ahead of the game's own files, so a saved
 file shadows a shipped default of the same name).
 
@@ -921,8 +921,8 @@ file shadows a shipped default of the same name).
 let the app write (the Simulator does, so a game that writes next to itself
 works there and fails on a device). So on iOS the engine sets up the save
 directory before `main.fh` runs whether or not `config.fh` names it, and
-`love_filesystem_setIdentity(name)` means `c.identity = name` there. Paths you
-open yourself with `io_open` must go under `love_filesystem_getSaveDirectory()`
+`love.filesystem.setIdentity(name)` means `c.identity = name` there. Paths you
+open yourself with `io_open` must go under `love.filesystem.getSaveDirectory()`
 too. Without `c.identity` a desktop game still has no write directory until
 it calls `setIdentity`, exactly as before.
 
@@ -1088,10 +1088,10 @@ Things worth knowing:
 
 ## System — `src/fhapi/system.c`
 
-`love_system_getOS()` (`"macOS"`, `"Windows"`, `"Linux"`, `"iOS"`, ... —
-SDL's name), `love_system_getProcessorCount()`,
-`love_system_getClipboardText()` / `setClipboardText(text)`, and
-`love_system_getPowerInfo()` → `[state, seconds, percent]` (SDL's words;
+`love.system.getOS()` (`"macOS"`, `"Windows"`, `"Linux"`, `"iOS"`, ... —
+SDL's name), `love.system.getProcessorCount()`,
+`love.system.getClipboardText()` / `setClipboardText(text)`, and
+`love.system.getPowerInfo()` → `[state, seconds, percent]` (SDL's words;
 `seconds` and `percent` are `-1` when the platform will not say).
 
 `src/system.c` was compiled behind `#ifdef USE_LUA`, so this module existed

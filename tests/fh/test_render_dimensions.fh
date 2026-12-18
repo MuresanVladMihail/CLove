@@ -6,25 +6,25 @@
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
 fn run() {
-    let w = love_graphics_getWidth();
-    let h = love_graphics_getHeight();
+    let w = love.graphics.getWidth();
+    let h = love.graphics.getHeight();
     check(w > 0 && h > 0, "the window has a size");
-    check(love_window_getWidth() == w && love_window_getHeight() == h,
+    check(love.window.getWidth() == w && love.window.getHeight() == h,
           "love_window_ and love_graphics_ sizes agree");
-    let d = love_window_getDimensions();
+    let d = love.window.getDimensions();
     check(d[0] == w && d[1] == h, "getDimensions agrees too");
 
-    let desk = love_window_getDesktopDimension();
+    let desk = love.window.getDesktopDimension();
     check(desk[0] > 0 && desk[1] > 0, "the display has a size");
 
-    let dpi = love_graphics_getDPIScale();
+    let dpi = love.graphics.getDPIScale();
     check(dpi >= 1, "at least one pixel per point");
 
-    let a = love_window_getSafeArea();
+    let a = love.window.getSafeArea();
     check(a[0] >= 0 && a[1] >= 0 && a[0] + a[2] <= w && a[1] + a[3] <= h,
           "the safe area is inside the window");
 
-    let os = love_system_getOS();
+    let os = love.system.getOS();
     if (os == "iOS") {
         check(desk[0] == w && desk[1] == h, "iOS: the display is the window, in pixels");
         check(w > h, "iOS: the game runs in landscape");
@@ -34,7 +34,7 @@ fn run() {
 fn love_load() {
     run();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

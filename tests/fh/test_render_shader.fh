@@ -31,36 +31,36 @@ fn frag() {
 }
 
 fn love_load() {
-    T.shader = love_graphics_newShader(vert(), frag());
+    T.shader = love.graphics.newShader(vert(), frag());
     check(T.shader != null, "the shader compiles");
-    love_shader_send(T.shader, "gain", 1.0);
-    love_shader_send(T.shader, "tint", [0.4, 0.8, 0.2, 1.0]);
-    love_shader_sendInteger(T.shader, "steps", 2);
-    love_shader_send(T.shader, "flip", true);
+    love.shader.send(T.shader, "gain", 1.0);
+    love.shader.send(T.shader, "tint", [0.4, 0.8, 0.2, 1.0]);
+    love.shader.sendInteger(T.shader, "steps", 2);
+    love.shader.send(T.shader, "flip", true);
     # Geometry always draws with its own plain-colour shader; a user shader
     # applies to images, canvases, meshes, batches and text.
-    let d = love_graphics_newImageData(1, 1);
-    love_image_setPixel(d, 0, 0, 255, 255, 255, 255);
-    T.white = love_graphics_newImage(d);
+    let d = love.graphics.newImageData(1, 1);
+    love.image.setPixel(d, 0, 0, 255, 255, 255, 255);
+    T.white = love.graphics.newImage(d);
     return T;
 }
 
 fn love_draw(s) {
     T.frame++;
-    love_graphics_setColor(255, 255, 255);
-    love_graphics_setShader(T.shader);
-    love_graphics_draw(T.white, 50, 50, 0, 60, 40);
-    love_graphics_setShader(null);
-    love_graphics_draw(T.white, 150, 50, 0, 60, 40);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.setShader(T.shader);
+    love.graphics.draw(T.white, 50, 50, 0, 60, 40);
+    love.graphics.setShader(null);
+    love.graphics.draw(T.white, 150, 50, 0, 60, 40);
 
     if (T.frame == 2) {
-        love_graphics_captureScreenshot("render_shader.png");
-        let shot = love_graphics_newImage("render_shader.png");
+        love.graphics.captureScreenshot("render_shader.png");
+        let shot = love.graphics.newImage("render_shader.png");
         # tint / 2 = (0.2, 0.4, 0.1), flipped to (0.1, 0.4, 0.2)
-        check(is(love_image_getPixel(shot, 80, 70), 26, 102, 51), "the shader's colour, from every uniform");
-        check(is(love_image_getPixel(shot, 180, 70), 255, 255, 255), "and back to the default shader");
+        check(is(love.image.getPixel(shot, 80, 70), 26, 102, 51), "the shader's colour, from every uniform");
+        check(is(love.image.getPixel(shot, 180, 70), 255, 255, 255), "and back to the default shader");
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
 }
 

@@ -17,7 +17,7 @@
 #
 #  Read at build time, so editing .cloveignore takes effect on the next build.
 #  Everything that is left is what the phone gets: on a device the bundle is
-#  read-only, so saves go to love_filesystem_getSaveDirectory(), never here.
+#  read-only, so saves go to love.filesystem.getSaveDirectory(), never here.
 # ============================================================================
 set -eu
 

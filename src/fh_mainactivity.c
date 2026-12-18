@@ -630,7 +630,7 @@ void fh_main_loop(int argc, char **argv) {
     }
 }
 
-/* After config.fh, before main.fh: where love_filesystem_write() goes.
+/* After config.fh, before main.fh: where love.filesystem.write() goes.
  * config.fh's c.identity / c.organization have already set it if given. On
  * iOS the game's own folder is inside the app bundle, which a device does not
  * let the app write, so the save directory is set up even without them --

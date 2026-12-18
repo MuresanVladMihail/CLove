@@ -61,7 +61,7 @@ static int ends_with(char const *s, char const *suffix) {
  * main() from inside UIKit's launch callback and, when it returns, keeps the
  * app running with nothing in it (its own exit() is commented out, so an app
  * can set up in main and live on in the run loop). For CLove the game is
- * over by then -- love_event_quit(), or an error after its screen -- and the
+ * over by then -- love.event.quit(), or an error after its screen -- and the
  * window is gone, so a live app would be a black screen the player has to
  * swipe away, and a test on the Simulator could never tell that it ended.
  * So the process ends here, with the game's exit code. A shipped iOS game

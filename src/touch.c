@@ -105,7 +105,7 @@ void touch_handleEvent(const SDL_Event *event) {
     }
 
     /* SDL gives 0..1 of the window; the script draws in the pixels
-     * love_graphics_getWidth()/getHeight() report. */
+     * love.graphics.getWidth()/getHeight() report. */
     double w = (double) graphics_getWidth();
     double h = (double) graphics_getHeight();
     double x = to_pixels(f->x, w);
@@ -156,7 +156,7 @@ void touch_handleEvent(const SDL_Event *event) {
     /* Up or cancelled: a lifting finger reads 0 on every screen, so it is
      * reported with the pressure it last had. The id is free again only
      * after the callback, so the script can still ask
-     * love_touch_getPosition() about it in there. */
+     * love.touch.getPosition() about it in there. */
 #ifdef USE_FH
     fh_touch_released(slot + 1, x, y, dx, dy, s->pressure);
 #endif

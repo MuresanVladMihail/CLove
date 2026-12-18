@@ -130,8 +130,8 @@ int fh_config(struct fh_program *prog) {
 
     /* Where the game saves: c.identity names it, c.organization (optional)
      * groups it -- SDL_GetPrefPath(organization, identity), which
-     * love_filesystem_getSaveDirectory() with no arguments reports and
-     * love_filesystem_write/read then use. Unset, they stay "CLove" and
+     * love.filesystem.getSaveDirectory() with no arguments reports and
+     * love.filesystem.write/read then use. Unset, they stay "CLove" and
      * "myGame". Setting either one also points the PhysFS write directory
      * there; on desktop nothing else does that unless the game calls
      * setIdentity(), so a config without these keys behaves as before. */

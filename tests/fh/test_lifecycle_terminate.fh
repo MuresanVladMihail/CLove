@@ -31,7 +31,7 @@ fn love_quit() {
 fn love_load() {
     if (!FIXTURE) {
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
     return {};
 }

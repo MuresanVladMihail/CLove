@@ -38,11 +38,11 @@ fn index_of(kind, value) {
 fn love_visible(v) {
     append(T.log, ["visible", v]);
     if (!v) {
-        T.away_at = love_timer_getTime();
+        T.away_at = love.timer.getTime();
         T.away_updates = T.updates;
         T.away_draws = T.draws;
     } else {
-        T.back_at = love_timer_getTime();
+        T.back_at = love.timer.getTime();
         T.back_updates = T.updates;
         T.back_draws = T.draws;
     }
@@ -106,12 +106,12 @@ fn love_update(dt, state) {
     if (!FIXTURE && T.updates == 10) {
         check_plain();
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
     if (FIXTURE && index_of("lowmemory", true) >= 0 && T.updates >= 3) {
         check_fixture();
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
     check(T.updates < 600, "the lifecycle events never arrived");
 }

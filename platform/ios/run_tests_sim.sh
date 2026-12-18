@@ -108,7 +108,7 @@ fn love_load() {
 	return {};
 }
 fn love_draw(s) {
-	love_graphics_print("CLove test app: launch with CLOVE_IOS_GAME=<test name>", 40, 40);
+	love.graphics.print("CLove test app: launch with CLOVE_IOS_GAME=<test name>", 40, 40);
 	return 0;
 }
 fn main() {}

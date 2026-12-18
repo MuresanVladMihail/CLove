@@ -57,6 +57,28 @@
       "details": "focused is a bool; fired when the window gains or loses focus"
     },
     {
+      "trigger": "love_visible",
+      "contents": "fn love_visible(visible) {\n\t$0\n}",
+      "annotation": "callback",
+      "kind": [
+        "snippet",
+        "c",
+        "CLove callback"
+      ],
+      "details": "visible is a bool; false when the app leaves the screen (iOS): save there"
+    },
+    {
+      "trigger": "love_lowmemory",
+      "contents": "fn love_lowmemory() {\n\t$0\n}",
+      "annotation": "callback",
+      "kind": [
+        "snippet",
+        "c",
+        "CLove callback"
+      ],
+      "details": "the OS is short of memory: drop what can be rebuilt"
+    },
+    {
       "trigger": "love_mousefocus",
       "contents": "fn love_mousefocus(focused) {\n\t$0\n}",
       "annotation": "callback",
@@ -124,25 +146,58 @@
     },
     {
       "trigger": "love_mousepressed",
-      "contents": "fn love_mousepressed(m) {\n\t# m = [x, y, button]\n\t$0\n}",
+      "contents": "fn love_mousepressed(m) {\n\t# m = [x, y, button, istouch]\n\t$0\n}",
       "annotation": "callback",
       "kind": [
         "snippet",
         "c",
         "CLove callback"
       ],
-      "details": "m is the array [x, y, button]"
+      "details": "m is the array [x, y, button, istouch]"
     },
     {
       "trigger": "love_mousereleased",
-      "contents": "fn love_mousereleased(m) {\n\t# m = [x, y, button]\n\t$0\n}",
+      "contents": "fn love_mousereleased(m) {\n\t# m = [x, y, button, istouch]\n\t$0\n}",
       "annotation": "callback",
       "kind": [
         "snippet",
         "c",
         "CLove callback"
       ],
-      "details": "m is the array [x, y, button]"
+      "details": "m is the array [x, y, button, istouch]"
+    },
+    {
+      "trigger": "love_touchpressed",
+      "contents": "fn love_touchpressed(t) {\n\t# t = [id, x, y, dx, dy, pressure]\n\t$0\n}",
+      "annotation": "callback",
+      "kind": [
+        "snippet",
+        "c",
+        "CLove callback"
+      ],
+      "details": "t is the array [id, x, y, dx, dy, pressure]; id stays the same while the finger is down"
+    },
+    {
+      "trigger": "love_touchmoved",
+      "contents": "fn love_touchmoved(t) {\n\t# t = [id, x, y, dx, dy, pressure]\n\t$0\n}",
+      "annotation": "callback",
+      "kind": [
+        "snippet",
+        "c",
+        "CLove callback"
+      ],
+      "details": "t is the array [id, x, y, dx, dy, pressure]"
+    },
+    {
+      "trigger": "love_touchreleased",
+      "contents": "fn love_touchreleased(t) {\n\t# t = [id, x, y, dx, dy, pressure]\n\t$0\n}",
+      "annotation": "callback",
+      "kind": [
+        "snippet",
+        "c",
+        "CLove callback"
+      ],
+      "details": "t is the array [id, x, y, dx, dy, pressure]"
     },
     {
       "trigger": "love_wheelmoved",
@@ -428,6 +483,28 @@
         "CLove config"
       ],
       "details": "string -- expected CLove version"
+    },
+    {
+      "trigger": "identity",
+      "contents": "c.identity = \"${1:mygame}\";$0",
+      "annotation": "config.fh",
+      "kind": [
+        "variable",
+        "k",
+        "CLove config"
+      ],
+      "details": "string -- save directory folder name"
+    },
+    {
+      "trigger": "organization",
+      "contents": "c.organization = \"${1:MyStudio}\";$0",
+      "annotation": "config.fh",
+      "kind": [
+        "variable",
+        "k",
+        "CLove config"
+      ],
+      "details": "string -- save directory parent folder"
     },
     {
       "trigger": "clovegame",

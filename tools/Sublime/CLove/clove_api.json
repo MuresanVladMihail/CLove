@@ -681,6 +681,13 @@
      "step": "src/fhapi/timer.c"
     }
    },
+   "touch": {
+    "areas": {},
+    "functions": {
+     "getPosition": "src/fhapi/touch.c",
+     "getTouches": "src/fhapi/touch.c"
+    }
+   },
    "tween": {
     "areas": {},
     "functions": {

@@ -35,7 +35,7 @@ iphonesimulator27.3), from branch `claude/ios-port`:
   29/29 sounds, the 960x640 picture scaled to 1809x1206 with black bars at
   the sides.
 - An engine test (`tests/fh/test_window_safearea.fh`) passes inside the app
-  and the app exits when the script calls `love_event_quit()`.
+  and the app exits when the script calls `love.event.quit()`.
 - Background (open Settings) and back: same process, drawing resumes.
 
 Proof screenshots (scratchpad, not in git):
@@ -47,7 +47,7 @@ Measured numbers worth remembering:
 | What | Value |
 |---|---|
 | Safe area, iPhone 17 Pro landscape | x 186, y 0, w 2250, h 1146 of 2622 x 1206 px (62 pt each side, 20 pt home indicator) |
-| Pixel density | 3 (`love_graphics_getDPIScale()`) |
+| Pixel density | 3 (`love.graphics.getDPIScale()`) |
 | Game picture | 960x640 scaled 1.884 -> 1809 x 1206, bars 406 px each side |
 | Demo fps (simulator) | ~240: **nothing paces the loop on iOS** (see risks) |
 | Game fps (simulator, 3x) | ~12: the simulator's GLES is "Apple Software Renderer", fill-bound |
@@ -119,11 +119,11 @@ not change, only the context creation (risk 1).
 
 ### 2.4 Coordinates: pixels everywhere on iOS
 
-On iOS `love_graphics_getWidth()/getHeight()`, the viewport, and every
+On iOS `love.graphics.getWidth()/getHeight()`, the viewport, and every
 pointer position are in **pixels** (2622 x 1206), so a script draws and
 hit-tests in one space. SDL reports pointers in points; the event pump
 scales them (`pointer_scale()` in fh_mainactivity.c).
-`love_graphics_getDPIScale()` returns pixels per point (3) so a game can
+`love.graphics.getDPIScale()` returns pixels per point (3) so a game can
 size touch targets in points (Apple's minimum is 44 pt). Desktop keeps
 reporting window sizes exactly as before.
 
@@ -137,7 +137,7 @@ reporting window sizes exactly as before.
 - **The app bundle is read-only on a device.** The simulator does *not*
   enforce that, so a game that writes next to itself works in the simulator
   and fails on a phone. Writes go to the save directory:
-  `love_filesystem_getSaveDirectory(org, app)` (exists; SDL_GetPrefPath)
+  `love.filesystem.getSaveDirectory(org, app)` (exists; SDL_GetPrefPath)
   -> `<container>/Library/Application Support/<org>/<app>/`, created on
   demand, trailing `/`. Check with
   `xcrun simctl get_app_container <udid> <bundle id> data`.
@@ -206,15 +206,15 @@ and its `-include`.
 
 | Binding / callback | State | Meaning |
 |---|---|---|
-| `love_window_getSafeArea()` -> `[x, y, w, h]` | **done** | area no system UI covers, pixels on iOS; whole window on desktop |
-| `love_graphics_getDPIScale()` | **fixed for iOS** | pixels per point (3) |
-| `love_system_getOS()` | works | `"iOS"` (SDL_GetPlatform) |
-| `love_filesystem_getSaveDirectory(org, app)` | works | writable dir, trailing `/` |
+| `love.window.getSafeArea()` -> `[x, y, w, h]` | **done** | area no system UI covers, pixels on iOS; whole window on desktop |
+| `love.graphics.getDPIScale()` | **fixed for iOS** | pixels per point (3) |
+| `love.system.getOS()` | works | `"iOS"` (SDL_GetPlatform) |
+| `love.filesystem.getSaveDirectory(org, app)` | works | writable dir, trailing `/` |
 | `love_touchpressed/moved/released(t)` | runtime worker | section 2.7 |
 | mouse callbacks' `m[3]` = `istouch` | runtime worker | section 2.7 |
 | `love_visible(bool)`, `love_lowmemory()` | runtime worker | section 2.6 |
-| `love_window_setMode/setFullscreen/setPosition/...` | done | harmless no-ops on iOS |
-| `love_event_quit()` | works | ends the app (tests use it); a shipped game must not offer "quit" on iOS (App Review) |
+| `love.window.setMode/setFullscreen/setPosition/...` | done | harmless no-ops on iOS |
+| `love.event.quit()` | works | ends the app (tests use it); a shipped game must not offer "quit" on iOS (App Review) |
 
 ---
 
@@ -465,7 +465,7 @@ and no marker. A run stops 0.5 s after its first marker, at the timeout
   does not exit when the game ends. SDL3's UIKit delegate deliberately does
   not call `exit()` after `SDL_main` returns
   (`SDL_uikitappdelegate.m`, `postFinishLaunch`, the commented-out
-  `exit(exit_status)`), so after `love_event_quit()` or a script error the
+  `exit(exit_status)`), so after `love.event.quit()` or a script error the
   app sits there with no window. Suggest: on `CLOVE_IOS`, `exit(code)` after
   the main activity returns (stdout flushed first). Then
   `simctl launch --console-pty` returns by itself and the runner needs no
@@ -519,7 +519,7 @@ unknown), capped at 60 on an iPhone unless Info.plist sets
 `CADisableMinimumFrameDurationOnPhone` (iOS caps a phone at 60 without it,
 even a 120 Hz one); an iPad keeps its rate. A frame late by under half a
 period keeps the schedule, a later one restarts it (no burst after a long
-frame or a return from the background). `love_window_setVsync(false)`:
+frame or a return from the background). `love.window.setVsync(false)`:
 unpaced. The vsync state is tracked by the engine because SDL cannot set a
 swap interval on iOS. Note: `CLOVE_SCREENSHOT` runs turn vsync off
 (`fh_mainactivity.c`), so they run as fast as they can.
@@ -552,7 +552,7 @@ swap interval on iOS. Note: `CLOVE_SCREENSHOT` runs turn vsync off
 - **gltools level 0**: exact now -- `graphics_Texture_setFilter(tex, filter,
   w, h)` takes the uploaded size from the caller on ES (desktop still asks
   GL). Found on the way, on every platform: `glGenerateMipmap` ran while
-  `GL_TEXTURE_MAX_LEVEL` was 0, so `love_image_setMipmapFilter()` turned an
+  `GL_TEXTURE_MAX_LEVEL` was 0, so `love.image.setMipmapFilter()` turned an
   image **black**; fixed (max level first), and vector art rebuilds its
   chain after a re-rasterization.
 - **Glyph pages** grow (powers of two from 128) to fit the face's biggest
@@ -562,7 +562,7 @@ swap interval on iOS. Note: `CLOVE_SCREENSHOT` runs turn vsync off
   a uniform declared in both links. User shaders work (`test_render_shader`)
   as long as they do not rely on implicit int -> float conversion (ES
   refuses `float x = 1;`); a failed ES compile now prints that hint. Found:
-  `love_shader_send(s, name, [4 numbers])` sent every vec4 as a mat2 (GL
+  `love.shader.send(s, name, [4 numbers])` sent every vec4 as a mat2 (GL
   refused it); it now goes by the uniform's declared type. Geometry always
   draws with its own plain-colour shader (pre-existing, documented).
 - Canvases have their own VAO (their quad setup landed on whatever VAO was
@@ -585,7 +585,7 @@ canvas -- Stuck in the Box does -- gets nothing from the window's samples.
 the MSAA framebuffer into SDL's resolve FBO first (verified: correct
 picture, no GL errors).
 
-**4. HiDPI.** `love_window_getDesktopDimension()` is pixels on iOS (2868 x
+**4. HiDPI.** `love.window.getDesktopDimension()` is pixels on iOS (2868 x
 1320, = the window; points x 1 with `CLOVE_IOS_LOW_DPI`). All size getters
 agree (`test_render_dimensions`). The error screen scales fonts/frame by the
 DPI on mobile, lays the text out in the safe area, says "tap to copy / drag
@@ -601,7 +601,7 @@ bottom) in both landscapes, wherever the Dynamic Island is, so a layout in
 the safe area is already right after a turn. SDL re-reads it each call.
 
 **6. Screenshots on iOS.** A relative `CLOVE_SCREENSHOT` /
-`love_graphics_captureScreenshot` / `love_image_save` path is written to the
+`love.graphics.captureScreenshot` / `love.image.save` path is written to the
 app's Documents folder; loading an image by a relative name looks there when
 the game has no such file. Recipe (deterministic: two runs byte-identical):
 
@@ -653,7 +653,7 @@ title 120, options 120) are byte-identical to the unmodified engine's, on a
 frozen copy of the game (the game folder changes under us); every shot exited
 0; the desktop error screen capture is identical; the suite passes (85).
 Behaviour that did change on desktop, all bug fixes outside the game's
-shots: mipmapped images no longer draw black, `love_shader_send` with 4
+shots: mipmapped images no longer draw black, `love.shader.send` with 4
 numbers sets a vec4, glyphs of fonts above ~90 px draw.
 
 **For other workers:**
@@ -695,10 +695,10 @@ What is in the engine:
   `love_touchpressed/moved/released(t)`, `t = [id, x, y, dx, dy, pressure]`.
   `id` is an integer, the lowest free one starting at 1, and stays the same
   while the finger is down. x/y/dx/dy are in the pixels of
-  `love_graphics_getWidth/Height` (SDL's 0..1 times the window size, rounded
+  `love.graphics.getWidth/Height` (SDL's 0..1 times the window size, rounded
   to 1/100 px). A cancelled finger is released. Polling:
-  `love_touch_getTouches() -> [[id, x, y, pressure], ...]` and
-  `love_touch_getPosition(id) -> [x, y] | null`. Mouse callbacks get
+  `love.touch.getTouches() -> [[id, x, y, pressure], ...]` and
+  `love.touch.getPosition(id) -> [x, y] | null`. Mouse callbacks get
   `m[3] = istouch` (`which == SDL_TOUCH_MOUSEID`), and SDL still turns the
   first finger into the mouse. Trackpad fingers (SDL's indirect touch
   devices) are ignored. `CLOVE_MOUSE_TOUCH=1` sets
@@ -740,23 +740,23 @@ What is in the engine:
   is set up before `main.fh` runs even without them (defaults `CLove` /
   `myGame`), and `setIdentity(name)` means `identity = name`. On desktop the
   old `~/<name>` path stays as it was.
-  `love_filesystem_getSaveDirectory()` with no arguments returns that
+  `love.filesystem.getSaveDirectory()` with no arguments returns that
   directory. The argument form is unchanged.
-- **Quit:** `love_event_quit()` works on iOS and the process now ends (see
-  below). `love_system_getOS()` is `"iOS"`.
+- **Quit:** `love.event.quit()` works on iOS and the process now ends (see
+  below). `love.system.getOS()` is `"iOS"`.
 
 Deviations and additions (beyond the 2.11 table), all iOS-only or opt-in
 unless noted:
 
 1. **`main()` calls `exit(code)` on iOS** (`src/main.c`). SDL3's UIKit
    glue does not exit when `SDL_main` returns (its `exit()` is commented
-   out), so after `love_event_quit()` the app stayed alive with no window: a
+   out), so after `love.event.quit()` the app stayed alive with no window: a
    black screen for a player, and no end for a test. Now the process ends
    with the game's exit code, so `launchctl list` shows a test finishing.
 2. **stdout is line-buffered on iOS** (`setvbuf` in `platform_init`), so
    `simctl launch --stdout=<file>` gets `println` output as it happens
    instead of at exit.
-3. **`love_filesystem_read()` of a missing file returns `null`** on every
+3. **`love.filesystem.read()` of a missing file returns `null`** on every
    platform. Before, it passed a NULL buffer to `fh_new_string()` and
    crashed, which is what any game reading its save on the first run would
    hit. This is a desktop change, but only to a path that used to crash.
@@ -771,7 +771,7 @@ unless noted:
 6. **An error in `config.fh`'s `love_config` now stops the game right
    away** (error screen, exit 1). Before, the return value was ignored and
    the game ran on with `fh_running` false. Exit code 1 either way.
-7. `love_touch_getTouches()` / `love_touch_getPosition()` are new bindings
+7. `love.touch.getTouches()` / `love.touch.getPosition()` are new bindings
    (in the brief, not in the 2.11 table). The game does not need them.
 
 Verified:
@@ -826,7 +826,7 @@ needing a decision):
   keyboard-only with more than one pad. Fixing it changes desktop behaviour
   (the game's `love_joystickpressed` would start firing), so it needs its
   own change.
-- `love_audio_tell()` reports half the time for a 22050 Hz mono WAV (0.51
+- `love.audio.tell()` reports half the time for a 22050 Hz mono WAV (0.51
   after 1.0 s, with the baseline engine too). It is probably in the mojoAL
   offset backport or the WAV path. Not iOS-specific.
 - `CLOVE_IOS_LOW_DPI` is checked for presence, so `=0` also turns it on

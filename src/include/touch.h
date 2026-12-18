@@ -20,7 +20,7 @@
  * for as long as that finger stays down. So the first finger is 1, a second
  * one is 2, and if 1 lifts while 2 stays, the next finger down is 1 again.
  *
- * Positions are in the pixels love_graphics_getWidth()/getHeight() answer in
+ * Positions are in the pixels love.graphics.getWidth()/getHeight() answer in
  * (SDL reports a finger as 0..1 of the window), so a touch lands where it is
  * drawn -- the same space the mouse callbacks use.
  *

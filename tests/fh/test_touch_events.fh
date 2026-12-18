@@ -10,7 +10,7 @@
 # the first frame, and this checks what reached the script:
 #   - ids are small, stable while a finger is down, and the lowest free one
 #     is reused (finger 300 gets id 1 after finger 100 lifts);
-#   - positions are pixels of love_graphics_getWidth()/getHeight();
+#   - positions are pixels of love.graphics.getWidth()/getHeight();
 #   - a cancelled finger is released;
 #   - getTouches()/getPosition() see the finger still down;
 #   - mouse callbacks carry m[3] = istouch: true for the press SDL made up
@@ -31,15 +31,15 @@ fn love_mousepressed(m)  { append(MOUSE, ["pressed", m]); }
 fn love_mousereleased(m) { append(MOUSE, ["released", m]); }
 
 fn check_api() {
-    check(len(love_touch_getTouches()) == 0, "no finger is down before any event");
-    check(love_touch_getPosition(1) == null, "getPosition of a finger that is not down is null");
-    check(love_touch_getPosition(0) == null, "and so is an id that can never exist");
-    check(love.touch.getTouches == love_touch_getTouches, "love.touch.* is the same function");
+    check(len(love.touch.getTouches()) == 0, "no finger is down before any event");
+    check(love.touch.getPosition(1) == null, "getPosition of a finger that is not down is null");
+    check(love.touch.getPosition(0) == null, "and so is an id that can never exist");
+    check(love.touch.getTouches == love.touch.getTouches, "love.touch.* is the same function");
 
-    check(!pcall(love_touch_getPosition).ok, "getPosition() without an id must error");
-    check(!pcall(love_touch_getPosition, "one").ok, "getPosition with a string must error");
-    check(!pcall(love_touch_getPosition, 1, 2).ok, "getPosition with two arguments must error");
-    check(!pcall(love_touch_getTouches, 1).ok, "getTouches takes no argument");
+    check(!pcall(love.touch.getPosition).ok, "getPosition() without an id must error");
+    check(!pcall(love.touch.getPosition, "one").ok, "getPosition with a string must error");
+    check(!pcall(love.touch.getPosition, 1, 2).ok, "getPosition with two arguments must error");
+    check(!pcall(love.touch.getTouches, 1).ok, "getTouches takes no argument");
 }
 
 fn expect(i, kind, id, x, y) {
@@ -54,8 +54,8 @@ fn expect(i, kind, id, x, y) {
 }
 
 fn check_events() {
-    let w = love_graphics_getWidth();
-    let h = love_graphics_getHeight();
+    let w = love.graphics.getWidth();
+    let h = love.graphics.getHeight();
     check(len(LOG) == 6, "six touch callbacks expected, got " + len(LOG));
 
     let a = expect(0, "pressed", 1, w * 0.25, h * 0.5);
@@ -68,13 +68,13 @@ fn check_events() {
     expect(4, "pressed", 1, w * 0.5, h * 0.5);      # id 1 is free again
     expect(5, "released", 2, w * 0.75, h * 0.25);   # cancelled = released
 
-    let all = love_touch_getTouches();
+    let all = love.touch.getTouches();
     check(len(all) == 1, "one finger is still down");
     check(all[0][0] == 1 && near(all[0][1], w * 0.5) && near(all[0][2], h * 0.5),
           "getTouches reports it as [id, x, y, pressure]");
-    let p = love_touch_getPosition(1);
+    let p = love.touch.getPosition(1);
     check(p != null && near(p[0], w * 0.5) && near(p[1], h * 0.5), "getPosition(1) finds it");
-    check(love_touch_getPosition(2) == null, "the cancelled finger is gone");
+    check(love.touch.getPosition(2) == null, "the cancelled finger is gone");
 
     check(len(MOUSE) == 4, "four mouse callbacks expected, got " + len(MOUSE));
     check(len(MOUSE[0][1]) == 4, "a mouse event is [x, y, button, istouch]");
@@ -89,7 +89,7 @@ fn love_load() {
     if (!FIXTURE) {
         check(len(LOG) == 0, "no touch callback without a touch screen");
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
     return {};
 }
@@ -100,7 +100,7 @@ fn love_update(dt, state) {
     if (FIXTURE && frames == 2) {
         check_events();
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
 }
 

@@ -1,4 +1,4 @@
-# love_geometry_setLineWidth(). OpenGL ES only has to draw lines one pixel
+# love.geometry.setLineWidth(). OpenGL ES only has to draw lines one pixel
 # wide (and where it draws wider ones they have gaps at every join), so on
 # ES -- iOS -- a line wider than 1 is drawn as triangles with mitred joins.
 # Like glLineWidth, the width is in framebuffer pixels whatever the
@@ -10,43 +10,43 @@ let T = {"frame": 0, "canvas": null};
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
 fn lit(shot, x, y) {
-    let p = love_image_getPixel(shot, x, y);
+    let p = love.image.getPixel(shot, x, y);
     return p[0] > 128 && p[1] > 128 && p[2] > 128;
 }
 
 fn love_load() {
-    T.canvas = love_graphics_newCanvas(200, 100);
+    T.canvas = love.graphics.newCanvas(200, 100);
     return T;
 }
 
 fn love_draw(s) {
     T.frame++;
-    love_graphics_setColor(255, 255, 255);
-    love_geometry_setLineWidth(9);
+    love.graphics.setColor(255, 255, 255);
+    love.geometry.setLineWidth(9);
 
     # an outline: edges through pixel centres, 9 px -> rows 96..104 at the top
-    love_geometry_rectangle("line", 100.5, 100.5, 200, 100);
+    love.geometry.rectangle("line", 100.5, 100.5, 200, 100);
 
     # under a 2x scale the width stays 9 px: y = 150.25 * 2 = 300.5
-    love_graphics_push();
-    love_graphics_scale(2, 2);
-    love_geometry_line([50.25, 150.25, 150.25, 150.25]);
-    love_graphics_pop();
+    love.graphics.push();
+    love.graphics.scale(2, 2);
+    love.geometry.line([50.25, 150.25, 150.25, 150.25]);
+    love.graphics.pop();
 
     # a canvas has a projection of its own (and is flipped when drawn)
-    love_graphics_setCanvas(T.canvas);
-    love_graphics_clear();
-    love_geometry_line([20, 50, 180, 50]);
-    love_graphics_setCanvas();
-    love_graphics_draw(T.canvas, 400, 300);
+    love.graphics.setCanvas(T.canvas);
+    love.graphics.clear();
+    love.geometry.line([20, 50, 180, 50]);
+    love.graphics.setCanvas();
+    love.graphics.draw(T.canvas, 400, 300);
 
-    love_geometry_setLineWidth(1);
-    check(love_geometry_getLineWidth() == 1, "the width reads back");
+    love.geometry.setLineWidth(1);
+    check(love.geometry.getLineWidth() == 1, "the width reads back");
 
     if (T.frame == 2) {
-        love_graphics_captureScreenshot("render_lines.png");
-        let shot = love_graphics_newImage("render_lines.png");
-        let os = love_system_getOS();
+        love.graphics.captureScreenshot("render_lines.png");
+        let shot = love.graphics.newImage("render_lines.png");
+        let os = love.system.getOS();
         let es = os == "iOS" || os == "Android";
 
         check(lit(shot, 200, 100), "the top edge is drawn");
@@ -66,7 +66,7 @@ fn love_draw(s) {
             check(!lit(shot, 500, 340) && !lit(shot, 500, 360), "and no wider");
         }
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
 }
 
