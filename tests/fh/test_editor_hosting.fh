@@ -1,0 +1,284 @@
+# Hosting the editor in a real game folder.
+#
+# A game keeps its own JSON next to its levels -- Stuck in the Box has
+# highscore.json and settings.json in its root -- and the Scene menu used to
+# list every *.json as a level and offer to Delete it. Now it lists only scene
+# documents, and a game can give the editor a folder of its own ("levels"):
+# the listing, New, Save as, Rename, Delete and editor.json all stay inside
+# it. A game also says once what a new level starts as ("defaults": no gravity
+# and 16 px cells for a top-down game), and Snap can round to the tile map's
+# cell, axis by axis, instead of a grid that does not line up with the tiles.
+# Last, a level saved by the editor before any of this still loads.
+
+include "packages/editor/editor.fh"
+include "packages/scene/scene.fh"
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn write_file(path, text) {
+    let f = io_open(path, "w");
+    io_write(f, text);
+    io_close(f);
+    return 0;
+}
+
+fn remove_if_there(path) {
+    if (io_filetype(path) != null) { io_remove(path); }
+    return 0;
+}
+
+fn has(list, name) {
+    for (let i = 0; i < len(list); i++) { if (list[i] == name) { return true; } }
+    return false;
+}
+
+fn on_step(v, step) { return math_floor(v / step + 0.5) * step == v; }
+
+fn quiet(opts) {
+    opts.standalone = false;
+    opts.active = false;
+    return editor_new(opts);
+}
+
+fn levels_folder() {
+    let dir = "hosting_levels/arena";
+    let ed = quiet({ "levels": "./hosting_levels/arena/", "scene": "first.json" });
+    check(ed.levels_dir == dir, "the folder is trimmed of ./ and the trailing slash: " + ed.levels_dir);
+    check(io_filetype(dir) == "directory", "editor_new makes the folder, nested");
+    check(editor_scene_path(ed) == "first.json", "a level is still named by its file name");
+
+    doc_add(ed, "Crate", "rect", 0, 0, 32, 32, 200, 150, 90);
+    doc_end_edit(ed);
+    scenes_save(ed);
+    check(io_filetype(dir + "/first.json") == "file", "Save writes inside the folder");
+    check(io_filetype("first.json") == null, "and not in the game directory");
+
+    # the game's own files beside the levels: never a level
+    write_file(dir + "/settings.json", "{ \"version\": 4, \"volume\": 0.8 }");
+    write_file(dir + "/highscore.json", "{ \"best\": 120 }");
+    write_file(dir + "/broken.json", "{ \"version\": 2, oops");
+    let names = scenes_list(ed);
+    check(len(names) == 1 && names[0] == "first.json",
+          "only the level is listed: " + json_stringify(names));
+
+    # New: an unwritten level, in the folder once saved
+    scenes_apply_name(ed, "new", "second.json");
+    check(editor_scene_path(ed) == "second.json", "New switches to the new level");
+    check(len(doc_entities(ed)) == 0, "and it starts empty");
+    scenes_save(ed);
+    check(io_filetype(dir + "/second.json") == "file", "New lands in the folder");
+
+    # Save as: the document under another name, in the folder
+    doc_add(ed, "Spawn", "rect", 32, 32, 16, 16, 90, 200, 120);
+    doc_end_edit(ed);
+    scenes_apply_name(ed, "copy", "third.json");
+    check(io_filetype(dir + "/third.json") == "file", "Save as writes in the folder");
+    check(editor_scene_path(ed) == "third.json", "and carries on there");
+
+    # Rename moves the file within the folder
+    scenes_apply_name(ed, "rename", "renamed.json");
+    check(io_filetype(dir + "/renamed.json") == "file", "Rename moves it in the folder");
+    check(io_filetype(dir + "/third.json") == null, "and the old name is gone");
+    check(has(scenes_list(ed), "renamed.json"), "the menu lists it under the new name");
+
+    # nothing a dialog can type reaches outside the folder
+    check(!scenes_valid_name("../escape.json"), "a parent path is refused");
+    check(!scenes_valid_name("sub/level.json"), "so is a sub folder");
+    check(!scenes_valid_name("editor.json"), "and the editor's own settings");
+    check(scenes_valid_name("cave.json"), "a plain name is fine");
+
+    # Delete takes only a level, only from the folder
+    scenes_delete(ed, "settings.json");
+    check(io_filetype(dir + "/settings.json") == "file", "the game's settings survive Delete");
+    scenes_delete(ed, "../first.json");
+    check(io_filetype(dir + "/first.json") == "file", "a path out of the folder deletes nothing");
+    scenes_delete(ed, "renamed.json");
+    check(io_filetype(dir + "/renamed.json") == null, "a level is deleted");
+    check(editor_scene_path(ed) != "renamed.json", "and the editor moved on to another");
+
+    # editor.json lives with the levels, and brings the editor back to them
+    scenes_open(ed, "second.json");
+    prefs_save(ed);
+    check(io_filetype(dir + "/editor.json") == "file", "editor.json is kept in the folder");
+    let again = quiet({ "levels": dir });
+    check(editor_scene_path(again) == "second.json", "a new editor reopens the remembered level");
+
+    # a path handed as "scene" is cut back to its name in the folder
+    let named = quiet({ "levels": dir, "scene": "elsewhere/first.json" });
+    check(editor_scene_path(named) == "first.json", "scene is a name inside the folder");
+    check(len(doc_entities(named)) == 1, "and it loaded from there");
+
+    let files = ["first.json", "second.json", "settings.json", "highscore.json",
+                 "broken.json", "editor.json"];
+    for (let i = 0; i < len(files); i++) { remove_if_there(dir + "/" + files[i]); }
+    remove_if_there(dir);
+    remove_if_there("hosting_levels");
+    return 0;
+}
+
+fn root_mode() {
+    write_file("hosting_highscore.json", "{ \"best\": 12 }");
+    write_file("hosting_settings.json", "{ \"version\": 1, \"music\": true }");
+    let ed = quiet({ "scene": "hosting_root.json" });
+    doc_add(ed, "Ground", "rect", 0, 64, 320, 32, 90, 120, 80);
+    doc_end_edit(ed);
+    scenes_save(ed);
+
+    let names = scenes_list(ed);
+    check(has(names, "hosting_root.json"), "a level in the game directory is listed");
+    check(!has(names, "hosting_highscore.json"), "a game's high scores are not");
+    check(!has(names, "hosting_settings.json"), "nor a settings file that has a version");
+    check(ed.levels_dir == "", "no levels folder: the game directory");
+
+    remove_if_there("hosting_highscore.json");
+    remove_if_there("hosting_settings.json");
+    remove_if_there("hosting_root.json");
+    return 0;
+}
+
+fn new_level_defaults() {
+    let ed = quiet({ "scene": "hosting_unsaved.json",
+                     "defaults": { "gravity": [0, 0], "cell": [16, 16] } });
+    let doc = editor_document(ed);
+    check(doc.gravity[0] == 0 && doc.gravity[1] == 0, "a new level has the host's gravity");
+    check(doc.meter == 30, "and the editor's metre, which the host did not give");
+    check(tiles_map(ed).tile_w == 16 && tiles_map(ed).tile_h == 16, "and 16 px cells");
+
+    # the same for a level made from the menu
+    scenes_open(ed, "hosting_unsaved_2.json");
+    check(editor_document(ed).gravity[1] == 0 && tiles_map(ed).tile_w == 16,
+          "New starts from the defaults too");
+
+    # a sheet added to it is cut at the cell to start with
+    let ts = tiles_add_set(ed, "assets/sheet.png");
+    check(ts.tile_w == 16, "a new sheet starts at the cell size");
+
+    # Reset goes back to them, as one undo step
+    doc_end_edit(ed);
+    ed.doc_data.gravity = [0, 700];
+    ed.doc_data.meter = 50;
+    check(doc_reset_level(ed), "Reset changes something");
+    check(ed.doc_data.gravity[1] == 0 && ed.doc_data.meter == 30, "back to the host's defaults");
+    check(!doc_reset_level(ed), "and a second Reset has nothing to do");
+
+    # malformed defaults keep the editor's own, and a cell is clamped
+    let odd = quiet({ "scene": "hosting_unsaved.json",
+                      "defaults": { "gravity": "down", "meter": -3, "cell": [0, 99999] } });
+    check(editor_document(odd).gravity[1] == 900, "a gravity that is not two numbers is ignored");
+    check(editor_document(odd).meter == 30, "so is a metre below one");
+    check(tiles_map(odd).tile_w == EDITOR_DOC.tile_min, "a cell is clamped up");
+    check(tiles_map(odd).tile_h == EDITOR_DOC.tile_max, "and down");
+
+    # no options at all: what the editor always did
+    let plain = quiet({ "scene": "hosting_unsaved.json" });
+    check(editor_document(plain).gravity[1] == 900, "gravity 900 by default");
+    check(tiles_map(plain).tile_w == 32, "32 px cells by default");
+    check(!plain.snap_cells, "and Snap uses the grid");
+    check(snap_x(plain, 205) == 200, "the grid of 20 it always had");
+    return 0;
+}
+
+fn snap_to_cells() {
+    let ed = quiet({ "scene": "hosting_unsaved.json", "snap_cells": true });
+    check(ed.snap_cells, "snap_cells starts on when asked");
+    let m = tiles_map(ed);
+    m.tile_w = 16;
+    m.tile_h = 24;
+    ed.snap = true;
+
+    check(snap_x(ed, 205) == 208, "x rounds to the 16 px column: " + snap_x(ed, 205));
+    check(snap_y(ed, 30) == 24, "y rounds to the 24 px row: " + snap_y(ed, 30));
+    check(snap_x(ed, -9) == -16, "negative too");
+
+    # a placed rect: corner and size on the cell grid
+    ed.tool = "rect";
+    spawn_at(ed, 205, 30);
+    doc_end_edit(ed);
+    let e = doc_selected(ed);
+    let f = doc_shape(ed, e);
+    check(on_step(e.transform.x, 16) && on_step(e.transform.y, 24),
+          "the corner is on a cell: " + e.transform.x + ", " + e.transform.y);
+    check(on_step(f.w, 16) && on_step(f.h, 24), "and the size is whole cells: " + f.w + "x" + f.h);
+
+    # a drag
+    drag_begin(ed, 205, 30);
+    ed.wx = 205 + 37;
+    ed.wy = 30 + 50;
+    drag_apply(ed);
+    doc_end_edit(ed);
+    check(on_step(e.transform.x, 16) && on_step(e.transform.y, 24),
+          "a drag lands on a cell: " + e.transform.x + ", " + e.transform.y);
+    ed.dragging = false;
+
+    # a gizmo resize from the bottom-right grip
+    let c = doc_center(ed, e);
+    gizmo_begin(ed, e, { "id": "scale", "hx": 1.0, "hy": 1.0 }, c[0] + f.w * 0.5, c[1] + f.h * 0.5);
+    ed.wx = c[0] + f.w * 0.5 + 21;
+    ed.wy = c[1] + f.h * 0.5 + 29;
+    gizmo_apply(ed, e);
+    doc_end_edit(ed);
+    check(on_step(f.w, 16) && on_step(f.h, 24), "a resize keeps whole cells: " + f.w + "x" + f.h);
+    ed.gizmo = null;
+
+    # polygon points
+    ed.tool = "polygon";
+    polygon_click(ed, 33, 13);
+    check(ed.draft[0] == 32 && ed.draft[1] == 24, "a polygon point lands on a cell corner");
+    ed.draft = [];
+
+    # Brush -> new entity
+    let ts = tiles_add_set(ed, "assets/sheet.png");
+    ed.brush = [ts.id, 0, 0];
+    ed.cam.x = 3;
+    ed.cam.y = 7;
+    tiles_entity_from_brush(ed);
+    doc_end_edit(ed);
+    let made = doc_selected(ed);
+    check(on_step(made.transform.x, 16) && on_step(made.transform.y, 24),
+          "Brush -> new entity lands on a cell");
+
+    # off again: the grid
+    ed.snap_cells = false;
+    ed.grid = 20;
+    check(snap_x(ed, 205) == 200 && snap_y(ed, 30) == 40, "the grid step again with cells off");
+
+    # remembered in editor.json
+    ed.snap_cells = true;
+    ed.levels_dir = "hosting_prefs";
+    scenes_make_dir(ed);
+    prefs_save(ed);
+    let back = quiet({ "levels": "hosting_prefs" });
+    check(back.snap_cells, "snap to cells comes back from editor.json");
+    remove_if_there("hosting_prefs/editor.json");
+    remove_if_there("hosting_prefs");
+    return 0;
+}
+
+fn old_scene() {
+    # A level written by the editor before tile names, markers or the levels
+    # folder: it loads, migrates, and reads the same through the scene package.
+    let ed = quiet({ "scene": "assets/old_scene_v2.json" });
+    check(len(doc_entities(ed)) == 3, "its three entities load");
+    check(doc_find(ed, 1).name == "Ground", "by id");
+    check(tiles_count(ed) == 8, "and its eight painted cells");
+    check(editor_document(ed).version == EDITOR_DOC.version, "as this editor's version");
+    let scene = Scene(editor_document(ed));
+    check(scene.find("Coin") != null && len(scene.solid_tile_rects()) > 0,
+          "the scene package reads it, map included");
+    sim_play(ed);
+    check(ed.mode == "play", "and it plays");
+    sim_stop(ed);
+    return 0;
+}
+
+fn love_load() {
+    levels_folder();
+    root_mode();
+    new_level_defaults();
+    snap_to_cells();
+    old_scene();
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

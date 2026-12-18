@@ -147,8 +147,8 @@ fn gizmo_apply(app, e) {
 			dy = along * ay;
 		}
 
-		let nx = snap_value(app, g.x + dx);
-		let ny = snap_value(app, g.y + dy);
+		let nx = snap_x(app, g.x + dx);
+		let ny = snap_y(app, g.y + dy);
 		if (nx != e.transform.x || ny != e.transform.y) {
 			doc_begin_edit(app);
 			e.transform.x = nx;
@@ -179,10 +179,8 @@ fn gizmo_apply(app, e) {
 	if (hx != 0) { nw = math_abs(mx - fx); }
 	if (hy != 0) { nh = math_abs(my - fy); }
 
-	if (app.snap) {
-		if (hx != 0) { nw = math_max(math_floor(nw / app.grid + 0.5) * app.grid, app.grid); }
-		if (hy != 0) { nh = math_max(math_floor(nh / app.grid + 0.5) * app.grid, app.grid); }
-	}
+	if (hx != 0) { nw = snap_size(app, nw, snap_step_x(app)); }
+	if (hy != 0) { nh = snap_size(app, nh, snap_step_y(app)); }
 	nw = round_to(math_max(nw, 4), 2);
 	nh = round_to(math_max(nh, 4), 2);
 

@@ -144,11 +144,39 @@ fn editor_keypressed(k) {
 #  Shared helpers
 # ============================================================================
 
-fn snap_value(app, v) {
-	# prefs_set_grid() keeps app.grid at grid_min or above, so the division is
-	# safe, but a stale editor.json is outside this file's control
-	if (!app.snap || app.grid < EDITOR_DOC.grid_min) { return round_to(v, 2); }
-	return math_floor((v + app.grid * 0.5) / app.grid) * app.grid;
+# --- snapping ---------------------------------------------------------------
+#
+# What Snap rounds to on each axis: the grid step, or -- with Settings > Snap
+# to tile cells on -- the tile map's cell, which need not be square. Every
+# placement goes through snap_x/snap_y: a new shape, a drag, the gizmo, a
+# polygon point, Brush -> new entity. So with cells on, what you place lines up
+# with what you paint.
+
+fn snap_step_x(app) {
+	if (app.snap_cells) { return tiles_map(app).tile_w; }
+	return app.grid;
+}
+
+fn snap_step_y(app) {
+	if (app.snap_cells) { return tiles_map(app).tile_h; }
+	return app.grid;
+}
+
+# A position, rounded to the nearest multiple of `step`. prefs_set_grid() and
+# the cell field keep both steps at grid_min or above, so the division is safe,
+# but a stale editor.json is outside this file's control.
+fn snap_to(app, v, step) {
+	if (!app.snap || step < EDITOR_DOC.grid_min) { return round_to(v, 2); }
+	return math_floor((v + step * 0.5) / step) * step;
+}
+
+fn snap_x(app, v) { return snap_to(app, v, snap_step_x(app)); }
+fn snap_y(app, v) { return snap_to(app, v, snap_step_y(app)); }
+
+# A size rather than a position: whole steps, and never less than one.
+fn snap_size(app, v, step) {
+	if (!app.snap || step < EDITOR_DOC.grid_min) { return v; }
+	return math_max(math_floor(v / step + 0.5) * step, step);
 }
 
 fn hit_test(app, wx, wy) {
@@ -171,6 +199,13 @@ fn spawn_at(app, wx, wy) {
 		h = 56;
 	}
 
+	# on the tile grid a new shape is a whole number of cells, so it can
+	# stand in for the tiles around it
+	if (app.snap_cells) {
+		w = snap_size(app, w, snap_step_x(app));
+		h = snap_size(app, h, snap_step_y(app));
+	}
+
 	let c = next_colour(app);
 
 	let name = "Rect " + app.doc_data.next_id;
@@ -178,7 +213,7 @@ fn spawn_at(app, wx, wy) {
 
 	doc_begin_edit(app);
 	let e = doc_add(app, name, app.tool,
-		snap_value(app, wx - w * 0.5), snap_value(app, wy - h * 0.5),
+		snap_x(app, wx - w * 0.5), snap_y(app, wy - h * 0.5),
 		w, h, c[0], c[1], c[2]);
 
 	doc_select_only(app, e.id);
@@ -210,8 +245,8 @@ fn drag_apply(app) {
 	for (let i = 0; i < len(app.drag_start); i++) {
 		if (app.drag_start[i][0] == app.selected_id) { lead = app.drag_start[i]; }
 	}
-	let nx = snap_value(app, lead[1] + app.wx - app.drag_from[0]);
-	let ny = snap_value(app, lead[2] + app.wy - app.drag_from[1]);
+	let nx = snap_x(app, lead[1] + app.wx - app.drag_from[0]);
+	let ny = snap_y(app, lead[2] + app.wy - app.drag_from[1]);
 	let dx = nx - lead[1];
 	let dy = ny - lead[2];
 
@@ -316,8 +351,8 @@ fn polygon_click(app, wx, wy) {
 		}
 	}
 
-	append(app.draft, snap_value(app, wx));
-	append(app.draft, snap_value(app, wy));
+	append(app.draft, snap_x(app, wx));
+	append(app.draft, snap_y(app, wy));
 	return 0;
 }
 
@@ -382,8 +417,8 @@ fn polygon_move_vertex(app, e, index, wx, wy) {
 	# world -> local, undoing the entity's rotation
 	let ca = math_cos(-e.transform.angle);
 	let sa = math_sin(-e.transform.angle);
-	let dx = snap_value(app, wx) - c[0];
-	let dy = snap_value(app, wy) - c[1];
+	let dx = snap_x(app, wx) - c[0];
+	let dy = snap_y(app, wy) - c[1];
 
 	let lx = round_to(dx * ca - dy * sa, 2);
 	let ly = round_to(dx * sa + dy * ca, 2);
@@ -746,7 +781,7 @@ fn shortcut(app, name, ctrl) {
 	if (ctrl) {
 		if (name == "z") { doc_undo(app); return 0; }
 		if (name == "y") { doc_redo(app); return 0; }
-		if (name == "s") { doc_save(app, app.scene_path); return 0; }
+		if (name == "s") { scenes_save(app); return 0; }
 		if (name == "d") { doc_duplicate(app); return 0; }
 		if (name == "n") {
 			scenes_ask_name(app, "new", scenes_suggest_name(app));
@@ -791,6 +826,15 @@ fn shortcuts(app) {
 #   "standalone" true when the editor *is* the program, so Esc quits it;
 #                embedded in a game, Esc only switches it off
 #   "active"     whether it starts switched on (standalone defaults to true)
+#   "levels"     a folder, relative to the game directory, that holds the
+#                levels and editor.json; created when it is missing. The
+#                Scene menu lists, makes, renames and deletes only in there.
+#                Without it the levels sit in the game directory itself.
+#   "defaults"   what a new level starts as: { "gravity": [x, y], "meter": m,
+#                "cell": [w, h] }, any of them; also what Level > Reset puts
+#                back. See doc_level_defaults().
+#   "snap_cells" whether Snap starts out rounding to the tile map's cell
+#                rather than the grid, until editor.json says otherwise
 fn editor_new(opts) {
 	let app = {};
 
@@ -798,6 +842,22 @@ fn editor_new(opts) {
 	app.standalone = contains_key(opts, "standalone") && opts.standalone;
 	app.active = app.standalone;
 	if (contains_key(opts, "active")) { app.active = opts.active; }
+
+	# Where the levels and editor.json live, relative to the game directory;
+	# "" is the game directory itself. Trimmed of "./" and trailing slashes,
+	# so "levels/" and "./levels" name the same folder as "levels".
+	app.levels_dir = "";
+	if (type(opts?.["levels"]) == "string") {
+		let dir = string_trim(opts.levels);
+		while (len(dir) > 1 && string_substr(dir, 0, 2) == "./") {
+			dir = string_substr(dir, 2, len(dir) - 2);
+		}
+		while (len(dir) > 0 && path_is_sep(string_substr(dir, len(dir) - 1, 1))) {
+			dir = string_substr(dir, 0, len(dir) - 1);
+		}
+		if (dir != ".") { app.levels_dir = dir; }
+	}
+	app.defaults = doc_level_defaults(opts?.["defaults"]);
 
 	# Bumped by every change to the document, so a host can tell whether
 	# anything it derived from the level is out of date without diffing it.
@@ -862,6 +922,7 @@ fn editor_new(opts) {
 	nav_init(app);
 
 	prefs_defaults(app);      # grid, snap, what is drawn, and the dock sizes
+	if (contains_key(opts, "snap_cells")) { app.snap_cells = opts.snap_cells == true; }
 	editor_layout(app);
 	app.show_style = false;
 	app.confirm   = false;
@@ -927,16 +988,21 @@ fn editor_new(opts) {
 
 	log_line(app, "editor ready");
 
+	scenes_make_dir(app);
 	if (prefs_load(app)) {
-		log_line(app, "grid " + app.grid + " (from " + EDITOR_DOC.prefs_path + ")");
+		log_line(app, "grid " + app.grid + " (from " +
+			level_file(app, EDITOR_DOC.prefs_path) + ")");
 	}
-	# an explicit level wins over what editor.json remembered
+	# An explicit level wins over what editor.json remembered. With a levels
+	# folder it names a file in there, so a path given anyway is cut back to
+	# its name rather than doubled up.
 	if (contains_key(opts, "scene") && opts.scene != null) {
 		app.scene_path = opts.scene;
+		if (len(app.levels_dir) > 0) { app.scene_path = path_name(opts.scene); }
 	}
 
-	if (io_filetype(app.scene_path) == "file") {
-		doc_load(app, app.scene_path);
+	if (scenes_on_disk(app)) {
+		scenes_reload(app);
 	} else {
 		log_line(app, "no " + app.scene_path + " yet -- starting empty");
 	}

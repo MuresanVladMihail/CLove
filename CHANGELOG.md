@@ -1,5 +1,19 @@
 version 0.8.0 not yet released
 ========================
+* added: the 2D editor can live in a real game folder. editor_new() takes
+	"levels", a folder relative to the game directory (created when
+	missing) where the Scene menu lists, makes, renames and deletes levels
+	and editor.json is kept; "defaults", what a new level starts as
+	(gravity, metre, the tile cell) and what Level > Reset puts back; and
+	"snap_cells". The menu now lists only JSON files that are scene
+	documents, so a game's settings.json or highscore.json is no longer
+	offered as a level or for Delete, and New / Save as / Rename refuse a
+	name with a folder in it. Settings > Snap to tile cells draws the grid
+	at the map's cell and rounds every placement to it, per axis (placing,
+	dragging, the gizmo's move and resize, polygon points, Brush -> new
+	entity); the gizmo's own copy of the grid rounding is gone. Without the
+	new options the editor behaves as before. tests/fh/test_editor_hosting.fh,
+	which also loads a level saved by an earlier editor.
 * changed: the 2D editor and scene packages give FH's global constant pool
 	back to the game. FH compiles every global initializer of a program into
 	one function with a 255-constant pool, names included, and the two

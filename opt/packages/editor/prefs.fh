@@ -12,13 +12,26 @@
 #
 #  Writing happens on release rather than on change: a number field being
 #  dragged fires every frame, and that is not worth a file write each time.
+#
+#  The file sits with the levels: in the game directory, or in the folder
+#  editor_new()'s "levels" option names (app.levels_dir).
 # ============================================================================
+
+
+# Where a file of the levels lives, for the io_* calls: `name` is a bare file
+# name -- what app.scene_path and editor.json hold -- and the folder is added
+# only here, at the boundary. "" is the game directory itself.
+fn level_file(app, name) {
+	if (len(app.levels_dir) == 0) { return name; }
+	return path_join(app.levels_dir, name);
+}
 
 
 fn prefs_defaults(app) {
 	let ui = EDITOR_UI;
 	app.grid           = EDITOR_DOC.grid_default;
 	app.snap           = true;
+	app.snap_cells     = false;   # snap to the tile map's cell, not the grid
 	app.show_grid      = true;
 	app.show_fixtures  = true;
 	app.tips           = true;    # hover help; off for anyone who knows the tool
@@ -52,9 +65,10 @@ fn prefs_touch(app) {
 }
 
 fn prefs_load(app) {
-	if (io_filetype(EDITOR_DOC.prefs_path) != "file") { return false; }
+	let path = level_file(app, EDITOR_DOC.prefs_path);
+	if (io_filetype(path) != "file") { return false; }
 
-	let file = io_open(EDITOR_DOC.prefs_path, "r");
+	let file = io_open(path, "r");
 	let text = io_read(file);
 	io_close(file);
 
@@ -64,6 +78,7 @@ fn prefs_load(app) {
 	# every key is optional: a file written by an older editor still loads
 	if (contains_key(parsed, "grid")) { app.grid = prefs_clamp_grid(parsed.grid); }
 	if (contains_key(parsed, "snap")) { app.snap = parsed.snap; }
+	if (contains_key(parsed, "snap_cells")) { app.snap_cells = parsed.snap_cells == true; }
 	if (contains_key(parsed, "show_grid")) { app.show_grid = parsed.show_grid; }
 	if (contains_key(parsed, "show_fixtures")) { app.show_fixtures = parsed.show_fixtures; }
 	if (contains_key(parsed, "tips")) { app.tips = parsed.tips; }
@@ -89,10 +104,11 @@ fn prefs_load(app) {
 }
 
 fn prefs_save(app) {
-	let file = io_open(EDITOR_DOC.prefs_path, "w");
+	let file = io_open(level_file(app, EDITOR_DOC.prefs_path), "w");
 	io_write(file, json_stringify({
 		"grid": app.grid,
 		"snap": app.snap,
+		"snap_cells": app.snap_cells,
 		"show_grid": app.show_grid,
 		"show_fixtures": app.show_fixtures,
 		"tips": app.tips,

@@ -17,7 +17,7 @@ the same editor hosted by a program that does nothing else.
 
 | Call | What it does |
 | --- | --- |
-| `editor_new(opts)` | The editor state. `opts` may carry `"scene"` (the level to open, overriding what `editor.json` remembers), `"standalone"` (true when the editor *is* the program, so Esc quits it; embedded, Esc only switches it off) and `"active"` (whether it starts switched on). |
+| `editor_new(opts)` | The editor state. `opts` may carry `"scene"` (the level to open, overriding what `editor.json` remembers), `"standalone"` (true when the editor *is* the program, so Esc quits it; embedded, Esc only switches it off), `"active"` (whether it starts switched on), `"levels"`, `"defaults"` and `"snap_cells"` — see [Hosting it in a game folder](#hosting-it-in-a-game-folder). |
 | `editor_update(ed, dt)` | A no-op while it is switched off. |
 | `editor_draw(ed)` | Likewise. Call it *last*, so the panels sit over your game rather than under it. |
 | `editor_toggle(ed)` / `editor_set_active(ed, on)` | Switching off hands the mouse back and stops the simulation if Play was running — the game underneath is about to want both. |
@@ -60,6 +60,37 @@ callbacks are handed none.
 `love_quit()` returning true aborts the quit, which is how the unsaved-changes
 prompt catches the window's close button. Forward it or that prompt never
 appears.
+
+## Hosting it in a game folder
+
+A game's folder holds more than levels, and a top-down game is not a
+platformer. Three options say so once, in `editor_new()`:
+
+```
+editor_new({ "levels": "data/levels",
+             "defaults": { "gravity": [0, 0], "cell": [16, 16] },
+             "snap_cells": true });
+```
+
+| Option | What it does |
+| --- | --- |
+| `"levels"` | A folder, relative to the game directory, that holds the levels and `editor.json`. It is created when missing. The Scene menu lists, makes (New, Save as), renames and deletes only in there; a level is still named by its bare file name, and the folder is added only where the file is opened. `"scene"` names a file in that folder. |
+| `"defaults"` | What a new level starts as — `gravity`, `meter` and the tile map's `cell` ([w, h]), any of them — and what **Level > Reset** puts back. Anything missing or malformed keeps the editor's own (gravity `[0, 900]`, metre 30, 32 px cells). |
+| `"snap_cells"` | Starts **Snap to tile cells** on (until `editor.json` says otherwise). |
+
+Without `"levels"` the levels sit in the game directory as before. Either way
+the menu lists only JSON files that are scene documents — a map with a
+`version` and the editor's fields — so a game's `settings.json` or
+`highscore.json` is never offered as a level, nor for Delete. A name typed into
+New, Save as or Rename is a file name, never a path: nothing the dialogs accept
+reaches outside the levels folder.
+
+**Settings > Snap to tile cells** makes the tile map's cell the grid: it is
+drawn at the cell, and placing a shape, dragging, the gizmo's move and resize,
+polygon points and **Brush -> new entity** all round to it — each axis on its
+own, so a 16x24 cell snaps 16 across and 24 down. A shape placed with it on is
+a whole number of cells. It is remembered in `editor.json`. Off, Snap rounds to
+the grid step as it always has.
 
 ## Globals
 
@@ -209,7 +240,8 @@ size the window before the first frame.
 
 ## Files it writes
 
-Beside the game, next to `main.fh`: every `*.json` is a level, and `editor.json`
+In the levels folder — the game directory, next to `main.fh`, unless the host
+gave it a `"levels"` folder: every scene document is a level, and `editor.json`
 is the editor's own settings — grid step, snapping, what the viewport draws, and
 which level to reopen. None of that belongs in a level file, which is why it is
 not in one.

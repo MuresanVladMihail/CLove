@@ -199,7 +199,7 @@ fn editor_doc_tune() {
 		"tile_restitution": 0,
 
 		# The grid step is in world units and is what Snap rounds to, so it
-		# has to stay a positive number: snap_value() divides by it.
+		# has to stay a positive number: snap_to() divides by it.
 		"grid_default": 20,
 		"grid_min": 1,
 		"grid_max": 512,
@@ -430,6 +430,8 @@ fn ui_button_enabled(label, enabled, align) {
 	love.ui.button(label, align + EDITOR_UI.opt_disabled);
 	return false;
 }
+
+fn is_number(v) { return type(v) == "integer" || type(v) == "number"; }
 
 fn point_in(x, y, rx, ry, rw, rh) {
 	return x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;

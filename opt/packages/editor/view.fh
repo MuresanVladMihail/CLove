@@ -6,6 +6,9 @@
 # ============================================================================
 
 
+# The grid Snap rounds to: the grid step, or the tile map's cell when Snap to
+# tile cells is on -- so the lines are where a placed thing would land, and,
+# with cells, where the painted tiles' edges are.
 fn view_draw_grid(app) {
 	love.graphics.setColor(46, 50, 60, 255);
 
@@ -13,19 +16,25 @@ fn view_draw_grid(app) {
 	let tl = cam_to_world(app, app.vp_x, app.vp_y);
 	let br = cam_to_world(app, app.vp_x + app.vp_w, app.vp_y + app.vp_h);
 
-	let step = app.grid;
-	while ((br[0] - tl[0]) / step > 120) { step = step * 2; }
+	# Zoomed far out, every other line goes, and again: by the same factor on
+	# both axes, so a cell that is not square keeps its shape.
+	let sx = math_max(snap_step_x(app), 1);
+	let sy = math_max(snap_step_y(app), 1);
+	while ((br[0] - tl[0]) / sx > 120) {
+		sx = sx * 2;
+		sy = sy * 2;
+	}
 
 	# one step past the edge, so the last line is not clipped away
-	let x = math_floor(tl[0] / step) * step;
-	while (x <= br[0] + step) {
+	let x = math_floor(tl[0] / sx) * sx;
+	while (x <= br[0] + sx) {
 		love.geometry.line([x, tl[1], x, br[1]]);
-		x = x + step;
+		x = x + sx;
 	}
-	let y = math_floor(tl[1] / step) * step;
-	while (y <= br[1] + step) {
+	let y = math_floor(tl[1] / sy) * sy;
+	while (y <= br[1] + sy) {
 		love.geometry.line([tl[0], y, br[0], y]);
-		y = y + step;
+		y = y + sy;
 	}
 	return 0;
 }

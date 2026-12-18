@@ -105,25 +105,11 @@ fn inspector_level(app, open_it) {
 
 	love.ui.layout_row(2, [-95, -1], 0);
 	love.ui.label(doc_count(app) + " entities");
-	let gravity = EDITOR_DOC.level_gravity;
-	let default_meter = EDITOR_DOC.level_meter;
-	if (love.ui.button("Reset", ui.align_center)) {
-		let same = app.doc_data.gravity[0] == gravity[0] &&
-			app.doc_data.gravity[1] == gravity[1] &&
-			app.doc_data.meter == default_meter;
-		if (!same) {
-			doc_begin_edit(app);
-			app.doc_data.gravity[0] = gravity[0];
-			app.doc_data.gravity[1] = gravity[1];
-			app.doc_data.meter = default_meter;
-			if (app.mode == "play") {
-				love.world.setGravity(app.world, gravity[0], gravity[1]);
-			}
-			log_line(app, "level settings back to the default");
-		}
-	}
+	if (love.ui.button("Reset", ui.align_center)) { doc_reset_level(app); }
+	# what a new level starts as here: the editor's own, or the host's
+	let d = doc_defaults(app);
 	tip(app, "Gravity and the metre back to what a new level starts with: " +
-		gravity[0] + ", " + gravity[1] + " and " + default_meter +
+		d.gravity[0] + ", " + d.gravity[1] + " and " + d.meter +
 		". Undoable, like any other edit.");
 	return 0;
 }

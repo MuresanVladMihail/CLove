@@ -104,6 +104,16 @@ fn panels_settings_menu(app) {
 		}
 		tip(app, "Round positions and sizes to the grid step while dragging.");
 
+		if (love.ui.checkbox("Snap to tile cells", app.snap_cells, 9)) {
+			app.snap_cells = !app.snap_cells;
+			prefs_touch(app);
+		}
+		tip(app, "Use the tile map's cell instead of the grid step: the grid " +
+			"is drawn at the cell, and placing, dragging, resizing and " +
+			"polygon points land on it -- on each axis, so a 16x24 cell " +
+			"snaps 16 across and 24 down. What you place lines up with what " +
+			"you paint.");
+
 		if (love.ui.checkbox("Show grid", app.show_grid, 2)) {
 			app.show_grid = !app.show_grid;
 			prefs_touch(app);
@@ -183,17 +193,16 @@ fn panels_toolbar(app) {
 
 		scenes_menu(app);
 		tip(app, "The level you are editing. Click to switch to another, or " +
-			"for New, Save as, Rename and Delete. Every *.json beside the " +
-			"game is a level.");
+			"for New, Save as, Rename and Delete. Every scene file in the " +
+			"levels folder is listed; a game's own JSON is not.");
 		love.ui.label("");
 
 		if (ui_button_enabled("Save", app.dirty, ui.align_center)) {
-			doc_save(app, app.scene_path);
+			scenes_save(app);
 		}
-		tip(app, "Write the level to " + app.scene_path + ". Ctrl+S.");
-		if (ui_button_enabled("Load", io_filetype(app.scene_path) == "file",
-		                      ui.align_center)) {
-			doc_load(app, app.scene_path);
+		tip(app, "Write the level to " + level_file(app, app.scene_path) + ". Ctrl+S.");
+		if (ui_button_enabled("Load", scenes_on_disk(app), ui.align_center)) {
+			scenes_reload(app);
 		}
 		tip(app, "Read the level back from disk, throwing away anything " +
 			"unsaved.");
@@ -407,7 +416,9 @@ fn panels_hierarchy(app) {
 				"untinted.");
 			love.ui.text("Grid: Settings > grid step is the step in world " +
 				"units -- drag it or click to type. It is what Snap rounds " +
-				"to, and it is remembered in " + EDITOR_DOC.prefs_path + ".");
+				"to, and it is remembered in " + EDITOR_DOC.prefs_path + ". " +
+				"Snap to tile cells rounds to the tile map's cell instead, " +
+				"each axis on its own, and draws the grid there.");
 			love.ui.text("Inspector numbers: drag left and right, or click to type.");
 			love.ui.text("Sprite: Browse... opens a file picker over the whole " +
 				"machine. Art inside the game folder is stored relative to it, " +
@@ -416,8 +427,10 @@ fn panels_hierarchy(app) {
 				"document is exactly as you left it.");
 			love.ui.text("Levels: the button beside Play names the level you are " +
 				"editing; click it to switch, or for New / Save as / Rename / " +
-				"Delete. Every *.json beside the game is a level, editor.json " +
-				"excepted. Switching remembers where you were looking.");
+				"Delete. Every scene file in the levels folder is listed -- " +
+				"the game directory, or the folder the game gave the editor " +
+				"-- and a game's own JSON (settings, high scores) is not. " +
+				"Switching remembers where you were looking.");
 			love.ui.text("Joints: select two entities and the Joints section " +
 				"offers a distance link or a revolute hinge between them. " +
 				"They are drawn in the viewport and built when Play starts; " +

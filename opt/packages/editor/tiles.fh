@@ -1485,7 +1485,7 @@ fn tiles_entity_from_brush(app) {
 
 	doc_begin_edit(app);
 	let e = doc_add(app, ts.name + " " + app.brush[1] + "," + app.brush[2], "rect",
-		snap_value(app, cx - m.tile_w * 0.5), snap_value(app, cy - m.tile_h * 0.5),
+		snap_x(app, cx - m.tile_w * 0.5), snap_y(app, cy - m.tile_h * 0.5),
 		m.tile_w, m.tile_h, 255, 255, 255);
 
 	let src = tileset_src(ts, app.brush[1], app.brush[2]);
