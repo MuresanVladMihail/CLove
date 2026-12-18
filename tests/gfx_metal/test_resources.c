@@ -987,8 +987,7 @@ static void owned_draw(gfx_test *t, const owned *o) {
 
 /* Section 1's ownership rule: shutdown leaves the game's objects alone and
  * a free after it destroys at once, never twice; a colour freed while its
- * canvas lived goes with the shutdown. The shader is freed before shutdown
- * until section 8 follows the rule (worker C's batch). */
+ * canvas lived goes with the shutdown. */
 static bool test_free_after_shutdown(gfx_test *t) {
     clove_gfx_init_desc desc = {"gfx_metal_test",        GT_WIDTH, GT_HEIGHT,
                                 CLOVE_GFX_WINDOW_HIDDEN, 0,        0};
@@ -999,8 +998,8 @@ static bool test_free_after_shutdown(gfx_test *t) {
     }
     owned_draw(t, &o);
     t->gfx->texture_free(o.color[1]); /* waits for its canvas */
-    t->gfx->shader_free(o.shader);
     t->gfx->shutdown();
+    t->gfx->shader_free(o.shader);
     t->gfx->buffer_free(o.buffer);
     t->gfx->texture_free(o.texture);
     t->gfx->target_free(o.target[0]);
