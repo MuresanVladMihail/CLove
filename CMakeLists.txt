@@ -294,6 +294,9 @@ endif()
 include_directories(src/3rdparty/box2d/include)
 set(BOX2D_LIBRARIES box2d)
 
+# The run-time GLSL to MSL shader translator (CLOVE_SHADERXC).
+include(cmake/shaderxc.cmake)
+
 # ----------------------------------------------------------------------------
 # Targets
 # ----------------------------------------------------------------------------
