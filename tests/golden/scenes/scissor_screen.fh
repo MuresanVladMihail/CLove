@@ -1,0 +1,49 @@
+# The scissor on the screen. The script API hands the box to glScissor as it
+# is, so on the screen y counts from the BOTTOM of the window (SKILLS.md,
+# "Transforms and the scissor"); a backend with a top-left origin must flip it
+# for the screen and only for the screen. Also: a transform does not move the
+# box, a box partly outside the window is clipped to it, and an empty box
+# draws nothing.
+include "golden.fh"
+
+fn love_load() { return {}; }
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(16, 16, 16);
+    love.graphics.clear();
+    let h = love.graphics.getHeight();
+
+    # 20 px from the top-left corner, 160 x 100.
+    love.graphics.setScissor(20, h - 20 - 100, 160, 100);
+    love.graphics.setColor(220, 80, 60);
+    love.geometry.rectangle("fill", 0, 0, 400, 300);
+
+    # 30 px above the bottom edge.
+    love.graphics.setScissor(200, 30, 150, 60);
+    love.graphics.setColor(60, 160, 220);
+    love.geometry.circle("fill", 275, 240, 70, 40);
+
+    love.graphics.push();
+    love.graphics.translate(100, 50);
+    love.graphics.rotate(0.4);
+    love.graphics.setScissor(150, 120, 120, 80);
+    love.graphics.setColor(250, 220, 90);
+    love.geometry.rectangle("fill", 0, 0, 200, 200);
+    love.graphics.pop();
+
+    love.graphics.setScissor(350, -20, 100, 80);
+    love.graphics.setColor(120, 220, 120);
+    love.geometry.rectangle("fill", 300, 200, 100, 100);
+
+    love.graphics.setScissor(10, 10, 0, 0);
+    love.graphics.setColor(255, 0, 255);
+    love.geometry.rectangle("fill", 0, 0, 400, 300);
+
+    love.graphics.setScissor();
+    love.graphics.setColor(255, 255, 255);
+    love.geometry.rectangle("line", 20.5, 20.5, 159, 99);
+    golden_reset();
+}
+
+fn main() {}

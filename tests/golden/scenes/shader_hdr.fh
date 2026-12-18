@@ -1,0 +1,121 @@
+# Custom effect() shaders, and vertex colours above 1.0 reaching them. A
+# batch's colour is not clamped (love.graphics.batch.setColor takes 0..1
+# floats, any size), nor is a mesh vertex's (0..255, divided by 255), nor
+# love.graphics.setColor's. Idolbreakers packs its hit flash into the red
+# channel above 1 and decodes it in the shader with floor(c.r * 0.5 + 0.25);
+# the "flash" shader does the same. A backend that stores vertex colours in
+# 8 bits, or clamps them anywhere on the way, draws these differently.
+#
+# Also: extern float/vec2/vec3 uniforms, an extra texture sent to a shader,
+# a shader used while drawing into a canvas, and a shape drawn with a custom
+# shader set -- which ignores it and uses the plain-colour shader (a quirk
+# kept on purpose until after the backend work).
+include "golden.fh"
+
+# A global `let` has to be a constant expression in FH, so the sources are
+# built by functions.
+fn scaleSource() {
+    return "extern float gain;\n" +
+           "extern vec3 tint;\n" +
+           "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n" +
+           "    vec4 t = Texel(tex, uv);\n" +
+           "    return vec4(color.rgb * gain * tint, 1.0) * t;\n" +
+           "}\n";
+}
+
+fn flashSource() {
+    return "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n" +
+           "    float flash = floor(color.r * 0.5 + 0.25);\n" +
+           "    float red = color.r - 2.0 * flash;\n" +
+           "    vec4 c = Texel(tex, uv) * vec4(red, color.g, color.b, color.a);\n" +
+           "    return vec4(mix(c.rgb, vec3(1.0), flash * 0.8), c.a);\n" +
+           "}\n";
+}
+
+fn mixSource() {
+    return "extern Image second;\n" +
+           "extern vec2 shift;\n" +
+           "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n" +
+           "    vec4 a = Texel(tex, uv);\n" +
+           "    vec4 b = Texel(second, fract(uv + shift));\n" +
+           "    return mix(a, b, 0.5) * color;\n" +
+           "}\n";
+}
+
+fn white(x, y) { return [255, 255, 255, 255]; }
+
+fn love_load() {
+    let s = {};
+    s.white = golden_image(8, 8, white);
+    s.quads = golden_image(16, 16, golden_quadrants);
+    s.rgb = love.graphics.newImage("assets/rgb.png");
+    s.scale = love.graphics.newShader(scaleSource());
+    s.flash = love.graphics.newShader(flashSource());
+    s.mix = love.graphics.newShader(mixSource());
+    love.shader.send(s.scale, "gain", 0.25);
+    love.shader.send(s.scale, "tint", [1.0, 1.0, 1.0]);
+    love.shader.send(s.mix, "second", s.rgb);
+    love.shader.send(s.mix, "shift", [0.25, 0.5]);
+
+    s.hdr = love.graphics.newSpriteBatch(s.white, 16);
+    let colours = [[1.5, 0.5, 2.0], [3.0, 1.0, 0.25], [0.8, 0.8, 0.8], [2.0, 2.0, 2.0]];
+    for (let i = 0; i < len(colours); i++) {
+        let c = colours[i];
+        love.graphics.batch.setColor(s.hdr, c[0], c[1], c[2], 1.0);
+        love.graphics.batch.add(s.hdr, i * 40, 0, 0, 4, 4);
+    }
+    love.graphics.batch.setColor(s.hdr, null);
+
+    s.flashes = love.graphics.newSpriteBatch(s.quads, 16);
+    for (let n = 0; n < 2; n++) {
+        love.graphics.batch.setColor(s.flashes, 0.8 + 2 * n, 0.9, 0.9, 1.0);
+        love.graphics.batch.add(s.flashes, n * 60, 0, 0, 3, 3);
+    }
+    love.graphics.batch.setColor(s.flashes, null);
+
+    s.mesh = love.graphics.newMesh([[0, 0, 0, 0, 510, 255, 128, 255], [60, 0, 1, 0, 255, 510, 128, 255],
+                                    [60, 40, 1, 1, 128, 255, 765, 255], [0, 40, 0, 1, 510, 510, 510, 255]],
+                                   [0, 1, 2, 3]);
+    love.mesh.setTexture(s.mesh, s.white);
+    s.c = love.graphics.newCanvas(120, 60);
+    return s;
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(32, 32, 32);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+
+    love.graphics.setShader(self.scale);
+    love.graphics.draw(self.hdr, 10, 10);
+    love.graphics.draw(self.mesh, 180, 10);
+    love.graphics.setColor(400, 255, 255);
+    love.graphics.draw(self.quads, 260, 10, 0, 3, 3);
+    love.graphics.setColor(255, 255, 255);
+    love.shader.send(self.scale, "tint", [1.0, 0.5, 2.0]);
+    love.graphics.draw(self.hdr, 10, 50);
+    love.shader.send(self.scale, "tint", [1.0, 1.0, 1.0]);
+    love.geometry.rectangle("fill", 320, 10, 30, 30);
+
+    love.graphics.setShader(self.flash);
+    love.graphics.draw(self.flashes, 10, 100);
+
+    love.graphics.setShader(self.mix);
+    love.graphics.draw(self.quads, 150, 100, 0, 4, 4);
+
+    love.graphics.setCanvas(self.c);
+    love.graphics.setBackgroundColor(0, 0, 0, 0);
+    love.graphics.clear();
+    love.graphics.setShader(self.flash);
+    love.graphics.draw(self.flashes, 0, 0, 0, 1, 1);
+    love.graphics.setShader(null);
+    love.graphics.setCanvas();
+    love.graphics.draw(self.c, 230, 100, 0, 1.4, 1.4);
+
+    love.graphics.setShader(self.scale);
+    love.graphics.draw(self.c, 10, 200, 0, 1.5, 1.5);
+    golden_reset();
+}
+
+fn main() {}

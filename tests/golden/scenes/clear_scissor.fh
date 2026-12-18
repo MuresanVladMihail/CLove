@@ -1,0 +1,61 @@
+# love.graphics.clear() in the middle of a frame clears only inside the
+# scissor box and only the channels the colour mask lets through, as glClear
+# does -- on the screen and in a canvas. A Metal render pass's load action
+# can do neither, so a backend must clear inside a pass by drawing a quad.
+include "golden.fh"
+
+fn love_load() { return {"c": love.graphics.newCanvas(160, 100)}; }
+
+fn stripes() {
+    for (let i = 0; i < 10; i++) {
+        if (i % 2 == 0) { love.graphics.setColor(70, 70, 90); }
+        else { love.graphics.setColor(110, 150, 110); }
+        love.geometry.rectangle("fill", i * 40, 0, 40, 300);
+    }
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(40, 40, 40);
+    love.graphics.clear();
+    stripes();
+    let h = love.graphics.getHeight();
+
+    love.graphics.setBackgroundColor(200, 30, 30);
+    love.graphics.setScissor(20, h - 20 - 80, 120, 80);
+    love.graphics.clear();
+
+    love.graphics.setScissor(160, h - 20 - 80, 120, 80);
+    love.graphics.setColorMask(false, true, false, true);
+    love.graphics.setBackgroundColor(255, 255, 0);
+    love.graphics.clear();
+    love.graphics.setColorMask(true, true, true, true);
+
+    love.graphics.setScissor(300, h - 20 - 80, 80, 80);
+    love.graphics.setColorMask(true, true, true, false);
+    love.graphics.setBackgroundColor(0, 120, 255, 0);
+    love.graphics.clear();
+    love.graphics.setColorMask(true, true, true, true);
+    love.graphics.setScissor();
+
+    love.graphics.setCanvas(self.c);
+    love.graphics.setBackgroundColor(30, 30, 200);
+    love.graphics.clear();
+    love.graphics.setScissor(10, 10, 60, 40);
+    love.graphics.setBackgroundColor(255, 255, 255);
+    love.graphics.clear();
+    love.graphics.setScissor(90, 50, 60, 40);
+    love.graphics.setColorMask(true, false, false, false);
+    love.graphics.setBackgroundColor(255, 0, 0, 0);
+    love.graphics.clear();
+    love.graphics.setColorMask(true, true, true, true);
+    love.graphics.setScissor();
+    love.graphics.setCanvas();
+
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.c, 20, 150);
+    love.graphics.draw(self.c, 220, 150, 0, 1, 1);
+    golden_reset();
+}
+
+fn main() {}

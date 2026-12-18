@@ -1,0 +1,45 @@
+# Every blend mode, one column each, over two backgrounds (grey above, pink
+# below) and a translucent band across the seam: flat shapes (the plain-colour
+# shader), an image with alpha in every pixel and an opaque one, all drawn
+# in that column's mode. On Metal a blend mode is part of the pipeline state,
+# so this is also the pipeline cache's first test.
+include "golden.fh"
+
+let modes = ["alpha", "additive", "subtract", "multiplicative", "premultiplied", "replace", "screen"];
+
+fn love_load() {
+    return {"rgba": love.graphics.newImage("assets/rgba.png"),
+            "quads": golden_image(16, 16, golden_quadrants)};
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(30, 30, 40);
+    love.graphics.clear();
+    let w = 56;
+    for (let i = 0; i < len(modes); i++) {
+        let x = 4 + i * w;
+        love.graphics.setBlendMode("alpha");
+        love.graphics.setColor(90, 90, 90);
+        love.geometry.rectangle("fill", x, 0, w - 4, 150);
+        love.graphics.setColor(200, 60, 120);
+        love.geometry.rectangle("fill", x, 150, w - 4, 150);
+        love.graphics.setColor(250, 250, 250, 128);
+        love.geometry.rectangle("fill", x, 140, w - 4, 20);
+
+        love.graphics.setBlendMode(modes[i]);
+        love.graphics.setColor(220, 120, 40, 160);
+        love.geometry.rectangle("fill", x + 4, 16, w - 12, 60);
+        love.graphics.setColor(255, 255, 255, 255);
+        love.graphics.draw(self.rgba, x + 2, 84, 0, 3, 3);
+        love.graphics.setColor(60, 200, 255, 200);
+        love.geometry.circle("fill", x + 26, 186, 22, 24);
+        love.graphics.setColor(255, 255, 255, 180);
+        love.graphics.draw(self.quads, x + 10, 230, 0, 2, 2);
+        love.graphics.setColor(255, 255, 255, 255);
+        love.graphics.draw(self.quads, x + 10, 268, 0, 2, 1);
+    }
+    golden_reset();
+}
+
+fn main() {}

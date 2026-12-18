@@ -1,0 +1,41 @@
+# The 3D world (CLOVE_3D=ON builds only; run_golden.sh --3d). harbor.glb,
+# from the Orbit 3D example, copied next to the scene by the harness: lit
+# sky (layer 1), moving water at a fixed time (layer 2), the world (layer 0,
+# with frustum culling) and a view model on layer 3, which clears the depth
+# buffer in the middle of the pass. A 2D bar and text are drawn on top
+# afterwards: the 3D pass has to leave the 2D state as it found it.
+include "golden.fh"
+
+let dayPalette = ["#4C8DD6", "#BFE6EC", "#FFF3D6", "#4A6FA5"];
+let duskPalette = ["#17153A", "#8E5BA6", "#A58BD6", "#1F4A5C"];
+
+fn love_load() {
+    love.scene.load("harbor.glb");
+    return {"font": love.graphics.newFont(14)};
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(10, 12, 20);
+    love.graphics.clear();
+
+    let eye = [-3.2, 3.2, 8.4];
+    love.scene.begin(eye[0], eye[1], eye[2], 0.36, -0.22, 12.5);
+    love.scene.lighting(dayPalette, duskPalette, 0.35, 0.6, 0.35, 0.05, 0.2, [0.4, 0.3, 0.25, 0.04]);
+    love.scene.draw("sky", eye[0], eye[1], eye[2], 0, 0, 1, 1);
+    love.scene.draw("sea", 0, 0, 0, 0, 0, 1, 2);
+    love.scene.draw("cape", 0, 0, 0, 0, 0, 1, 0);
+    love.scene.draw("station", 4.2, 0, -2.6, 0.54, 0, 0.9, 0);
+    love.scene.draw("rover", -1.4, 0.84, 1.4, -0.42, 0, 1, 0);
+    love.scene.draw("rover", 0.8, -0.6, -2.4, 0.9, 0.2, 0.4, 3);
+    love.scene.finish();
+
+    love.graphics.setColor(16, 43, 62, 208);
+    love.geometry.rectangle("fill", 0, 262, 400, 38);
+    love.graphics.setFont(self.font);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.print("HARBOR  golden", 12, 272);
+    golden_reset();
+}
+
+fn main() {}

@@ -1,0 +1,45 @@
+# Text: the built-in TrueType face (Vera, through FreeType) at two sizes,
+# wrapped and aligned with printf, rotated and scaled; and a bitmap font.
+# On the photographed frame the big font also draws characters it has never
+# drawn before, after its glyph page was already drawn from in the same
+# frame: the glyphs are written into a texture the GPU has a draw queued
+# against, which a backend must order like glTexSubImage2D.
+include "golden.fh"
+
+fn love_load() {
+    return {"small": love.graphics.newFont(12), "big": love.graphics.newFont(28),
+            "bitmap": love.graphics.newBitmapFont("assets/bitmapfont.png", " abcd\n", 9)};
+}
+
+fn love_draw(self) {
+    let shot = golden_frame();
+    love.graphics.setBackgroundColor(24, 28, 36);
+    love.graphics.clear();
+
+    love.graphics.setFont(self.small);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.print("The quick brown fox jumps over the lazy dog 0123456789", 8, 8);
+    love.graphics.setColor(255, 200, 80);
+    love.graphics.printf("Wrapped and centred text in a box of one hundred and eighty pixels.", 8, 28, 180, "center");
+    love.graphics.printf("Aligned right", 200, 28, 190, "right");
+
+    love.graphics.setFont(self.big);
+    love.graphics.setColor(120, 200, 255);
+    love.graphics.print("CLove AV", 8, 92);
+    love.graphics.print("Rotated", 250, 110, 0.5);
+    love.graphics.setColor(255, 255, 255, 160);
+    love.graphics.print("Scaled", 200, 190, 0, 1.5, 0.75);
+    if (shot) {
+        love.graphics.setColor(255, 120, 120);
+        love.graphics.print("QXZ@#", 8, 140);
+    }
+
+    love.graphics.setFont(self.bitmap);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.print("abcd dcba", 8, 200, 0, 3, 3);
+    love.graphics.setColor(255, 80, 80);
+    love.graphics.print("bad cab", 8, 254, 0, 2, 2);
+    golden_reset();
+}
+
+fn main() {}
