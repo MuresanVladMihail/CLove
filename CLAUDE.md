@@ -78,7 +78,8 @@ src/
   nav/                 A* over grids and 3D graphs (love.nav), plain C99
   filesystem/, timer/, net/, tools/, ui/   supporting modules
   include/             CLove's own headers, plus vendored stb_image.c,
-                       stb_image_write.h and stb_vorbis.c/.h
+                       stb_image_write.h and stb_vorbis.c (stb_vorbis.h is
+                       CLove's: it includes the .c's header part)
   3rdparty/            vendored deps: FH, SDL3, box2d, mojoAL, microtar, slre,
                        microui, physfs, glew, noise, CMath
 ```
@@ -184,49 +185,31 @@ LÖVE's API needs on top of Box2D:
 The API's differences from LÖVE 11 (no gear/pulley joints, callbacks by name,
 number/string user data) are listed in SKILLS.md.
 
-## The vendored mojoAL is patched — offsets
+## Audio: mojoAL and what CLove adds
 
-`src/3rdparty/mojoAL/mojoal.c` is upstream
-(https://github.com/icculus/mojoAL) **plus an implementation of
-`AL_SEC_OFFSET` / `AL_SAMPLE_OFFSET` / `AL_BYTE_OFFSET`**, which upstream
-leaves as `FIXME("offsets")` in all four places (get and set, float and int).
-Without them a source cannot say where it is or be moved, so
-`love_audio_tell()` and `love_audio_seek()` have nothing to stand on — and
-that rules out anything that lines up with the audio: a rhythm game, a
-cutscene, a replay, a loop point.
+`src/3rdparty/mojoAL/mojoal.c` is upstream (https://github.com/icculus/mojoAL),
+**unpatched** — keep it that way. What it lacks is done around it:
 
-The patch is `source_current_buffer()`, `source_offset_units()`,
-`source_get_offset()` and `source_set_offset()` just above `alSourcefv()`,
-plus the four case bodies that call them. It leans on state the mixer already
-keeps: `src->offset` (bytes into the *converted* float32 data, at the
-buffer's channel count) and `src->offset_latched`, which `source_play()`
-already honours. `tests/fh/test_audio_wav.fh` fails without it.
+- **The limiter** (`src/audio/output.c`) sits between mojoAL and the device.
+  CMake compiles mojoal.c with `SDL_OpenAudioDeviceStream` defined as
+  `audio_openDeviceStream`, which gives mojoAL a stream of CLove's to mix into.
+  Do not move it to `SDL_SetAudioPostmixCallback()`: with one set, SDL clips
+  the mix to full scale *before* calling it, so it looks limited and is not.
+- **A stream's position** comes from `chunks[]`, what each queued buffer holds.
+  mojoAL's `AL_SAMPLE_OFFSET` divides by a float32 frame, so it is half of the
+  truth for 16-bit data; `audio_StreamSource_tell()` reads `AL_BYTE_OFFSET`.
+- **Every queue starts with an empty buffer** (`primeQueue()`): a source stopped
+  and played before the mixer has run loses its first one.
+- **The pan law is mojoAL's**, -3 dB for a centred mono source; SKILLS.md says
+  why it stays.
+- **stb_vorbis** (`src/include/stb_vorbis.c`) is upstream v1.25, unpatched. To
+  upgrade, copy the new file over it; `stb_vorbis.h` needs no change. Then run
+  `test_audio_stream_seek` and `test_audio_stream_tell_loop`: the first checks
+  that seeks land on the sample, the second that loops stay gapless. Since 1.23
+  `stb_vorbis_decode_filename()` fails with any negative number, not just -1.
 
-**Upstream has since implemented this itself**, with the same two function
-names — so the patch is a backport, not a divergence, and it is written to
-match upstream's semantics so that dropping it later is clean: an offset out
-of range is `AL_INVALID_VALUE` rather than a clamp (CLove clamps in
-`audio_StaticSource_seek()` instead), and seeking a *streaming* source is
-`AL_INVALID_OPERATION`, which is what upstream does too — only CLove knows
-about the vorbis decoder behind the queue, so `audio_StreamSource_seek()`
-moves the decoder and rebuilds the queue itself.
-
-What blocks simply taking upstream is that **mojoAL has moved to SDL3**
-(`SDL_PutAudioStreamData` and friends) while CLove vendors SDL 2.32.10. So
-the upgrade is an SDL3 port of the engine, not a file copy. When that
-happens, delete this patch — do not merge it.
-
-One thing the patch does *not* copy from upstream: their streaming getter
-assumes every queued buffer is the same length
-(`processed * buffer->len + offset`). CLove counts each buffer's real size as
-it is unqueued, in `audio_StreamSource`'s `samplesPlayed`, which is where the
-decoder lives anyway.
-
-One upstream quirk the patch does **not** change: `alGetBufferi(AL_SIZE)`
-reports mojoAL's float32 length while `AL_BITS` reports the source file's
-depth, so the two do not divide into each other. That is why
-`audio_StaticSource_getDuration()` takes the length from the decoders
-(`audio_wav_load` / `audio_vorbis_load` report it) instead of asking OpenAL.
+To hear a change without hearing it: `SDL_AUDIO_DRIVER=disk
+SDL_AUDIO_DISK_OUTPUT_FILE=mix.raw` records the mix as float32 stereo, 44.1 kHz.
 
 ## Asynchronous loading
 

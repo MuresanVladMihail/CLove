@@ -1,0 +1,8 @@
+# love_audio_setLimiterEnabled() takes a bool, and there is no number to guess
+# one from.
+fn love_load() {
+    love_audio_setLimiterEnabled(1);
+    println("CLOVE_TEST_OK");
+    love_event_quit();
+}
+fn main() {}

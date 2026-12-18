@@ -1,0 +1,10 @@
+# A missing .ogg is a script error, not a crash. stb_vorbis 1.04 said so with
+# -1 and 1.25 with any negative error code. CLove looked for -1 alone, so after
+# the upgrade a missing file loaded as if it were there, from a buffer that
+# stb_vorbis never filled in.
+fn love_load() {
+    love_audio_newSource("assets/there_is_no_such.ogg", "static");
+    println("CLOVE_TEST_OK");
+    love_event_quit();
+}
+fn main() {}
