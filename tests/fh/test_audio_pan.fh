@@ -1,0 +1,66 @@
+# How loud a mono source is next to a stereo one. mojoAL pans mono sources at
+# constant power: straight ahead each speaker gets 0.707 (-3 dB), hard to one
+# side that speaker gets all of it. A stereo source is not panned. OpenAL Soft,
+# and so LOVE, plays a centred mono source at 0.596 (-4.5 dB). See SKILLS.md;
+# a change here changes the balance of every game.
+#
+# half_mono.wav and half_stereo.wav are the same tone, at half of full scale.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn near(a, b, tol) {
+    let d = a - b;
+    if (d < 0) { d = 0 - d; }
+    return d <= tol;
+}
+
+fn looped(name) {
+    let s = love.audio.newSource("assets/" + name, "static");
+    s:setLooping(true);
+    return s;
+}
+
+fn love_load() {
+    let right = looped("half_mono.wav");
+    right:setPosition(1, 0, 0);
+    let cases = [
+        {"s": looped("half_stereo.wav"), "gain": 1.0,   "what": "a stereo source"},
+        {"s": looped("half_mono.wav"),   "gain": 0.707, "what": "a mono source in the middle"},
+        {"s": right,                     "gain": 1.0,   "what": "a mono source to the right"},
+    ];
+    cases[0].s:play();
+    return {"cases": cases, "i": 0, "since": love.timer.getTime(), "clean": false};
+}
+
+fn love_update(dt, self) {
+    # Frames without vsync take no time at all, and tools/check.sh gives a test
+    # 600 of them. At this pace that is nine seconds, as on a 60 Hz screen.
+    love.timer.sleep(15);
+
+    let t = love.timer.getTime() - self.since;
+    if (t < 0.2) { return; }
+    if (!self.clean) {
+        # What came before is out of the mixer by now.
+        love.audio.getPeaks();
+        self.clean = true;
+        return;
+    }
+    if (t < 0.4) { return; }
+
+    let c = self.cases[self.i];
+    let gain = love.audio.getPeaks()[0] / 0.5;
+    check(near(gain, c.gain, 0.05), c.what + " should play at " + tostring(c.gain) + ", not " + tostring(gain));
+
+    c.s:stop();
+    self.i = self.i + 1;
+    if (self.i == len(self.cases)) {
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+        return;
+    }
+    self.cases[self.i].s:play();
+    self.since = love.timer.getTime();
+    self.clean = false;
+}
+
+fn main() {}

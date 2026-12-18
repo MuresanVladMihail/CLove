@@ -41,6 +41,12 @@ fi
 # SDL's dummy driver has no GL, so only force it when explicitly requested.
 [ "${CLOVE_HEADLESS:-0}" = "1" ] && export SDL_VIDEODRIVER=dummy
 
+# The audio tests play at full volume and measure the mix. SDL's dummy driver
+# mixes all the same, in silence; name another driver to override it.
+if [ -z "${SDL_AUDIO_DRIVER:-}" ] && [ -z "${SDL_AUDIODRIVER:-}" ]; then
+    export SDL_AUDIO_DRIVER=dummy
+fi
+
 # A failing script normally gets the pink error screen, which waits for a
 # keypress. Every xfail_* test would hang on it, so switch it off here; the
 # exit code the runner reads is the same either way.

@@ -514,10 +514,28 @@ next to the automatic one, zooming in and out).
 
 `love_audio_getDuration(src)`, `love_audio_tell(src)` and
 `love_audio_seek(src, seconds)` are all in seconds. They work for both static
-and streaming sources, though a stream's `tell` is only as fine-grained as
-its buffers between the offsets the mixer reports. Seeking a stream tears the
-queue down and re-decodes from the new point, so it is not free — a rhythm
-game should seek once and then read `tell`, not seek every frame.
+and streaming sources. `tell` is what is heard, also across the loop point of
+a looping stream. Seeking a stream tears the queue down and re-decodes from the
+new point, so it is not free — a rhythm game should seek once and then read
+`tell`, not seek every frame.
+
+A stream that is stopped, or has played to its end, is back at the start, and
+`play` plays it again. `isPlaying` is true until the end is heard. One that ran
+dry in a long hitch carries on from where it fell silent.
+
+**Limiter.** Sounds that add up to more than full scale are turned down
+together while they do, instead of clipping; a mix that fits is not changed.
+On by default, 2.9 ms of delay: `love_audio_setLimiterEnabled(bool)`,
+`love_audio_isLimiterEnabled()`. `love_audio_getPeaks()` -> `[mixed, output]`
+is the loudest sample since the last call, before and after the limiter, 1
+being full scale: `mixed` above 1 says how far over a game's mix goes.
+
+**Mono sources are 3 dB down in the middle, on purpose.** They are panned at
+constant power: 0.707 per speaker straight ahead, 1 in one speaker at the side.
+Stereo sources are not panned and play at 1. OpenAL Soft, and so LÖVE, has a
+centred mono source at 0.596 (-4.5 dB), so CLove is already the louder one, and
+0 dB would make a sound dip as it moves to the side. A sound that should play
+at full level and never moves can be a stereo file.
 
 `love_audio_newSource(path, "static" | "stream")` then `love_audio_play`,
 `pause`, `resume`, `stop`. Vorbis (.ogg) and Wav are supported; streaming is for

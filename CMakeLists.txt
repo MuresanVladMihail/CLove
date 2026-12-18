@@ -238,6 +238,12 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarc
     set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
         COMPILE_DEFINITIONS SDL_DISABLE_NEON)
 endif()
+# CLove puts a limiter on the final mix and so needs the SDL stream mojoAL
+# plays through, which mojoAL keeps to itself. It opens that stream with
+# SDL_OpenAudioDeviceStream(); this has it call the function of the same
+# signature in src/audio/output.c instead, again without touching mojoal.c.
+set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
+    COMPILE_DEFINITIONS SDL_OpenAudioDeviceStream=audio_openDeviceStream)
 
 if(USE_LUA)
     add_subdirectory(src/3rdparty/lua)

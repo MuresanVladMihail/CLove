@@ -1,5 +1,26 @@
 version 0.8.0 not yet released
 ========================
+* fixed: a "stream" source could not be played again. stop() left the decoder
+	where it was, so play() carried on seconds further into the file. A
+	stream now goes back to the start when it is stopped or ends, and
+	isPlaying() stays true until the end is heard (it went false up to three
+	seconds early). resume() on a paused stream queued its buffers twice.
+	tests/fh/test_audio_stream_replay.fh.
+* fixed: love_audio_tell() on a stream. When looping it went back to 0 as the
+	decoder reached the end, seconds before the speaker did, and within each
+	buffer it ran at half speed. tests/fh/test_audio_stream_tell_loop.fh.
+* fixed: a stream that ran dry (a long hitch, an app in the background) stayed
+	silent for good; it now plays on. tests/fh/test_audio_stream_underrun.fh.
+* fixed: streams lost a 32 ms block now and then, the first one half a second
+	in: the decoder's buffer was grown without keeping what was in it.
+* added: a limiter on the final mix, on by default. Sounds that add up to more
+	than full scale are turned down instead of clipped; a mix that fits comes
+	out unchanged. love_audio_setLimiterEnabled(), love_audio_isLimiterEnabled()
+	and love_audio_getPeaks(), which measures the mix before and after it.
+* documented: a centred mono source plays 3 dB down in each speaker, and stays
+	that way: OpenAL Soft, which LOVE uses, has it at -4.5 dB. See SKILLS.md.
+* changed: tests/run_tests.sh uses SDL's dummy audio driver unless
+	SDL_AUDIO_DRIVER names another, so the suite makes no sound.
 * added: love.nav, A* path search written for CLove in portable C99
 	(src/nav/nav.c, FH bindings in src/fhapi/nav.c). It searches a 2D grid
 	(4 neighbours, or diagonals that never cut past a blocked cell; a cost

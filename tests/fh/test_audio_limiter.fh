@@ -1,0 +1,83 @@
+# The limiter on the final mix. Sounds that add up to more than full scale used
+# to be clipped by the device. It must hold those, and leave alone every mix
+# that fits.
+#
+# half_stereo.wav is a tone at half of full scale, so four of them in step
+# reach 2.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn near(a, b, tol) {
+    let d = a - b;
+    if (d < 0) { d = 0 - d; }
+    return d <= tol;
+}
+
+fn love_load() {
+    check(love.audio.isLimiterEnabled(), "the limiter is on by default");
+
+    let sources = [];
+    for (let i = 0; i < 5; i = i + 1) {
+        let s = love.audio.newSource("assets/half_stereo.wav", "static");
+        s:setLooping(true);
+        append(sources, s);
+    }
+    sources[0]:play();
+    return {"sources": sources, "step": 0, "since": love.timer.getTime()};
+}
+
+# The change made by the step before takes a moment to come through, so let
+# that pass, then measure for a moment.
+fn measure(self) {
+    let t = love.timer.getTime() - self.since;
+    if (t < 0.3) {
+        self.clean = false;
+        return null;
+    }
+    if (!self.clean) {
+        love.audio.getPeaks();
+        self.clean = true;
+        self.from = love.timer.getTime();
+        return null;
+    }
+    if (love.timer.getTime() - self.from < 0.2) { return null; }
+    self.since = love.timer.getTime();
+    self.step = self.step + 1;
+    return love.audio.getPeaks();
+}
+
+fn love_update(dt, self) {
+    # Frames without vsync take no time at all, and tools/check.sh gives a test
+    # 600 of them. At this pace that is nine seconds, as on a 60 Hz screen.
+    love.timer.sleep(15);
+
+    let step = self.step;
+    let p = measure(self);
+    if (p == null) { return; }
+    let seen = " (mixed " + tostring(p[0]) + ", output " + tostring(p[1]) + ")";
+
+    if (step == 0) {
+        check(near(p[0], 0.5, 0.03), "one tone is at half scale" + seen);
+        check(p[1] == p[0], "and the limiter leaves it alone" + seen);
+        for (let i = 1; i < 5; i = i + 1) { self.sources[i]:play(); }
+    } else if (step == 1) {
+        # The four that started together are in step and the first may not be
+        # in step with them, so this is anywhere from 1.5 to 2.5.
+        check(p[0] > 1.4, "together they are over full scale" + seen);
+        check(p[1] <= 1, "the limiter keeps them within it" + seen);
+        check(p[1] > 0.9, "and no quieter than it has to" + seen);
+        love.audio.setLimiterEnabled(false);
+        check(!love.audio.isLimiterEnabled(), "it can be switched off");
+    } else if (step == 2) {
+        check(p[1] > 1.4, "without it the mix goes out as it is" + seen);
+        love.audio.setLimiterEnabled(true);
+        for (let i = 1; i < 5; i = i + 1) { self.sources[i]:stop(); }
+        self.since = self.since + 2;    # the limiter lets go slowly
+    } else {
+        check(p[1] == p[0], "with one tone left it is out of the way again" + seen);
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

@@ -13,6 +13,7 @@
 #include "../3rdparty/lua/lua.h"
 
 #include "../include/audio.h"
+#include "../include/audiooutput.h"
 #include "../include/staticsource.h"
 #include "../include/streamsource.h"
 
