@@ -119,6 +119,7 @@ static int fn_love_asset_take(struct fh_program *prog,
     }
 
     img->data = data;
+    img->ownsData = true;
     img->img = malloc(sizeof(graphics_Image));
     if (!img->img) {
         image_ImageData_free(data);

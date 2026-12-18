@@ -285,6 +285,8 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
 - **Images** (`image.c`): `love.graphics.newImage(path | imagedata [, scale])`,
   `love.graphics.newImageData(w, h)`, `love.image.setPixel(d,x,y,r,g,b,a)`,
   `love.image.getPixel(d,x,y) -> [r,g,b,a]`, width/height/filter/wrap getters.
+  An image made from image data shares its pixels: edit the data, then
+  `love.image.refresh(img, d)` puts them on the GPU (LÖVE's `replacePixels`).
 - **Vector art** (`image.c`, `graphics/svg.c`): a `.svg` path given to
   `love.graphics.newImage()` is loaded as vector art - same function, same
   `love.graphics.draw()`, see the section below.

@@ -1,5 +1,15 @@
 version 0.8.0 not yet released
 ========================
+* fixed: love.image.refresh(image, imageData) crashed the engine (a
+	segmentation fault) when the ImageData was the one the image was made
+	from. love.graphics.newImage(imageData) took the pixels over and
+	emptied the handle, and every binding given it afterwards dereferenced
+	NULL. The image shares the pixels now, and its c_obj retains the
+	handle (as a sprite batch retains its image), so they live until neither
+	is reachable and the handle stays usable: edit it, then refresh -- LÖVE's
+	newImage + replacePixels. love.window.getIcon() is null when the window
+	has no icon, the other handle with nothing behind it. New test
+	test_image_refresh_data.
 * fixed: a mipmapped image drew black (love.image.setMipmapFilter()).
 	graphics_Texture_setFilter() built the mipmaps while
 	GL_TEXTURE_MAX_LEVEL was still 0, where an image's first filter, without
