@@ -27,16 +27,18 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
 
 /* CLOVE_HIDDEN=1: run with nothing on the screen -- no window, no Dock icon,
  * no menu bar, no focus taken -- while the game, its sound, its input and its
- * screenshots work as usual. The window exists but is never shown, and the
- * frames go to an offscreen framebuffer. Set it before anything starts SDL:
- * SDL reads the hints it sets when it starts. See graphics.c. */
-void graphics_setHidden(bool hidden);
+ * screenshots work as usual. The window exists but is never shown. Its frames
+ * go to its own framebuffer where that keeps them, else to an offscreen one;
+ * `offscreen` (CLOVE_HIDDEN=offscreen) always takes the offscreen one. Set it
+ * before anything starts SDL: SDL reads the hints it sets when it starts. See
+ * graphics.c. */
+void graphics_setHidden(bool hidden, bool offscreen);
 
 bool graphics_isHidden(void);
 
 /* Binds the framebuffer that is the screen: 0, the window's own, or the
- * offscreen one when the window is hidden. Every "back to the screen" goes
- * through here; nothing else binds framebuffer 0. */
+ * offscreen one a hidden window may draw into instead. Every "back to the
+ * screen" goes through here; nothing else binds framebuffer 0. */
 void graphics_bindScreen(void);
 
 typedef struct {

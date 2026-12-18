@@ -45,15 +45,17 @@ static int ends_with(char const *s, char const *suffix) {
 #include "include/graphics.h"
 
 /* CLOVE_HIDDEN=1 runs a game with nothing on screen; unset, empty or 0 shows
- * it as usual. See graphics_setHidden(). */
-static bool hidden_requested(void) {
+ * it as usual. CLOVE_HIDDEN=offscreen is hidden too, and draws offscreen even
+ * where the window's own framebuffer would do. See graphics_setHidden(). */
+static void hide_if_asked(void) {
     const char *value = SDL_getenv("CLOVE_HIDDEN");
-    return value && value[0] != '\0' && strcmp(value, "0") != 0;
+    bool hidden = value && value[0] != '\0' && strcmp(value, "0") != 0;
+    graphics_setHidden(hidden, hidden && strcmp(value, "offscreen") == 0);
 }
 
 int main(int argc, char *argv[]) {
     // Before anything starts SDL, which reads the hints this sets as it starts.
-    graphics_setHidden(hidden_requested());
+    hide_if_asked();
 #if defined(__APPLE__) && defined(CLOVE_3D)
     // Finder launches bundles outside the game directory. Leave ordinary CLI
     // use alone: FH and PhysFS both resolve game files relative to cwd.

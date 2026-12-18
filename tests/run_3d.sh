@@ -24,13 +24,18 @@ cp tests/models/main.fh opt/examples/fh/aurelia/models/aurelia.glb opt/packages/
 (cd "$out" && "$bin") > "$out/model.log"
 grep CLOVE_TEST_OK "$out/model.log"
 # The 3D path, depth buffer and all, hidden and on screen: one frame of the
-# models scene both ways. In CI, and here with CLOVE_CHECK_VISIBLE=1.
+# models scene both ways. In CI, and here with CLOVE_CHECK_VISIBLE=1. Drawn in
+# the window's own framebuffer on macOS or Linux, the two must be identical.
 if [ "${CLOVE_CHECK_VISIBLE:-0}" = 1 ] || [ "${GITHUB_ACTIONS:-}" = true ]; then
     for hidden in 1 0; do
         (cd "$out" && CLOVE_HIDDEN=$hidden CLOVE_SCREENSHOT_FRAME=1 \
-            CLOVE_SCREENSHOT="$out/model-$hidden.png" "$bin") > /dev/null
+            CLOVE_SCREENSHOT="$out/model-$hidden.png" "$bin") > "$out/model-$hidden.log"
     done
-    python3 -B tests/hidden/compare.py "$out/model-1.png" "$out/model-0.png"
+    exact=
+    if grep -q "^Hidden window (CLOVE_HIDDEN): frames drawn in the window's own" "$out/model-1.log"; then
+        case "$(uname -s)" in Darwin | Linux) exact=--exact ;; esac
+    fi
+    python3 -B tests/hidden/compare.py $exact "$out/model-1.png" "$out/model-0.png"
 fi
 (cd opt/packages/orbit/tests && "$bin") > "$out/orbit.log"
 grep CLOVE_TEST_OK "$out/orbit.log"

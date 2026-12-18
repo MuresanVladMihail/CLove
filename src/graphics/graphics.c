@@ -6,8 +6,10 @@
 #   This project is free software; you can redistribute it and/or modify it
 #   under the terms of the MIT license. See LICENSE.md for details.
 */
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "../include/graphics.h"
 #include "../include/gl.h"
@@ -55,9 +57,10 @@ static struct {
     bool mouse_focus;
     bool focus;
 
-    bool hidden;      // CLOVE_HIDDEN: see graphics_setHidden()
-    int swapInterval; // what vsync asked for, 0 when off
-    Uint64 refreshNs; // one refresh of the display, for a hidden window's pace
+    bool hidden;         // CLOVE_HIDDEN: see graphics_setHidden()
+    bool forceOffscreen; // CLOVE_HIDDEN=offscreen: never the window's own framebuffer
+    int swapInterval;    // what vsync asked for, 0 when off
+    Uint64 refreshNs;    // one refresh of the display, for a hidden window's pace
     Uint64 lastPresentNs;
 } moduleData;
 
@@ -67,27 +70,46 @@ static const float FALLBACK_REFRESH_HZ = 60.0f;
 /* Bytes in a pixel the way screenshots are read and written. */
 enum { RGBA_BYTES = 4 };
 
-/* The hint makes a macOS process a background app: it gets no Dock icon and no
- * menu bar and is never activated, so it cannot take the focus. SDL reads it
- * once, when the video subsystem starts; SDL_WINDOW_HIDDEN in graphics_init()
- * does the rest, on every platform.
+/* SDL_HINT_MAC_BACKGROUND_APP makes a macOS process a background app: it gets
+ * no Dock icon and no menu bar and is never activated, so it cannot take the
+ * focus. It cannot undo a .app bundle's Info.plist, which makes the process a
+ * regular app before SDL starts: a hidden run needs the bare binary, and says
+ * so when it is not (graphics_warnIfBundled()). SDL reads the hints once, when
+ * the video subsystem starts; SDL_WINDOW_HIDDEN in graphics_init() does the
+ * rest, on every platform. SDL also keeps the display awake while a game runs
+ * unless told otherwise; nobody watches a hidden one, so it lets it sleep.
  *
  * A hidden window never gains or loses the focus, so love_focus is never
  * called, and hasFocus() answers what a window on screen would: true, as for
  * the window in front. A game that reads input only while it has the focus
  * still takes what a test injects. */
-void graphics_setHidden(bool hidden) {
+void graphics_setHidden(bool hidden, bool offscreen) {
     moduleData.hidden = hidden;
+    moduleData.forceOffscreen = hidden && offscreen;
     if (hidden) {
         SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
+        SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
         moduleData.focus = true;
     }
 }
 
 bool graphics_isHidden(void) { return moduleData.hidden; }
 
+/* The framebuffer that is the screen: the window's own (0), or the offscreen
+ * one a hidden window draws into when its own does not keep what is drawn
+ * (graphics_initHiddenScreen()). This is the one place that knows. To be read,
+ * a multisampled offscreen screen is resolved first, as glReadPixels resolves
+ * a window's by itself. */
+static GLuint graphics_screenFramebuffer(bool reading) {
+    GLuint offscreen = offscreen_drawFramebuffer();
+    if (offscreen == 0) {
+        return 0;
+    }
+    return reading ? offscreen_readFramebuffer() : offscreen;
+}
+
 void graphics_bindScreen(void) {
-    glBindFramebuffer(GL_FRAMEBUFFER, moduleData.hidden ? offscreen_drawFramebuffer() : 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, graphics_screenFramebuffer(false));
 }
 
 SDL_Window *graphics_getWindow(void) {
@@ -107,17 +129,87 @@ void graphics_bindDefaultVao(void) {
     glBindVertexArray(moduleData.defaultVao);
 }
 
-/* The screen a hidden window draws into, as deep in samples as the window's
- * own: asked of framebuffer 0 while it is still the one bound. The line it
- * prints tells whoever reads the log that the run was hidden. */
+/* Two colours a hidden window's own framebuffer is cleared to and read back
+ * in, at start-up. One that keeps nothing cannot give back both. */
+static const GLubyte PROBE_COLORS[][RGBA_BYTES] = {{255, 0, 255, 255}, {0, 255, 0, 255}};
+
+static void graphics_clearTo(const GLubyte *color) {
+    GLfloat c[RGBA_BYTES];
+    for (int k = 0; k < RGBA_BYTES; k++) {
+        c[k] = (GLfloat)color[k] / UCHAR_MAX;
+    }
+    glClearColor(c[0], c[1], c[2], c[RGBA_BYTES - 1]);
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+/* Whether the bound framebuffer reads back `color` at two corners and the middle. */
+static bool graphics_readsBack(const GLubyte *color, int width, int height) {
+    const int points[][2] = {{0, 0}, {width - 1, height - 1}, {width / 2, height / 2}};
+    for (size_t i = 0; i < SDL_arraysize(points); i++) {
+        GLubyte got[RGBA_BYTES] = {0};
+        glReadPixels(points[i][0], points[i][1], 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, got);
+        if (memcmp(got, color, RGBA_BYTES) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Whether a hidden window's own framebuffer keeps what is drawn into it.
+ *
+ * OpenGL leaves the pixels of a window that is not on screen undefined. macOS
+ * and Mesa keep them all the same, and then a frame drawn there is the frame
+ * the window would show, to the last bit: the same drawable, pixel format and
+ * sample pattern. So it is cleared to two colours in turn and each is read
+ * back. An incomplete framebuffer, a GL error or another colour, and the
+ * offscreen framebuffer (offscreen.c) stands in for it. */
+static bool graphics_ownScreenKeeps(int width, int height) {
+    while (glGetError() != GL_NO_ERROR) {
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        return false;
+    }
+    glDisable(GL_SCISSOR_TEST);
+    bool kept = true;
+    for (size_t i = 0; i < SDL_arraysize(PROBE_COLORS) && kept; i++) {
+        graphics_clearTo(PROBE_COLORS[i]);
+        kept = graphics_readsBack(PROBE_COLORS[i], width, height);
+    }
+    graphics_Color bg = moduleData.backgroundColor;
+    glClearColor(bg.red, bg.green, bg.blue, bg.alpha);
+    glClear(GL_COLOR_BUFFER_BIT);
+    return kept && glGetError() == GL_NO_ERROR;
+}
+
+/* A .app bundle's Info.plist makes the process a regular app, Dock icon and
+ * all, before SDL starts, and SDL_HINT_MAC_BACKGROUND_APP cannot undo that. */
+static void graphics_warnIfBundled(void) {
+#ifdef SDL_PLATFORM_MACOS
+    const char *base = SDL_GetBasePath();
+    if (base && strstr(base, ".app/Contents/")) {
+        printf("Hidden window (CLOVE_HIDDEN): started from inside a .app bundle, so macOS "
+               "shows a Dock icon all the same; run the bare clove binary\n");
+    }
+#endif
+}
+
+/* The screen a hidden window draws into: its own framebuffer when that keeps
+ * what is drawn, else an offscreen one as deep in samples as the window's,
+ * asked of framebuffer 0 while it is still the one bound. CLOVE_HIDDEN=offscreen
+ * skips the window's. The line it prints tells whoever reads the log that the
+ * run was hidden, and on which screen. */
 static void graphics_initHiddenScreen(int width, int height) {
     GLint samples = 0;
     glGetIntegerv(GL_SAMPLES, &samples);
-    if (!offscreen_create(width, height, samples) && !offscreen_create(width, height, 0)) {
+    bool own = !moduleData.forceOffscreen && graphics_ownScreenKeeps(width, height);
+    if (!own && !offscreen_create(width, height, samples) && !offscreen_create(width, height, 0)) {
         clove_error("Error: could not create the screen of a hidden window\n");
     }
     graphics_bindScreen();
-    printf("Hidden window (CLOVE_HIDDEN): frames drawn offscreen, %d samples\n", (int)samples);
+    printf("Hidden window (CLOVE_HIDDEN): frames drawn %s, %d samples\n",
+           own ? "in the window's own framebuffer" : "offscreen", (int)samples);
+    graphics_warnIfBundled();
 
     const SDL_DisplayMode *mode =
         SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(moduleData.window));
@@ -233,9 +325,25 @@ static void graphics_setGLAttributes(int msaa_samples) {
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
 }
 
+/* SDL3 shows a window by default; SDL_WINDOW_SHOWN is gone. A hidden one is
+ * never shown: nothing in CLove calls SDL_ShowWindow() or SDL_RaiseWindow(),
+ * and SDL keeps a fullscreen request for a hidden window pending instead of
+ * showing it. Set before graphics_init() can return without a window, so that
+ * graphics_setMode() creates the first one with these flags all the same. */
+static void graphics_setWindowFlags(bool resizable) {
+    moduleData.w_flags = (SDL_WindowFlags)(SDL_WINDOW_OPENGL);
+    if (moduleData.hidden) {
+        moduleData.w_flags = (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_HIDDEN);
+    }
+    if (resizable) {
+        moduleData.w_flags = (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_RESIZABLE);
+    }
+}
+
 void graphics_init(int width, int height, bool resizable, bool stats, bool show) {
     moduleData.isCreated = false;
     moduleData.hasWindow = show;
+    graphics_setWindowFlags(resizable);
 
     if (!show) {
         return;
@@ -251,18 +359,6 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
     moduleData.x = SDL_WINDOWPOS_CENTERED;
     moduleData.y = SDL_WINDOWPOS_CENTERED;
     moduleData.title = "CLove: Untitled window";
-
-    /* SDL3 shows a window by default; SDL_WINDOW_SHOWN is gone. A hidden one
-     * is never shown: nothing in CLove calls SDL_ShowWindow() or
-     * SDL_RaiseWindow(), and SDL keeps a fullscreen request for a hidden
-     * window pending instead of showing it. */
-    moduleData.w_flags = (SDL_WindowFlags) (SDL_WINDOW_OPENGL);
-    if (moduleData.hidden) {
-        moduleData.w_flags = (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_HIDDEN);
-    }
-    if (resizable) {
-        moduleData.w_flags = (SDL_WindowFlags) (moduleData.w_flags | SDL_WINDOW_RESIZABLE);
-    }
 
     graphics_setGLAttributes(4);
     /* SDL3's SDL_CreateWindow() takes no position; it is set afterwards. */
@@ -348,15 +444,17 @@ void graphics_clear(void) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
-/* What a hidden window does instead of swapping. Nothing is on screen, so
- * there is nothing to swap: the frame stays in the offscreen framebuffer, where
- * a screenshot reads it. Swapping anyway would risk the wait for nothing --
- * with vsync on, macOS waits for a display link that need not fire for a
- * window that is not on screen. The wait vsync stands for is kept, one refresh
+/* How a hidden window presents a frame. It swaps as a shown one does: the
+ * swap is where macOS and Mesa make the window's own framebuffer follow a new
+ * size, and without it a hidden window that grew kept drawing into its old
+ * corner. But SDL's swap interval stays 0 (graphics_setVsync()): with vsync
+ * on, macOS waits for a display link that need not fire for a window that is
+ * not on screen. The wait vsync stands for is kept here instead, one refresh
  * of the display per frame, so a hidden game runs at the speed it runs on
- * screen; with vsync off it runs as fast as it can, as it does on screen. */
+ * screen; with vsync off it runs as fast as it can, as it does on screen. A
+ * screenshot reads the frame before the swap, as on screen. */
 static void graphics_presentHidden(void) {
-    glFlush();
+    SDL_GL_SwapWindow(moduleData.window);
     if (moduleData.swapInterval != 0) {
         Uint64 frameNs = moduleData.refreshNs * (Uint64)SDL_abs(moduleData.swapInterval);
         Uint64 elapsed = SDL_GetTicksNS() - moduleData.lastPresentNs;
@@ -540,10 +638,12 @@ int graphics_getWindowY() {
     return y;
 }
 
+/* A hidden window keeps SDL's swap interval at 0 and waits by itself; see
+ * graphics_presentHidden(). */
 void graphics_setVsync(bool value) {
     if (moduleData.hasWindow) {
         moduleData.swapInterval = value ? 1 : 0;
-        SDL_GL_SetSwapInterval(moduleData.swapInterval);
+        SDL_GL_SetSwapInterval(moduleData.hidden ? 0 : moduleData.swapInterval);
     }
 }
 
@@ -624,11 +724,12 @@ image_ImageData *graphics_getIcon() {
 void graphics_updateViewport(int width, int height) {
     m4x4_newOrtho(&moduleData.projectionMatrix, 0, width, height, 0, 0.1f, 100.0f);
     glViewport(0, 0, width, height);
-    /* A hidden window's screen is the offscreen framebuffer; it follows the
-     * window as the window's own framebuffer would. */
-    if (moduleData.hidden) {
-        offscreen_resize(width, height);
-    }
+    /* An offscreen screen follows the window as the window's own framebuffer
+     * would, at the size the viewport gets: the window's size, which is its
+     * size in pixels as long as CLove does not ask for
+     * SDL_WINDOW_HIGH_PIXEL_DENSITY. A window that did would need
+     * SDL_GetWindowSizeInPixels() here and for the viewport alike. */
+    offscreen_resize(width, height);
 }
 
 void graphics_setWindowSize(int width, int height) {
@@ -639,7 +740,8 @@ void graphics_setWindowSize(int width, int height) {
 /*
  * If the main window was disabled in conf.lua
  * then graphics_setMode() creates one with this function: with the flags
- * graphics_init() chose, so hidden if the first one would have been.
+ * graphics_init() chose before it returned without a window, so hidden in a
+ * hidden run.
  *
  * Note: This works only on desktop
  */
@@ -916,9 +1018,9 @@ bool graphics_getSafeArea(int *x, int *y, int *w, int *h) {
 }
 
 /* The screen's pixels, top row first as a PNG wants them; GL hands rows back
- * bottom-up. Always the screen -- framebuffer 0, or the hidden window's
- * offscreen one -- even while a canvas is bound for drawing, the way the
- * window shows the screen and not the canvas. Returns NULL when out of memory. */
+ * bottom-up. Always the screen (graphics_screenFramebuffer()), even while a
+ * canvas is bound for drawing, the way the window shows the screen and not the
+ * canvas. Returns NULL when out of memory. */
 static unsigned char *graphics_readScreen(int w, int h) {
     size_t row = (size_t)w * RGBA_BYTES;
     unsigned char *pixels = malloc(row * (size_t)h);
@@ -931,7 +1033,7 @@ static unsigned char *graphics_readScreen(int w, int h) {
 
     GLint previous = 0;
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previous);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, moduleData.hidden ? offscreen_readFramebuffer() : 0);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, graphics_screenFramebuffer(true));
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)previous);
@@ -945,10 +1047,11 @@ static unsigned char *graphics_readScreen(int w, int h) {
 
 int graphics_captureScreenshot(const char *path) {
     /* Reads the frame that was just drawn, so call it after the frame is
-     * drawn. A hidden window's screen is as big as its offscreen framebuffer,
-     * which follows the size the game asked for. */
-    int w = moduleData.hidden ? offscreen_getWidth() : graphics_getWidth();
-    int h = moduleData.hidden ? offscreen_getHeight() : graphics_getHeight();
+     * drawn. An offscreen screen is as big as its framebuffer, which follows
+     * the size the game asked for. */
+    bool offscreen = offscreen_drawFramebuffer() != 0;
+    int w = offscreen ? offscreen_getWidth() : graphics_getWidth();
+    int h = offscreen ? offscreen_getHeight() : graphics_getHeight();
     if (w <= 0 || h <= 0)
         return 0;
 

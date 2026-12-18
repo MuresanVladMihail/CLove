@@ -5,17 +5,28 @@
 #
 #   scene   a known frame: flat shapes, an antialiased circle and a canvas
 #           drawn back onto the screen. CLOVE_SCREENSHOT photographs it.
-#   resize  love.window.setMode() to 640x360, then a frame drawn to the new
-#           corners. The photograph must be 640x360 and show them.
+#   lazy    a canvas made in the middle of love_draw, and the screen drawn on
+#           after it with no setCanvas() in between: both halves must be in
+#           the photograph.
+#   resize  love.window.setMode() to 960x720, bigger than the window was,
+#           then a frame drawn to the new corners. The photograph must be
+#           960x720 and show them.
 #   error   a script error in love_draw. CLOVE_ERROR_SCREENSHOT photographs
 #           the error screen, which a hidden run draws only for that.
 #   linger  every call that could show, move or raise the window, then a
 #           second and a half of frames at the pace vsync would give them.
-#           On macOS, run.sh watches this one with no_window.swift.
+#           On macOS, run.sh watches this one with no_window.swift; on Linux
+#           it watches the window's map state.
 #   show    the scene for a second, then quits: no_window.swift's proof, in
 #           a window on screen, that it sees one when there is one.
 #   verify  reads back what the others wrote to HIDDEN_OUT and checks it.
-#   compare scene.png against visible.png, when they are not the same file.
+#   compare HIDDEN_A against HIDDEN_B, two photographs of the scene that are
+#           not the same file (see compare_shots()).
+#
+# run.sh takes scene, lazy and resize twice: on the screen the engine picks
+# (the window's own framebuffer where it keeps what is drawn) and offscreen
+# (CLOVE_HIDDEN=offscreen), the pictures named <phase>.png and
+# <phase>-offscreen.png.
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
@@ -50,39 +61,66 @@ fn draw_scene(self) {
     love.geometry.rectangle("fill", 760, 560, 40, 40);
 }
 
+# ---------------------------------------------------------------- lazy
+
+# A game may make a canvas when it first needs one, in the middle of a frame.
+# Making it binds the canvas's framebuffer; the engine must bind the screen
+# again after, the offscreen one in a hidden run, or everything drawn after it
+# in that frame is lost.
+fn draw_lazy(self) {
+    love.graphics.setBackgroundColor(0, 0, 0);
+    love.graphics.setColor(255, 0, 0);
+    love.geometry.rectangle("fill", 0, 0, 100, 100);
+    self.canvas = love.graphics.newCanvas(32, 32);
+    love.graphics.setColor(0, 0, 255);
+    love.geometry.rectangle("fill", 700, 500, 100, 100);
+}
+
 # ---------------------------------------------------------------- resize
 
 fn draw_resize(self) {
     love.graphics.setBackgroundColor(0, 0, 0);
     love.graphics.setColor(255, 0, 255);
-    love.geometry.rectangle("fill", 600, 320, 40, 40);
+    love.geometry.rectangle("fill", 920, 680, 40, 40);
     love.graphics.setColor(0, 255, 255);
     love.geometry.rectangle("fill", 0, 0, 40, 40);
+    love.graphics.setColor(255, 255, 0);
+    love.geometry.rectangle("fill", 920, 0, 40, 40);
 }
 
 # ---------------------------------------------------------------- linger
 
 fn linger_calls(self) {
     love.window.setMode(700, 400);
+    # Stays pending: a hidden window is never fullscreen (see linger_size).
     love.window.setFullscreen(true, "desktop");
-    love.window.setFullscreen(false, "desktop");
     love.window.setPosition(10, 10);
     love.window.setTitle("CLove hidden-mode probe");
     love.window.setVsync(true);
-    # Moves the game's idea of the mouse, never the pointer on the desktop.
+    # Moves the game's idea of the mouse, never the pointer on the desktop:
+    # the motion event a warp sends, with the next events, as on screen.
+    self.mouse = [love.mouse.getX(), love.mouse.getY()];
     love.mouse.setPosition(30, 40);
-    check(love.mouse.getX() == 30 && love.mouse.getY() == 40, "setPosition moves the game's mouse");
+    check(love.mouse.getX() == self.mouse[0] && love.mouse.getY() == self.mouse[1],
+          "the mouse moves with the next events, as a warp's does on screen");
     # As the window in front would: a game that reads input only while it has
     # the focus still takes what a test injects.
     check(love.window.hasFocus(), "a hidden window reports the focus a shown one has");
 }
 
+fn linger_mouse(self) {
+    check(love.mouse.getX() == 30 && love.mouse.getY() == 40, "setPosition moved the game's mouse to " +
+          tostring(love.mouse.getX()) + "," + tostring(love.mouse.getY()));
+}
+
 # X11 resizes a window, hidden or not, when the server answers, so the size
-# is asked a few frames later.
+# is asked a few frames later. Fullscreen was asked for, and a hidden run stays
+# windowed: SDL keeps the request pending until the window is shown.
 fn linger_size(self) {
     let size = love.window.getDimensions();
-    check(size[0] == 700 && size[1] == 400, "the window reports the size the game asked for, not " +
+    check(size[0] == 700 && size[1] == 400, "the window keeps the windowed size the game asked for, not " +
           tostring(size[0]) + "x" + tostring(size[1]));
+    love.window.setFullscreen(false, "desktop");
 }
 
 fn update_show(self) {
@@ -94,7 +132,8 @@ fn update_show(self) {
 
 fn update_linger(self) {
     if (self.frame == 5) { linger_calls(self); }
-    if (self.frame == 15) { linger_size(self); }
+    if (self.frame == 6) { linger_mouse(self); }
+    if (self.frame == 15 || self.frame == 25) { linger_size(self); }
     let t = love.timer.getTime() - self.start;
     if (t < 1.5) { return; }
     # With vsync on, a hidden window waits a refresh per frame as a shown
@@ -116,21 +155,21 @@ fn exact(img, x, y, rgb, label) {
           label + ": got " + tostring(p[0]) + "," + tostring(p[1]) + "," + tostring(p[2]));
 }
 
-fn verify_scene() {
-    let s = shot("scene.png");
-    check(love.image.getWidth(s) == 800 && love.image.getHeight(s) == 600, "scene is 800x600");
-    exact(s, 10, 10, [20, 40, 80], "background");
-    exact(s, 200, 150, [255, 0, 0], "red rectangle");
-    exact(s, 500, 150, [0, 255, 0], "circle centre");
-    exact(s, 632, 432, [0, 0, 255], "canvas drawn on the screen");
-    exact(s, 780, 580, [255, 255, 0], "bottom-right corner");
-    exact(s, 750, 590, [20, 40, 80], "beside it, background again");
+fn verify_scene(name) {
+    let s = shot(name);
+    check(love.image.getWidth(s) == 800 && love.image.getHeight(s) == 600, name + " is 800x600");
+    exact(s, 10, 10, [20, 40, 80], name + ": background");
+    exact(s, 200, 150, [255, 0, 0], name + ": red rectangle");
+    exact(s, 500, 150, [0, 255, 0], name + ": circle centre");
+    exact(s, 632, 432, [0, 0, 255], name + ": canvas drawn on the screen");
+    exact(s, 780, 580, [255, 255, 0], name + ": bottom-right corner");
+    exact(s, 750, 590, [20, 40, 80], name + ": beside it, background again");
     # A hidden frame is multisampled as deeply as the window's would be, which
     # the engine logged (run.sh passes it on as HIDDEN_SAMPLES): some windows
     # are, Mesa's under Xvfb is not. Smoothed edges if and only if it is.
     let samples = tonumber(os_getenv("HIDDEN_SAMPLES"));
     check((smoothed(s) > 0) == (samples > 0),
-          "the circle's edges must be smoothed exactly when the window has samples, " +
+          name + ": the circle's edges must be smoothed exactly when the window has samples, " +
           tostring(samples) + " here");
 }
 
@@ -147,14 +186,22 @@ fn smoothed(img) {
     return n;
 }
 
-fn verify_resize() {
-    let s = shot("resize.png");
-    check(love.image.getWidth(s) == 640 && love.image.getHeight(s) == 360,
-          "after setMode the frame is 640x360, not " + tostring(love.image.getWidth(s)) + "x" +
-          tostring(love.image.getHeight(s)));
-    exact(s, 620, 340, [255, 0, 255], "the new bottom-right corner");
-    exact(s, 20, 20, [0, 255, 255], "the top-left corner");
-    exact(s, 320, 180, [0, 0, 0], "the middle");
+fn verify_lazy(name) {
+    let s = shot(name);
+    exact(s, 50, 50, [255, 0, 0], name + ": drawn before the canvas was made");
+    exact(s, 750, 550, [0, 0, 255], name + ": drawn on the screen after the canvas was made");
+    exact(s, 400, 300, [0, 0, 0], name + ": the middle");
+}
+
+fn verify_resize(name) {
+    let s = shot(name);
+    check(love.image.getWidth(s) == 960 && love.image.getHeight(s) == 720,
+          name + ": after setMode the frame is 960x720, not " + tostring(love.image.getWidth(s)) +
+          "x" + tostring(love.image.getHeight(s)));
+    exact(s, 940, 700, [255, 0, 255], name + ": the new bottom-right corner");
+    exact(s, 940, 20, [255, 255, 0], name + ": the new top-right corner");
+    exact(s, 20, 20, [0, 255, 255], name + ": the top-left corner");
+    exact(s, 480, 360, [0, 0, 0], name + ": the middle");
 }
 
 fn verify_error() {
@@ -164,7 +211,8 @@ fn verify_error() {
     exact(s, 18, 300, [227, 60, 119], "the error screen's body, #E33C77");
 }
 
-# When scene.png (hidden) and visible.png (on screen) are not the same file.
+# Two photographs of the scene that are not the same file: drawn offscreen and
+# in a window's own framebuffer (on screen, or hidden).
 #
 # Multisampling places its samples per framebuffer, and a driver need not use
 # the same pattern for a window as for an offscreen framebuffer. macOS does
@@ -176,8 +224,8 @@ fn verify_error() {
 # circle, symmetric about its centre, must cover the same area in both, to
 # within four pixels' worth. Anything else is a real difference.
 fn compare_shots() {
-    let a = shot("scene.png");
-    let b = shot("visible.png");
+    let a = shot(os_getenv("HIDDEN_A"));
+    let b = shot(os_getenv("HIDDEN_B"));
     let w = love.image.getWidth(a);
     let h = love.image.getHeight(a);
     check(w == love.image.getWidth(b) && h == love.image.getHeight(b), "the two frames differ in size");
@@ -211,8 +259,13 @@ fn compare_shots() {
 fn love_load() {
     let self = {"frame": 0, "start": love.timer.getTime(), "phase": phase()};
     if (self.phase == "verify") {
-        verify_scene();
-        verify_resize();
+        let suffixes = ["", "-offscreen"];
+        for (let i = 0; i < len(suffixes); i++) {
+            let suffix = suffixes[i];
+            verify_scene("scene" + suffix + ".png");
+            verify_lazy("lazy" + suffix + ".png");
+            verify_resize("resize" + suffix + ".png");
+        }
         verify_error();
         println("CLOVE_TEST_OK");
         love.event.quit();
@@ -221,7 +274,7 @@ fn love_load() {
     if (self.phase == "scene" || self.phase == "show") {
         self.canvas = love.graphics.newCanvas(64, 64);
     }
-    if (self.phase == "resize") { love.window.setMode(640, 360); }
+    if (self.phase == "resize") { love.window.setMode(960, 720); }
     return self;
 }
 
@@ -233,6 +286,7 @@ fn love_update(dt, self) {
 
 fn love_draw(self) {
     if (self.phase == "scene" || self.phase == "show") { draw_scene(self); }
+    if (self.phase == "lazy") { draw_lazy(self); }
     if (self.phase == "resize") { draw_resize(self); }
     if (self.phase == "error") {
         love.graphics.setColor(255, 255, 255);

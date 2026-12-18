@@ -12,14 +12,16 @@
 
 #include "gl.h"
 
-/* The screen of a window that is never shown (CLOVE_HIDDEN=1): an offscreen
- * framebuffer built the way the window's own would have been. See offscreen.c. */
+/* The screen of a window that is never shown (CLOVE_HIDDEN=1), where the
+ * window's own framebuffer does not do: an offscreen framebuffer built the way
+ * the window's would have been. See offscreen.c. */
 
 /* Makes it, `samples` deep (0 for none), at this size. Returns false, and
  * leaves nothing behind, if the driver cannot. */
 bool offscreen_create(int width, int height, int samples);
 
-/* Gives it a new size. What it held is gone, as a resized window's is. */
+/* Gives it a new size. What it held is gone, as a resized window's is. Does
+ * nothing, and returns false, when there is none. */
 bool offscreen_resize(int width, int height);
 
 void offscreen_free(void);

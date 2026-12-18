@@ -7,22 +7,28 @@
 #   under the terms of the MIT license. See LICENSE.md for details.
 */
 
-/* The screen of a hidden window (CLOVE_HIDDEN=1).
+/* The screen of a hidden window (CLOVE_HIDDEN=1) whose own framebuffer does
+ * not do.
  *
  * A window's own framebuffer holds only the pixels the window has on screen:
  * the rest fail OpenGL's pixel ownership test, and what is drawn there, or
- * read back, is undefined. A window that is never shown owns none. So a hidden
- * run draws into this framebuffer instead, built like the window's: RGBA at 8
- * bits a channel, a depth and stencil buffer -- 24 and 8 bits, at least the 16
- * and 8 graphics_setGLAttributes() asks the window for -- and as many samples
- * as the window's pixel format has.
+ * read back, is undefined. A window that is never shown owns none. macOS and
+ * Mesa keep its pixels all the same, and there a hidden run draws into the
+ * window's framebuffer; graphics_initHiddenScreen() tries it at start-up. Where
+ * it does not keep them, or with CLOVE_HIDDEN=offscreen, the run draws into
+ * this framebuffer instead, built like the window's: RGBA at 8 bits a channel,
+ * a depth and stencil buffer -- 24 and 8 bits, at least the 16 and 8
+ * graphics_setGLAttributes() asks the window for -- and as many samples as the
+ * window's pixel format has.
  *
- * A driver may draw a window upside down underneath, and both macOS and Mesa
- * do. Then a pixel exactly on a triangle's edge can fall to the other triangle,
- * and the samples along a smoothed edge lie mirrored: on macOS a pixel on a
- * smoothed edge can come out a few levels apart, with Mesa an odd pixel on an
- * edge of a 3D frame. Every pixel a shape covers whole comes out the same.
- * tests/hidden/main.fh and tests/hidden/compare.py measure it.
+ * Its frames are not quite the window's. A driver may draw a window upside
+ * down underneath, and both macOS and Mesa do. Then a pixel exactly on a
+ * triangle's edge can fall to the other triangle, and the samples along a
+ * smoothed edge lie mirrored, so such a pixel can come out a sample's worth
+ * apart: up to a quarter of full intensity with 4 samples (54/255 measured on
+ * macOS), and with Mesa an odd pixel on an edge of a 3D frame. Every pixel a
+ * shape covers whole comes out the same. tests/hidden/main.fh and
+ * tests/hidden/compare.py measure it.
  *
  * A multisampled framebuffer cannot be read directly. The window's can, because
  * glReadPixels resolves it on the way out; here offscreen_readFramebuffer()
@@ -74,7 +80,12 @@ static bool attach(GLuint fbo, GLuint color, GLuint depthStencil) {
     return status == GL_FRAMEBUFFER_COMPLETE;
 }
 
+/* Calls into GL only when there is something to free: a run whose GL never
+ * loaded (no OpenGL 3.3) shuts down through here too. */
 void offscreen_free(void) {
+    if (!screen.fbo && !screen.color && !screen.depthStencil) {
+        return;
+    }
     glDeleteFramebuffers(1, &screen.fbo);
     glDeleteFramebuffers(1, &screen.resolveFbo);
     glDeleteRenderbuffers(1, &screen.color);

@@ -1,28 +1,40 @@
 version 0.8.0 not yet released
 ========================
 * added: hidden runs. CLOVE_HIDDEN=1 runs a game with nothing on screen: no
-	window, no Dock icon or menu bar on macOS, and the focus stays with
-	whoever is working. The game loop, audio, injected test input and
-	CLOVE_SCREENSHOT / CLOVE_ERROR_SCREENSHOT work as before; the pictures are
-	the frames the window would have shown, but for pixels exactly on an
-	edge, which can differ by a few levels because macOS and Mesa draw a
-	window upside down underneath. The window exists but is never shown, SDL
-	is told the process is a background app, frames go to an offscreen
-	framebuffer with the window's depth, stencil and multisampling
-	(src/graphics/offscreen.c), nothing is swapped, and vsync, when on, still
-	paces the frames at the display's rate. A hidden run says so in its log.
+	window, no Dock icon or menu bar on macOS (from the bare binary: inside a
+	.app bundle, Info.plist gives it a Dock icon all the same, and the log
+	says so), the focus stays with whoever is working and the display may
+	sleep. The game loop, audio, injected test input and CLOVE_SCREENSHOT /
+	CLOVE_ERROR_SCREENSHOT work as before. The window exists but is never
+	shown, and SDL is told the process is a background app. Frames are drawn
+	in the hidden window's own framebuffer when a probe at start-up finds
+	that it keeps what is drawn, as on macOS and with Mesa, and then a
+	hidden picture is the visible one byte for byte; elsewhere, or with
+	CLOVE_HIDDEN=offscreen, in an offscreen framebuffer with the window's
+	depth, stencil and multisampling (src/graphics/offscreen.c), whose
+	smoothed edges can differ by up to a quarter of full intensity. A hidden
+	run is always windowed: SDL keeps a fullscreen request pending. SDL's
+	swap interval stays 0 and vsync, when on, paces the frames at the
+	display's rate by itself. A hidden run says so in its log, and on which screen.
 	tools/check.sh, tests/run_tests.sh, tests/run_3d.sh,
-	tools/make_screenshots.sh and the Python checks run every game hidden
-	unless CLOVE_HIDDEN=0; agents should run games hidden on a developer's
-	computer. tests/hidden checks the pixels, setMode() and the error screen,
-	and on macOS watches the window server to prove that no window ever
-	reaches the screen. CI keeps two jobs in windows on screen.
+	tools/make_screenshots.sh, tools/profile_aurelia.py and the Python checks
+	run every game hidden unless CLOVE_HIDDEN=0; agents should run games
+	hidden, and silent (SDL_AUDIO_DRIVER=dummy), on a developer's computer.
+	tests/hidden checks the pixels, a canvas made mid-frame, setMode() and the
+	error screen on both screens, and watches from outside that no window
+	ever reaches the screen (macOS: also no Dock icon, no activation, no
+	display kept awake; Linux: never mapped). CI keeps two jobs in windows
+	on screen.
 * changed: love.graphics.captureScreenshot() reads the screen, also when a
 	canvas is bound; it read whatever framebuffer was bound, a canvas at the
 	window's size. Every engine path back to the screen goes through
 	graphics_bindScreen().
+* changed: the clipboard test (tests/fh/test_system_and_canvas.fh) writes
+	to the system clipboard only in CI or with CLOVE_TEST_CLIPBOARD=1, so a
+	local test run no longer replaces what the person at the computer copied.
 * fixed: love.mouse.setPosition()/setX()/setY() in a hidden run no longer
-	moves the real pointer: SDL warps it even for a window not on screen.
+	moves the real pointer: SDL warps it even for a window not on screen. The
+	game and the built-in UI get the motion event a warp would send instead.
 * fixed: tests/audio_device failed now and then on a slow CI runner
 	(macOS Intel) with nothing wrong: SDL's dummy device keeps an uneven
 	pace, and the speed after the format change came out 1.42 times the

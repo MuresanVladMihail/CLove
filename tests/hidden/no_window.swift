@@ -8,7 +8,8 @@
 // every 10 ms it asks the window server which windows are on screen and fails
 // if one of them is clove's. It fails too if clove ever becomes a regular app,
 // which has a Dock icon and a menu bar, or the active app, which took the focus
-// from whoever was working.
+// from whoever was working, or if it keeps the display from sleeping, as SDL
+// does for a game on screen.
 //
 // So that a pass means something, it also counts the windows clove has off
 // screen: the window exists, hidden, and the check fails if it never saw it.
@@ -20,6 +21,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import IOKit.pwr_mgt
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(("no_window: " + message + "\n").data(using: .utf8)!)
@@ -29,6 +31,18 @@ func fail(_ message: String) -> Never {
 func windows(of pid: pid_t, _ options: CGWindowListOption) -> Int {
     let info = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
     return info.filter { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid }.count
+}
+
+// Whether pid holds a power assertion that keeps the display awake.
+func keepsDisplayAwake(_ pid: pid_t) -> Bool {
+    var byProcess: Unmanaged<CFDictionary>?
+    guard IOPMCopyAssertionsByProcess(&byProcess) == kIOReturnSuccess,
+          let all = byProcess?.takeRetainedValue() as NSDictionary?,
+          let mine = all[NSNumber(value: pid)] as? [NSDictionary] else {
+        return false
+    }
+    let types: Set<String> = [kIOPMAssertionTypePreventUserIdleDisplaySleep, kIOPMAssertionTypeNoDisplaySleep]
+    return mine.contains { types.contains($0[kIOPMAssertionTypeKey] as? String ?? "") }
 }
 
 let arguments = CommandLine.arguments
@@ -68,6 +82,8 @@ while clove.isRunning {
         problem = "clove is a regular app, with a Dock icon and a menu bar"
     } else if app?.isActive == true || NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
         problem = "clove became the active app and took the focus"
+    } else if keepsDisplayAwake(pid) {
+        problem = "clove keeps the display from sleeping"
     } else {
         problem = nil
     }
@@ -95,4 +111,4 @@ if hiddenWindows == 0 {
     fail("never saw clove's hidden window either, so the check proved nothing")
 }
 print("no_window: \(looks) looks, clove's window was there (hidden) and never on screen;"
-      + " no Dock icon, never active")
+      + " no Dock icon, never active, the display free to sleep")

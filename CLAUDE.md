@@ -42,9 +42,10 @@ directory (it loads `main.fh` from the current working directory), or pass a
 packaged `.love` archive: `clove game.love`.
 
 **On a developer's computer, run every game with `CLOVE_HIDDEN=1`** -- tests,
-screenshots, bots, anything you start. Nothing then appears on screen: no
-window, no Dock icon, no menu bar, and the focus stays where the developer put
-it. The game runs as usual otherwise. See "Hidden runs" below.
+screenshots, bots, anything you start -- and with `SDL_AUDIO_DRIVER=dummy`
+unless you need the sound. Nothing then appears on screen: no window, no Dock
+icon, no menu bar, and the focus stays where the developer put it. The game
+runs as usual otherwise, sound included. See "Hidden runs" below.
 
 `USE_FH` (default ON) and `USE_LUA` select the scripting backend(s) — see the
 `option(...)` lines near the top of `CMakeLists.txt`.
@@ -366,57 +367,94 @@ a window, takes the focus and adds a Dock icon. `CLOVE_HIDDEN=1` (unset, empty
 or `0`: visible) runs the game with nothing on screen and everything else
 working: the loop, audio, injected input (`CLOVE_TEST_INPUT`), and
 `CLOVE_SCREENSHOT` / `CLOVE_ERROR_SCREENSHOT`, which photograph the frame the
-window would have shown. **Use it for every run on a developer's computer.**
+window would have shown. **Use it for every run on a developer's computer**,
+with the bare `build/clove` (see the Dock below), and add
+`SDL_AUDIO_DRIVER=dummy` unless the sound matters: hidden mode hides the
+screen, not the speakers.
+
+```sh
+CLOVE_HIDDEN=1 SDL_AUDIO_DRIVER=dummy CLOVE_SCREENSHOT=/tmp/frame.png CLOVE_SCREENSHOT_FRAME=120 ./clove
+```
+
 How it works:
 
 - `main()` reads it first, before anything starts SDL, and calls
   `graphics_setHidden()`. That sets `SDL_HINT_MAC_BACKGROUND_APP`, so on macOS
-  the process is a background app: no Dock icon, no menu bar, never activated.
-  `graphics_init()` creates the window with `SDL_WINDOW_HIDDEN`, and nothing
-  shows it: CLove never calls `SDL_ShowWindow()` or `SDL_RaiseWindow()`, and
-  SDL keeps a fullscreen request for a hidden window pending. Size and mode
-  queries answer what the game asked for.
-- **A hidden window has no screen of its own** (its framebuffer owns no pixels
-  on screen, so what is drawn there is undefined), so it draws into an
-  offscreen framebuffer, `src/graphics/offscreen.c`: RGBA8, depth 24 and
-  stencil 8, as many samples as the window's pixel format. It follows the size
-  through `graphics_updateViewport()` (setMode, setWindowSize, config.fh, a
-  resize event). Screenshots resolve the samples and read it. A hidden run
-  logs `Hidden window (CLOVE_HIDDEN): frames drawn offscreen, N samples`; no
+  the process is a background app: no Dock icon, no menu bar, never activated;
+  and `SDL_HINT_VIDEO_ALLOW_SCREENSAVER`, so the display may sleep, which SDL
+  otherwise prevents while a game runs. `graphics_init()` creates the window
+  with `SDL_WINDOW_HIDDEN` (and sets the flags before it can return without a
+  window, so a window `setMode()` creates later is hidden too), and nothing
+  shows it: CLove never calls `SDL_ShowWindow()` or `SDL_RaiseWindow()`.
+- **The Dock icon needs the bare binary.** A process started from inside a
+  `.app` bundle (`tools/make_app_bundle.sh`, `tools/package_aurelia.sh`) is
+  made a regular app by its `Info.plist` before SDL starts, and the hint
+  cannot undo that: it gets a Dock icon although its window stays hidden. A
+  hidden run started there says so in its log (`... started from inside a .app
+  bundle ...`). Run `build/clove` itself.
+- **A hidden run is always windowed.** SDL keeps a fullscreen request for a
+  hidden window pending until the window is shown, which it never is. So a
+  game configured fullscreen draws, photographs and reports
+  (`love.window.getDimensions()`) its windowed size, not the display's. Other
+  size queries answer what the game asked for.
+- **The window's own framebuffer, where it keeps what is drawn.** OpenGL
+  leaves the pixels of a window that is not on screen undefined, so at
+  start-up `graphics_initHiddenScreen()` clears the hidden window's framebuffer
+  to two colours and reads each back. macOS and Mesa (X11, EGL) keep them, and
+  there the frames are drawn and read exactly where a visible run draws them:
+  a hidden picture is the visible one byte for byte. Where the probe fails, or
+  with `CLOVE_HIDDEN=offscreen`, frames go to an offscreen framebuffer,
+  `src/graphics/offscreen.c`: RGBA8, depth 24 and stencil 8, as many samples
+  as the window's pixel format, following the size through
+  `graphics_updateViewport()`. Its pictures can differ from the window's on
+  edges: a driver may draw a window upside down underneath (macOS and Mesa
+  do), so a pixel exactly on a triangle's edge can fall to the other triangle
+  and the samples along a smoothed edge lie mirrored -- up to a quarter of
+  full intensity per pixel with 4 samples (54/255 measured on macOS, 144
+  pixels of the test scene's circle). Every pixel a shape covers whole is
+  identical. A hidden run logs `Hidden window (CLOVE_HIDDEN): frames drawn in
+  the window's own framebuffer, N samples` (or `... drawn offscreen, ...`); no
   such line, no hidden run.
-- **The screen is bound in one place, `graphics_bindScreen()`**, which binds
-  framebuffer 0 or the offscreen one: at start-up in a hidden run, in
-  `graphics_setCanvas(NULL)` (the error screen goes through it too) and at the
-  end of `graphics_Canvas_new()`. Anything new that means "draw on the screen
-  again" must call it, never `glBindFramebuffer(..., 0)`, or a hidden run draws
-  into a framebuffer nobody reads. `graphics_captureScreenshot()` always reads
-  the screen, also while a canvas is bound.
-- **Nothing is swapped.** `graphics_swap()` flushes instead, and with vsync on
-  waits one refresh of the display, so a hidden game keeps the speed it has on
-  screen; with vsync off (as under `CLOVE_SCREENSHOT`) it runs flat out.
+- **The screen is bound in one place.** `graphics_screenFramebuffer()` knows
+  which framebuffer is the screen; `graphics_bindScreen()` binds it at
+  start-up, in `graphics_setCanvas(NULL)` (the error screen goes through it
+  too) and at the end of `graphics_Canvas_new()`, and
+  `graphics_captureScreenshot()` reads it, also while a canvas is bound.
+  Anything new that means "draw on the screen again" must call
+  `graphics_bindScreen()`, never `glBindFramebuffer(..., 0)`, or an offscreen
+  run draws into a framebuffer nobody reads.
+- **SDL never waits for vsync.** `graphics_swap()` swaps as on screen -- the
+  swap is where macOS and Mesa make the window's framebuffer follow a new
+  size -- but SDL's swap interval stays 0, because with vsync on macOS waits
+  for a display link that need not fire for a window not on screen. With
+  vsync on, `graphics_presentHidden()` waits one refresh of the display
+  itself, so a hidden game keeps the speed it has on screen; with vsync off
+  (as under `CLOVE_SCREENSHOT`) it runs flat out.
 - A script error in a hidden run skips the error screen, which nobody could
   read or close, unless `CLOVE_ERROR_SCREENSHOT` asks for its picture.
-  `love.mouse.setPosition()` moves only the game's idea of the mouse: SDL would
-  move the real pointer, even for a hidden window. `love.window.hasFocus()` is
-  true, as for the window in front, and `love_focus` is never called.
-- **The frame is the window's, but for pixels on an edge.** macOS and Mesa
-  draw a window upside down underneath, so a pixel exactly on a triangle's
-  edge can fall to the other triangle, and the samples along a smoothed edge
-  lie mirrored. On macOS a pixel on a smoothed edge can differ by a few levels
-  (a 3D frame: 0.2/255 on average); with Mesa (Xvfb, no multisampling) the 2D
-  test frame is identical byte for byte and a 3D frame differs in 64 isolated
-  pixels of 480 000. Every pixel a shape covers whole is identical.
+  `love.mouse.setPosition()` (and `setX()` / `setY()`) push the motion event a
+  warp would have sent, so the game and the built-in UI see the move with the
+  next events, as on screen, while the pointer on the desktop stays put: SDL
+  would warp the real pointer even for a hidden window.
+  `love.window.hasFocus()` is true, as for the window in front, and
+  `love_focus` is never called.
 
 `tests/hidden/run.sh` (run by `tools/check.sh`) checks the pixels and sizes of
-a hidden frame, a frame after setMode() and the error screen; on macOS
-`tests/hidden/no_window.swift` watches a hidden run that calls everything that
-could show its window and fails if one of its windows is ever on screen, if it
-gets a Dock icon or if it becomes the active app. In CI, and locally with
-`CLOVE_CHECK_VISIBLE=1`, it also compares a hidden frame with a visible one,
-and `tests/run_3d.sh` does the same for a 3D frame. CI keeps the visible path
-covered: the Linux clang and macOS Intel jobs run the suite with
+a hidden frame, of a canvas made half-way through a frame and of a frame after
+`setMode()` to a bigger size, each on the screen the engine picks and
+offscreen, and of the error screen; on macOS and Linux CI the engine must pick
+the window's own framebuffer. It watches a hidden run that calls everything
+that could show its window from outside: on macOS
+`tests/hidden/no_window.swift` fails if one of its windows is ever on screen,
+if it gets a Dock icon, becomes the active app or keeps the display awake; on
+Linux `tests/hidden/no_window_x11.py` fails if one is ever mapped. In CI, and
+locally with `CLOVE_CHECK_VISIBLE=1`, it also compares a hidden frame with a
+visible one (byte for byte when drawn in the window's own framebuffer on macOS
+or Linux), and `tests/run_3d.sh` does the same for a 3D frame. CI keeps the
+visible path covered: the Linux clang and macOS Intel jobs run the suite with
 `CLOVE_HIDDEN=0`. A game's own scripts (`tools/shot.sh` and the like) pass it
-through like any other variable.
+through like any other variable, so they need an engine built with hidden
+mode and should set `CLOVE_HIDDEN=1` themselves.
 
 ## Writing bindings (conventions)
 

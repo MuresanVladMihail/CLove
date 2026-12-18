@@ -37,10 +37,10 @@ The FPS in the SDL window title comes from the timer after its first sample. Ver
 
 ## Verify the change
 
-From the repository root, after building the release executable per the game README, choose relevant fixtures. A desktop GL session is needed for rendering.
+From the repository root, after building the release executable per the game README, choose relevant fixtures. A desktop GL session is needed for rendering, but nothing needs to appear on it: run every game hidden (`CLOVE_HIDDEN=1`: no window, no Dock icon, no focus taken; the scripts below default to it) with the bare `build/clove`, not one inside a `.app` bundle, which macOS gives a Dock icon. A hidden `profile_aurelia.py` times no swap in its "present" phase; `CLOVE_HIDDEN=0` shows the windows, only when the person at the computer agrees to it.
 
 ```sh
-export SDL_AUDIODRIVER=dummy
+export SDL_AUDIODRIVER=dummy CLOVE_HIDDEN=1
 sh tools/check_duel.sh
 python3 -B tests/aurelia/check_arena.py build/clove build/review muzzle release sights return
 python3 -B tests/aurelia/check_paths.py build/clove --capture build/routes
