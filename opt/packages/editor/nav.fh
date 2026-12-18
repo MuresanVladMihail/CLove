@@ -17,9 +17,9 @@
 #  level as it is (nav/preview.fh) and a game asks for them again with its own
 #  map -- opt/packages/scene reads the routes and the blocked cells.
 #
-#  The pieces, one constructor per file:
+#  The pieces, one constructor per file, found through an EditorRegistry
+#  (registry.fh):
 #
-#      nav/registry.fh         NavRegistry: id -> constructor
 #      nav/mode.fh             NavMode, the parent of the edit modes
 #      nav/mode_block.fh         Block: mark and clear cells
 #      nav/mode_route.fh         Route: add, move and remove waypoints
@@ -35,7 +35,6 @@
 #  the panel, and the two registries that say which modes and overlays exist.
 # ============================================================================
 
-include "nav/registry.fh"
 include "nav/mode.fh"
 include "nav/mode_block.fh"
 include "nav/mode_route.fh"
@@ -64,13 +63,13 @@ fn nav_check_base() { return 1210; }     # .. 1239
 # file above and one add() here; nothing else asks which one it has. nav_init()
 # keeps one of each on the editor state.
 fn nav_mode_kinds() {
-	return NavRegistry()
+	return EditorRegistry()
 		.add("block", NavBlockMode)
 		.add("route", NavRouteMode);
 }
 
 fn nav_overlay_kinds() {
-	return NavRegistry()
+	return EditorRegistry()
 		.add("area", NavAreaOverlay)
 		.add("blocked", NavBlockedOverlay)
 		.add("paths", NavPathsOverlay)
@@ -294,8 +293,7 @@ fn nav_init(app) {
 fn nav_current_mode(app) { return app.nav_modes[app.nav_mode]; }
 
 fn nav_select_tool(app) {
-	app.tool = "nav";
-	log_line(app, "tool: navigation -- " + nav_current_mode(app).label);
+	editor_select_tool(app, "nav");
 	return 0;
 }
 

@@ -63,12 +63,15 @@
 #      camera.fh      pan, zoom, world <-> screen
 #      sprites.fh     the image cache
 #      tiles.fh       spritesheets, the tile map, and the palette
+#      registry.fh    EditorRegistry: id -> constructor, for every family
 #      nav.fh         blocked cells, routes, and the A* path between waypoints
 #      poly.fh        cutting a drawn outline into convex pieces for Box2D
 #      trace.fh       collision traced from vector art
 #      world.fh       Edit and Play, the Box2D side
 #      gizmo.fh       the transform handles
 #      cursor.fh      the drawn cursor
+#      tools.fh       the viewport tools: Select, Tiles, Nav, Rect, Circle,
+#                     Polygon -- one file each under tools/
 #      view.fh        the viewport
 #      browser.fh     the "pick an image" dialog
 #      scenes.fh      levels: the Scene menu and switching between them
@@ -83,12 +86,14 @@ include "properties.fh"
 include "camera.fh"
 include "sprites.fh"
 include "tiles.fh"
+include "registry.fh"
 include "nav.fh"
 include "poly.fh"
 include "trace.fh"
 include "world.fh"
 include "gizmo.fh"
 include "cursor.fh"
+include "tools.fh"
 include "view.fh"
 include "browser.fh"
 include "scenes.fh"
@@ -190,36 +195,6 @@ fn hit_test(app, wx, wy) {
 	return -1;
 }
 
-
-fn spawn_at(app, wx, wy) {
-	let w = 80;
-	let h = 80;
-	if (app.tool == "circle") {
-		w = 56;
-		h = 56;
-	}
-
-	# on the tile grid a new shape is a whole number of cells, so it can
-	# stand in for the tiles around it
-	if (app.snap_cells) {
-		w = snap_size(app, w, snap_step_x(app));
-		h = snap_size(app, h, snap_step_y(app));
-	}
-
-	let c = next_colour(app);
-
-	let name = "Rect " + app.doc_data.next_id;
-	if (app.tool == "circle") { name = "Circle " + app.doc_data.next_id; }
-
-	doc_begin_edit(app);
-	let e = doc_add(app, name, app.tool,
-		snap_x(app, wx - w * 0.5), snap_y(app, wy - h * 0.5),
-		w, h, c[0], c[1], c[2]);
-
-	doc_select_only(app, e.id);
-	log_line(app, "added " + name);
-	return 0;
-}
 
 # Dragging moves everything selected, not just the one under the cursor, so
 # each entity remembers where it was when the drag started. Recomputing from a
@@ -566,16 +541,11 @@ fn viewport_input(app, dt) {
 	# The palette floats over the viewport rather than beside it, so it gets
 	# the press before the scene does -- and the wheel too, which scrolls the
 	# sheet there instead of zooming the camera.
-	if (app.tool == "tile" && !app.confirm && app.browser == null) {
+	if (!app.confirm && app.browser == null) {
 		if (tiles_palette_input(app, pressed && press_inside, px, py, add)) {
 			# the gesture still ends where the button comes up, even when
 			# that happens over the palette rather than over the scene
-			if (released) {
-				app.paint = null;
-				app.tile_rect = null;
-				app.dragging = false;
-				app.gizmo = null;
-			}
+			if (released) { editor_gesture_reset(app); }
 			cursor_update(app, inside);
 			return 0;
 		}
@@ -600,146 +570,23 @@ fn viewport_input(app, dt) {
 		return 0;
 	}
 
+	# The current tool has the gesture from here: the press, every frame the
+	# button stays down, and the release. Which tool it is does not matter to
+	# this function -- see tools.fh.
+	let tool = editor_tool(app);
 	if (pressed && press_inside && !app.confirm && app.browser == null &&
 	    app.scene_pending == null && app.name_dialog == null &&
 	    app.delete_scene == null && !app.quitting) {
-		if (app.tool == "polygon") {
-			polygon_click(app, pwx, pwy);
-		} else if (app.tool == "nav") {
-			# Shift from the press, for the reason the tile branch gives
-			nav_press(app, pwx, pwy, add);
-		} else if (app.tool == "tile") {
-			# Shift is read from the press, not from what is held now: by the
-			# time the event is handled a frame later it may already be up,
-			# and half an erase stroke would paint. It flips the Erase switch
-			# rather than being the only way to erase.
-			let erase = tiles_erasing(app, add);
-
-			if (app.tile_mode == "rect") {
-				# nothing lands until the button comes up: what is being
-				# dragged out is a rectangle, and half of one is not an edit
-				app.tile_rect = tiles_cell_of(app, pwx, pwy);
-				app.paint = { "erase": erase };
-			} else if (app.tile_mode == "fill") {
-				tiles_fill_from(app, pwx, pwy, erase);
-			} else {
-				app.paint = { "erase": erase };
-				app.paint_from = [pwx, pwy];
-				tiles_paint(app, pwx, pwy, erase);
-			}
-		} else if (app.tool == "select") {
-			# A vertex of the selected polygon wins over everything: it is the
-			# smallest target on screen and it sits on top of the shape it
-			# belongs to. Shift removes one instead of moving it.
-			let sel = doc_selected(app);
-			let vertex = -1;
-			if (sel != null && len(app.selection) == 1) {
-				vertex = polygon_vertex_at(app, sel, px, py);
-			}
-			if (vertex >= 0) {
-				if (add) {
-					polygon_delete_vertex(app, sel, vertex);
-				} else {
-					app.vertex = vertex;
-				}
-			}
-
-			# a grip of the current selection wins over picking something new,
-			# so a handle that overhangs another entity still works. The grips
-			# only appear for one entity, so this cannot fire on a multi
-			# selection.
-			let handle = null;
-			if (vertex < 0 && sel != null && len(app.selection) == 1) {
-				handle = gizmo_hit(app, sel, px, py);
-			}
-
-			if (vertex >= 0) {
-				# already handled above
-			} else if (handle != null) {
-				gizmo_begin(app, sel, handle, pwx, pwy);
-			} else {
-				let hit = hit_test(app, pwx, pwy);
-
-				if (hit < 0) {
-					# empty space: shift keeps what is selected, a plain press
-					# starts a marquee from here
-					if (!add) { doc_select_none(app); }
-					app.marquee = [pwx, pwy];
-					app.marquee_add = add;
-				} else if (add) {
-					doc_select_toggle(app, hit);
-				} else if (!doc_is_selected(app, hit)) {
-					doc_select_only(app, hit);
-				} else {
-					# already in the selection: keep the rest, drag them all
-					app.selected_id = hit;
-				}
-
-				if (hit >= 0) { drag_begin(app, pwx, pwy); }
-			}
-		} else {
-			spawn_at(app, pwx, pwy);
-		}
+		tool.press(app, { "wx": pwx, "wy": pwy, "sx": px, "sy": py, "shift": add });
 	}
 
-	# Dragging the brush paints a stroke: the cells between where the mouse was
-	# last frame and where it is now, so a fast drag does not leave gaps.
-	if (app.paint != null && down && app.tile_rect != null) {
-		# a rectangle is only previewed while it is dragged; the cells are
-		# laid down when the button comes up
-	} else if (app.paint != null && down) {
-		# The stroke is only laid down over the scene, but where it has got to
-		# is remembered either way: a drag that leaves the viewport and comes
-		# back used to paint the line between the two, straight through
-		# everything it had passed over outside.
-		if (inside) {
-			tiles_paint_line(app, app.paint_from[0], app.paint_from[1],
-				app.wx, app.wy, app.paint.erase);
-		}
-		app.paint_from = [app.wx, app.wy];
-	}
+	if (down) { tool.drag(app, app.wx, app.wy, inside); }
 
-	# A navigation stroke or a waypoint being dragged follows the pointer the
-	# same way, over the scene only; it ends when the button comes up.
-	if (app.nav_gesture && down && inside) {
-		nav_drag(app, app.wx, app.wy);
-	} else if (app.nav_gesture && !down) {
-		nav_release(app);
-	}
-
-	if (app.vertex >= 0 && down) {
-		let e = doc_selected(app);
-		if (e != null) { polygon_move_vertex(app, e, app.vertex, app.wx, app.wy); }
-	} else if (app.gizmo != null && down) {
-		let e = doc_selected(app);
-		if (e != null) { gizmo_apply(app, e); }
-	} else if (app.dragging && down) {
-		drag_apply(app);
-	}
-
-	if (released) {
-		# the rectangle is filled where it was let go, not where it started
-		if (app.tile_rect != null) {
-			let erase = false;
-			if (app.paint != null) { erase = app.paint.erase; }
-			tiles_fill_rect(app, app.tile_rect,
-				tiles_cell_of(app, app.wx, app.wy), erase);
-			app.tile_rect = null;
-		}
-
-		if (app.marquee != null) { marquee_finish(app); }
-		nav_release(app);
-
-		# the box follows the points once a vertex has been let go, so the
-		# entity's position still means its top-left corner
-		if (app.vertex >= 0) {
-			let e = doc_selected(app);
-			if (e != null) { doc_polygon_recentre(app, e); }
-		}
-		app.vertex = -1;
-		app.dragging = false;
-		app.gizmo = null;
-		app.paint = null;
+	# A release ends the gesture, and so does a button found up with one still
+	# open -- the release can be lost to a dialog or a switched-off editor.
+	if (released || (!down && tool.busy(app))) {
+		tool.release(app, app.wx, app.wy);
+		editor_gesture_reset(app);
 	}
 
 	cursor_update(app, inside);
@@ -823,7 +670,14 @@ fn shortcut(app, name, ctrl) {
 
 	# Framing is a viewport command, so it only answers while the pointer is
 	# over the viewport -- the panels are full of text boxes.
-	if (name == "f" && app.hover_viewport) { cam_frame_all(app); }
+	if (name == "f" && app.hover_viewport) { cam_frame_all(app); return 0; }
+
+	# The current tool's own keys first (the Tiles tool's B R G E [ ]), then
+	# the keys that pick a tool (V T N). A text box being typed into has the
+	# keyboard to itself -- shortcuts() drops everything while it does.
+	if (editor_tool(app).keypressed(app, name)) { return 0; }
+	let id = editor_tool_for_key(app, name);
+	if (id != null) { editor_select_tool(app, id); }
 	return 0;
 }
 
@@ -915,8 +769,6 @@ fn editor_new(opts) {
 	app.pan_x = 0;
 	app.pan_y = 0;
 
-	app.tool      = "select";
-
 	# The tile side. All of it is a session choice rather than document data:
 	# which sheet the palette shows, which layer is painted, and what the
 	# brush is holding are the editor's state, not the level's -- reopening a
@@ -930,7 +782,6 @@ fn editor_new(opts) {
 	app.pal_scroll = 0;       # how far down the sheet it is scrolled
 	app.pal_drag   = null;    # the first tile of a block being dragged out
 	app.pal_drag_to = null;   # and how far it has got
-	app.tile_mode  = "brush"; # "brush", "rect" or "fill"
 	app.tile_erase = false;   # the switch Shift flips
 	app.tile_rect  = null;    # the corner a rectangle is being dragged from
 	app.last_tile_layer = -2; # so the layer's name box can be re-seeded
@@ -943,6 +794,10 @@ fn editor_new(opts) {
 	# Navigation: which mode a click is in, the current route, what is drawn
 	# and the A* preview. Session state, like the tile side's; see nav.fh.
 	nav_init(app);
+
+	# One of each tool, the current one (Select), and the Tiles tool's modes
+	# (app.tile_mode is "brush", "rect" or "fill"); see tools.fh.
+	editor_tools_init(app);
 
 	prefs_defaults(app);      # grid, snap, what is drawn, and the dock sizes
 	if (contains_key(opts, "snap_cells")) { app.snap_cells = opts.snap_cells == true; }
@@ -1143,10 +998,7 @@ fn editor_set_active(app, on) {
 	if (!on) {
 		if (app.mode == "play") { sim_stop(app); }
 		love.mouse.setVisible(true);
-		app.dragging = false;
-		app.gizmo = null;
-		app.paint = null;
-		nav_release(app);
+		editor_gesture_reset(app);
 	}
 	return 0;
 }

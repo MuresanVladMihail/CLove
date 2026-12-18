@@ -104,6 +104,31 @@ own, which `tests/fh/test_editor_headroom.fh` checks. Keep new code that way: a
 tunable goes into its module's map, a lone value or a literal table becomes a
 function.
 
+## Tools and keys
+
+What a press on the scene does is the current **tool**'s business. Each tool is
+its own constructor built on `EditorTool` (`tools/tool.fh`) — `press`, `drag`,
+`release`, `keypressed`, `cursor`, `draw` — in a file of its own under `tools/`,
+and `tools.fh` registers them; `viewport_input()` hands the gesture to
+`editor_tool(ed)` without asking which one it is holding. The toolbar draws a
+button for each toolbar tool and the Primitives menu an entry for each placement
+tool, both from the registry. A new tool is a new file and one `add()`.
+
+| Key | Tool | What a press does |
+| --- | --- | --- |
+| `V` | Select | Pick, move, resize and rotate; Shift adds; a band from empty space. |
+| `T` | Tiles | Paint the map with the current mode. `T` again hides the palette. |
+| `N` | Nav | Block cells or lay route waypoints (the Navigation modes). |
+| — | Rect, Circle | Drop a shape, snapped (both are one `PlaceTool` fed a spec). |
+| — | Polygon | Lay collision points; Return closes, Escape drops. |
+
+With **Tiles** up: `B` Brush, `R` Rect, `G` Fill (the three are a small
+`TileMode` family, `tools/tile_mode*.fh`), `E` flips the erase switch, `[` and
+`]` step to the layer behind or in front. Keys go to a text box instead while
+one is being typed into, and `F` frames the scene while the pointer is over it.
+From a script, `editor_select_tool(ed, "tile")` picks a tool and `ed.tool` is
+the current one's id.
+
 ## Copy and paste
 
 `Ctrl+C` copies the selection — its entities, and the joints whose two ends are

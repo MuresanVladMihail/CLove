@@ -336,9 +336,9 @@ fn view_draw(app) {
 	# the map's collision, on the same switch the entities' fixtures are on
 	tiles_draw_solid(app);
 
-	# and the brush over both, since it is about the click that has not
-	# happened yet
-	if (app.mode == "edit") { tiles_draw_brush(app); }
+	# and what the current tool shows over both -- the Tiles tool's brush --
+	# since it is about the click that has not happened yet
+	if (app.mode == "edit") { editor_tool(app).draw(app); }
 
 	view_draw_joints(app);
 	if (len(app.draft) > 0) { view_draw_draft(app); }
@@ -362,14 +362,9 @@ fn view_draw(app) {
 		if (app.marquee != null) { view_draw_marquee(app); }
 	}
 
-	# the gizmo is screen space, but still clipped to the viewport
-	if (app.mode == "edit" && app.tool == "select" && len(app.selection) == 1) {
-		let sel = doc_selected(app);
-		if (sel != null) {
-			gizmo_draw(app, sel);
-			view_draw_vertices(app, sel);
-		}
-	}
+	# what the tool draws in screen space -- the Select tool's gizmo -- still
+	# clipped to the viewport
+	if (app.mode == "edit") { editor_tool(app).draw_screen(app); }
 
 	# The palette is inside the viewport and over everything in it, and it
 	# borrows the viewport's scissor for the sheet -- so it has to be drawn

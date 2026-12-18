@@ -175,86 +175,10 @@ fn cursor_update(app, inside) {
 		return 0;
 	}
 
-	# mid-drag: the handle that was grabbed wins
-	if (app.gizmo != null) {
-		let e = doc_selected(app);
-		if (e != null) {
-			let g = cursor_handle_glyph(app, e, app.gizmo);
-			app.cursor_kind = g[0];
-			app.cursor_label = g[1];
-			return 0;
-		}
-	}
-
-	if (app.dragging) {
-		app.cursor_kind = "grab";
-		app.cursor_label = "move";
-		return 0;
-	}
-
-	# Over the palette the pointer is picking a tile, not aiming at the scene
-	# behind it -- and the palette is inside the viewport, so nothing else
-	# says so.
-	if (app.tool == "tile") {
-		if (tiles_palette_hover(app)) {
-			app.cursor_kind = "arrow";
-			app.cursor_label = "pick a tile";
-			return 0;
-		}
-		app.cursor_kind = "cross";
-		let layer = tiles_current_layer(app);
-		let erase = tiles_erasing(app,
-			love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift"));
-
-		# what this click would do, in the words the panel uses for it
-		let verb = "paint";
-		if (app.tile_mode == "rect") { verb = "rectangle"; }
-		if (app.tile_mode == "fill") { verb = "fill"; }
-		if (erase) { verb = "erase"; }
-		if (erase && app.tile_mode == "rect") { verb = "erase rectangle"; }
-		if (erase && app.tile_mode == "fill") { verb = "erase run"; }
-
-		if (layer != null && !layer.visible) {
-			app.cursor_label = layer.name + " is hidden";
-		} else if (app.brush == null && !erase) {
-			app.cursor_label = "no tile picked";
-		} else if (layer != null) {
-			app.cursor_label = verb + " " + layer.name;
-		} else {
-			app.cursor_label = verb;
-		}
-		return 0;
-	}
-
-	if (app.tool == "nav") {
-		app.cursor_kind = "cross";
-		app.cursor_label = nav_cursor_label(app);
-		return 0;
-	}
-
-	if (app.tool != "select") {
-		app.cursor_kind = "cross";
-		app.cursor_label = "place " + app.tool;
-		return 0;
-	}
-
-	# hovering: preview what a click would grab
-	let sel = doc_selected(app);
-	if (sel != null) {
-		let handle = gizmo_hit(app, sel, app.mx, app.my);
-		if (handle != null) {
-			let g = cursor_handle_glyph(app, sel, handle);
-			app.cursor_kind = g[0];
-			app.cursor_label = g[1];
-			return 0;
-		}
-	}
-
-	let over = hit_test(app, app.wx, app.wy);
-	if (over >= 0) {
-		app.cursor_kind = "grab";
-		app.cursor_label = doc_find(app, over).name;
-	}
+	# what the next click does is the current tool's to say
+	let c = editor_tool(app).cursor(app);
+	app.cursor_kind = c[0];
+	app.cursor_label = c[1];
 	return 0;
 }
 

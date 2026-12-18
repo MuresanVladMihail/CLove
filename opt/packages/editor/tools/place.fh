@@ -1,0 +1,49 @@
+# ============================================================================
+#  tools/place.fh -- PlaceTool, the parent of the tools that drop a shape
+# ----------------------------------------------------------------------------
+#  Rect and Circle differ only in what they drop, so they are this one
+#  constructor fed a different spec rather than two copies of the same
+#  closures -- which is also what keeps them clear of FH's habit of merging
+#  two inner functions whose code is the same but whose captures differ.
+#
+#      spec.shape            the fixture shape: "rect", "circle"
+#      spec.w / spec.h       its size in world units
+#      spec.prefix           the new entity's name, before its id
+# ============================================================================
+
+fn PlaceTool(spec) {
+	let tool = EditorTool(spec);
+	tool.shape = spec.shape;
+
+	tool.press = fn(app, p) {
+		place_shape(app, p.wx, p.wy, spec);
+		return 0;
+	};
+
+	tool.cursor = fn(app) { return ["cross", "place " + spec.shape]; };
+	return tool;
+}
+
+# A shape of the spec's kind and size, centred on the point and snapped, made
+# the selection. On the tile grid it is a whole number of cells, so it can
+# stand in for the tiles around it.
+fn place_shape(app, wx, wy, spec) {
+	let w = spec.w;
+	let h = spec.h;
+	if (app.snap_cells) {
+		w = snap_size(app, w, snap_step_x(app));
+		h = snap_size(app, h, snap_step_y(app));
+	}
+
+	let c = next_colour(app);
+	let name = spec.prefix + " " + app.doc_data.next_id;
+
+	doc_begin_edit(app);
+	let e = doc_add(app, name, spec.shape,
+		snap_x(app, wx - w * 0.5), snap_y(app, wy - h * 0.5),
+		w, h, c[0], c[1], c[2]);
+
+	doc_select_only(app, e.id);
+	log_line(app, "added " + name);
+	return e;
+}

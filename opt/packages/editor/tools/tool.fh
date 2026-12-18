@@ -1,0 +1,56 @@
+# ============================================================================
+#  tools/tool.fh -- EditorTool, the parent of every viewport tool
+# ----------------------------------------------------------------------------
+#  A tool is what a press on the scene does: Select picks and moves, Tiles
+#  paints, Navigation marks cells, Rect and Circle drop a shape, Polygon lays
+#  down points. Each is a constructor in tools/*.fh that starts from this one
+#  and overrides what it does differently; tools.fh registers them, and
+#  viewport_input() hands the current one the gesture without asking which
+#  one it is holding.
+#
+#      tool.id / tool.label / tool.tip
+#      tool.key                   the key that picks it, or null
+#      tool.group                 "toolbar" (a button of its own) or
+#                                 "primitives" (an entry of that menu)
+#      tool.enter(app)            it has just become the current tool
+#      tool.again(app)            picked while it already is (Tiles: the
+#                                 palette goes away, or comes back)
+#      tool.press(app, p)         the button went down over the scene; p is
+#                                 { wx, wy, sx, sy, shift }: where, in world
+#                                 and screen units, and whether Shift was
+#                                 held at the press
+#      tool.drag(app, wx, wy, inside)   every frame the button stays down
+#      tool.release(app, wx, wy)  it came up
+#      tool.busy(app)             is a gesture of its own still open
+#      tool.keypressed(app, name) a key while it is current; true if it used it
+#      tool.cursor(app)           [glyph, label] for the drawn cursor
+#      tool.draw(app)             over the scene, in world units
+#      tool.draw_screen(app)      over the scene, in screen pixels
+# ============================================================================
+
+fn EditorTool(spec) {
+	let tool = {};
+	tool.id = spec.id;
+	tool.label = spec.label;
+	tool.tip = spec.tip;
+	tool.key = spec?.["key"];
+	tool.group = spec.group;
+
+	tool.enter = fn(app) {
+		log_line(app, "tool: " + tool.label);
+		return 0;
+	};
+	tool.again = fn(app) { return 0; };
+
+	tool.press = fn(app, p) { return 0; };
+	tool.drag = fn(app, wx, wy, inside) { return 0; };
+	tool.release = fn(app, wx, wy) { return 0; };
+	tool.busy = fn(app) { return false; };
+
+	tool.keypressed = fn(app, name) { return false; };
+
+	tool.cursor = fn(app) { return ["cross", tool.label]; };
+	tool.draw = fn(app) { return 0; };
+	tool.draw_screen = fn(app) { return 0; };
+	return tool;
+}

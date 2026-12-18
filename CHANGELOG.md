@@ -1,5 +1,18 @@
 version 0.8.0 not yet released
 ========================
+* changed: the 2D editor's viewport tools are a family: an EditorTool
+	parent (tools/tool.fh) and one file per tool -- Select, Tiles, Nav, and
+	Rect / Circle (one PlaceTool fed a spec) and Polygon -- found through an
+	EditorRegistry (registry.fh, lifted from the Navigation tool's
+	NavRegistry, which nav.fh now uses). viewport_input() keeps its guards
+	and order and hands the press, drag and release to the current tool;
+	the cursor, the brush preview and the gizmo ask it too, and the
+	toolbar and Primitives menu are drawn from the registry. The Tiles
+	tool's Brush, Rect and Fill are a TileMode family of their own. New
+	keys: V Select, T Tiles (again: hide the palette), N Navigation (no
+	longer only behind Inspector > Navigation); with Tiles up B / R / G
+	pick the mode, E flips erase, [ and ] step through the layers. Help
+	lists them. tests/fh/test_editor_tools.fh.
 * added: any tile can carry a name in the 2D editor, solid or not --
 	quicksand, a pit, a gate -- where only a solid tile could before. The
 	solid flag flips on the tile's entry and keeps its name and settings;

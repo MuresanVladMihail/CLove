@@ -1,0 +1,33 @@
+# ============================================================================
+#  tools/tile_mode_brush.fh -- Brush: stamp where you click, drag a stroke
+# ----------------------------------------------------------------------------
+#  A stroke fills the cells between where the mouse was last frame and where
+#  it is now, so a fast drag leaves no gaps. Only cells over the scene are
+#  laid down, but where the stroke has got to is remembered either way: a drag
+#  that leaves the viewport and comes back used to paint the line between the
+#  two, straight through everything it had passed over outside.
+# ============================================================================
+
+fn TileBrushMode() {
+	let mode = TileMode({ "id": "brush", "label": "Brush", "key": "b",
+		"paint_verb": "paint", "erase_verb": "erase",
+		"tip": "Stamps the brush where you click, and drags a stroke. B." });
+
+	mode.press = fn(app, wx, wy, erase) {
+		app.paint = { "erase": erase };
+		app.paint_from = [wx, wy];
+		tiles_paint(app, wx, wy, erase);
+		return 0;
+	};
+
+	mode.drag = fn(app, wx, wy, inside) {
+		if (app.paint == null) { return 0; }
+		if (inside) {
+			tiles_paint_line(app, app.paint_from[0], app.paint_from[1], wx, wy,
+				app.paint.erase);
+		}
+		app.paint_from = [wx, wy];
+		return 0;
+	};
+	return mode;
+}

@@ -191,8 +191,8 @@ fn snap_to_cells() {
     check(snap_x(ed, -9) == -16, "negative too");
 
     # a placed rect: corner and size on the cell grid
-    ed.tool = "rect";
-    spawn_at(ed, 205, 30);
+    editor_select_tool(ed, "rect");
+    editor_tool(ed).press(ed, { "wx": 205, "wy": 30, "sx": 0, "sy": 0, "shift": false });
     doc_end_edit(ed);
     let e = doc_selected(ed);
     let f = doc_shape(ed, e);
@@ -221,7 +221,7 @@ fn snap_to_cells() {
     ed.gizmo = null;
 
     # polygon points
-    ed.tool = "polygon";
+    editor_select_tool(ed, "polygon");
     polygon_click(ed, 33, 13);
     check(ed.draft[0] == 32 && ed.draft[1] == 24, "a polygon point lands on a cell corner");
     ed.draft = [];

@@ -35,15 +35,27 @@ fn panels_dock(app, name, x, y, w, h) {
 
 # --- toolbar --------------------------------------------------------
 
+# One button per tool, from the registry: "> " marks the current one, and
+# pressing the current one again asks the tool what that means (the Tiles tool
+# puts its palette away).
+fn panels_tool_button(app, id) {
+	let tool = app.tools[id];
+	let caption = "  " + tool.label;
+	if (app.tool == id) { caption = "> " + tool.label; }
+	if (love.ui.button(caption, EDITOR_UI.align_center)) { editor_select_tool(app, id); }
+	tip(app, tool.tip);
+	return 0;
+}
+
 fn panels_primitives_menu(app) {
 	let ui = EDITOR_UI;
-	# opened and begun inside the same window, see the note above
-	# The label names the primitive this menu would drop, and only that: with
-	# the Tiles tool up it used to read "Primitive: tile", which is neither
-	# what the menu holds nor what the tool does.
+	let ids = editor_tools_in(app, "primitives");
+
+	# opened and begun inside the same window, see the note above. The label
+	# names the primitive this menu would drop, and only that.
 	let label = "Primitives";
-	if (app.tool == "rect" || app.tool == "circle" || app.tool == "polygon") {
-		label = "Primitive: " + app.tool;
+	for (let i = 0; i < len(ids); i++) {
+		if (app.tool == ids[i]) { label = "> " + app.tools[ids[i]].label; }
 	}
 	if (love.ui.button(label, ui.align_center)) {
 		love.ui.open_popup("primitives");
@@ -56,21 +68,12 @@ fn panels_primitives_menu(app) {
 
 	if (love.ui.begin_popup("primitives")) {
 		love.ui.layout_row(1, [110], 0);
-		if (love.ui.button("Rect", ui.align_left)) {
-			app.tool = "rect";
-			log_line(app, "tool: rect");
-			close_menu = true;
-		}
-		if (love.ui.button("Circle", ui.align_left)) {
-			app.tool = "circle";
-			log_line(app, "tool: circle");
-			close_menu = true;
-		}
-		if (love.ui.button("Polygon", ui.align_left)) {
-			app.tool = "polygon";
-			app.draft = [];
-			log_line(app, "tool: polygon -- click points, Return closes it");
-			close_menu = true;
+		for (let i = 0; i < len(ids); i++) {
+			if (love.ui.button(app.tools[ids[i]].label, ui.align_left)) {
+				editor_select_tool(app, ids[i]);
+				close_menu = true;
+			}
+			tip(app, app.tools[ids[i]].tip);
 		}
 		love.ui.end_popup();
 	}
@@ -222,38 +225,24 @@ fn panels_toolbar(app) {
 		love.ui.label(state + len(app.undo) + " undo");
 
 		# --- row 2: tools, editing, view, toggles ---
-		love.ui.layout_row(13,
-			[ui.tb_btn, ui.tb_btn, ui.tb_gap, ui.tb_menu, ui.tb_gap,
-			 ui.tb_btn, ui.tb_btn, ui.tb_gap,
-			 ui.tb_btn, ui.tb_btn, ui.tb_gap, ui.tb_btn, -1], 0);
+		# The toolbar tools come from the registry (tools.fh): two under Play,
+		# the rest under the level menu, which they share with Primitives so
+		# the groups still line up with row 1.
+		let tools = editor_tools_in(app, "toolbar");
+		let rest = math_max(0, len(tools) - 2);
+		let widths = [ui.tb_btn, ui.tb_btn, ui.tb_gap];
+		for (let i = 0; i < rest; i++) { append(widths, ui.tb_btn); }
+		# microui puts its spacing (4) between two cells
+		append(widths, math_max(60, ui.tb_menu - rest * (ui.tb_btn + 4)));
+		let tail = [ui.tb_gap, ui.tb_btn, ui.tb_btn, ui.tb_gap,
+		            ui.tb_btn, ui.tb_btn, ui.tb_gap, ui.tb_btn, -1];
+		for (let i = 0; i < len(tail); i++) { append(widths, tail[i]); }
+		love.ui.layout_row(len(widths), widths, 0);
 
-		let select_label = "  Select";
-		if (app.tool == "select") { select_label = "> Select"; }
-		if (love.ui.button(select_label, ui.align_center)) {
-			app.tool = "select";
-			log_line(app, "tool: select");
+		for (let i = 0; i < len(tools); i++) {
+			panels_tool_button(app, tools[i]);
+			if (i == 1) { love.ui.label(""); }
 		}
-		tip(app, "Pick and move things. Shift+click adds to the selection, " +
-			"dragging from empty space rubber bands over one.");
-
-		# Pressing it while it is already the tool hides the palette rather
-		# than doing nothing: the sheet covers a good part of the viewport, and
-		# wanting it out of the way for a moment is not wanting another tool.
-		let tile_label = "  Tiles";
-		if (app.tool == "tile") { tile_label = "> Tiles"; }
-		if (love.ui.button(tile_label, ui.align_center)) {
-			if (app.tool == "tile") {
-				app.pal_open = !app.pal_open;
-			} else {
-				app.tool = "tile";
-				app.pal_open = true;
-				log_line(app, "tool: tile -- click paints, Shift erases");
-			}
-		}
-		tip(app, "Paint the map: pick a tile from the sheet on the right, " +
-			"click to lay it down, Shift+click to rub it out. Press it again " +
-			"to put the palette away.");
-		love.ui.label("");
 
 		panels_primitives_menu(app);
 		tip(app, "Rect and Circle drop a shape where you click. Polygon lays " +
@@ -463,6 +452,11 @@ fn panels_hierarchy(app) {
 				"level, so a 'prefabs' level is a library. Pasted and " +
 				"duplicated copies get fresh ids, and their links and joints " +
 				"point at each other, not at the originals.");
+			love.ui.text("Tool keys, with the pointer anywhere but a text " +
+				"box: V Select, T Tiles (again: hide the palette), N " +
+				"Navigation. With Tiles up: B Brush, R Rect, G Fill, E the " +
+				"erase switch, [ and ] the layer behind or in front. F frames " +
+				"the scene while the pointer is over it.");
 			love.ui.text("Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+D " +
 				"duplicate, Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste, " +
 				"Ctrl+N new level, Delete removes the selection. " +

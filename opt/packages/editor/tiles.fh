@@ -248,6 +248,24 @@ fn tiles_move_layer(app, id, delta) {
 	return 0;
 }
 
+# The layer behind (-1) or in front (+1) of the current one becomes the one a
+# click paints into -- [ and ] while the Tiles tool is up. It stops at either
+# end rather than wrapping round: the back layer is where [ leads, every time.
+fn tiles_step_layer(app, delta) {
+	let layers = tiles_layers(app);
+	let current = tiles_current_layer(app);
+	if (current == null) { return 0; }
+	let at = 0;
+	for (let i = 0; i < len(layers); i++) {
+		if (layers[i].id == current.id) { at = i; }
+	}
+	let to = tointeger(math_max(0, math_min(len(layers) - 1, at + delta)));
+	if (to == at) { return 0; }
+	app.tile_layer = layers[to].id;
+	log_line(app, "layer: " + layers[to].name);
+	return 0;
+}
+
 # --- cells ------------------------------------------------------------------
 #
 # The key is the cell's coordinate as text, because a map key is a string and
@@ -1041,7 +1059,7 @@ fn tiles_draw_solid(app) {
 # The cell the next click would paint, and what it would put there. Drawn
 # inside the camera transform, over the map and under the panels.
 fn tiles_draw_brush(app) {
-	if (app.tool != "tile" || app.mode == "play") { return 0; }
+	if (app.mode == "play") { return 0; }
 	if (!app.hover_viewport) { return 0; }
 	if (tiles_palette_hover(app)) { return 0; }
 
@@ -1075,14 +1093,11 @@ fn tiles_draw_brush(app) {
 		return 0;
 	}
 
-	let cols = brush_cols(app.brush);
-	let rows = brush_rows(app.brush);
-	if (app.tile_mode == "fill") {
-		# fill replaces a run of identical tiles with one tile, whatever the
-		# block is, so the outline is one cell
-		cols = 1;
-		rows = 1;
-	}
+	# how many cells the next click covers is the mode's to say: Fill lays
+	# one tile whatever the block is
+	let footprint = tiles_current_mode(app).footprint(app);
+	let cols = footprint[0];
+	let rows = footprint[1];
 
 	let r = [c[0] * m.tile_w, c[1] * m.tile_h, cols * m.tile_w, rows * m.tile_h];
 
@@ -1557,7 +1572,7 @@ fn tiles_entity_from_brush(app) {
 	e.body.type = "dynamic";
 
 	doc_select_only(app, e.id);
-	app.tool = "select";      # it is an entity now; the next click should pick it
+	editor_select_tool(app, "select");   # an entity now: the next click picks it
 	log_line(app, "entity from tile: " + e.name);
 	return 0;
 }
@@ -1795,31 +1810,30 @@ fn tiles_layer_section(app) {
 #  the sustained way are both there: holding a key is right for one cell and
 #  wrong for a hundred.
 
-fn tiles_mode_button(app, mode, label) {
-	let caption = "  " + label;
-	if (app.tile_mode == mode) { caption = "> " + label; }
-	if (love.ui.button(caption, EDITOR_UI.align_center)) { app.tile_mode = mode; }
-	return 0;
-}
-
 fn tiles_mode_section(app) {
-	love.ui.layout_row(3, [72, 72, -1], 0);
-	tiles_mode_button(app, "brush", "Brush");
-	tiles_mode_button(app, "rect", "Rect");
-	tiles_mode_button(app, "fill", "Fill");
+	let ids = app.tile_mode_kinds.ids();
+	let widths = [];
+	for (let i = 0; i < len(ids); i++) { append(widths, 72); }
+	widths[len(widths) - 1] = -1;
+	love.ui.layout_row(len(ids), widths, 0);
+	for (let i = 0; i < len(ids); i++) {
+		let mode = app.tile_modes[ids[i]];
+		let caption = "  " + mode.label;
+		if (app.tile_mode == ids[i]) { caption = "> " + mode.label; }
+		if (love.ui.button(caption, EDITOR_UI.align_center)) { app.tile_mode = ids[i]; }
+		tip(app, mode.tip);
+	}
 
-	# its own row: a checkbox is a box and a word, and the three buttons above
-	# had already taken the width
+	# its own row: a checkbox is a box and a word, and the buttons above had
+	# already taken the width
 	love.ui.layout_row(1, [-1], 0);
-	if (love.ui.checkbox("erase (or hold Shift)", app.tile_erase,
+	if (love.ui.checkbox("erase (E, or hold Shift)", app.tile_erase,
 	                     EDITOR_IDS.tile_check_base + 4)) {
 		app.tile_erase = !app.tile_erase;
 	}
-	tip(app, "Brush paints the cell under the cursor, and drags a stroke. " +
-		"Rect fills the rectangle you drag out. Fill replaces the run of " +
-		"identical tiles you click on, and never spreads into empty space. " +
-		"Erase turns whichever of them into its opposite -- so does holding " +
-		"Shift, which is quicker for one cell and worse for a hundred.");
+	tip(app, "Turns whichever mode into its opposite -- so does holding " +
+		"Shift, which is quicker for one cell and worse for a hundred. E. " +
+		"[ and ] step to the layer behind or in front.");
 	return 0;
 }
 
@@ -1847,9 +1861,11 @@ fn tiles_panel(app) {
 
 	love.ui.layout_row(1, [-1], 0);
 	if (love.ui.button("Paint tiles", ui.align_center)) {
-		app.tool = "tile";
-		app.pal_open = true;
-		log_line(app, "tool: tile -- click paints, Shift erases");
+		if (app.tool == "tile") {
+			app.pal_open = true;
+		} else {
+			editor_select_tool(app, "tile");
+		}
 	}
 	if (app.tool == "tile") { tiles_mode_section(app); }
 	tip(app, "The Tiles tool: the palette opens over the viewport, a click " +
