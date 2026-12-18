@@ -41,7 +41,7 @@ jobs:
       - name: Install desktop and software OpenGL dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth python3-pil clang-format clang-tidy
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libegl1 libegl-mesa0 libasound2-dev xvfb xauth python3-pil clang-format clang-tidy
       - name: Verify the Sculta vehicle, industrial robots and weathering
         run: python3 -B art/sculta/build.py --check
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
@@ -96,7 +96,7 @@ jobs:
       - name: Install desktop and software OpenGL dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libegl1 libegl-mesa0 libasound2-dev xvfb xauth
       - name: Install ${{ matrix.cc }} if the image lacks it
         run: command -v "$CC" || sudo apt-get install -y --no-install-recommends "$CC" "$CXX"
       - run: $CC --version

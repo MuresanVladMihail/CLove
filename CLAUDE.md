@@ -367,6 +367,13 @@ on a 2.9 MB, 1029-path cairo drawing it is ~5% of the rasterization time.
 
 ## Platform gotchas
 
+- **Wayland and EGL on Linux**: under Wayland (and X11 with
+  `SDL_VIDEO_FORCE_EGL=1`) SDL makes an EGL context, and there is no GLX
+  display. `glewInit()` then returns `GLEW_ERROR_NO_GLX_DISPLAY` even though
+  the GL functions loaded, so `graphics_loadGL()` calls `glewContextInit()`
+  only. Never go back to `glewInit()`, and test GL changes on EGL too:
+  `tools/check.sh` does on Linux. A packaged game tested only under
+  `xvfb-run` ran on GLX and missed this.
 - **The audio device changing format** (the player unplugs a monitor or
   headphones, and the system moves the output elsewhere): mojoAL switches its
   context to the new device's channel count but keeps the old frame size, so
