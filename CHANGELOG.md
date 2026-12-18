@@ -1,5 +1,20 @@
 version 0.8.0 not yet released
 ========================
+* fixed: a crash, now and then, when a sound was freed just after play():
+	one the game dropped as soon as it played it, when the garbage
+	collector came by at once, or one played just before the game quit.
+	mojoAL hands play() to its mixer thread, which then loads the source
+	without a lock, and the garbage collector deleted the source meanwhile:
+	the mixer read its freed stream (a segmentation fault, or a hang on a
+	mutex in freed memory). CLove now keeps the mixer out while it deletes
+	a source. test_audio_wav crashed on a CI runner this way.
+	tests/audio_free, run by tools/check.sh with the dummy device mixing
+	without pause, crashed or hung in 5 runs of 5 before the fix.
+* fixed: a static source made right after another was collected could start
+	as "playing": play() then did nothing and it was never heard. Freeing a
+	static source left an OpenAL error behind, and the next source made took
+	it for its own and stopped setting itself up. New test
+	test_audio_source_after_gc.
 * fixed: tests/audio_device failed now and then on a slow CI runner
 	(macOS Intel) with nothing wrong: SDL's dummy device keeps an uneven
 	pace, and the speed after the format change came out 1.42 times the

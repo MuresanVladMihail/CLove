@@ -153,8 +153,10 @@ void audio_StaticSource_resume(audio_StaticSource *source) {
 	audio_SourceCommon_resume(&source->common);
 }
 
+/* After audio_SourceCommon_free(), which has let go of the buffer and deleted
+ * the source. Unqueueing from that source as well, as this used to, only left
+ * an error behind for the next source made. */
 void audio_StaticSource_free(audio_StaticSource *source) {
-    alSourceUnqueueBuffers(source->common.source, 1, &source->buffer);
     alDeleteBuffers(1, &source->buffer);
     //check_openal_error("alDeleteBuffers");
 }

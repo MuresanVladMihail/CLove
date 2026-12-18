@@ -101,7 +101,9 @@ machine-specific pass threshold. For the standalone interpreter, run
 test-only executable: `CLOVE_TEST_INPUT=audio-format` changes the format of
 SDL's dummy audio device under a playing sound, as unplugging a monitor or
 headphones does, and the sound must carry on in time and the program exit
-cleanly.
+cleanly. So is `tests/audio_free`, with `SDL_AUDIO_DUMMY_TIMESCALE=0`: the
+dummy device then mixes without pause, and sources are played and freed while
+the mixer is at work, which used to crash.
 
 The A* core is plain C with no engine around it, so it has a test of its own:
 `sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds

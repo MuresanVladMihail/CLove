@@ -1,0 +1,59 @@
+# Sources dropped while the mixer is about to start them.
+#
+# tools/check.sh runs this with SDL_AUDIO_DUMMY_TIMESCALE=0, so SDL's dummy
+# device mixes without pause and the mixer is nearly always at work. mojoAL
+# hands play() to its mixer thread, which then loads the source into its SDL
+# stream without a lock. CLove deleted the source meanwhile, from the garbage
+# collector, and the mixer read the freed stream: a crash, or a hang on a
+# mutex in freed memory. test_audio_wav, which plays a sound and quits at once,
+# crashed on a CI runner that way.
+#
+# half_stereo.wav is a tone at half of full scale; burst.ogg plays as a stream.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn drop(name, kind, stop) {
+    let s = love.audio.newSource(name, kind);
+    s:setVolume(0.0);
+    s:play();
+    if (stop) { s:stop(); }
+    s = null;
+    gc();
+}
+
+fn love_load() {
+    return {"start": love.timer.getTime(), "dropped": 0, "s": null};
+}
+
+fn churn(self) {
+    for (let i = 0; i < 20; i = i + 1) {
+        drop("half_stereo.wav", "static", i % 2 == 0);
+    }
+    drop("burst.ogg", "stream", false);
+    drop("burst.ogg", "stream", true);
+    self.dropped = self.dropped + 22;
+}
+
+fn love_update(dt, self) {
+    if (self.s == null) {
+        churn(self);
+        if (love.timer.getTime() - self.start < 1.5) { return; }
+        # Then the mixer must still be mixing.
+        self.s = love.audio.newSource("half_stereo.wav", "static");
+        self.s:setLooping(true);
+        self.s:play();
+        love.audio.getPeaks();
+        self.start = love.timer.getTime();
+        return;
+    }
+    if (love.audio.getPeaks()[0] > 0.4) {
+        println("dropped " + tostring(self.dropped) + " sources");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+        return;
+    }
+    check(love.timer.getTime() - self.start < 5,
+          "after " + tostring(self.dropped) + " sources were dropped, a new one was not heard in 5 s");
+}
+
+fn main() {}
