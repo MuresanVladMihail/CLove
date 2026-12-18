@@ -15,6 +15,14 @@ version 0.8.0 not yet released
 	static source left an OpenAL error behind, and the next source made took
 	it for its own and stopped setting itself up. New test
 	test_audio_source_after_gc.
+* fixed: test_audio_stream_tell_loop failed now and then on CI's macOS Intel
+	runner with "nothing was compared with the sound". It read tell() once a
+	frame and stopped after three loops, and comparing with the tone takes
+	two readings within 0.15 s of a loop, so frames that far apart left it
+	with nothing to compare. It now reads tell() about every millisecond for
+	part of each frame, and runs until it has compared at least three times
+	with the tone and three times with the silence, for at most 20 s, with a
+	message saying how far it got.
 * fixed: tests/audio_device failed now and then on a slow CI runner
 	(macOS Intel) with nothing wrong: SDL's dummy device keeps an uneven
 	pace, and the speed after the format change came out 1.42 times the
