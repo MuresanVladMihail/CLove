@@ -528,7 +528,9 @@ canvas texture also clears every shader slot that holds it (§5.10).
   it (`glFinish`). ios-port calls `glFinish()` itself when the app enters the
   background (`fh_mainactivity.c:194-200`, under `#ifdef CLOVE_ES`): iOS ends
   an app with GPU work in flight there, on Metal as on GL. That call becomes
-  `clove_gfx->finish()`, under the platform's `CLOVE_IOS`; nothing is drawn
+  `clove_gfx->finish()`, under the same `CLOVE_ES` as master's (iOS and
+  Android: phase 0 changes no behaviour; a `CLOVE_MOBILE` lifecycle rule
+  would be a change for after it); nothing is drawn
   until the app is back (ios-port's `love_visible(false)`). Metal commits the
   frame's upload command buffer, then its render command buffer, waits for
   both (§10's sync rule), and records later work into a new pair.
@@ -715,6 +717,11 @@ BUILTIN, since that kind has no built-ins.
   32-bit integer). CLove has no uint uniforms (`graphics_shader_toLoveType`
   maps none, so no send reaches one on GL), so a translating backend reports
   uint as `BOOL` and uvecN as `BVECN`.
+- **Types the enum cannot name** (on GL: uint and uvecN, samplerCube,
+  sampler3D, array and shadow samplers, non-square matrices) are reflected as
+  `CLOVE_GFX_UNIFORM_OTHER`: a lookup by name finds them, and every send to
+  them is accepted and does nothing, as such sends do nothing today. Phase 0
+  changes no script-visible outcome here.
 - **Active uniforms**: GL lists what the driver keeps active (a declared but
   unused uniform is not there); glslang keeps every declared one. So a send
   that errors on a missing name (`sendMatrice`, `sendTexture`) errors on GL
@@ -735,7 +742,7 @@ nothing, as a GL error does today):
 
 | Send | Missing name | Reaches (anything else: ignored) |
 |---|---|---|
-| `sendFloat` | ignored | float, bool (`glUniform1fv`) |
+| `sendFloat` | ignored | float, bool (`glUniform1fv`; shared code sends the bool as int32 `f != 0.0f`, what `glUniform1fv` on a bool stores) |
 | `sendInteger`, `sendBool` | ignored | int, bool (`glUniform1iv`; a sampler too on GL, ignored from phase 0c) |
 | `sendVector` (2, 3 or 4 numbers) | ignored | vecN and bvecN of that N (`glUniformNfv`; never an ivecN) |
 | `sendMatrice` (4, 9 or 16 numbers) | script error "Cannot find extern matrice" | mat2, mat3, mat4 of that size |
@@ -897,6 +904,11 @@ from phase 0c on, and `sendTexture`'s limit. Today both use
 `fhapi/graphics_shader.c:434, :447`), a larger number: a script-visible
 change (§5.14).
 
+`PRESENT_PACES` is never set in a hidden run (`CLOVE_GFX_WINDOW_HIDDEN`), on
+any backend: a hidden GL run swaps with interval 0 and a hidden Metal run
+presents nothing, so shared code paces both (§5.7). `screen_samples` is 1 for
+a single-sampled screen, never 0 (GL: `max(1, GL_SAMPLES)`).
+
 `set_vsync(0)` on Metal for iOS does nothing: `displaySyncEnabled` exists only
 on macOS (Apple's page lists macOS and Mac Catalyst), and presenting on iOS GL
 waits for the display too.
@@ -921,6 +933,12 @@ on its own, with the goldens re-recorded (§18):
   `initial_state`.
 - The background colour starts at (0, 0, 0, 0): the screen's alpha is 0 where
   nothing is drawn.
+- **Making a canvas binds the screen**: master's `graphics_Canvas_new()`
+  ends with `graphics_bindScreen()` (`canvas.c:61`), without the viewport, so
+  a canvas made while another is bound redirects the next draws to the
+  screen. `target_new()` leaves the binding alone; shared `canvas.c` calls
+  `set_target(CLOVE_GFX_SCREEN)` after it and sends no viewport, for parity.
+  Dropped in phase 2.
 
 Changed deliberately in phase 0c (each in the CHANGELOG; none is in a golden,
 because each depends on what GL happens to have bound or on undefined
@@ -941,6 +959,13 @@ behaviour):
   (§5.3).
 - **Sends to a sampler through `sendInteger`/`sendBool`** are ignored (GL
   accepts `glUniform1i` on a sampler, which re-points a unit).
+- **A struct array's members keep their names in the reflection**
+  (`lights[0].c`, `lights[0].k`): only a trailing `[0]` is cut. Today
+  `shader.c:199` cuts the first `[0]` wherever it is, so both members are
+  listed as `lights`.
+- **A glyph page's mipmaps are rebuilt after new glyphs** (§5.11). Today they
+  stay as they were when the page was made, so a font drawn with a mip filter
+  samples stale levels for the new glyphs.
 
 ## 6. The interface: 34 functions
 
@@ -951,7 +976,7 @@ comments; this table is the summary. All are function pointers in
 | # | Group | Signature | Semantics |
 |---|---|---|---|
 | 1 | Device | `bool (*init)(const clove_gfx_init_desc *desc, struct SDL_Window **window)` | Creates the window (always one, hidden or not; windowless only in a backend's unit tests) and the context/device, sets the default state (§5.14); false leaves nothing behind (§3) |
-| 2 | Device | `void (*shutdown)(void)` | Waits for the GPU, frees everything (deferred frees too), destroys the context and window |
+| 2 | Device | `void (*shutdown)(void)` | Waits for the GPU, runs the deferred frees, destroys the backend's own objects, the context and the window; the game's objects stay, and one freed after shutdown is destroyed at once, never twice |
 | 3 | Device | `void (*caps)(clove_gfx_caps *out)` | Names, limits, flags (§5.13) |
 | 4 | Device | `void (*resize)(int width, int height, int pixel_width, int pixel_height)` | The window changed size: resize the screen (hidden FBO, Metal screen texture and drawable size); shared code re-sends viewport and scissor |
 | 5 | Device | `void (*set_vsync)(int interval)` | 1 waits for the display at present, 0 does not (ignored on iOS Metal) |
@@ -1017,7 +1042,7 @@ type or constant, and 71 sources stop including GLEW's header through
 
 | Header | GL today | After phase 0c |
 |---|---|---|
-| `src/include/gl.h` | GLEW / GLES / OpenGLES headers | moves to `src/graphics/backend/gl/gl.h`, private to the GL backend |
+| `src/include/gl.h` | GLEW / GLES / OpenGLES headers | private to the GL backend, which includes its own GL headers in `gl_backend.c`; `src/include/gl.h` stays only for `src/scene3d/render.c` until W3 moves render.c onto the interface, then goes |
 | `src/include/graphics.h` | includes `gl.h`; `drawArray`/`drawBatch` take `GLuint ibo`, `GLenum type/indexType`; `graphics_bindDefaultVao`; dead `graphics_drawArray3d` | includes `backend/backend.h`; one internal draw helper taking CLove enums; VAO and dead declarations gone. ios-port's `graphics_getDefaultFramebuffer`, `graphics_checkGLError`, `graphics_isGLDebug` move into the GL backend |
 | `src/include/image.h` | `graphics_WrapMode` = `GL_CLAMP_TO_EDGE`/`GL_REPEAT`; `texID`, `vbo`, `ibo`, `GLuint vao` | wrap values are CLove's (names unchanged); `clove_gfx_texture *texture`, `clove_gfx_buffer *quad` (or one shared quad); the CPU copy of filter and wrap (§5.11) |
 | `src/include/canvas.h` | `GLuint fbo`, `rbo` (unused) | `clove_gfx_target *target` |
@@ -1026,7 +1051,7 @@ type or constant, and 71 sources stop including GLEW's header through
 | `src/include/mesh.h` | `graphics_MeshDrawMode` = `GL_TRIANGLE_FAN/STRIP/TRIANGLES/POINTS`; `GLuint vbo`, `ibo` | modes are CLove's (names unchanged); buffers; the fan is converted on `setIndices` |
 | `src/include/shader.h` | `GLenum type`, `GLint location`, `GLuint boundTexture`, the built-in locations, `GLuint program`; `send*` take `GLint`/`GLfloat`; `compileAndAttachShader*(GLenum)` | `clove_gfx_uniform_type type`, `int index`, `clove_gfx_texture *boundTexture` (cleared when that texture is freed, §5.10), `clove_gfx_shader *shader`; `send*` take `int`/`float` and an element offset; the compile helpers go into the GL backend |
 | `src/include/gltools.h` | `GLuint texID` | the filter types stay shared; the GL part (`gltools.c`) moves to `backend/gl/gl_texture.c`; the functions take a `graphics_Image *` or `clove_gfx_texture *` |
-| `src/include/list_shaders.h` | `GLchar` arrays, `#version 330 core` | moves to `src/graphics/backend/gl/gl_shader_source.h` (the GL dialect's header and footer); the default `position()`/`effect()` bodies stay shared |
+| `src/include/list_shaders.h` | `GLchar` arrays, `#version 330 core` | the GL dialect's header and footer (and the ES preamble) move into section 9 of `src/graphics/backend/gl/gl_backend.c`, the one-file GL backend; the default `position()`/`effect()` bodies stay shared |
 | `src/include/offscreen.h` (CLOVE_HIDDEN, #65) | `GLuint` | moves to `backend/gl/gl_offscreen.h`, private |
 
 Sources that use GL types outside `src/graphics/` and change with them:
@@ -1073,7 +1098,7 @@ ios-port's (cd9a8d35).
 | `shader.c:62` int-to-float hint on an ES compile error | compile log | `backend/gl/gl_shader.c` |
 | `gl.h:31` OpenGLES headers | headers | `backend/gl/gl.h` |
 | `list_shaders.h:13` ES preamble, `gl_PointSize` | dialect | `backend/gl/gl_shader_source.h` |
-| `fh_mainactivity.c:194-200` `glFinish()` under `#ifdef CLOVE_ES` when the app enters the background | drain the GPU before iOS takes it | shared `fh_mainactivity.c`: `clove_gfx->finish()` under `CLOVE_IOS` (§5.7); no GL there |
+| `fh_mainactivity.c:194-200` `glFinish()` under `#ifdef CLOVE_ES` when the app enters the background | drain the GPU before iOS takes it | shared `fh_mainactivity.c`: `clove_gfx->finish()` under `CLOVE_ES`, as master's (§5.7); no GL there |
 | `error_screen.c:63, :161, :260, :299` `CLOVE_MOBILE` | error screen | shared, unchanged (no GL) |
 | `utils.h` `CLOVE_IOS`/`CLOVE_ES` | platform detection | unchanged |
 
