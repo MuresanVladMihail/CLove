@@ -157,13 +157,22 @@ entities. A cell collides when **either** its layer or its tile says so:
   stone block in a layer of grass that is not solid, and it is a toggle —
   clicking again takes it off.
 
+Any tile can carry a **name**, solid or not — what it means to the game:
+quicksand, a pit, a gate. Pick it and type in the Name box under the sheet's
+settings; a named tile carries an amber corner in the palette (a solid one a
+blue corner). A game reads names with `scene.tile_name_at()` and
+`scene.cells_named()`. Switching a tile's solid flag off keeps its name and
+its collision settings; the entry is dropped from the file only when the tile
+is neither solid nor named and collides as the defaults would.
+
 A solid tile also says *what* it collides as: **friction**, **bounce**,
-**sensor**, the collision **filter** (the same layer/hits bit fields an
-entity's fixture has), and a **name** — what a contact callback is handed when
-something hits it, since a merged run has no entity behind it. An entity's user
-data is its id, a number; a tile's is that string, so a game can tell ice from
-lava. Cells only merge into one shape when they collide *alike*, so a patch of
-ice keeps its own friction instead of taking the floor's.
+**sensor** and the collision **filter** (the same layer/hits bit fields an
+entity's fixture has), shown while it is solid. Its name is then also what a
+contact callback is handed when something hits it, since a merged run has no
+entity behind it. An entity's user data is its id, a number; a tile's is that
+string, so a game can tell ice from lava. Cells only merge into one shape when
+they collide *alike*, so a patch of ice keeps its own friction instead of
+taking the floor's.
 
 Play then merges every colliding cell into static bodies, a row of touching
 cells at a time. Switch **Show fixtures** on and the merged rectangles are

@@ -1,5 +1,16 @@
 version 0.8.0 not yet released
 ========================
+* added: any tile can carry a name in the 2D editor, solid or not --
+	quicksand, a pit, a gate -- where only a solid tile could before. The
+	solid flag flips on the tile's entry and keeps its name and settings;
+	the entry is dropped only when it says nothing; the physics fields show
+	only while the tile is solid; a named tile gets an amber corner on the
+	palette. The scene package answers per cell, for games that do their
+	own tile collision: cell_is_solid(cx, cy) across layers (sensors let a
+	mover through, as navigation does; nav_is_blocked() now uses it),
+	solid_at(x, y), tile_name_at(cx, cy) (the front-most named tile) and
+	cells_named(name). Saved levels only hold solid entries and read the
+	same. tests/fh/test_editor_tiles.fh, test_scene_package.fh.
 * added: copy, cut and paste in the 2D editor. Ctrl+C copies the
 	selection and the joints between its entities; Ctrl+V pastes it with
 	its top-left corner on the snapped cursor (or one grid step from where

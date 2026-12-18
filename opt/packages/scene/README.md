@@ -135,6 +135,33 @@ spritesheets it was painted from and the cells painted out of them.
 | `tile_physics(cell)` | What a cell collides as, with every field filled in. |
 | `tile_cell_is_solid(layer, cell)` | Does this cell collide — because of its layer or its tile? |
 | `solid_tile_rects()` | All of that collision, merged. |
+| `cell_is_solid(cx, cy)` | Does anything in this cell stop a mover, in any layer? Sensors do not. |
+| `solid_at(x, y)` | The same for a world point. |
+| `tile_name_at(cx, cy)` | The name of the topmost named tile in the cell, or `null`. |
+| `cells_named(name)` | Every cell whose `tile_name_at()` is `name`, as `[[cx, cy], ...]`. |
+
+### One cell at a time
+
+A game that does its own tile collision — an AABB against the grid, a top-down
+mover — or its own tile rules asks about one cell rather than building bodies:
+
+```
+if (scene.solid_at(next_x, feet_y)) { ... stop ... }
+if (scene.tile_name_at(cx, cy) == "quicksand") { speed = speed * 0.4; }
+let pits = scene.cells_named("pit");       # [[cx, cy], ...], once each
+```
+
+`cell_is_solid()` looks at every layer, hidden or not, the way Play and
+navigation do: a cell stops a mover when a layer holds a tile there that
+collides (its layer is solid, or the tile is) and is **not a sensor** — a
+sensor reports a touch and lets it through. That is exactly what
+`nav_is_blocked()` and the editor's path preview count as a wall (apart from
+the cells marked blocked by hand), so a game's walker and the preview agree.
+
+A tile can carry a **name without being solid**: quicksand, a pit, a gate a
+game opens and shuts. `tile_name_at()` reads the front-most layer that holds a
+named tile, so a bridge painted over water reads `"bridge"`, and
+`cells_named("water")` leaves that cell out.
 
 A cell names a **column and a row in the sheet**, not an index into it: an
 index has to be read back through the sheet's column count, which is a property
@@ -170,7 +197,8 @@ stone in every level it lands in). Both are authored in the editor, and
 `tile_cell_is_solid()` is the two questions asked as one.
 
 A solid tile also carries what it collides *as* — `tile_props()` / the
-filled-in `tile_physics()`:
+filled-in `tile_physics()` — and any tile, solid or not, can carry a `name`
+(an entry with `"solid": false` is a named tile that does not collide):
 
 ```
 { "solid": true, "friction": 0.05, "restitution": 0, "sensor": false,

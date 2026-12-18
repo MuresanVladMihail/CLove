@@ -505,6 +505,79 @@ fn Scene(source) {
 		return scene.tile_is_solid(scene.tileset(cell[2]), cell[3], cell[4]);
 	};
 
+	# --- one cell, every layer ------------------------------------------
+	#
+	#  For a game that does its own tile collision -- an AABB against the
+	#  grid, a top-down mover -- or its own tile rules (quicksand, a pit, a
+	#  gate) rather than building Box2D bodies. Every layer counts, hidden or
+	#  not, the way Play and navigation count them.
+
+	# Does this cell stop a mover? It does when any layer holds a tile there
+	# that collides (its layer is solid, or the tile is) and is not a sensor:
+	# a sensor reports the touch and lets it through. That is the same answer
+	# the editor's navigation and nav_is_blocked() give, so a game's walker and
+	# the editor's path preview agree on what is a wall.
+	scene.cell_is_solid = fn(cx, cy) {
+		let layers = scene.tile_layers();
+		for (let i = 0; i < len(layers); i++) {
+			let t = scene.tile_at(layers[i], cx, cy);
+			if (t == null) { continue; }
+			let cell = [cx, cy, t[0], t[1], t[2]];
+			if (scene.tile_cell_is_solid(layers[i], cell) &&
+			    !scene.tile_physics(cell).sensor) {
+				return true;
+			}
+		}
+		return false;
+	};
+
+	# The same for a world point: the cell under it, math_floor and all, so
+	# x = -1 asks about cell -1.
+	scene.solid_at = fn(x, y) {
+		let c = scene.tile_cell_at(x, y);
+		return scene.cell_is_solid(c[0], c[1]);
+	};
+
+	# The name of the topmost named tile in a cell -- the front layer that
+	# holds one wins, so a bridge painted over water reads "bridge" -- or null.
+	# A tile can be named without being solid: what it means to the game's
+	# rules is often nothing to do with collision.
+	scene.tile_name_at = fn(cx, cy) {
+		let layers = scene.tile_layers();
+		for (let i = len(layers) - 1; i >= 0; i = i - 1) {
+			let t = scene.tile_at(layers[i], cx, cy);
+			if (t == null) { continue; }
+			let props = scene.tile_props(scene.tileset(t[0]), t[1], t[2]);
+			let name = props?.["name"];
+			if (name != null && len(name) > 0) { return name; }
+		}
+		return null;
+	};
+
+	# Every cell whose tile_name_at() is `name`, as [[cx, cy], ...]: each cell
+	# once, unordered. A cell where something else named is painted on top is
+	# not one of them.
+	scene.cells_named = fn(name) {
+		let out = [];
+		let seen = {};
+		let layers = scene.tile_layers();
+		for (let i = 0; i < len(layers); i++) {
+			let cells = scene.tile_cells(layers[i]);
+			for (let j = 0; j < len(cells); j++) {
+				let c = cells[j];
+				let key = "" + c[0] + "," + c[1];
+				if (contains_key(seen, key)) { continue; }
+				let props = scene.tile_props(scene.tileset(c[2]), c[3], c[4]);
+				if (props?.["name"] != name) { continue; }
+				seen[key] = true;
+				if (scene.tile_name_at(c[0], c[1]) == name) {
+					append(out, [tointeger(c[0]), tointeger(c[1])]);
+				}
+			}
+		}
+		return out;
+	};
+
 	# The collision the map stands for, one entry per merged run:
 	#
 	#   { "x": 0, "y": 320, "w": 160, "h": 32,
@@ -723,16 +796,7 @@ fn Scene(source) {
 		let nav = scene.nav();
 		if (contains_key(nav.blocked, "" + cx + "," + cy)) { return true; }
 		if (!nav.solid) { return false; }
-		let layers = scene.tile_layers();
-		for (let i = 0; i < len(layers); i++) {
-			let t = scene.tile_at(layers[i], cx, cy);
-			if (t == null) { continue; }
-			let cell = [cx, cy, t[0], t[1], t[2]];
-			if (scene.tile_cell_is_solid(layers[i], cell) && !scene.tile_physics(cell).sensor) {
-				return true;
-			}
-		}
-		return false;
+		return scene.cell_is_solid(cx, cy);
 	};
 
 	# [x0, y0, x1, y1] in cells, inclusive: every painted tile, marked cell

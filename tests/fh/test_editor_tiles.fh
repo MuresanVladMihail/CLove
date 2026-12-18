@@ -389,8 +389,77 @@ fn run() {
     io_remove("tiles_level.json");
 }
 
+# A tile can carry a name without colliding: quicksand, a pit, a gate a game
+# opens and shuts. It used to be that only a solid tile had a settings entry,
+# so naming meant making it a wall.
+fn named_tiles() {
+    let ed = editor_new({ "scene": "no_such_level.json",
+                          "standalone": false, "active": false });
+    let ts = tiles_add_set(ed, "assets/sheet.png");
+    ts.tile_w = 16;
+    ts.tile_h = 16;
+    let map = tiles_map(ed);
+    map.tile_w = 16;
+    map.tile_h = 16;
+    let layer = tiles_current_layer(ed);
+    layer.solid = false;
+
+    # quicksand: named, not solid
+    check(tiles_set_tile_name(ed, ts, 1, 2, "quicksand"), "naming a plain tile changes it");
+    doc_end_edit(ed);
+    let t = tile_settings(ts, 1, 2);
+    check(t != null && t.name == "quicksand", "it gets an entry with the name");
+    check(!t.solid, "and it is not solid");
+    check(!tileset_is_solid(ts, 1, 2), "so the sheet says it does not collide");
+
+    tiles_put(ed, layer, 4, 4, [ts.id, 1, 2]);
+    doc_end_edit(ed);
+    check(len(tiles_solid_runs(ed)) == 0, "a named tile is not a run for Play");
+    check(len(nav_preview_finish(ed).level().blocked_cells()) == 0, "nor a wall for navigation");
+
+    # making it solid and back keeps the name -- and what it collides as
+    tiles_toggle_tile_solid(ed, ts, 1, 2);
+    doc_end_edit(ed);
+    check(tileset_is_solid(ts, 1, 2) && tile_settings(ts, 1, 2).name == "quicksand",
+          "solid, still named");
+    check(len(tiles_solid_runs(ed)) == 1 && tiles_solid_runs(ed)[0].name == "quicksand",
+          "the run carries the name as its user data");
+    tile_settings(ts, 1, 2).friction = 0.9;
+    tiles_toggle_tile_solid(ed, ts, 1, 2);
+    doc_end_edit(ed);
+    t = tile_settings(ts, 1, 2);
+    check(t != null && !t.solid && t.name == "quicksand", "toggled twice: the name stays");
+    check(t.friction == 0.9, "and so does the friction it was given");
+
+    # a tile with nothing left to say leaves no entry
+    tile_settings(ts, 1, 2).friction = EDITOR_DOC.tile_friction;
+    tiles_set_tile_name(ed, ts, 1, 2, "");
+    doc_end_edit(ed);
+    check(tile_settings(ts, 1, 2) == null, "no name, not solid, default physics: no entry");
+    tiles_toggle_tile_solid(ed, ts, 0, 3);
+    tiles_toggle_tile_solid(ed, ts, 0, 3);
+    doc_end_edit(ed);
+    check(tile_settings(ts, 0, 3) == null, "solid on and off again leaves no entry either");
+    check(!tiles_set_tile_name(ed, ts, 0, 3, ""), "and naming a tile nothing is no edit");
+
+    # an older level's entries are all solid and read the same as ever
+    let saved = json_parse(json_stringify(ed.doc_data));
+    saved.tilesets[0].tiles["3,3"] = { "solid": true, "friction": 0.05, "restitution": 0,
+        "sensor": false, "category": 1, "mask": 65535, "group": 0, "name": "ice" };
+    let back = doc_migrate(ed, saved);
+    check(back.tilesets[0].tiles["3,3"].solid, "a saved solid entry stays solid");
+
+    # undo of a naming
+    tiles_set_tile_name(ed, ts, 2, 2, "gate");
+    doc_end_edit(ed);
+    doc_undo(ed);
+    check(tile_settings(tiles_find_set(ed, ts.id), 2, 2) == null, "undo takes a name back");
+    return 0;
+}
+
 fn love_load() {
     run();
+    named_tiles();
     println("CLOVE_TEST_OK");
     love.event.quit();
 }

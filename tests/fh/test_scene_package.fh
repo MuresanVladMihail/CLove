@@ -134,8 +134,82 @@ fn run() {
     # they live in xfail_scene_missing_file.fh and xfail_scene_bad_version.fh.
 }
 
+# The per-cell questions a game with its own tile collision and tile rules
+# asks: a solid layer (the walls), a named hazard that is not solid
+# (quicksand), a named gate that is, a sensor that is not a wall, and a
+# bridge painted over the quicksand on a layer in front.
+fn tile_doc() {
+    return {
+        "version": 2,
+        "entities": [],
+        "tilesets": [ { "id": 1, "name": "t.png", "path": "t.png",
+                        "tile_w": 16, "tile_h": 16, "margin": 0, "spacing": 0,
+                        "tiles": {
+            "1,0": { "solid": false, "friction": 0.4, "restitution": 0,
+                     "sensor": false, "category": 1, "mask": 65535, "group": 0,
+                     "name": "quicksand" },
+            "2,0": { "solid": true, "friction": 0.4, "restitution": 0,
+                     "sensor": false, "category": 1, "mask": 65535, "group": 0,
+                     "name": "gate" },
+            "3,0": { "solid": true, "friction": 0.4, "restitution": 0,
+                     "sensor": true, "category": 1, "mask": 65535, "group": 0,
+                     "name": "water" },
+            "0,1": { "solid": false, "friction": 0.4, "restitution": 0,
+                     "sensor": false, "category": 1, "mask": 65535, "group": 0,
+                     "name": "bridge" } } } ],
+        "tilemap": { "tile_w": 16, "tile_h": 16, "layers": [
+            { "id": 1, "name": "Walls", "visible": true, "solid": true,
+              "cells": { "-1,-1": [1, 0, 0], "5,0": [1, 0, 0] } },
+            { "id": 2, "name": "Floor", "visible": true, "solid": false,
+              "cells": { "2,3": [1, 1, 0], "3,3": [1, 1, 0], "4,3": [1, 1, 0],
+                         "6,0": [1, 2, 0], "7,0": [1, 3, 0], "8,8": [1, 0, 0] } },
+            { "id": 3, "name": "Over", "visible": false, "solid": false,
+              "cells": { "4,3": [1, 0, 1] } } ] }
+    };
+}
+
+fn cell_lookups() {
+    let scene = Scene(tile_doc());
+
+    # solid: a wall layer, a solid tile; not a named hazard, not a sensor
+    check(scene.cell_is_solid(5, 0), "a cell in a solid layer is solid");
+    check(scene.cell_is_solid(-1, -1), "negative cells too");
+    check(scene.cell_is_solid(6, 0), "a solid tile in a layer that is not");
+    check(!scene.cell_is_solid(2, 3), "a named hazard is not solid");
+    check(!scene.cell_is_solid(7, 0), "a sensor lets a mover through");
+    check(!scene.cell_is_solid(8, 8), "a plain tile in a plain layer is not");
+    check(!scene.cell_is_solid(40, 40), "nor is empty space");
+    check(scene.nav_is_blocked(6, 0) && !scene.nav_is_blocked(7, 0),
+          "navigation agrees with cell_is_solid");
+
+    # solid_at takes world points, with math_floor
+    check(scene.solid_at(5 * 16 + 3, 2), "a point inside the wall cell");
+    check(scene.solid_at(-1, -1), "a point at -1,-1 is in cell -1,-1");
+    check(scene.solid_at(-16, -16), "and so is -16,-16");
+    check(!scene.solid_at(0, 0), "0,0 is cell 0,0, which is empty");
+    check(!scene.solid_at(2 * 16 + 8, 3 * 16 + 8), "quicksand is walked into");
+
+    # names: topmost first, solid or not
+    check(scene.tile_name_at(2, 3) == "quicksand", "a non-solid tile has a name");
+    check(scene.tile_name_at(6, 0) == "gate", "so does a solid one");
+    check(scene.tile_name_at(4, 3) == "bridge", "the front layer wins, hidden or not");
+    check(scene.tile_name_at(5, 0) == null, "an unnamed tile has none");
+    check(scene.tile_name_at(99, 99) == null, "nor does empty space");
+
+    let sand = scene.cells_named("quicksand");
+    check(len(sand) == 2, "two quicksand cells, the bridged one left out: " + json_stringify(sand));
+    let found = {};
+    for (let i = 0; i < len(sand); i++) { found["" + sand[i][0] + "," + sand[i][1]] = true; }
+    check(contains_key(found, "2,3") && contains_key(found, "3,3"), "the right two");
+    check(type(sand[0][0]) == "integer", "as whole numbers");
+    check(len(scene.cells_named("gate")) == 1, "one gate");
+    check(len(scene.cells_named("lava")) == 0, "and no lava");
+    return 0;
+}
+
 fn love_load() {
     run();
+    cell_lookups();
     println("CLOVE_TEST_OK");
     love.event.quit();
 }

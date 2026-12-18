@@ -404,10 +404,15 @@ fn tileset_src(ts, tx, ty) {
 #  solid ones are merged into static shapes on Play -- so a crate that is
 #  meant to be pushed around is an entity, not a tile. tiles_entity_from_brush()
 #  is the short way there: it makes one out of the tile you have picked.
+#
+#  A tile can also carry a *name* without being solid: quicksand, a pit, a
+#  gate a game opens and shuts. The name is the tile's meaning in the game's
+#  rules, which is often nothing to do with Box2D -- scene.tile_name_at() and
+#  scene.cells_named() read it back. So an entry is solid, or named, or both.
 
-# What one tile of a sheet is: solid or not, and if it is, what it collides
-# as. Absent for the great majority of tiles -- only the ones someone has said
-# something about are in the map at all.
+# What one tile of a sheet is: solid or not, what it collides as when it is,
+# and its name. Absent for the great majority of tiles -- only the ones someone
+# has said something about are in the map at all.
 fn tile_settings_new() {
 	return { "solid": true,
 	         "friction": EDITOR_DOC.tile_friction,
@@ -434,23 +439,68 @@ fn tileset_is_solid(ts, tx, ty) {
 	return t != null && t.solid;
 }
 
-# Marking a tile solid gives it a settings entry; unmarking takes the entry
-# away rather than leaving a `false` behind, so a sheet nobody has said
-# anything about stays empty in the file.
+# Does an entry say anything? One that is not solid, has no name and collides
+# as the defaults would is the same as no entry at all.
+fn tile_settings_is_blank(t) {
+	if (t.solid || len(t.name) > 0) { return false; }
+	let d = tile_settings_new();
+	return t.friction == d.friction && t.restitution == d.restitution &&
+		t.sensor == d.sensor && t.category == d.category &&
+		t.mask == d.mask && t.group == d.group;
+}
+
+# Drops an entry that has gone blank, so a sheet nobody has said anything
+# about stays empty in the file.
+fn tiles_prune_tile(ts, tx, ty) {
+	let t = tile_settings(ts, tx, ty);
+	if (t != null && tile_settings_is_blank(t)) { delete(ts.tiles, tile_key(tx, ty)); }
+	return 0;
+}
+
+# The entry for a tile, made when there is none yet -- not solid, so that
+# naming a tile does not also make it a wall.
+fn tiles_tile_entry(ts, tx, ty) {
+	if (!contains_key(ts, "tiles")) { ts.tiles = {}; }
+	let key = tile_key(tx, ty);
+	if (!contains_key(ts.tiles, key)) {
+		let t = tile_settings_new();
+		t.solid = false;
+		ts.tiles[key] = t;
+	}
+	return ts.tiles[key];
+}
+
+# Flips the tile's solid flag. Its name and what it collides as stay put, so
+# taking a gate's collision off and on again does not lose its name or its
+# friction; the entry only goes when nothing is left in it.
 fn tiles_toggle_tile_solid(app, ts, tx, ty) {
 	if (ts == null) { return 0; }
-	if (!contains_key(ts, "tiles")) { ts.tiles = {}; }
 
 	doc_begin_edit(app);
+	let t = tiles_tile_entry(ts, tx, ty);
+	t.solid = !t.solid;
 	let key = tile_key(tx, ty);
-	if (contains_key(ts.tiles, key)) {
-		delete(ts.tiles, key);
-		log_line(app, ts.name + " " + key + ": no longer solid");
-	} else {
-		ts.tiles[key] = tile_settings_new();
+	if (t.solid) {
 		log_line(app, ts.name + " " + key + ": solid");
+	} else {
+		log_line(app, ts.name + " " + key + ": no longer solid");
 	}
+	tiles_prune_tile(ts, tx, ty);
 	return 0;
+}
+
+# Names a tile, solid or not. An empty name on a tile with nothing else
+# about it removes the entry. Answers whether anything changed.
+fn tiles_set_tile_name(app, ts, tx, ty, name) {
+	if (ts == null) { return false; }
+	let t = tile_settings(ts, tx, ty);
+	if (t == null && len(name) == 0) { return false; }
+	if (t != null && t.name == name) { return false; }
+
+	doc_begin_edit(app);
+	tiles_tile_entry(ts, tx, ty).name = name;
+	tiles_prune_tile(ts, tx, ty);
+	return true;
 }
 
 fn tiles_cell_is_solid(app, layer, cell) {
@@ -1361,14 +1411,24 @@ fn tiles_palette_draw(app) {
 	# The tiles that collide wherever they are painted, marked with a corner
 	# rather than a full outline: the brush and the hover want the outline,
 	# and three rectangles around one tile say nothing.
+	# A named tile gets the opposite corner in amber, solid or not.
 	let solid_size = math_max(3, math_floor(ts.tile_w * scale * 0.22));
 	for (let ty = 0; ty < rows; ty++) {
 		for (let tx = 0; tx < cols; tx++) {
-			if (!tileset_is_solid(ts, tx, ty)) { continue; }
+			let t = tile_settings(ts, tx, ty);
+			if (t == null) { continue; }
 			let mark = tileset_src(ts, tx, ty);
-			love.graphics.setColor(120, 190, 255, 230);
-			love.geometry.rectangle("fill", ox + mark[0] * scale, oy + mark[1] * scale,
-				solid_size, solid_size);
+			if (t.solid) {
+				love.graphics.setColor(120, 190, 255, 230);
+				love.geometry.rectangle("fill", ox + mark[0] * scale, oy + mark[1] * scale,
+					solid_size, solid_size);
+			}
+			if (len(t.name) > 0) {
+				love.graphics.setColor(255, 196, 90, 230);
+				love.geometry.rectangle("fill",
+					ox + (mark[0] + mark[2]) * scale - solid_size,
+					oy + mark[1] * scale, solid_size, solid_size);
+			}
 		}
 	}
 
@@ -1417,6 +1477,10 @@ fn tiles_palette_draw(app) {
 		}
 		if (tileset_is_solid(ts, app.brush[1], app.brush[2])) {
 			footer = footer + " solid";
+		}
+		let named = tile_settings(ts, app.brush[1], app.brush[2]);
+		if (named != null && len(named.name) > 0) {
+			footer = footer + " \"" + named.name + "\"";
 		}
 	} else {
 		footer = footer + "   click or drag a block, Shift for solid";
@@ -1572,21 +1636,40 @@ fn tiles_sheet_section(app) {
 	}
 
 	if (app.brush == null || app.brush[0] != ts.id) {
-		love.ui.label("pick a tile to say whether it is solid");
+		love.ui.label("pick a tile to name it or make it solid");
 		return 0;
 	}
 	return tiles_tile_section(app, ts, app.brush[1], app.brush[2]);
 }
 
-# What one tile is: solid or not, and what it collides as when it is. The
-# fields are the fixture's, because that is what a run of these cells becomes
-# -- so a patch of ice is friction 0.05 here rather than a special case
+# What one tile is: its name, solid or not, and what it collides as when it
+# is. The fields are the fixture's, because that is what a run of these cells
+# becomes -- so a patch of ice is friction 0.05 here rather than a special case
 # somewhere in a game.
 fn tiles_tile_section(app, ts, tx, ty) {
 	let ids = EDITOR_IDS;
+
+	# The name comes first and is there for every tile: what it means to the
+	# game -- quicksand, a pit, a gate -- whether or not it collides.
+	let t = tile_settings(ts, tx, ty);
+	let current = "";
+	if (t != null) { current = t.name; }
+	love.ui.layout_row(2, [64, -1], 0);
+	love.ui.label("Name:");
+	let box = love.ui.textbox(ids.tile_name_box, current);
+	if (box[0] != 0 && box[1] != current) {
+		tiles_set_tile_name(app, ts, tx, ty, box[1]);
+	}
+	tip(app, "What this tile is to the game, solid or not: a game finds it " +
+		"with scene.tile_name_at() and scene.cells_named(). On a solid tile it " +
+		"is also what a contact callback is handed -- a merged run has no " +
+		"entity behind it, so without a name a game can only tell that it hit " +
+		"the map. An entity's user data is its id, a number; this is a string.");
+
 	# The brush's own flag: this tile collides wherever it is painted, in any
 	# layer. Off by default, and off again on a second click -- a level full of
 	# solid grass is a level nobody can walk through.
+	love.ui.layout_row(1, [-1], 0);
 	let solid = tileset_is_solid(ts, tx, ty);
 	if (love.ui.checkbox("tile " + tx + "," + ty + " is solid", solid,
 	                     ids.tile_check_base + 2)) {
@@ -1596,10 +1679,11 @@ fn tiles_tile_section(app, ts, tx, ty) {
 	tip(app, "Collision for this tile wherever it is painted, whatever layer " +
 		"it lands in -- Shift+click on the sheet does the same. A layer marked " +
 		"solid collides anyway; this is for the stone block in a layer of " +
-		"grass that is not.");
+		"grass that is not. Its name stays when it is switched off.");
 
-	let t = tile_settings(ts, tx, ty);
-	if (t == null) { return 0; }
+	# what it collides as only matters while it collides
+	t = tile_settings(ts, tx, ty);
+	if (t == null || !t.solid) { return 0; }
 
 	love.ui.layout_row(3, [64, 56, -1], 0);
 	love.ui.label("Friction:");
@@ -1626,18 +1710,6 @@ fn tiles_tile_section(app, ts, tx, ty) {
 	}
 	tip(app, "Reports the touch and lets it through -- water, a trigger, the " +
 		"bottom of a pit. Outlined in green rather than grey by Show fixtures.");
-
-	love.ui.layout_row(2, [64, -1], 0);
-	love.ui.label("Name:");
-	let box = love.ui.textbox(ids.tile_name_box, t.name);
-	if (box[0] != 0 && box[1] != t.name) {
-		doc_begin_edit(app);
-		t.name = box[1];
-	}
-	tip(app, "What a contact callback is handed when something hits this tile. " +
-		"A merged run has no entity behind it, so without a name a game can " +
-		"only tell that it hit the map -- with one it can tell ice from lava. " +
-		"An entity's user data is its id, a number; this is a string.");
 
 	# Box2D's filter, the same two bit fields an entity's fixture has
 	let category = inspector_bit_row(app, "layer:", t.category, ids.tile_category);
