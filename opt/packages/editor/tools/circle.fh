@@ -1,0 +1,9 @@
+# ============================================================================
+#  tools/circle.fh -- CircleTool: a click drops a circle
+# ============================================================================
+
+fn CircleTool() {
+	return PlaceTool({ "id": "circle", "label": "Circle", "group": "primitives",
+		"shape": "circle", "w": 56, "h": 56, "prefix": "Circle",
+		"tip": "A click drops a static circle, 56 across, snapped." });
+}

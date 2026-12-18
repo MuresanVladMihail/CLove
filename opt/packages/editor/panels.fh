@@ -35,16 +35,29 @@ fn panels_dock(app, name, x, y, w, h) {
 
 # --- toolbar --------------------------------------------------------
 
+# One button per tool, from the registry: "> " marks the current one, and
+# pressing the current one again asks the tool what that means (the Tiles tool
+# puts its palette away).
+fn panels_tool_button(app, id) {
+	let tool = app.tools[id];
+	let caption = "  " + tool.label;
+	if (app.tool == id) { caption = "> " + tool.label; }
+	if (love.ui.button(caption, EDITOR_UI.align_center)) { editor_select_tool(app, id); }
+	tip(app, tool.tip);
+	return 0;
+}
+
 fn panels_primitives_menu(app) {
-	# opened and begun inside the same window, see the note above
-	# The label names the primitive this menu would drop, and only that: with
-	# the Tiles tool up it used to read "Primitive: tile", which is neither
-	# what the menu holds nor what the tool does.
+	let ui = EDITOR_UI;
+	let ids = editor_tools_in(app, "primitives");
+
+	# opened and begun inside the same window, see the note above. The label
+	# names the primitive this menu would drop, and only that.
 	let label = "Primitives";
-	if (app.tool == "rect" || app.tool == "circle" || app.tool == "polygon") {
-		label = "Primitive: " + app.tool;
+	for (let i = 0; i < len(ids); i++) {
+		if (app.tool == ids[i]) { label = "> " + app.tools[ids[i]].label; }
 	}
-	if (love.ui.button(label, ALIGN_CENTER)) {
+	if (love.ui.button(label, ui.align_center)) {
 		love.ui.open_popup("primitives");
 	}
 
@@ -55,21 +68,12 @@ fn panels_primitives_menu(app) {
 
 	if (love.ui.begin_popup("primitives")) {
 		love.ui.layout_row(1, [110], 0);
-		if (love.ui.button("Rect", ALIGN_LEFT)) {
-			app.tool = "rect";
-			log_line(app, "tool: rect");
-			close_menu = true;
-		}
-		if (love.ui.button("Circle", ALIGN_LEFT)) {
-			app.tool = "circle";
-			log_line(app, "tool: circle");
-			close_menu = true;
-		}
-		if (love.ui.button("Polygon", ALIGN_LEFT)) {
-			app.tool = "polygon";
-			app.draft = [];
-			log_line(app, "tool: polygon -- click points, Return closes it");
-			close_menu = true;
+		for (let i = 0; i < len(ids); i++) {
+			if (love.ui.button(app.tools[ids[i]].label, ui.align_left)) {
+				editor_select_tool(app, ids[i]);
+				close_menu = true;
+			}
+			tip(app, app.tools[ids[i]].tip);
 		}
 		love.ui.end_popup();
 	}
@@ -89,7 +93,7 @@ fn panels_primitives_menu(app) {
 # Opened and begun from the same window, since mu_get_container() hashes a
 # popup's name with the top of the id stack.
 fn panels_settings_menu(app) {
-	if (love.ui.button("Settings", ALIGN_CENTER)) {
+	if (love.ui.button("Settings", EDITOR_UI.align_center)) {
 		love.ui.open_popup("settings");
 	}
 	tip(app, "Snapping, the grid, what the viewport draws, and these tips.");
@@ -103,6 +107,16 @@ fn panels_settings_menu(app) {
 		}
 		tip(app, "Round positions and sizes to the grid step while dragging.");
 
+		if (love.ui.checkbox("Snap to tile cells", app.snap_cells, 9)) {
+			app.snap_cells = !app.snap_cells;
+			prefs_touch(app);
+		}
+		tip(app, "Use the tile map's cell instead of the grid step: the grid " +
+			"is drawn at the cell, and placing, dragging, resizing and " +
+			"polygon points land on it -- on each axis, so a 16x24 cell " +
+			"snaps 16 across and 24 down. What you place lines up with what " +
+			"you paint.");
+
 		if (love.ui.checkbox("Show grid", app.show_grid, 2)) {
 			app.show_grid = !app.show_grid;
 			prefs_touch(app);
@@ -113,9 +127,9 @@ fn panels_settings_menu(app) {
 		love.ui.layout_row(2, [86, -1], 0);
 		love.ui.label("grid step:");
 		prefs_set_grid(app,
-			love.ui.number(app.grid, 1, ID_NUM_GRID, ALIGN_CENTER, 0));
-		tip(app, "In world units, " + GRID_MIN + " to " + GRID_MAX + ". Drag " +
-			"it or click to type.");
+			love.ui.number(app.grid, 1, EDITOR_IDS.num_grid, EDITOR_UI.align_center, 0));
+		tip(app, "In world units, " + EDITOR_DOC.grid_min + " to " +
+			EDITOR_DOC.grid_max + ". Drag it or click to type.");
 
 		love.ui.layout_row(1, [190], 0);
 		if (love.ui.checkbox("Show fixtures", app.show_fixtures, 3)) {
@@ -137,7 +151,7 @@ fn panels_settings_menu(app) {
 		}
 
 		love.ui.label("");
-		love.ui.label("remembered in " + PREFS_PATH);
+		love.ui.label("remembered in " + EDITOR_DOC.prefs_path);
 		love.ui.end_popup();
 	}
 
@@ -146,11 +160,12 @@ fn panels_settings_menu(app) {
 }
 
 fn panels_toolbar(app) {
-	if (panels_dock(app, "Toolbar", 0, 0, app.screen_w, TOOLBAR_H)) {
+	let ui = EDITOR_UI;
+	if (panels_dock(app, "Toolbar", 0, 0, app.screen_w, ui.toolbar_h)) {
 
 		# Both rows use the same column widths for their first ten cells, so
-		# the groups line up vertically: one action button is always TB_BTN
-		# wide, one menu button TB_MENU, and TB_GAP separates groups. The rows
+		# the groups line up vertically: one action button is always ui.tb_btn
+		# wide, one menu button ui.tb_menu, and ui.tb_gap separates groups. The rows
 		# only diverge past the last gap, where row 2 keeps the toggles.
 		#
 		#   | pair            | menu          | pair          | pair          | rest
@@ -163,15 +178,16 @@ fn panels_toolbar(app) {
 
 		# --- row 1: run, level, file, history ---
 		love.ui.layout_row(12,
-			[TB_BTN, TB_BTN, TB_GAP, TB_MENU, TB_GAP, TB_BTN, TB_BTN, TB_GAP,
-			 TB_BTN, TB_BTN, TB_GAP, -1], 0);
+			[ui.tb_btn, ui.tb_btn, ui.tb_gap, ui.tb_menu, ui.tb_gap,
+			 ui.tb_btn, ui.tb_btn, ui.tb_gap,
+			 ui.tb_btn, ui.tb_btn, ui.tb_gap, -1], 0);
 
 		if (app.mode == "edit") {
-			if (love.ui.button("Play", ALIGN_CENTER)) { sim_play(app); }
+			if (love.ui.button("Play", ui.align_center)) { sim_play(app); }
 			tip(app, "Build a Box2D world from this level and run it. The " +
 				"document is never written to, so Stop puts everything back.");
 		} else {
-			if (love.ui.button("Stop", ALIGN_CENTER)) { sim_stop(app); }
+			if (love.ui.button("Stop", ui.align_center)) { sim_stop(app); }
 			tip(app, "Throw the simulation away and go back to the level as " +
 				"you left it.");
 		}
@@ -180,26 +196,25 @@ fn panels_toolbar(app) {
 
 		scenes_menu(app);
 		tip(app, "The level you are editing. Click to switch to another, or " +
-			"for New, Save as, Rename and Delete. Every *.json beside the " +
-			"game is a level.");
+			"for New, Save as, Rename and Delete. Every scene file in the " +
+			"levels folder is listed; a game's own JSON is not.");
 		love.ui.label("");
 
-		if (ui_button_enabled("Save", app.dirty, ALIGN_CENTER)) {
-			doc_save(app, app.scene_path);
+		if (ui_button_enabled("Save", app.dirty, ui.align_center)) {
+			scenes_save(app);
 		}
-		tip(app, "Write the level to " + app.scene_path + ". Ctrl+S.");
-		if (ui_button_enabled("Load", io_filetype(app.scene_path) == "file",
-		                      ALIGN_CENTER)) {
-			doc_load(app, app.scene_path);
+		tip(app, "Write the level to " + level_file(app, app.scene_path) + ". Ctrl+S.");
+		if (ui_button_enabled("Load", scenes_on_disk(app), ui.align_center)) {
+			scenes_reload(app);
 		}
 		tip(app, "Read the level back from disk, throwing away anything " +
 			"unsaved.");
 		love.ui.label("");
 
 		# greyed out when there is nothing behind them; see ui_button_enabled
-		if (ui_button_enabled("Undo", len(app.undo) > 0, ALIGN_CENTER)) { doc_undo(app); }
-		tip(app, "Ctrl+Z. One step per gesture, up to " + UNDO_LIMIT + ".");
-		if (ui_button_enabled("Redo", len(app.redo) > 0, ALIGN_CENTER)) { doc_redo(app); }
+		if (ui_button_enabled("Undo", len(app.undo) > 0, ui.align_center)) { doc_undo(app); }
+		tip(app, "Ctrl+Z. One step per gesture, up to " + EDITOR_DOC.undo_limit + ".");
+		if (ui_button_enabled("Redo", len(app.redo) > 0, ui.align_center)) { doc_redo(app); }
 		tip(app, "Ctrl+Y. Cleared as soon as you change something else.");
 		love.ui.label("");
 
@@ -210,37 +225,24 @@ fn panels_toolbar(app) {
 		love.ui.label(state + len(app.undo) + " undo");
 
 		# --- row 2: tools, editing, view, toggles ---
-		love.ui.layout_row(13,
-			[TB_BTN, TB_BTN, TB_GAP, TB_MENU, TB_GAP, TB_BTN, TB_BTN, TB_GAP,
-			 TB_BTN, TB_BTN, TB_GAP, TB_BTN, -1], 0);
+		# The toolbar tools come from the registry (tools.fh): two under Play,
+		# the rest under the level menu, which they share with Primitives so
+		# the groups still line up with row 1.
+		let tools = editor_tools_in(app, "toolbar");
+		let rest = math_max(0, len(tools) - 2);
+		let widths = [ui.tb_btn, ui.tb_btn, ui.tb_gap];
+		for (let i = 0; i < rest; i++) { append(widths, ui.tb_btn); }
+		# microui puts its spacing (4) between two cells
+		append(widths, math_max(60, ui.tb_menu - rest * (ui.tb_btn + 4)));
+		let tail = [ui.tb_gap, ui.tb_btn, ui.tb_btn, ui.tb_gap,
+		            ui.tb_btn, ui.tb_btn, ui.tb_gap, ui.tb_btn, -1];
+		for (let i = 0; i < len(tail); i++) { append(widths, tail[i]); }
+		love.ui.layout_row(len(widths), widths, 0);
 
-		let select_label = "  Select";
-		if (app.tool == "select") { select_label = "> Select"; }
-		if (love.ui.button(select_label, ALIGN_CENTER)) {
-			app.tool = "select";
-			log_line(app, "tool: select");
+		for (let i = 0; i < len(tools); i++) {
+			panels_tool_button(app, tools[i]);
+			if (i == 1) { love.ui.label(""); }
 		}
-		tip(app, "Pick and move things. Shift+click adds to the selection, " +
-			"dragging from empty space rubber bands over one.");
-
-		# Pressing it while it is already the tool hides the palette rather
-		# than doing nothing: the sheet covers a good part of the viewport, and
-		# wanting it out of the way for a moment is not wanting another tool.
-		let tile_label = "  Tiles";
-		if (app.tool == "tile") { tile_label = "> Tiles"; }
-		if (love.ui.button(tile_label, ALIGN_CENTER)) {
-			if (app.tool == "tile") {
-				app.pal_open = !app.pal_open;
-			} else {
-				app.tool = "tile";
-				app.pal_open = true;
-				log_line(app, "tool: tile -- click paints, Shift erases");
-			}
-		}
-		tip(app, "Paint the map: pick a tile from the sheet on the right, " +
-			"click to lay it down, Shift+click to rub it out. Press it again " +
-			"to put the palette away.");
-		love.ui.label("");
 
 		panels_primitives_menu(app);
 		tip(app, "Rect and Circle drop a shape where you click. Polygon lays " +
@@ -248,21 +250,23 @@ fn panels_toolbar(app) {
 		love.ui.label("");
 
 		let has_selection = doc_selected(app) != null;
-		if (ui_button_enabled("Duplicate", has_selection, ALIGN_CENTER)) {
+		if (ui_button_enabled("Duplicate", has_selection, ui.align_center)) {
 			doc_duplicate(app);
 		}
-		tip(app, "Copy everything selected, one grid step across. Ctrl+D.");
-		if (ui_button_enabled("Delete", has_selection, ALIGN_CENTER)) {
+		tip(app, "Copy everything selected, one grid step across, with the " +
+			"joints between them; the copies' links point at each other. " +
+			"Ctrl+D. Ctrl+C / Ctrl+V copy and paste, across levels too.");
+		if (ui_button_enabled("Delete", has_selection, ui.align_center)) {
 			app.confirm = true;
 		}
 		tip(app, "Remove everything selected, after asking. Delete or " +
 			"Backspace does the same.");
 		love.ui.label("");
 
-		if (love.ui.button("Frame all", ALIGN_CENTER)) { cam_frame_all(app); }
+		if (love.ui.button("Frame all", ui.align_center)) { cam_frame_all(app); }
 		tip(app, "Fit the whole level in the viewport. F does it too, while " +
 			"the pointer is over the scene.");
-		if (love.ui.button("Reset view", ALIGN_CENTER)) { cam_reset(app); }
+		if (love.ui.button("Reset view", ui.align_center)) { cam_reset(app); }
 		tip(app, "Back to the origin at 1x.");
 		love.ui.label("");
 
@@ -274,11 +278,12 @@ fn panels_toolbar(app) {
 }
 
 fn panels_hierarchy(app) {
-	if (panels_dock(app, "Hierarchy", 0, TOOLBAR_H, app.panel_l, app.hier_h)) {
+	let ui = EDITOR_UI;
+	if (panels_dock(app, "Hierarchy", 0, ui.toolbar_h, app.panel_l, app.hier_h)) {
 		love.ui.layout_row(1, [-1], 0);
 		love.ui.label("HIERARCHY");
 
-		if (love.ui.header("Scene", OPT_EXPANDED)) {
+		if (love.ui.header("Scene", ui.opt_expanded)) {
 			# negative height = "fill the rest of the panel, minus the two
 			# rows below it"
 			love.ui.layout_row(1, [-1], -54);
@@ -300,8 +305,10 @@ fn panels_hierarchy(app) {
 				if (doc_is_selected(app, e.id)) { mark = "*  "; }
 				if (e.id == app.selected_id) { mark = ">  "; }
 				let suffix = "";
-				if (!e.visible) { suffix = "   (hidden)"; }
-				if (love.ui.button(mark + e.name + suffix, ALIGN_LEFT)) {
+				let kind = doc_kind(app, e);
+				if (kind.has_body == false) { suffix = "   [" + kind.id + "]"; }
+				if (!e.visible) { suffix = suffix + "   (hidden)"; }
+				if (love.ui.button(mark + e.name + suffix, ui.align_left)) {
 					if (love.keyboard.isDown("lshift") ||
 					    love.keyboard.isDown("rshift")) {
 						doc_select_toggle(app, e.id);
@@ -325,18 +332,18 @@ fn panels_hierarchy(app) {
 		let top = len(doc_entities(app)) - 1;
 
 		love.ui.layout_row(4, [58, 58, 58, -1], 0);
-		if (ui_button_enabled("Back", has && idx > 0, ALIGN_CENTER)) {
+		if (ui_button_enabled("Back", has && idx > 0, ui.align_center)) {
 			doc_to_back(app, sel.id);
 		}
 		tip(app, "Send the selection all the way behind. This list is the " +
 			"draw order, front last.");
-		if (ui_button_enabled("Down", has && idx > 0, ALIGN_CENTER)) {
+		if (ui_button_enabled("Down", has && idx > 0, ui.align_center)) {
 			doc_lower(app, sel.id);
 		}
-		if (ui_button_enabled("Up", has && idx < top, ALIGN_CENTER)) {
+		if (ui_button_enabled("Up", has && idx < top, ui.align_center)) {
 			doc_raise(app, sel.id);
 		}
-		if (ui_button_enabled("Front", has && idx < top, ALIGN_CENTER)) {
+		if (ui_button_enabled("Front", has && idx < top, ui.align_center)) {
 			doc_to_front(app, sel.id);
 		}
 
@@ -346,7 +353,7 @@ fn panels_hierarchy(app) {
 			counted = len(app.selection) + " of " + doc_count(app) + " selected";
 		}
 		love.ui.label(counted);
-		if (love.ui.button("Help", ALIGN_CENTER)) {
+		if (love.ui.button("Help", ui.align_center)) {
 			love.ui.open_popup("Shortcuts");
 		}
 
@@ -357,6 +364,12 @@ fn panels_hierarchy(app) {
 				"adds to the selection, and dragging from empty space rubber " +
 				"bands over one. Moving, Duplicate and Delete take the whole " +
 				"selection; the gizmo and the inspector work on one entity.");
+			love.ui.text("Markers and regions: Primitives > Marker drops a " +
+				"named point (a spawn, a grave); with Region, drag out a named " +
+				"rectangle (a trigger, a foothold) over the area it covers. " +
+				"Neither gets a body in Play nor turns; a game reads them with " +
+				"scene.markers() and scene.regions(). Is: under Identity " +
+				"switches what an entity is.");
 			love.ui.text("Primitives: pick Rect or Circle, then click in the " +
 				"viewport. Polygon lays down a collision mesh point by point " +
 				"-- click back on the first point or press Return to close it, " +
@@ -400,9 +413,11 @@ fn panels_hierarchy(app) {
 			love.ui.text("Appearance: the colour modulates -- it fills a shape " +
 				"that has no artwork and tints one that does, so white means " +
 				"untinted.");
-			love.ui.text("Grid: the number beside the Grid box is the step in " +
-				"world units -- drag it or click to type. It is what Snap " +
-				"rounds to, and it is remembered in " + PREFS_PATH + ".");
+			love.ui.text("Grid: Settings > grid step is the step in world " +
+				"units -- drag it or click to type. It is what Snap rounds " +
+				"to, and it is remembered in " + EDITOR_DOC.prefs_path + ". " +
+				"Snap to tile cells rounds to the tile map's cell instead, " +
+				"each axis on its own, and draws the grid there.");
 			love.ui.text("Inspector numbers: drag left and right, or click to type.");
 			love.ui.text("Sprite: Browse... opens a file picker over the whole " +
 				"machine. Art inside the game folder is stored relative to it, " +
@@ -411,8 +426,10 @@ fn panels_hierarchy(app) {
 				"document is exactly as you left it.");
 			love.ui.text("Levels: the button beside Play names the level you are " +
 				"editing; click it to switch, or for New / Save as / Rename / " +
-				"Delete. Every *.json beside the game is a level, editor.json " +
-				"excepted. Switching remembers where you were looking.");
+				"Delete. Every scene file in the levels folder is listed -- " +
+				"the game directory, or the folder the game gave the editor " +
+				"-- and a game's own JSON (settings, high scores) is not. " +
+				"Switching remembers where you were looking.");
 			love.ui.text("Joints: select two entities and the Joints section " +
 				"offers a distance link or a revolute hinge between them. " +
 				"They are drawn in the viewport and built when Play starts; " +
@@ -432,11 +449,32 @@ fn panels_hierarchy(app) {
 				"it, and gravity applies to a world that is already playing.");
 			love.ui.text("Settings holds snapping, the grid, the fixture " +
 				"overlay, these tips and the Theme editor. Everything in it " +
-				"is remembered in " + PREFS_PATH + ", and the Theme editor's " +
+				"is remembered in " + EDITOR_DOC.prefs_path + ", and the Theme editor's " +
 				"Revert puts the colours back to the one the editor ships " +
 				"with.");
+			love.ui.text("Copy and paste: Ctrl+C copies the selection and the " +
+				"joints between its entities; Ctrl+V pastes it with its " +
+				"top-left corner on the cursor (or one grid step from where " +
+				"it was, with the pointer off the scene); Ctrl+X copies and " +
+				"then asks to delete. The clipboard outlasts a switch of " +
+				"level, so a 'prefabs' level is a library. Pasted and " +
+				"duplicated copies get fresh ids, and their links and joints " +
+				"point at each other, not at the originals.");
+			love.ui.text("Tool keys, with the pointer anywhere but a text " +
+				"box: V Select, T Tiles (again: hide the palette), N " +
+				"Navigation. With Tiles up: B Brush, R Rect, G Fill, E the " +
+				"erase switch, [ and ] the layer behind or in front, I picks " +
+				"the tile under the pointer. F frames the scene while the " +
+				"pointer is over it.");
+			love.ui.text("Picking from the map, with Tiles up: Alt+click " +
+				"(Option on a Mac) takes the topmost visible tile under the " +
+				"pointer as the brush and makes its layer the current one. " +
+				"Alt+drag copies a rectangle of the current layer as the " +
+				"brush -- sheets mixed, holes left alone when it is stamped -- " +
+				"so the house built once can be painted five more times.");
 			love.ui.text("Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+D " +
-				"duplicate, Ctrl+N new level, Delete removes the selection. " +
+				"duplicate, Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste, " +
+				"Ctrl+N new level, Delete removes the selection. " +
 				"Esc closes a dialog, or asks before quitting.");
 			love.ui.end_popup();
 		}
@@ -450,9 +488,10 @@ fn panels_hierarchy(app) {
 # --- inspector ------------------------------------------------------
 
 fn panels_console(app) {
-	if (panels_dock(app, "Console", 0, TOOLBAR_H + app.hier_h + SPLIT_W,
+	let ui = EDITOR_UI;
+	if (panels_dock(app, "Console", 0, ui.toolbar_h + app.hier_h + ui.split_w,
 	                app.panel_l,
-	                app.screen_h - TOOLBAR_H - app.hier_h - SPLIT_W)) {
+	                app.screen_h - ui.toolbar_h - app.hier_h - ui.split_w)) {
 		love.ui.layout_row(1, [-1], 0);
 		love.ui.label("CONSOLE");
 
@@ -465,7 +504,7 @@ fn panels_console(app) {
 		# the Theme editor moved into Settings, with the rest of the switches
 		love.ui.layout_row(2, [-80, -1], 0);
 		love.ui.label("");
-		if (love.ui.button("Clear", ALIGN_CENTER)) { app.log = []; }
+		if (love.ui.button("Clear", ui.align_center)) { app.log = []; }
 		tip(app, "Empty the console.");
 
 		love.ui.end_window();
@@ -474,8 +513,8 @@ fn panels_console(app) {
 }
 
 fn panels_statusbar(app) {
-	if (panels_dock(app, "Status", app.vp_x, app.screen_h - STATUS_H,
-	                app.vp_w, STATUS_H)) {
+	if (panels_dock(app, "Status", app.vp_x, app.screen_h - EDITOR_UI.status_h,
+	                app.vp_w, EDITOR_UI.status_h)) {
 		love.ui.layout_row(6, [90, 150, 170, 110, 100, -1], 0);
 
 		love.ui.label("mode: " + app.mode);
@@ -515,11 +554,12 @@ fn panels_statusbar(app) {
 }
 
 fn panels_style_row(app, name, id) {
+	let ui = EDITOR_UI;
 	let c = love.ui.getColor(name);
 	love.ui.label(name);
-	let r = love.ui.slider(c[0], 0, 255, 1, id, ALIGN_CENTER);
-	let g = love.ui.slider(c[1], 0, 255, 1, id + 1, ALIGN_CENTER);
-	let b = love.ui.slider(c[2], 0, 255, 1, id + 2, ALIGN_CENTER);
+	let r = love.ui.slider(c[0], 0, 255, 1, id, ui.align_center);
+	let g = love.ui.slider(c[1], 0, 255, 1, id + 1, ui.align_center);
+	let b = love.ui.slider(c[2], 0, 255, 1, id + 2, ui.align_center);
 	# c[4] is the MU_COLOR_* id love.ui.getColor() resolved the name to
 	if (r != c[0] || g != c[1] || b != c[2]) { prefs_touch(app); }
 	love.ui.setColor(c[4], r, g, b, c[3]);
@@ -529,6 +569,7 @@ fn panels_style_row(app, name, id) {
 }
 
 fn panels_theme(app) {
+	let ids = EDITOR_IDS;
 	if (!app.show_style) {
 		app.style_open = false;
 		return 0;
@@ -554,22 +595,22 @@ fn panels_theme(app) {
 		             "they stay docked.");
 
 		love.ui.layout_row(5, [110, 70, 70, 70, -1], 0);
-		panels_style_row(app, "windowBg", ID_STYLE_BASE);
-		panels_style_row(app, "button", ID_STYLE_BASE + 3);
-		panels_style_row(app, "buttonHover", ID_STYLE_BASE + 6);
-		panels_style_row(app, "text", ID_STYLE_BASE + 9);
-		panels_style_row(app, "border", ID_STYLE_BASE + 12);
+		panels_style_row(app, "windowBg", ids.style_base);
+		panels_style_row(app, "button", ids.style_base + 3);
+		panels_style_row(app, "buttonHover", ids.style_base + 6);
+		panels_style_row(app, "text", ids.style_base + 9);
+		panels_style_row(app, "border", ids.style_base + 12);
 
 		love.ui.layout_row(2, [-110, -1], 0);
 		love.ui.label("");
-		if (love.ui.button("Revert", ALIGN_CENTER)) {
-			theme_apply(app, THEME_DEFAULT);
+		if (love.ui.button("Revert", EDITOR_UI.align_center)) {
+			theme_apply(app, editor_theme_default());
 			prefs_touch(app);
 			log_line(app, "theme back to the default");
 		}
-		tip(app, "Back to the theme the editor ships with, the one in " +
-			"THEME_DEFAULT. Whatever is on screen is what gets written to " +
-			PREFS_PATH + ", so this un-remembers a custom one too.");
+		tip(app, "Back to the theme the editor ships with. Whatever is on " +
+			"screen is what gets written to " + EDITOR_DOC.prefs_path +
+			", so this un-remembers a custom one too.");
 
 		love.ui.end_window();
 	} else {
@@ -583,12 +624,13 @@ fn panels_theme(app) {
 }
 
 fn panels_confirm(app) {
+	let ui = EDITOR_UI;
 	if (!app.confirm) { return 0; }
 	# A self-managed modal rather than a microui popup, because a popup can
 	# only be closed by clicking outside it.
 	let h = dialog_height(2);   # the question, then the buttons
-	if (love.ui.begin_window("Confirm", dialog_x(app, DIALOG_W), dialog_y(app, h),
-	                         DIALOG_W, h,
+	if (love.ui.begin_window("Confirm", dialog_x(app, ui.dialog_w), dialog_y(app, h),
+	                         ui.dialog_w, h,
 	                         love.ui.opt("noresize") + love.ui.opt("noclose"))) {
 		love.ui.layout_row(1, [-1], 0);
 		let e = doc_selected(app);
@@ -597,11 +639,11 @@ fn panels_confirm(app) {
 		love.ui.text("Delete " + name + "?");
 
 		love.ui.layout_row(2, [-90, -1], 0);
-		if (love.ui.button("Delete", ALIGN_CENTER)) {
+		if (love.ui.button("Delete", ui.align_center)) {
 			doc_delete_selected(app);
 			app.confirm = false;
 		}
-		if (love.ui.button("Cancel", ALIGN_CENTER)) { app.confirm = false; }
+		if (love.ui.button("Cancel", ui.align_center)) { app.confirm = false; }
 
 		love.ui.end_window();
 	}

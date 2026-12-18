@@ -6,7 +6,7 @@
 #  asset, so they are recomputed here instead of being written into scene.json,
 #  and the collision follows the art whenever the art changes.
 #
-#  Box2D wants a convex polygon of at most MAX_HULL_POINTS points, so the
+#  Box2D wants a convex polygon of at most max_hull_points points, so the
 #  contours are hulled and then thinned. The hull is a proxy: it cannot dent
 #  inwards, and thinning shrinks it very slightly.
 # ============================================================================
@@ -124,7 +124,8 @@ fn trace_points(app, e) {
 		return null;
 	}
 
-	let hull = trace_reduce_hull(app, trace_convex_hull(app, pts), MAX_HULL_POINTS);
+	let hull = trace_reduce_hull(app, trace_convex_hull(app, pts),
+		EDITOR_DOC.max_hull_points);
 	if (len(hull) < 3) {
 		app.trace_cache[key] = null;
 		return null;

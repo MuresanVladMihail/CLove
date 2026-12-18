@@ -1,0 +1,69 @@
+# Sensors. Box2D 3 fixes whether a shape is a sensor when the shape is made,
+# so CLove takes it as newFixture's fourth argument; fixture:setSensor() can
+# only confirm what a fixture already is. A sensor reports overlap and never
+# collides: a box dropped onto a sensor floor falls through it, and onto a
+# plain floor it stops.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn floor_and_box(sensor) {
+    love.physics.setMeter(30);
+    let world = love.physics.newWorld(0, 900);
+
+    let floor = love.physics.newBody(world, 200, 300, "static");
+    let ff = love.physics.newFixture(floor, love.physics.newRectangleShape(400, 20), 1, sensor);
+
+    let box = love.physics.newBody(world, 200, 200, "dynamic");
+    love.physics.newFixture(box, love.physics.newRectangleShape(20, 20), 1);
+
+    for (let i = 0; i < 120; i++) { love.world.update(world, 1.0 / 60.0); }
+    return { "world": world, "floor": ff, "box_y": love.body.getY(box) };
+}
+
+fn love_load() {
+    let world = love.physics.newWorld(0, 0);
+    let body = love.physics.newBody(world, 0, 0, "static");
+
+    # --- the flag ---
+    let plain = love.physics.newFixture(body, love.physics.newRectangleShape(10, 10), 1);
+    check(!love.fixture.isSensor(plain), "a fixture is not a sensor by default");
+
+    let three = love.physics.newFixture(body, love.physics.newCircleShape(5), 1, false);
+    check(!love.fixture.isSensor(three), "false asks for an ordinary fixture");
+
+    let with_null = love.physics.newFixture(body, love.physics.newCircleShape(5), 1, null);
+    check(!love.fixture.isSensor(with_null), "null is the same as leaving it out");
+
+    let sensor = love.physics.newFixture(body, love.physics.newRectangleShape(10, 10), 1, true);
+    check(love.fixture.isSensor(sensor), "true makes a sensor");
+    check(sensor:isSensor(), "and the method spelling agrees");
+
+    let edge = love.physics.newFixture(body, love.physics.newEdgeShape(0, 0, 10, 0), 1, true);
+    check(love.fixture.isSensor(edge), "any shape but a chain can be one");
+
+    # setSensor() confirms what is already true, and still refuses a change
+    love.fixture.setSensor(sensor, true);
+    love.fixture.setSensor(plain, false);
+    let r = pcall(love.fixture.setSensor, plain, true);
+    check(!r.ok, "turning sensing on after the fact is still an error");
+
+    # --- the guards ---
+    let bad = pcall(love.physics.newFixture, body, love.physics.newCircleShape(5), 1, "yes");
+    check(!bad.ok, "the fourth argument must be a boolean");
+    let chain = pcall(love.physics.newFixture, body,
+        love.physics.newChainShape(false, 0, 0, 10, 0, 20, 5), 1, true);
+    check(!chain.ok, "a chain cannot be a sensor");
+
+    # --- what it does ---
+    let solid = floor_and_box(false);
+    check(solid.box_y < 290, "a plain floor stops the box: " + solid.box_y);
+
+    let ghost = floor_and_box(true);
+    check(love.fixture.isSensor(ghost.floor), "the floor is a sensor");
+    check(ghost.box_y > 320, "a sensor floor lets it fall through: " + ghost.box_y);
+
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

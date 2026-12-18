@@ -1,0 +1,61 @@
+# ============================================================================
+#  tools/region.fh -- RegionTool: drag out an area
+# ----------------------------------------------------------------------------
+#  A named rectangle with no body -- a trigger, a foothold, a sanctum -- drawn
+#  translucent so the floor under it still shows. See kinds/region.fh.
+#
+#  An area is sized by what it covers, so the tool lays it out by dragging:
+#  press at one corner, release at the other, each corner snapped (to the tile
+#  cells, with Snap to tile cells on) and the area outlined as it grows. A
+#  click without a drag still drops a default-sized one where it lands. The
+#  corner the drag started from is app.place_from until the button comes up.
+# ============================================================================
+
+fn RegionTool() {
+	let spec = { "id": "region", "label": "Region", "group": "primitives",
+		"shape": "rect", "kind": "region", "prefix": "Region",
+		"tip": "Drag out the area a region covers -- a trigger, a foothold, " +
+			"a named rectangle with no body. A click drops a default-sized one." };
+	let tool = PlaceTool(spec);
+
+	tool.press = fn(app, p) {
+		app.place_from = [p.wx, p.wy];
+		return 0;
+	};
+
+	tool.release = fn(app, wx, wy) {
+		let from = app.place_from;
+		app.place_from = null;
+		if (from == null) { return 0; }
+		if (!place_dragged(app, from, wx, wy)) {
+			place_shape(app, from[0], from[1], spec);
+			return 0;
+		}
+		place_rect(app, place_span(app, from, wx, wy), spec);
+		return 0;
+	};
+
+	tool.busy = fn(app) { return app.place_from != null; };
+
+	tool.cursor = fn(app) {
+		if (app.place_from != null) { return ["cross", "drag out the region"]; }
+		return ["cross", "place region"];
+	};
+
+	# the area the release would make, with its size, while the drag runs
+	tool.draw = fn(app) {
+		let from = app.place_from;
+		if (from == null || !place_dragged(app, from, app.wx, app.wy)) { return 0; }
+		let r = place_span(app, from, app.wx, app.wy);
+		let z = app.cam.zoom;
+		love.graphics.setColor(255, 214, 90, 40);
+		love.geometry.rectangle("fill", r[0], r[1], r[2], r[3]);
+		love.graphics.setColor(255, 214, 90, 230);
+		love.geometry.rectangle("line", r[0], r[1], r[2], r[3]);
+		love.graphics.print("" + r[2] + " x " + r[3], r[0] + 4 / z, r[1] + 3 / z, 0,
+			1 / z, 1 / z);
+		love.graphics.setColor(255, 255, 255, 255);
+		return 0;
+	};
+	return tool;
+}

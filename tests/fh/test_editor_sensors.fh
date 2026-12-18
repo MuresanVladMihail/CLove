@@ -1,0 +1,86 @@
+# Play with sensors in the level. A trigger, water or the bottom of a pit is a
+# sensor: an entity with Sensor ticked, or a tile marked sensor. Box2D 3 only
+# makes a sensor when the shape is created, and Play used to switch it on
+# afterwards with setSensor(), which raised "cannot turn sensing on or off" --
+# so a level holding one would not play at all. Here both kinds are built as
+# sensors, the rest as ordinary fixtures, and a few frames of the real editor
+# run with the simulation going.
+
+include "packages/editor/editor.fh"
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn fixtures_of(body) { return love.body.getFixtures(body); }
+
+fn run(ed) {
+    let floor = doc_add(ed, "Floor", "rect", 0, 400, 600, 40, 90, 120, 80);
+    let pit = doc_add(ed, "Pit trigger", "rect", 100, 300, 80, 80, 80, 160, 220);
+    doc_shape(ed, pit).sensor = true;
+    let crate = doc_add(ed, "Crate", "rect", 300, 200, 40, 40, 200, 150, 90);
+    crate.body.type = "dynamic";
+
+    # a sheet, and one tile of it marked solid and a sensor: water
+    let ts = tiles_add_set(ed, "assets/sheet.png");
+    let layer = tiles_current_layer(ed);
+    tiles_toggle_tile_solid(ed, ts, 1, 0);
+    let water = tile_settings(ts, 1, 0);
+    water.sensor = true;
+    water.name = "water";
+    tiles_put(ed, layer, 2, 5, [ts.id, 1, 0]);
+    tiles_put(ed, layer, 3, 5, [ts.id, 1, 0]);
+    doc_end_edit(ed);
+
+    let runs = tiles_solid_runs(ed);
+    check(len(runs) == 1 && runs[0].sensor, "the two water cells merge into one sensor run");
+
+    sim_play(ed);
+    check(ed.mode == "play", "a level with sensors plays");
+
+    let pit_fixtures = fixtures_of(sim_body_of(ed, pit.id));
+    check(len(pit_fixtures) == 1 && love.fixture.isSensor(pit_fixtures[0]),
+          "the entity's fixture is a sensor");
+    let floor_fixtures = fixtures_of(sim_body_of(ed, floor.id));
+    check(!love.fixture.isSensor(floor_fixtures[0]), "and the floor's is not");
+
+    # the tile run is the one static body that is neither entity
+    let bodies = love.world.getBodies(ed.world);
+    let sensors = 0;
+    let named_water = false;
+    for (let i = 0; i < len(bodies); i++) {
+        let fs = fixtures_of(bodies[i]);
+        for (let k = 0; k < len(fs); k++) {
+            if (love.fixture.isSensor(fs[k])) { sensors = sensors + 1; }
+            if (love.fixture.getUserData(fs[k]) == "water") {
+                named_water = love.fixture.isSensor(fs[k]);
+            }
+        }
+    }
+    check(sensors == 2, "two sensors in the world, the pit and the water: " + sensors);
+    check(named_water, "the water run is a sensor and carries its name");
+    return 0;
+}
+
+fn love_load() {
+    let ed = editor_new({ "scene": "no_such_level.json", "standalone": false, "active": true });
+    run(ed);
+    return { "ed": ed, "frames": 0 };
+}
+
+fn love_update(dt, g) {
+    editor_update(g.ed, dt);
+    g.frames = g.frames + 1;
+    if (g.frames == 30) {
+        check(g.ed.mode == "play", "still playing after 30 frames");
+        # the crate fell from 200 onto the floor at 400 and rests on it
+        let y = love.body.getY(sim_body_of(g.ed, doc_find(g.ed, 3).id));
+        check(y > 200, "the simulation ran: " + y);
+        sim_stop(g.ed);
+        check(g.ed.mode == "edit", "and stops");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn love_draw(g) { editor_draw(g.ed); }
+
+fn main() {}
