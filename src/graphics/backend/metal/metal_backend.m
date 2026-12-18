@@ -77,6 +77,17 @@
 
 /* Owned by the lead. A worker who needs a change here asks for it. */
 
+/* MTLSamplerDescriptor.lodBias exists only in the macOS 26 and iOS 26 SDKs.
+ * Code that touches it needs this at compile time AND @available(macOS 26.0,
+ * iOS 26.0, *) at run time; a build with an older SDK never claims
+ * CLOVE_GFX_CAP_LOD_BIAS (sections 3 and 6). */
+#if (defined(__MAC_OS_X_VERSION_MAX_ALLOWED) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 260000) ||       \
+    (defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 260000)
+#define METAL_SDK_HAS_LOD_BIAS 1
+#else
+#define METAL_SDK_HAS_LOD_BIAS 0
+#endif
+
 /* The member of the registry (docs 3), defined in section 10. backend.c
  * names it under CLOVE_GFX_METAL; tests/gfx_metal calls it directly. */
 extern const clove_gfx_backend clove_gfx_metal;
