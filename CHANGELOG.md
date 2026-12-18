@@ -1,5 +1,12 @@
 version 0.8.0 not yet released
 ========================
+* fixed: on iOS, a signed device build that only changed the game's files
+	(an incremental build) left the app with a broken signature ("a sealed
+	resource is missing or invalid"), and the phone refused to launch it.
+	Xcode signs the bundle once and does not sign it again when only the
+	game copied in afterwards changed; platform/ios/bundle_game.sh now
+	signs it again, with its own identity and entitlements, whenever the
+	copy changed something.
 * changed: the CLove logo. The o of "Clöve" is now a pink heart under the
 	umlaut (the heart-ö), drawn on a pixel grid and as smooth vectors; the
 	owner chose it. README.md shows it in a light and a dark version.
