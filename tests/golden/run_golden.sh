@@ -124,6 +124,9 @@ if [ -z "$clove" ]; then
         exit 1
     fi
     clove="$build/$mode/clove"
+    # What it needs to start: libGL.so.1 and the C library, nothing a player
+    # may lack (tests/linux_libs/check.sh). It runs nothing.
+    sh "$root/tests/linux_libs/check.sh" "$clove"
 fi
 [ -x "$clove" ] || { echo "run_golden: no clove at $clove" >&2; exit 2; }
 compare="$build/golden-compare"

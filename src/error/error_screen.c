@@ -173,6 +173,9 @@ static void drawHint(const Layout *l, graphics_Font *small, bool copied, int foo
 
 static void draw(graphics_Font *big, graphics_Font *small, const char *headline, const char *rest,
                  bool copied, int scroll, float scale) {
+    /* An error in love_load comes before the game's first frame: this one
+     * is it, and the window is shown with it (graphics_swap()). */
+    graphics_beginFrame();
     const Layout l = layoutFor(scale);
 
     graphics_setBackgroundColor(BODY[0], BODY[1], BODY[2], 1.0f);

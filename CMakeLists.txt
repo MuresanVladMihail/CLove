@@ -193,7 +193,22 @@ elseif(APPLE)
         src/3rdparty/physfs/*.m)
 
 elseif(UNIX)
+    # Link libGL.so.1, not GLVND's libOpenGL.so.0 + libGLX.so.0, which CMake
+    # prefers where they are installed (policy CMP0072). libGL.so.1 is on every
+    # desktop Linux with OpenGL (Debian/Ubuntu: libgl1); libOpenGL.so.0 is a
+    # package of its own (libopengl0) that many systems lack, and a clove that
+    # needed it stopped at start: "error while loading shared libraries:
+    # libOpenGL.so.0". Where glvnd is installed, libGL.so.1 is its dispatcher
+    # too, so EGL contexts (Wayland, SDL_VIDEO_FORCE_EGL) work through it the
+    # same. A normal variable, so glew's own find_package(OpenGL) sees it.
+    # tests/linux_libs/check.sh checks what the built clove needs.
+    set(OpenGL_GL_PREFERENCE LEGACY)
     find_package(OpenGL REQUIRED)
+    # OPENGL_LIBRARIES is libGL and, where it is installed, libGLU, which
+    # CLove never calls and which libGL does not bring along.
+    if(OPENGL_gl_LIBRARY)
+        set(OPENGL_LIBRARIES ${OPENGL_gl_LIBRARY})
+    endif()
 
     # -std=c99 is strict ISO C, which hides POSIX from the C library headers:
     # without _DEFAULT_SOURCE, glibc declares no strdup (src/system.c), lstat
@@ -210,7 +225,13 @@ elseif(UNIX)
         "-Wl,-rpath=$ORIGIN,--as-needed,--allow-multiple-definition,--build-id")
 
     # dl is linked as a library (CMAKE_DL_LIBS) below, not as a compile flag.
-    set(OS_SPECIFIC_LIBRARIES pthread Xxf86vm X11 Xrandr Xi ${CMAKE_DL_LIBS})
+    # No X11 libraries: CLove calls none, and SDL loads libX11, libXrandr,
+    # libXi and the rest itself at run time (SDL_X11_SHARED; where it cannot,
+    # SDL3-static links them on its own). Linked here, a Clang build needed
+    # libXxf86vm, libXrandr and libXi to start, which libGL does not bring
+    # along; GCC with --as-needed dropped them. tests/linux_libs/check.sh
+    # checks what the built clove needs.
+    set(OS_SPECIFIC_LIBRARIES pthread ${CMAKE_DL_LIBS})
     set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
     set(CMAKE_INSTALL_RPATH "install")
 
@@ -303,6 +324,15 @@ set(FREETYPE_LIBRARIES freetype)
 if(NOT IOS)
     add_subdirectory(src/3rdparty/glew/build/cmake)
     set(GLEW_LIBRARIES glew_s)
+    # glew's CMake links glew_s, whatever OpenGL_GL_PREFERENCE says, to
+    # libOpenGL instead of libGL where libOpenGL is installed, and to libGLX
+    # and X11's libraries (libXext, libSM, libICE) even where it is not.
+    # Ubuntu's GCC links with --as-needed and drops them, as libGL comes
+    # first; Clang keeps them all. libGL.so.1 has every GL and GLX function
+    # GLEW calls, and GLEW calls no Xlib function.
+    if(UNIX AND NOT APPLE AND OPENGL_gl_LIBRARY)
+        set_property(TARGET glew_s PROPERTY INTERFACE_LINK_LIBRARIES ${OPENGL_gl_LIBRARY})
+    endif()
 endif()
 
 # SDL3 — link statically; force the static target on and skip the shared lib,

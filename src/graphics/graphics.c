@@ -81,7 +81,7 @@ static struct {
 
     mat4x4 projectionMatrix;
     const char *title;
-    char *ownedTitle;   // the copy setTitle() made, if any
+    char *ownedTitle; // the copy setTitle() made, if any
     int x;
     int y;
     bool isCreated;
@@ -92,8 +92,17 @@ static struct {
 
     bool hidden;         // CLOVE_HIDDEN: see graphics_setHidden()
     bool forceOffscreen; // CLOVE_HIDDEN=offscreen: never the window's own framebuffer
-    int swapInterval;    // what vsync asked for, 0 when off
-    Uint64 refreshNs;    // one refresh of the display, for a hidden window's pace
+    bool showPending;    // a desktop window waiting for its first frame: see graphics_swap()
+    bool framePrepared;  // graphics_beginFrame() has readied the window for that frame
+    bool onScreen;       // where a window on screen would be shown: graphics_isVisible(), hidden
+    bool staged;         // the hidden window is at its full-screen size: graphics_stageFullscreen()
+    struct {             // and how it was, put back before it is shown
+        SDL_Rect rect;
+        SDL_Point maxSize;
+        bool bordered;
+    } windowed;
+    int swapInterval; // what vsync asked for, 0 when off
+    Uint64 refreshNs; // one refresh of the display, for a hidden window's pace
     Uint64 lastPresentNs;
 } moduleData;
 
@@ -202,7 +211,6 @@ SDL_Window *graphics_getWindow(void) {
 
     return NULL;
 }
-
 
 void graphics_bindDefaultVao(void) {
     // In core profile (macOS), a VAO must be bound for glVertexAttribPointer / glDraw*.
@@ -521,14 +529,45 @@ static void graphics_setGLAttributes(int msaa_samples) {
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
 }
 
-/* SDL3 shows a window by default; SDL_WINDOW_SHOWN is gone. A hidden one is
- * never shown: nothing in CLove calls SDL_ShowWindow() or SDL_RaiseWindow(),
- * and SDL keeps a fullscreen request for a hidden window pending instead of
- * showing it. Set before graphics_init() can return without a window, so that
+/* A desktop window is created hidden and shown with the first frame
+ * (graphics_showWindow()): a window shown at creation stood on screen empty
+ * while config.fh and love_load ran -- on Windows black, at the size it had
+ * before they set the game's. A phone's window is the screen, which UIKit
+ * shows itself, and the web draws into a canvas: both keep theirs as it was.
+ * Android counts as Linux too, so CLOVE_MOBILE is ruled out by name. */
+#if defined(CLOVE_DESKTOP) && !defined(CLOVE_MOBILE) && !defined(CLOVE_WEB)
+static const bool SHOW_WITH_FIRST_FRAME = true;
+#else
+static const bool SHOW_WITH_FIRST_FRAME = false;
+#endif
+
+/* Whether SDL makes a window full screen at once as it shows it: on Windows,
+ * inside SDL_ShowWindow(). There the first frame of a window with a
+ * full-screen request is drawn hidden at the full-screen size
+ * (graphics_stageFullscreen()), and the window is shown with it as any other
+ * is. macOS makes a window full screen in an animated change of Space, and an
+ * X11 or Wayland window manager does it after the window is mapped: there
+ * such a window is shown before its first frame is drawn, and SDL_SyncWindow()
+ * waits for the change to end. */
+#ifdef SDL_PLATFORM_WINDOWS
+static const bool FULLSCREEN_ON_SHOW = true;
+#else
+static const bool FULLSCREEN_ON_SHOW = false;
+#endif
+
+/* SDL3 shows a window by default; SDL_WINDOW_SHOWN is gone. A hidden run's
+ * window is never shown: CLove calls SDL_ShowWindow() only for a window that
+ * waits for its first frame, never SDL_RaiseWindow(), and SDL keeps a
+ * fullscreen request for a hidden window pending instead of showing it. Set
+ * before graphics_init() can return without a window, so that
  * graphics_setMode() creates the first one with these flags all the same. */
 static void graphics_setWindowFlags(bool resizable) {
     moduleData.w_flags = (SDL_WindowFlags)(SDL_WINDOW_OPENGL);
-    if (moduleData.hidden) {
+    moduleData.showPending = SHOW_WITH_FIRST_FRAME && !moduleData.hidden;
+    moduleData.onScreen = false;
+    moduleData.framePrepared = false;
+    moduleData.staged = false;
+    if (moduleData.hidden || moduleData.showPending) {
         moduleData.w_flags = (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_HIDDEN);
     }
     if (resizable) {
@@ -760,6 +799,170 @@ static void graphics_presentHidden(void) {
     moduleData.lastPresentNs = SDL_GetTicksNS();
 }
 
+/* Shows a window that waits for its first frame, once. SDL_CreateWindow()
+ * shows a window created visible the same way, so it takes the focus as it
+ * always did; CLove never raised its window and still does not. SDL applies
+ * a fullscreen request made meanwhile as it shows the window. */
+static void graphics_showWindow(void) {
+    if (!moduleData.showPending) {
+        return;
+    }
+    moduleData.showPending = false;
+    SDL_ShowWindow(moduleData.window);
+}
+
+/* Whether the window is hidden with a full-screen request: SDL keeps one
+ * pending until it shows the window, and SDL_GetWindowFlags() reports it. */
+static bool graphics_fullscreenPending(void) {
+    SDL_WindowFlags flags = SDL_GetWindowFlags(moduleData.window);
+    return (flags & SDL_WINDOW_HIDDEN) != 0 && (flags & SDL_WINDOW_FULLSCREEN) != 0;
+}
+
+/* Where a hidden window with a full-screen request will be once SDL shows it
+ * and applies the request: on the display SDL picks for it, the size of the
+ * requested mode ("fullscreen"), or the whole display ("desktop"). False when
+ * no request is pending. */
+static bool graphics_fullscreenTarget(SDL_Rect *target) {
+    if (!graphics_fullscreenPending()) {
+        return false;
+    }
+    const SDL_DisplayMode *mode = SDL_GetWindowFullscreenMode(moduleData.window);
+    SDL_DisplayID display =
+        (mode && mode->displayID) ? mode->displayID : SDL_GetDisplayForWindow(moduleData.window);
+    if (!SDL_GetDisplayBounds(display, target)) {
+        return false;
+    }
+    if (mode) {
+        target->w = mode->w;
+        target->h = mode->h;
+    }
+    return true;
+}
+
+/* Puts back the windowed size, place and border graphics_stageFullscreen()
+ * took from the hidden window, before it is shown: SDL keeps the place a
+ * window had as it entered full screen for when it leaves, and the game's
+ * window goes back to its own size then. Whatever changes the window's mode
+ * during the staged frame calls this first, so the change is made to the
+ * window as the game left it. */
+static void graphics_unstageFullscreen(void) {
+    if (!moduleData.staged) {
+        return;
+    }
+    moduleData.staged = false;
+    SDL_Window *window = moduleData.window;
+    const SDL_Rect *rect = &moduleData.windowed.rect;
+    SDL_SetWindowSize(window, rect->w, rect->h);
+    SDL_SetWindowPosition(window, rect->x, rect->y);
+    SDL_SetWindowBordered(window, moduleData.windowed.bordered);
+    SDL_SetWindowMaximumSize(window, moduleData.windowed.maxSize.x, moduleData.windowed.maxSize.y);
+    SDL_SyncWindow(window);
+}
+
+/* Where SDL makes a window full screen as it shows it (FULLSCREEN_ON_SHOW),
+ * the hidden window is given the full-screen place and size first, so that
+ * the first frame is drawn at that size before the window is shown: then the
+ * frame is the first thing on screen, as for any other window. Without a
+ * border meanwhile, because Windows keeps a bordered window, frame and all,
+ * within the screen (SDL shows a window that is to be full screen without
+ * one too), and without a maximum size, which full screen ignores and
+ * love.window.setMode() sets to the size it is given.
+ * graphics_showWithFirstFrame() puts the window back before it shows it.
+ * False, with the window as it was, where the window does not take that size
+ * all the same (a minimum size bigger than the screen). */
+static bool graphics_stageFullscreen(const SDL_Rect *target) {
+    SDL_Window *window = moduleData.window;
+    SDL_Rect *rect = &moduleData.windowed.rect;
+    SDL_GetWindowPosition(window, &rect->x, &rect->y);
+    SDL_GetWindowSize(window, &rect->w, &rect->h);
+    SDL_GetWindowMaximumSize(window, &moduleData.windowed.maxSize.x,
+                             &moduleData.windowed.maxSize.y);
+    moduleData.windowed.bordered = (SDL_GetWindowFlags(window) & SDL_WINDOW_BORDERLESS) == 0;
+    moduleData.staged = true;
+    SDL_SetWindowMaximumSize(window, 0, 0);
+    SDL_SetWindowBordered(window, false);
+    SDL_SetWindowPosition(window, target->x, target->y);
+    SDL_SetWindowSize(window, target->w, target->h);
+    SDL_SyncWindow(window);
+    int width = 0;
+    int height = 0;
+    SDL_GetWindowSize(window, &width, &height);
+    if (width == target->w && height == target->h) {
+        return true;
+    }
+    graphics_unstageFullscreen();
+    return false;
+}
+
+/* The first frame is drawn into the hidden window and the window shown
+ * between the drawing and the present, so that frame is the first thing on
+ * screen. Not after the present: on Windows SDL paints a window black the
+ * first time it is shown (its WM_ERASEBKGND), which would cover a frame
+ * presented before. The GPU finishes the frame first: a driver may draw only
+ * when it is flushed (Mesa's llvmpipe does, and compiles its shaders then),
+ * and a window shown before that stood empty while it drew -- for as long as
+ * a frame with a new shader and much to fill took under Xvfb
+ * (tests/first_frame). */
+static void graphics_showWithFirstFrame(void) {
+    if (!moduleData.showPending) {
+        return;
+    }
+    glFinish();
+    graphics_unstageFullscreen();
+    graphics_showWindow();
+}
+
+/* A hidden run answers graphics_isVisible() as a window on screen would. A
+ * window with a full-screen request is shown before its first frame is drawn
+ * where SDL does not make it full screen at once as it shows it, so there a
+ * hidden run answers true from the first frame's start. */
+static void graphics_answerAsShown(void) {
+    if (SHOW_WITH_FIRST_FRAME && !FULLSCREEN_ON_SHOW && graphics_fullscreenPending()) {
+        moduleData.onScreen = true;
+    }
+}
+
+/* Before the first frame of a window that waits for it to be shown. The
+ * size config.fh and love_load set has to reach the window's framebuffer
+ * first: SDL_SyncWindow() waits for it where it arrives later (X11 resizes
+ * when the server answers), and one swap with nothing drawn makes the
+ * framebuffer follow, as the swap is where Mesa and macOS do (see
+ * graphics_presentHidden()). Without it the first frame filled only the old
+ * size's corner of a window that had grown (under Xvfb and Wine). The swap
+ * waits for no display (interval 0): a hidden window may have none to wait
+ * for. A window with a full-screen request is either staged at the
+ * full-screen size, hidden, or, where SDL makes it full screen only after
+ * showing it, shown here, before the frame is drawn, showing a cleared frame
+ * until the game's first one. A hidden window's swap shows nothing, so
+ * nothing is cleared for it: a canvas love_load left bound keeps what it
+ * holds. */
+void graphics_beginFrame(void) {
+    if (!moduleData.hasWindow || moduleData.framePrepared) {
+        return;
+    }
+    moduleData.framePrepared = true;
+    if (moduleData.hidden) {
+        graphics_answerAsShown();
+    }
+    if (!moduleData.showPending) {
+        return;
+    }
+    SDL_Rect target;
+    bool early = graphics_fullscreenTarget(&target) &&
+                 !(FULLSCREEN_ON_SHOW && graphics_stageFullscreen(&target));
+    if (early) {
+        graphics_showWindow();
+    }
+    SDL_SyncWindow(moduleData.window);
+    graphics_updateViewport(graphics_getWidth(), graphics_getHeight());
+    if (early) {
+        graphics_clear(); /* what the window shows until the game's first frame */
+    }
+    SDL_GL_SetSwapInterval(0);
+    SDL_GL_SwapWindow(moduleData.window);
+    SDL_GL_SetSwapInterval(moduleData.swapInterval);
+}
+
 #ifdef CLOVE_IOS
 /* SDL's UIKit swap (SDL_uikitopenglview.m, swapBuffers) presents the bound
  * renderbuffer and, with MSAA (CLOVE_IOS_MSAA), first blits from the bound
@@ -798,11 +1001,26 @@ void graphics_swap(void) {
     } else {
 #ifdef CLOVE_IOS
         ios_pace();
-        ios_swap();
-        return;
 #endif
+        graphics_showWithFirstFrame();
+#ifdef CLOVE_IOS
+        ios_swap();
+#else
         SDL_GL_SwapWindow(moduleData.window);
+#endif
     }
+    moduleData.onScreen = true;
+}
+
+bool graphics_isVisible(void) {
+    if (!moduleData.hasWindow || !moduleData.window) {
+        return false;
+    }
+    if (moduleData.hidden) {
+        return moduleData.onScreen;
+    }
+    SDL_WindowFlags flags = SDL_GetWindowFlags(moduleData.window);
+    return (flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) == 0;
 }
 
 /* Desktop core profile has no vertex array object 0, so a draw that finds
@@ -953,6 +1171,7 @@ void graphics_setFocus(int value) {
 void graphics_setPosition(int x, int y) {
 #ifndef CLOVE_WEB
     if (moduleData.hasWindow) {
+        graphics_unstageFullscreen();
         if (x <= -1) // center x
             x = SDL_WINDOWPOS_CENTERED;
         if (y <= -1) // center y
@@ -990,8 +1209,10 @@ void graphics_setVsync(bool value) {
 }
 
 void graphics_setBordless(bool value) {
-    if (moduleData.hasWindow)
+    if (moduleData.hasWindow) {
+        graphics_unstageFullscreen();
         SDL_SetWindowBordered(moduleData.window, !value);
+    }
 }
 
 void graphics_setWindowResizable(bool value) {
@@ -1090,6 +1311,7 @@ void graphics_setWindowSize(int width, int height) {
     (void)height;
     graphics_updateViewport(graphics_getWidth(), graphics_getHeight());
 #else
+    graphics_unstageFullscreen();
     SDL_SetWindowSize(moduleData.window, width, height);
     graphics_updateViewport(width, height);
 #endif
@@ -1174,11 +1396,25 @@ int graphics_setMode(int width, int height,
 #define CLOVE_WINDOW_SIZE SDL_GetWindowSize
 #endif
 
+/* The size a script sees. While a window that waits for its first frame has
+ * a full-screen request, which SDL applies only as it shows the window, it is
+ * the size the window will have then: a game sizes itself in love_load as it
+ * did when the window was shown, and made full screen, at once. */
+static void graphics_getSize(int *width, int *height) {
+    SDL_Rect target;
+    if (moduleData.showPending && graphics_fullscreenTarget(&target)) {
+        *width = target.w;
+        *height = target.h;
+        return;
+    }
+    CLOVE_WINDOW_SIZE(moduleData.window, width, height);
+}
+
 int graphics_getWidth(void) {
     if (moduleData.hasWindow) {
         int w;
         int h;
-        CLOVE_WINDOW_SIZE(moduleData.window, &w, &h);
+        graphics_getSize(&w, &h);
         return w;
     }
     return 0;
@@ -1188,7 +1424,7 @@ int graphics_getHeight(void) {
     if (moduleData.hasWindow) {
         int w;
         int h;
-        CLOVE_WINDOW_SIZE(moduleData.window, &w, &h);
+        graphics_getSize(&w, &h);
         return h;
     }
     return 0;
@@ -1207,6 +1443,7 @@ int graphics_setFullscreen(bool fullscreen, const char *mode) {
 #endif
 #ifndef CLOVE_WEB
     if (moduleData.hasWindow) {
+        graphics_unstageFullscreen();
         if (!fullscreen) {
             SDL_SetWindowFullscreen(moduleData.window, false);
             return 0;
@@ -1383,9 +1620,12 @@ double graphics_getDPIScale() {
      * touch targets (44 points is Apple's minimum). */
     return (double)SDL_GetWindowPixelDensity(moduleData.window);
 #else
-    int pixelWidth, pixelHeight;
+    /* The window's own size, not graphics_getHeight(): that is the size a
+     * pending full-screen request will give it. */
+    int pixelWidth, pixelHeight, width, height;
     SDL_GetWindowSizeInPixels(moduleData.window, &pixelWidth, &pixelHeight);
-    return (double) pixelHeight / (double) graphics_getHeight();
+    SDL_GetWindowSize(moduleData.window, &width, &height);
+    return (double)pixelHeight / (double)height;
 #endif
 }
 
