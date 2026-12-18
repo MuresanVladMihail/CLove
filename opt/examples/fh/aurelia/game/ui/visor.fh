@@ -1,0 +1,55 @@
+# Shared helmet lettering, sight and readouts in virtual HUD pixels.
+fn visorTitle(ui,x,y,row,gap,stroke,arm,extent,subtitle) {
+    for (let i=0;i<2;i++) {
+        let start = x+i*(arm+gap);
+        ink(ui.accent);
+        love.geometry.polygon("fill",[start,y+arm*2,start+arm,y,
+            start+arm+stroke,y,start+stroke,y+arm*2]);
+    }
+    label(ui,"STATION  07",x+row+gap*2,y-1);
+    rect(x,y+row,extent,1,ui.empty);
+    label(ui,subtitle,x,y+row+gap*2);
+}
+
+fn visorMeter(ui,x,y,width,thickness,ratio,colour) {
+    rect(x-width,y,width,thickness,ui.shade);
+    let fill = width*math_max(0,math_min(1,ratio));
+    if (fill>0) { rect(x-fill,y,fill,thickness,colour); }
+}
+
+fn visorValue(ui,x,y,row,value,unit,title) {
+    let zoom = 2;
+    let right = x-love.font.getWidth(unit);
+    let left = right-zoom*love.font.getWidth(value)-row/2;
+    label(ui,unit,right,y-row);
+    love.graphics.push();
+    love.graphics.scale(zoom,zoom);
+    label(ui,value,left/zoom,(y-row-ui.fontPx)/zoom);
+    love.graphics.pop();
+    label(ui,title,x-love.font.getWidth(title),y-row*2-ui.fontPx);
+}
+
+fn visorSight(ui,gap,arm,hit,stroke) {
+    let x = ui.width/2;
+    let y = ui.height/2;
+    rect(x-1,y-1,2,2,ui.ink);
+    for (let sign=-1;sign<=1;sign=sign+2) {
+        let start = gap*sign;
+        let edge = (gap+arm)*sign;
+        ink(ui.ink);
+        love.geometry.line([x+start,y,x+edge,y]);
+        love.geometry.line([x,y+start,x,y+edge]);
+        if (hit!=null) {
+            let outer = gap+stroke;
+            ink(hit);
+            love.geometry.line([x+start,y+gap,x+outer*sign,y+outer]);
+            love.geometry.line([x+start,y-gap,x+outer*sign,y-outer]);
+        }
+    }
+}
+
+fn visorHint(ui,y,text,colour) {
+    let x = (ui.width-love.font.getWidth(text))/2;
+    label(ui,text,x,y);
+    rect(x,y+ui.fontPx+2,love.font.getWidth(text),1,colour);
+}

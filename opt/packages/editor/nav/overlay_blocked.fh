@@ -1,0 +1,48 @@
+# ============================================================================
+#  nav/overlay_blocked.fh -- NavBlockedOverlay: where a walker may not go
+# ----------------------------------------------------------------------------
+#  Cells marked in the Navigation panel are filled and crossed out; cells that
+#  are blocked only because they collide (a solid tile) get the cross alone,
+#  so it is clear which ones the Clear button would give back.
+# ============================================================================
+
+fn NavBlockedOverlay() {
+	let overlay = NavOverlay({
+		"id": "blocked",
+		"label": "blocked",
+		"tip": "Cells a walker may not enter: filled where you marked them, " +
+			"crossed out alone where a solid tile blocks them."
+	});
+
+	overlay.draw = fn(app, preview) {
+		let level = preview.level();
+		if (level == null) { return 0; }
+		let m = tiles_map(app);
+		let view = overlay.visible_cells(app);
+		let cells = level.blocked_cells();
+
+		overlay.with_width(app, 1, fn() {
+			for (let i = 0; i < len(cells); i++) {
+				let c = cells[i];
+				if (c[0] < view[0] || c[1] < view[1] || c[0] > view[2] || c[1] > view[3]) {
+					continue;
+				}
+				let x = c[0] * m.tile_w;
+				let y = c[1] * m.tile_h;
+				if (c[2]) {
+					love_graphics_setColor(230, 80, 80, 90);
+					love_geometry_rectangle("fill", x, y, m.tile_w, m.tile_h);
+					love_graphics_setColor(240, 110, 110, 220);
+				} else {
+					love_graphics_setColor(240, 150, 120, 150);
+				}
+				love_geometry_line([x + 3, y + 3, x + m.tile_w - 3, y + m.tile_h - 3]);
+				love_geometry_line([x + m.tile_w - 3, y + 3, x + 3, y + m.tile_h - 3]);
+			}
+		});
+		love_graphics_setColor(255, 255, 255, 255);
+		return 0;
+	};
+
+	return overlay;
+}

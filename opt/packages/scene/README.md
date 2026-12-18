@@ -205,6 +205,40 @@ their own. Anything that has to move is an entity — the editor's
 **Brush -> new entity** makes one wearing a tile, and `sprite_quad()` is how it
 comes back.
 
+## Navigation
+
+What the editor's Navigation tool authored: cells a walker may not enter and
+routes -- ordered waypoints -- on the tile map's grid. The paths between the
+waypoints are not in the file; a game searches them with `love.nav` on the map
+as it is when it runs.
+
+| Call | Returns |
+| --- | --- |
+| `nav_routes()` | Every route: `{ "id", "name", "loop", "points": [[x, y], ...] }`, in cells. |
+| `nav_route(name)` | One by name, or `null`. |
+| `nav_area()` | `[x0, y0, x1, y1]` in cells, inclusive: every painted tile, marked cell and waypoint and two cells around them -- the rectangle the editor previews on. `null` for an empty map. |
+| `nav_blocked_cells()` | `[[x, y], ...]`: the marked cells and, while the level's `solid` switch is on (the default), every cell that collides except sensors. |
+| `nav_is_blocked(x, y)` | Whether one cell is. |
+| `nav_diagonal()` | Whether the level allows diagonal moves. |
+| `nav()` | The whole field, defaults filled in. |
+
+The grid the editor previewed, built game-side:
+
+```
+let area = scene.nav_area();
+let grid = love_nav_newGrid(area[2] - area[0] + 1, area[3] - area[1] + 1,
+                            scene.nav_diagonal());
+let blocked = scene.nav_blocked_cells();
+for (let i = 0; i < len(blocked); i++) {
+    grid:setBlocked(blocked[i][0] - area[0], blocked[i][1] - area[1], true);
+}
+let p = scene.nav_route("Patrol").points;
+let q = grid:request(p[0][0] - area[0], p[0][1] - area[1],
+                     p[1][0] - area[0], p[1][1] - area[1]);
+```
+
+A level from before navigation reads as no blocked cells and no routes.
+
 ## Spatial queries
 
 | Call | Returns |

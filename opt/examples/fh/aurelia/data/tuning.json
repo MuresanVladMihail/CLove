@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "rules": {
+    "hz": 60, "maxCatchUp": 6, "fallLimitM": -3, "messageSeconds": 2,
+    "walkMps": 5, "sprintMps": 8, "jumpMps": 7.1, "stridePerMetre": 2.22,
+    "service": {
+      "travelMps": 1.72, "dockMps": 0.86, "turnRadPerS": 1.82,
+      "arriveM": 0.002, "brakeM": 0.34, "liftS": 1.28, "gripS": 1.1,
+      "repairS": 4.2, "inspectS": 3.2, "pulseHz": 3.6,
+      "forkReachM": 1.1, "forkSeatM": 0.12, "skidHalfWidthM": 0.52,
+      "skidHalfDepthM": 0.35, "skidHalfHeightM": 0.314,
+      "clawSideM": 0.514, "clawReachM": 0.86, "cellHeightM": 0.76,
+      "standOffM": 1.205, "reverseM": 1.85,
+      "panelHalfWidthM": 0.753, "panelHalfHeightM": 0.855, "panelDepthM": 0.285
+    },
+    "driveMps": 10, "boostMps": 16, "steeringRate": 1.74, "accelerationBlend": 0.07,
+    "entryRangeM": 4.35, "exitOffsetM": 2.43, "clearanceM": 0.48,
+    "exitHeightM": 0.905, "floorProbeM": 2, "floorGapM": 0.02, "headroomM": 2,
+    "scanRangeM": 16, "rechargeSeconds": 0.36, "pushNs": 47, "offlineSeconds": 4,
+    "eyeHeightM": 0.78, "sensitivity": 0.0026, "turnRate": 1.8, "lookRate": 1.45,
+    "pitchLimit": 1.32, "drivePitchMin": -0.74, "drivePitchMax": 0.13, "recentreRate": 3,
+    "radarRangeM": 32, "introSeconds": 9
+  },
+  "rig": {
+    "followM": 8.86, "liftM": 1.52, "pivotM": 1.61, "pitchTravelM": 5,
+    "clearanceFraction": 0.045, "drivePitch": -0.296, "walkBobM": 0.021
+  },
+  "art": {
+    "hauler": {"tyreRadiusM": 0.665, "wheelOffsetM": 1.111, "frontM": -2.08,
+               "middleM": 0.486, "rearM": 2.083, "shadowScale": 1.34},
+    "robot": {"bearingM": 0.56, "lowForkM": 0.074, "liftM": 0.46, "bitStrokeM": 0.11, "bitSlopeRad": 0.135,
+              "pivotUpM": 0.848, "pivotBackM": 0.132, "curlRad": 0.205,
+              "toolHeightM": 0.92, "toolSideM": 0.507, "toolReachM": 0.824},
+    "scanner": {
+      "x": 0.345, "y": -0.311, "z": -0.68, "yaw": -0.34, "pitch": 0.08,
+      "scale": 0.68, "walkM": 0.009, "idleM": 0.002, "idleRate": 2.7,
+      "liftRate": 0.23, "travelRate": 0.07, "flashSeconds": 0.17, "flightSeconds": 0.125,
+      "flashScale": 2
+    },
+    "shadowLimitM": 0.84
+  },
+  "ui": {
+    "width": 1280, "height": 720, "fontPx": 16, "cells": 5,
+    "radar": {
+      "x": 1185, "y": 94, "radius": 65, "reach": 58, "pulseRate": 4,
+      "roverWidth": 10, "dotSize": 6, "pulseRadius": 4.6, "pulseAmplitude": 0.9,
+      "segments": 72, "ticks": 32, "tickLength": 3, "halfAngle": 0.838, "northRadius": 9,
+      "background": [5,17,22,203], "rim": [158,205,202,195], "sector": [107,231,228,39],
+      "pointerTip": {"top": -7, "width": 3, "height": 7},
+      "pointerMiddle": {"top": -2, "width": 7, "height": 4},
+      "pointerBase": {"top": 2, "width": 12, "height": 3}
+    },
+    "mission": {"x":30, "y":30, "width":138, "row":24, "gap":3, "arm":8, "barWidth":4},
+    "scanner": {"gap":6, "armLength":7, "cellPitch":28, "cellWidth":25, "cellHeight":7},
+    "pause": {
+      "x": 410, "y": 180, "width": 460, "height": 360, "barHeight": 4,
+      "textX": 444, "titleY": 211, "controlsY": 255, "lineHeight": 30,
+      "hintY": 387, "hintLineHeight": 21, "restartY": 451, "resumeY": 491
+    },
+    "prompt": {"textY": 666},
+    "ink": [241,251,255,255], "shade": [4,17,25,210], "panel": [7,28,40,198],
+    "accent": [251,137,57,255], "powered": [75,247,246,255], "empty": [148,174,186,181],
+    "grid": [145,250,255,86], "reticle": [255,255,255,249], "outline": [10,39,45,177],
+    "veil": [6,17,29,94], "menu": [7,28,40,241]
+  }
+}

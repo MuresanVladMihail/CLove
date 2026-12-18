@@ -32,13 +32,13 @@ that are not CLove games can stay on **FH**.
 ## What you get
 
 - **`CLove.sublime-syntax`** -- everything the FH syntax highlights, plus all
-  272 functions registered by `src/fhapi/*.c` scoped `support.function.clove`,
+  functions registered by `src/fhapi/*.c` and `src/scene3d/*.c` scoped `support.function.clove`,
   and the 14 lifecycle callbacks scoped `support.function.callback.clove`.
   A name that is not part of the API -- `love_udpate`, say -- is left as an
   ordinary call, which makes the classic "my callback never runs" typo visible.
   A callback *definition* (`fn love_draw(self)`) keeps FH's
   `entity.name.function` scope, so it still appears in the symbol list.
-- **`CLove.sublime-completions`** -- all 272 API functions, annotated with their
+- **`CLove.sublime-completions`** -- all API functions, annotated with their
   module and source file; the 14 callbacks as ready-made skeletons with the
   right parameters; every `config.fh` key; and `clovegame`, which expands to a
   complete `main.fh`.
@@ -101,3 +101,11 @@ top of that script.
 `syntax_test_clove.fh` holds 325 scope assertions in Sublime's syntax-test
 format. With both packages installed, open it and choose
 `Tools > Build With… > Syntax Tests`.
+
+
+The generator also writes the VS Code injection and VSIX in
+`tools/VSCode/clove` and Vim syntax in `tools/vim/after/syntax/fh.vim`.
+FH's built-in catalogue and language packages stay upstream. Flat and dotted calls,
+resource methods and Orbit constructors share a source list. Run
+`python3 -B tests/check_api.py build/clove` with a 3D-enabled build to
+compare each registered alias in the VM with the editor list.

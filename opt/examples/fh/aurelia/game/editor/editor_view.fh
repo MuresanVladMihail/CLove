@@ -1,0 +1,74 @@
+# Match the perspective matrix in src/scene3d/render.c, including the
+# vertical lens and the top-left origin of SDL pointer events.
+fn editorFocalPx() {
+    let verticalLens = 1.6;
+    return love.graphics.getHeight()*verticalLens/2;
+}
+
+fn editorRay(camera, mx, my) {
+    let focal = editorFocalPx();
+    let x = (mx-love.graphics.getWidth()/2)/focal;
+    let y = (love.graphics.getHeight()/2-my)/focal;
+    let forward = math_cos(camera.pitch)-y*math_sin(camera.pitch);
+    let s = math_sin(camera.yaw);
+    let c = math_cos(camera.yaw);
+    return [x*c+forward*s, math_sin(camera.pitch)+y*math_cos(camera.pitch), x*s-forward*c];
+}
+
+fn editorProject(camera, x, y, z) {
+    let dx = x-camera.x;
+    let dy = y-camera.y;
+    let dz = z-camera.z;
+    let forward = dx*math_sin(camera.yaw)-dz*math_cos(camera.yaw);
+    let depth = forward*math_cos(camera.pitch)+dy*math_sin(camera.pitch);
+    if (depth <= 0) { return null; }
+    let scale = editorFocalPx()/depth;
+    let right = dx*math_cos(camera.yaw)+dz*math_sin(camera.yaw);
+    let up = dy*math_cos(camera.pitch)-forward*math_sin(camera.pitch);
+    return [love.graphics.getWidth()/2 + right*scale, love.graphics.getHeight()/2 - up*scale];
+}
+
+fn editorAim(g, dt) {
+    let ed = g.edit;
+    let c = ed.camera;
+    let opts = ed.settings;
+    if (ed.looking) {
+        let mouse = love.scene.mouse();
+        c.yaw = c.yaw + mouse[0]*g.rules.sensitivity;
+        let pitch = c.pitch - mouse[1]*g.rules.sensitivity;
+        c.pitch = math_max(-g.rules.pitchLimit, math_min(g.rules.pitchLimit, pitch));
+    }
+    if (love.keyboard.isDown("lctrl","rctrl","lgui","rgui")) { return; }
+    let input = g.input;
+    input.update();
+    let distanceM = opts.flightMps*dt;
+    if (input.down("boost")) { distanceM = distanceM*opts.boostFactor; }
+    let forward = input.axis("back","forward")*distanceM;
+    let side = input.axis("left","right")*distanceM;
+    c.x = c.x + math_sin(c.yaw)*forward + math_cos(c.yaw)*side;
+    c.z = c.z - math_cos(c.yaw)*forward + math_sin(c.yaw)*side;
+    if (love.keyboard.isDown("q")) { c.y = c.y-distanceM; }
+    if (love.keyboard.isDown("e")) { c.y = c.y+distanceM; }
+}
+
+fn editorPick(g, mx, my) {
+    let ed = g.edit;
+    let c = ed.camera;
+    let ray = editorRay(c,mx,my);
+    let reach = ed.settings.pickRangeM;
+    let hit = love.scene.trace(c.x,c.y,c.z,ray[0]*reach,ray[1]*reach,ray[2]*reach,0,0);
+    ed.selected = null;
+    let entities = ed.doc_data.entities;
+    for (let i=0; i<len(entities); i++) {
+        let item = entities[i];
+        if (item.prefab == "wall" || g.layout.bodies[item.id] != hit[0]) { continue; }
+        ed.selected = item.id;
+        # Intersect subsequent rays with the horizontal plane of this exact
+        # hit, retaining the grab offset rather than jumping to the origin.
+        let depth = reach*hit[1];
+        ed.drag = {"x":mx, "y":my, "height":depth*ray[1],
+                   "startX":item.position[0], "startZ":item.position[2],
+                   "offsetX":depth*ray[0], "offsetZ":depth*ray[2]};
+        return;
+    }
+}

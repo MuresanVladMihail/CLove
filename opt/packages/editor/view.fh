@@ -333,6 +333,10 @@ fn view_draw(app) {
 	view_draw_joints(app);
 	if (len(app.draft) > 0) { view_draw_draft(app); }
 
+	# blocked cells, routes and the A* paths between their waypoints, over the
+	# scene they are about (nav.fh); only while there is something to edit
+	nav_draw(app);
+
 	# Inside the camera transform, because the points are in world units --
 	# drawn outside it they landed wherever the world coordinates happened to
 	# fall on screen, which only looked right at zoom 1 with the camera at the

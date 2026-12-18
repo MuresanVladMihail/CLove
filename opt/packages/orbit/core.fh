@@ -1,0 +1,156 @@
+# All Orbit methods use bound closures. Groups can also hold plain FH maps.
+fn OrbitNode() {
+    let n = {"alive":true, "active":true, "visible":true};
+    n.kill = fn() { n.alive = false; return n; };
+    n.revive = fn() { n.alive = true; return n; };
+    return n;
+}
+
+# Stable draw order. Remove during a callback by setting a hole, then compact
+# before the next traversal. The loop bound is a snapshot, not an array copy.
+fn OrbitGroup() {
+    let g = OrbitNode();
+    let items = [];
+    let holes = 0;
+    let traversalDepth = 0;
+    let compact = fn() {
+        # Nested traversals must leave the outer loop's indices intact.
+        if (holes == 0 || traversalDepth > 0) { return; }
+        let write = 0;
+        for (let i=0; i<len(items); i=i+1) {
+            if (items[i] != null) {
+                items[write] = items[i];
+                write = write+1;
+            }
+        }
+        while (len(items) > write) { delete(items, len(items)-1); }
+        holes = 0;
+    };
+    g.size = fn() { return len(items)-holes; };
+    g.add = fn(item) {
+        assert(type(item) == "map" && item != g, "Expected a child node");
+        append(items, item);
+        return item;
+    };
+    g.remove = fn(item) {
+        if (item == null) { return false; }
+        for (let i=0; i<len(items); i=i+1) {
+            if (items[i] == item) {
+                items[i] = null;
+                holes = holes+1;
+                return true;
+            }
+        }
+        return false;
+    };
+    g.recycle = fn(factory) {
+        for (let i=0; i<len(items); i=i+1) {
+            let item = items[i];
+            if (item != null && item.alive == false && item.revive != null) {
+                return item.revive();
+            }
+        }
+        return g.add(factory());
+    };
+    g.update = fn(dt) {
+        if (!g.active || !g.alive) { return; }
+        compact();
+        traversalDepth = traversalDepth + 1;
+        let count = len(items);
+        for (let i=0; i<count; i=i+1) {
+            let item = items[i];
+            if (item != null && item.alive != false && item.active != false && item.update != null) {
+                item.update(dt);
+            }
+        }
+        traversalDepth = traversalDepth - 1;
+    };
+    g.draw = fn() {
+        if (!g.visible || !g.alive) { return; }
+        compact();
+        traversalDepth = traversalDepth + 1;
+        let count = len(items);
+        for (let i=0; i<count; i=i+1) {
+            let item = items[i];
+            if (item != null && item.alive != false && item.visible != false && item.draw != null) {
+                item.draw();
+            }
+        }
+        traversalDepth = traversalDepth - 1;
+    };
+    g.each = fn(visit, includeDead=false) {
+        compact();
+        traversalDepth = traversalDepth + 1;
+        let count = len(items);
+        for (let i=0; i<count; i=i+1) {
+            let item = items[i];
+            if (item != null && (includeDead || item.alive != false)) { visit(item); }
+        }
+        traversalDepth = traversalDepth - 1;
+    };
+    return g;
+}
+
+# One accumulator per simulation. Bound catch-up after a stall.
+fn OrbitClock(hz=60, maxSteps=6) {
+    assert(hz > 0 && maxSteps >= 1 && maxSteps == math_floor(maxSteps), "Invalid fixed step");
+    let step = 1.0 / hz;
+    let tolerance = step * 0.000000001;
+    let left = 0.0;
+    let clock = {"time":0.0, "alpha":0.0};
+    clock.update = fn(dt, tick) {
+        assert(dt >= 0, "Negative delta");
+        left = left + math_min(dt, step * maxSteps);
+        let count = 0;
+        while (left + tolerance >= step && count < maxSteps) {
+            left = math_max(0, left - step);
+            tick(step);
+            clock.time = clock.time + step;
+            count = count+1;
+        }
+        clock.alpha = left / step;
+        return count;
+    };
+    return clock;
+}
+
+# One input sample per frame. An action can have several equivalent keys.
+fn OrbitInput(readKey=null) {
+    if (readKey == null) { readKey = love.keyboard.isDown; }
+    let actions = {};
+    let names = [];
+    let input = {};
+    input.bind = fn(name, keys) {
+        if (type(keys) == "string") { keys = [keys]; }
+        assert(type(keys) == "array" && len(keys)>0, "Expected a key or array of keys");
+        if (actions[name] == null) { append(names, name); }
+        actions[name] = {"keys":keys, "now":false, "was":false};
+        return input;
+    };
+    input.update = fn() {
+        for (let i=0; i<len(names); i=i+1) {
+            let a = actions[names[i]];
+            a.was = a.now;
+            a.now = false;
+            for (let k=0; k<len(a.keys); k=k+1) {
+                if (readKey(a.keys[k])) { a.now = true; break; }
+            }
+        }
+    };
+    input.down = fn(name) { return actions[name].now; };
+    input.pressed = fn(name) {
+        let a = actions[name];
+        return a.now && !a.was;
+    };
+    input.released = fn(name) {
+        let a = actions[name];
+        return a.was && !a.now;
+    };
+    input.axis = fn(minus, plus) {
+        let v = 0;
+        if (actions[minus].now) { v = -1; }
+        if (actions[plus].now) { v = v+1; }
+        return v;
+    };
+    return input;
+}

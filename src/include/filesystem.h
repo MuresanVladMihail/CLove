@@ -84,6 +84,7 @@ void filesystem_freeDirectoryList(struct DirEntry* entries, int count);
  * filesystem_getUsrDir() this needs no PhysFS identity. NULL if unset. */
 const char* filesystem_getHomeDirectory(void);
 const char* filesystem_getUsrDir(void);
+bool filesystem_setAppIdentity(const char *app, const char *org);
 bool filesystem_setIdentity(const char* path);
 
 bool filesystem_mount(const char* path, const char* mountPoint, int appendToPath);

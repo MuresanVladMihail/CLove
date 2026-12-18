@@ -1,0 +1,67 @@
+include "../../orbit.fh"
+include "checks.fh"
+
+let cameraRadius = 9;
+let orbitSpeed = 1.35;
+let homeAngle = 0.43;
+let roverHalfHeight = 0.84;
+let dropHeight = 4;
+let floorRadius = 7;
+
+fn positionCamera(game) {
+    let x = -cameraRadius * math_sin(game.angle);
+    let z = cameraRadius * math_cos(game.angle);
+    game.view.setPosition(x, 3.2, z).lookAt(0, 1.8, 0);
+}
+
+fn love_load() {
+    let pad = {"x":-1.4, "z":1.4, "yaw":-0.42};
+    let world = OrbitWorld3D("harbor.glb");
+    world.add(OrbitModel("cape"));
+    world.add(OrbitModel("station").setPosition(4.2, 0, -2.6)
+        .setRotation(0, 0.54, 0).setScale(0.9));
+    world.add(OrbitModel("shadow").setPosition(pad.x, 0.01, pad.z));
+    world.spawn("static", null, 0, -0.5, 0, floorRadius, 0.5, floorRadius);
+    let rover = world.spawn("rover", "rover", pad.x, roverHalfHeight, pad.z,
+                            1.2, roverHalfHeight, 1.6, pad.yaw);
+
+    let game = {"world":world, "rover":rover, "pad":pad, "angle":homeAngle};
+    game.view = OrbitView3D();
+    game.view.sky = "sky";
+    game.view.water = "sea";
+    game.input = OrbitInput()
+        .bind("left", ["a", "left"]).bind("right", ["d", "right"])
+        .bind("drop", "space").bind("reset", "r").bind("exit", "escape");
+    game.bar = OrbitRect(0, 478, 960, 62, [16, 43, 62, 208]);
+    game.title = love.graphics.newFont(22);
+    game.hint = love.graphics.newFont(15);
+    positionCamera(game);
+    if (os_getenv("ORBIT_TEST") == "1") {
+        checkHarbor(game);
+        rover.place(pad.x, roverHalfHeight, pad.z, pad.yaw);
+    }
+    return game;
+}
+
+fn love_update(dt, game) {
+    let input = game.input;
+    input.update();
+    if (input.pressed("exit")) { love.event.quit(); }
+    if (input.pressed("drop")) { game.rover.place(game.pad.x, dropHeight, game.pad.z, game.pad.yaw); }
+    game.angle = game.angle + input.axis("left", "right") * dt * orbitSpeed;
+    if (input.pressed("reset")) { game.angle = homeAngle; }
+    positionCamera(game);
+    game.world.update(dt);
+}
+
+fn love_draw(game) {
+    game.view.draw(game.world, game.world.clock.time);
+    game.bar.draw();
+    love.graphics.setFont(game.title);
+    love.graphics.print("HARBOR", 38, 28);
+    love.graphics.setFont(game.hint);
+    love.graphics.print("A / D    Orbit       SPACE    Drop rover", 38, 499);
+    love.graphics.print("R   Reset       ESC   Exit", 750, 499);
+}
+
+fn main() {}

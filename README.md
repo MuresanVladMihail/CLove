@@ -7,6 +7,21 @@ Mac/Linux/Windows/Web, made in C with OpenGL. Games are scripted in
 [FH](https://github.com/MuresanVladMihail/FH) — a fast scripting language built for CLove —
 or in Lua.
 
+## Aurelia · Station 07
+
+[![A Riveter firing at a tracked Porter on the quay below Aurelia’s parent planet](opt/data/station-07.jpg)](opt/examples/fh/aurelia/README.md)
+
+*Captured in CLove on an Apple M4, in the F9 combat yard.* Follow the forklifts
+as they deliver parts, drive the six-wheel hauler into the station or edit a
+robot’s route and watch it run. FH scripts control the mission and editor.
+The optional desktop renderer loads GLB models and the C engine runs Box3D.
+
+[Run Station 07 and see controls](opt/examples/fh/aurelia/README.md) ·
+[Follow a repair in pictures](docs/shift/README.md) ·
+[3D development guide](.agents/skills/clove-3d/SKILL.md)
+
+## 2D examples and scripting
+
 The bundled FH interpreter (vendored under `src/3rdparty/FH`) ships with a
 register-based VM, separate integer/float types, fused loop opcodes, an
 adaptive garbage collector and a small-object allocator — on the bundled
@@ -18,9 +33,7 @@ call the same function.
 There is a level editor, a particle system, Box2D 3 physics, tweening, SVG
 that stays sharp as you scale it, image loading on worker threads, and a
 `pcall` that lets a game survive a bad level file instead of closing on the
-player. Everything below is a screenshot of something in
-[`opt/examples/fh`](opt/examples/fh) — run any of them yourself in two
-commands.
+player. The three examples below are included in [`opt/examples/fh`](opt/examples/fh).
 
 <p align="center">
   <a href="#complete-programs"><img src="opt/data/example_sunset.png?raw=true" width="32%" alt="A sunset drawn from shapes"></a>
@@ -28,6 +41,14 @@ commands.
   <a href="#complete-programs"><img src="opt/data/example_sunflower.png?raw=true" width="32%" alt="1500 seeds at the golden angle"></a>
 </p>
 <p align="center"><sub>Three complete programs of 37 to 54 lines each, with their code <a href="#complete-programs">below</a>.</sub></p>
+
+### Orbit for FH
+
+[Orbit](opt/packages/orbit/README.md) brings sprites, animation, input, groups,
+fixed steps and 3D models into one FH package. The [offline guide](opt/packages/orbit/index.html)
+pairs each runnable example with a screenshot and a short code sample.
+The [scripting guide](SKILLS.md) covers flat calls, `love.*` and native methods.
+Run `tools/check.sh` for the interpreter, rendering and game integration tests.
 
 How to build
 ============
@@ -85,8 +106,8 @@ Run `clove` from the directory that contains your `main.fh` (and optionally
 `config.fh`), or pass a packaged game: `clove mygame.love`. See `opt/examples/fh`
 for ready-to-run FH examples and `opt/examples/lua` for the Lua ones.
 
-Testing
-=======
+## Testing
+
 ```sh
 ./tests/run_tests.sh   # every case in tests/fh, run through the real engine
 tools/check.sh         # a separate test build, the cases, the SDL input fixture and the API bench
@@ -396,18 +417,15 @@ fn main() {}
 Editor support
 --------------
 
-- **Sublime Text:** `tools/Sublime/CLove` is a package for CLove games. It
-  highlights and completes every binding in the flat `love_*` spelling (the
-  dotted `love.*` one is not in it yet) and every `config.fh` key, and has a
-  build system that runs `clove`. It builds on the FH package
-  in `src/3rdparty/FH/tools/Sublime/FH`, which must be installed too; see
-  `tools/Sublime/CLove/README.md`. The FH package adds FH's built-ins in both
-  spellings, completions after `math.`, `string.` and the other namespaces,
-  and each built-in's documentation on hover.
-- **VS Code and Cursor:** the FH extension in
-  `src/3rdparty/FH/tools/VSCode/extensions/gwl.fh-0.1.0` covers FH itself:
-  highlighting, completions and hover documentation for its built-ins. It
-  does not know the `love` API yet.
+Install the [FH editor package](src/3rdparty/FH/tools) for your editor first.
+CLove provides additional highlighting for flat bindings, dotted calls, resource methods and Orbit.
+
+- **Sublime Text** uses [the CLove package](tools/Sublime/CLove/README.md)
+  for syntax, completions, config keys and a build command.
+- **VS Code and Cursor** use the [CLove grammar injection](tools/VSCode/clove).
+  Install the FH VSIX followed by the CLove VSIX.
+- **Vim** loads [fh.vim](tools/vim/after/syntax/fh.vim) from
+  `~/.vim/after/syntax/` after the FH syntax file.
 
 Contact
 -------
@@ -509,9 +527,23 @@ CLove on the web build, on Linux and on OS X:
 ![Linux](opt/data/2.png?raw=true "Linux")
 ![Os X](opt/data/3.png?raw=true "Os X")
 
-### Proposed navigation API
+### Path finding
 
-[Native A* for 2D and 3D](docs/astar/README.md) covers the proposed FH interface, search budgets, pursuit limits and a reproducible standalone benchmark. This feature is still in design.
+`love.nav` is CLove's own A*, in portable C: a 2D grid of cells or a 3D graph of
+points joined by one-way or two-way links, searched a few hundred nodes a frame
+if you like, with one budget shared by every pending search. The editor's
+Navigation tool marks blocked cells and routes on a level and previews the path
+between their waypoints. [docs/astar/README.md](docs/astar/README.md) has the
+API, the editor side and the numbers.
+
+```php
+let floor = love.nav.newGrid(64, 64);
+floor:setBlocked(10, 8, true);
+let walk = floor:request(2, 8, 30, 8);
+if (walk:step(500) == "found") { let cells = walk:getPath(); }
+```
+
+![Navigation in the editor](opt/data/editor_navigation.png?raw=true "Navigation in the editor")
 
 Contributors
 ------------

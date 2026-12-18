@@ -1,0 +1,31 @@
+# Inspection fixture. Both meshes must survive the same GLB loader and GC.
+fn love_load() {
+    love.audio.setGlobalVolume(0);
+    love.window.setVsync(false);
+    love.graphics.setBackgroundColor(14,24,36);
+    let source = love.model.new("flange.glb","flange");
+    let game = love.model.new("coated.glb","flange");
+    gc();
+    return {"source":source, "game":game};
+}
+
+fn love_draw(parts) {
+    love.scene.begin(0,0,5.65,0,0,0);
+    let offset = 2.73;
+    let pitch = 1.16;
+    let yaw = 0.13;
+    parts.source:setPosition(-offset,0,0):setRotation(pitch,yaw,0):draw();
+    parts.game:setPosition(offset,0,0):setRotation(pitch,yaw,0):draw();
+    love.scene.finish();
+    love.graphics.setColor(202,217,224,255);
+    let width = love.graphics.getWidth();
+    let height = love.graphics.getHeight();
+    love.graphics.print("SCULTA    /    SOURCE",width*0.07,height*0.79);
+    love.graphics.print("STATION 07    /    NICKEL",width*0.57,height*0.79);
+}
+
+fn love_keypressed(key) {
+    if (key[0]=="escape") { love.event.quit(); }
+}
+
+fn main() {}

@@ -1,0 +1,30 @@
+include "../orbit.fh"
+include "suite.fh"
+
+fn love_load() {
+    testGroup();
+    testClock();
+    testInput();
+    testMotion();
+    testView();
+
+    let data = love.graphics.newImageData(16, 16);
+    let image = love.graphics.newImage(data);
+    assert(!pcall(OrbitSheet, image, 3, 8).ok, "Reject incomplete frame rows");
+    let sprite = testAnimation(OrbitSheet(image, 8, 8));
+    sprite.camera = OrbitCamera(320, 200, 2);
+    return sprite;
+}
+
+fn love_draw(sprite) {
+    love.graphics.setColor(12, 34, 56, 78);
+    OrbitRect(0, 0, 10, 10, [255, 0, 0]).draw();
+    let color = love.graphics.getColor();
+    near(color[0], 12);
+    near(color[3], 78);
+    sprite.draw();
+    print("CLOVE_TEST_OK\n");
+    love.event.quit();
+}
+
+fn main() {}

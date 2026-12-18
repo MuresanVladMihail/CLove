@@ -1,0 +1,40 @@
+# Copy this file as main.fh next to a copy of aurelia.glb.
+# Run with a CLOVE_3D build of CLove. Press Esc to quit.
+fn love_load() {
+    love_window_setVsync(false);
+    love_scene_load("aurelia.glb");
+
+    # Body kind, centre in metres, half-extents in metres, yaw in radians.
+    let floor = 0;
+    let cargo = 2;
+    love_scene_body(floor, 0, -0.5, 0, 8, 0.5, 8, 0);
+    let g = {};
+    g.crate = love_scene_body(cargo, 0, 3, 0, 0.5, 0.5, 0.5, 0.45);
+    g.time = 0;
+    g.acc = 0;
+    return g;
+}
+
+fn love_update(dt, g) {
+    g.acc = g.acc + math_min(dt, 0.1);
+    while (g.acc >= 1.0 / 60) {
+        love_scene_step();
+        g.time = g.time + 1.0 / 60;
+        g.acc = g.acc - 1.0 / 60;
+    }
+}
+
+fn love_draw(g) {
+    # Camera position, yaw, pitch and elapsed time.
+    love_scene_begin(0, 1.6, 4, 0, -0.08, g.time);
+    love_scene_draw("sky", 0, 1.6, 4, 0, 0, 1, 1);
+    love_scene_draw("ocean", 0, 0, 0, 0, 0, 1, 2);
+    love_scene_draw("island", 0, 0, 0, 0, 0, 1, 0);
+    love_scene_drawBody(g.crate, "cargo");
+    love_scene_finish();
+}
+
+fn love_keypressed(key) {
+    if (key[0] == "escape") { love_event_quit(); }
+}
+fn main() {}

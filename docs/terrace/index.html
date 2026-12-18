@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurelia · Station 07 · Terrace</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0e1d29;--line:#334b59;--ink:#f3f6eb;--soft:#a4bfcb;--accent:#ff9f54}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1220px,94%);margin:0 auto;padding:24px 0 42px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:14px}
+small,.brand,.metric,figcaption,button{font:600 .83rem/1.5 ui-monospace,Menlo,monospace}
+.brand{letter-spacing:.13em;border-left:8px solid var(--accent);padding-left:12px}
+small,figcaption,p{color:var(--soft)}
+h1{font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.15;letter-spacing:-.04em;margin:0}
+.row{margin:22px 0 16px}
+nav{display:flex;gap:5px;flex-wrap:wrap}
+button{color:var(--ink);background:transparent;cursor:pointer;border:1px solid var(--line);padding:9px 13px;border-radius:4px}
+button:hover{border-color:var(--soft)}
+button[aria-pressed=true]{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+figure{margin:0}
+#frame{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:6px;--split:39%;background:#213746}
+img{display:block;width:100%;height:auto}
+#frame img{position:absolute;inset:0;pointer-events:none}
+#before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#divider{position:absolute;left:var(--split);top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+#divider:after{content:"↔";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;width:44px;height:44px;background:white;color:#132b38;font-size:23px}
+input{cursor:ew-resize;opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;touch-action:pan-y}
+#frame:focus-within{outline:3px solid var(--accent);outline-offset:3px}
+figcaption{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:10px;text-align:center}
+a{color:var(--ink);text-underline-offset:4px}a:hover{color:var(--accent)}
+.metric{color:#8ce5d2}
+footer{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+p{margin:7px 0;font-size:.95rem;max-width:84ch}
+details{margin-top:26px}summary{cursor:pointer;color:var(--accent);margin-bottom:15px}
+@media(max-width:670px){button{padding:7px 8px}main{padding-top:12px}figcaption,small,button{font-size:.72rem}#divider:after{width:30px;height:30px}#hint{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">AURELIA &nbsp; / &nbsp; STATION 07</div><small>CLove + FH &nbsp; · &nbsp; OpenGL 4.1 &nbsp; · &nbsp; Apple M4</small></header>
+<div class="row"><h1>The terrace</h1>
+<nav aria-label="Beacon count">
+<button aria-pressed="true">0 · Day</button>
+<button aria-pressed="false">1 · Sunset</button>
+<button aria-pressed="false">2 · Dusk</button>
+<button aria-pressed="false">3 · Eclipse</button>
+</nav></div>
+<figure>
+<div id="frame">
+<img id="after" width="1920" height="1080" src="after-0.png" alt="Terraced sandstone cliffs, a rover and the bay from Station 07">
+<img id="before" width="1920" height="1080" src="before-0.png" alt="The same view with the original island materials">
+<div id="divider"></div>
+<input type="range" min="0" max="100" value="39" aria-label="Share of the image showing the original scene">
+</div>
+<figcaption><a id="original" href="before-0.png">↗ Original</a><span id="hint">Drag the divider or use the arrow keys</span><a id="study" href="after-0.png">Study ↗</a></figcaption>
+</figure>
+<footer><div><strong id="phase" aria-live="polite">Daylight</strong><p id="description"></p></div><div class="metric" id="timing"></div></footer>
+<p>Same camera and light on both sides. The study uses 22 materials at 16 texels per metre, with vertex shading, mipmaps and 4× MSAA. The playable island retains its original artwork.</p>
+<p>Two consecutive runs measured 1,200 intervals each per light after warm-up at 1920 × 1080. Ambient animation runs at 8 poses per second while gameplay is suspended. All 9,600 measured intervals stayed below 16.6 ms (60.2 FPS equivalent). <a href="README.md">Measurement details</a></p>
+<details><summary>Open the scene editor</summary><img src="editor.png" alt="F8 editor showing the selected rover and controls">
+<p>F8 opens the editor. Drag an object or nudge it with the arrow keys. Press Z to undo, Y to redo and F6 to save. F8 starts a playtest from spawn.</p></details>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+const phases=[
+  ['Daylight','Steam rises from the cup. Look for butterflies, shorebirds and crabs along the sand.',8.352,8.419,0],
+  ['Sunset','The butterflies have left the meadow. The gulls still circle above the bay.',8.344,8.363,0],
+  ['Dusk','The beach falls quiet. A single gull remains above the water.',8.350,11.255,0],
+  ['Eclipse','The last gull and even the steam are gone.',8.350,8.423,0]
+];
+const buttons=[...document.querySelectorAll('nav button')];
+function timing(ms){
+  return ms.toFixed(3)+' ms ('+(1000/ms).toFixed(1)+' FPS)';
+}
+function select(index){
+  const [name,description,worstP95,peak,overBudget]=phases[index];
+  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+  for(const [id,link] of [['before','original'],['after','study']]){
+    byId(id).src=id+'-'+index+'.png';
+    byId(link).href=byId(id).src;
+  }
+  byId('phase').textContent=name;
+  byId('description').textContent=description;
+  byId('timing').textContent='Higher p95 '+timing(worstP95)+' · Peak '+timing(peak)+' · '+overBudget+'/2400 over budget';
+}
+buttons.forEach((button,i)=>button.addEventListener('click',()=>select(i)));
+const slider=document.querySelector('input');
+slider.addEventListener('input',()=>byId('frame').style.setProperty('--split',slider.value+'%'));
+select(0);
+</script>
+</body>
+</html>

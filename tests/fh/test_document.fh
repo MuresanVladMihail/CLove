@@ -1,0 +1,28 @@
+# The runner copies this file to a scratch directory. The first save
+# represents a CLI project, the second is a packaged copy in a user folder.
+fn love_load() {
+    let path = "main.fh";
+    let fs = love.filesystem;
+    let original = fs.read(path);
+    let next = original + "\n# edit\n";
+    assert(fs.saveDocument(path, original, next));
+    assert(fs.read(path) == next);
+    assert(!pcall(fs.saveDocument, path, original, "stale").ok);
+    assert(!pcall(fs.saveDocument, "./main.fh", next, "noncanonical").ok);
+    assert(!pcall(fs.saveDocument, "../main.fh", next, "escape").ok);
+    assert(!pcall(fs.saveDocument, path, next, null).ok);
+    assert(!pcall(fs.saveDocument, path, next).ok);
+    assert(fs.read(path) == next);
+    assert(fs.saveDocument(path, next, original));
+    assert(!fs.setIdentity("..", "CLoveTests"));
+    assert(fs.setIdentity("DocumentTest", "CLoveTests"));
+    assert(fs.saveDocument(path, original, next));
+    assert(fs.read(path) == next);
+    assert(!pcall(fs.saveDocument, path, original, "stale overlay").ok);
+    assert(fs.read(path) == next);
+    assert(fs.remove(path));
+    assert(fs.read(path) == original);
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}

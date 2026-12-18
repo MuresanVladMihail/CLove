@@ -1,0 +1,209 @@
+# Engine enum values must match src/scene3d/scene.c. They are not editable.
+fn bodyKinds() {
+    let rover = 3;
+    let patrol = 4;
+    return {"wall":0, "player":1, "cargo":2, "rover":rover, "patrol":patrol};
+}
+
+# Bounds are inclusive. A third entry requires an integer. Keep the limits in
+# code so a bad edit to the data cannot weaken its own validation.
+fn ruleBounds() {
+    let physicsHz = 60;
+    let maxCatchUpSteps = 12;
+    let maxSpeedMps = 100;
+    let maxRadiusM = 1000;
+    let maxDurationS = 3600;
+    let maxImpulseNs = 10000;
+    let maxRate = 100;
+    let minPositive = 0.0001;
+    let maxArrivalM = 0.01;
+    let maxPitchRadians = 1.57;
+    let speed = [minPositive,maxSpeedMps];
+    let radius = [minPositive,maxRadiusM];
+    let duration = [minPositive,maxDurationS];
+    let rate = [minPositive,maxRate];
+    let pitch = [-maxPitchRadians,maxPitchRadians];
+    return {
+        "hz":[physicsHz,physicsHz], "maxCatchUp":[1,maxCatchUpSteps,true],
+        "fallLimitM":[-maxRadiusM,-minPositive], "messageSeconds":duration,
+        "walkMps":speed, "sprintMps":speed, "jumpMps":speed, "stridePerMetre":rate,
+        "service":{
+            "travelMps":speed, "dockMps":speed, "turnRadPerS":rate, "arriveM":[minPositive,maxArrivalM],
+            "brakeM":radius, "liftS":duration, "gripS":duration, "repairS":duration,
+            "inspectS":duration, "pulseHz":rate, "forkReachM":radius, "forkSeatM":radius,
+            "skidHalfWidthM":radius, "skidHalfDepthM":radius, "skidHalfHeightM":radius,
+            "clawSideM":radius, "clawReachM":radius, "cellHeightM":radius, "standOffM":radius, "reverseM":radius,
+            "panelHalfWidthM":radius, "panelHalfHeightM":radius, "panelDepthM":radius
+        },
+        "driveMps":speed, "boostMps":speed, "steeringRate":rate, "accelerationBlend":[minPositive,1],
+        "entryRangeM":radius, "exitOffsetM":radius, "clearanceM":radius,
+        "exitHeightM":radius, "floorProbeM":radius, "floorGapM":radius, "headroomM":radius,
+        "scanRangeM":radius, "rechargeSeconds":duration, "pushNs":[0,maxImpulseNs],
+        "offlineSeconds":duration, "eyeHeightM":radius, "sensitivity":[minPositive,1],
+        "turnRate":rate, "lookRate":rate, "pitchLimit":[minPositive,maxPitchRadians],
+        "drivePitchMin":pitch, "drivePitchMax":pitch, "recentreRate":rate,
+        "radarRangeM":radius, "introSeconds":[0,maxDurationS]
+    };
+}
+
+fn hudBounds() {
+    let maxPixels = 8192;
+    let maxFontPx = 128;
+    let maxCells = 64;
+    let maxPulseRate = 100;
+    let minTicks = 4;
+    let maxTicks = 96;
+    let maxSegments = 256;
+    let coord = [0,maxPixels,true];
+    let size = [1,maxPixels,true];
+    let pointer = {"top":[-maxPixels,maxPixels,true], "width":size, "height":size};
+    return {
+        "width":size, "height":size, "fontPx":[1,maxFontPx,true], "cells":[1,maxCells,true],
+        "radar":{"x":coord, "y":coord, "radius":size, "reach":size, "pulseRate":[0,maxPulseRate],
+                 "roverWidth":size, "dotSize":size, "pulseRadius":[1,maxPixels],
+                 "pulseAmplitude":[0,maxPixels], "pointerTip":pointer, "pointerMiddle":pointer,
+                 "pointerBase":pointer, "ticks":[minTicks,maxTicks,true],
+                 "segments":[minTicks,maxSegments,true], "tickLength":size, "northRadius":size,
+                 "halfAngle":[0,math_pi()/2], "background":"rgba", "rim":"rgba", "sector":"rgba"},
+        "mission":{"x":coord, "y":coord, "width":size, "row":size, "gap":size, "arm":size, "barWidth":size},
+        "scanner":{"gap":coord, "armLength":size, "cellPitch":size, "cellWidth":size, "cellHeight":size},
+        "pause":{"x":coord, "y":coord, "width":size, "height":size, "barHeight":size,
+                 "textX":coord, "titleY":coord, "controlsY":coord, "lineHeight":size,
+                 "hintY":coord, "hintLineHeight":size, "restartY":coord, "resumeY":coord},
+        "prompt":{"textY":coord},
+        "ink":"rgba", "shade":"rgba", "panel":"rgba", "accent":"rgba", "powered":"rgba",
+        "empty":"rgba", "grid":"rgba", "reticle":"rgba", "outline":"rgba", "veil":"rgba",
+        "menu":"rgba"
+    };
+}
+
+fn tuningBounds() {
+    let maxMagnitude = 100;
+    let minPositive = 0.0001;
+    let positive = [minPositive,maxMagnitude];
+    let magnitude = [0,maxMagnitude];
+    let signed = [-maxMagnitude,maxMagnitude];
+    let rig = {"followM":positive, "liftM":signed, "pivotM":signed, "pitchTravelM":signed,
+               "clearanceFraction":[0,1], "drivePitch":signed, "walkBobM":magnitude};
+    let robot = {"bearingM":positive, "lowForkM":positive, "liftM":positive,
+                 "bitStrokeM":positive, "bitSlopeRad":positive,
+                 "pivotUpM":positive, "pivotBackM":positive, "curlRad":positive,
+                 "toolHeightM":positive, "toolSideM":positive, "toolReachM":positive};
+    let scanner = {"x":signed, "y":signed, "z":signed, "yaw":signed, "pitch":signed,
+                   "scale":positive, "walkM":magnitude, "idleM":magnitude, "idleRate":magnitude,
+                   "liftRate":signed, "travelRate":signed, "flashSeconds":magnitude,
+                   "flightSeconds":positive, "flashScale":positive};
+    let hauler = {"tyreRadiusM":positive, "wheelOffsetM":positive, "frontM":signed,
+                  "middleM":signed, "rearM":signed, "shadowScale":positive};
+    let art = {"robot":robot, "hauler":hauler, "scanner":scanner, "shadowLimitM":magnitude};
+    return {"version":[1,1,true], "rules":ruleBounds(), "rig":rig, "art":art, "ui":hudBounds()};
+}
+
+fn requireTuning(condition, message) {
+    if (!condition) { error(message); }
+}
+
+fn checkTuningField(path, value, bounds) {
+    if (type(bounds) == "map") {
+        requireTuning(type(value) == "map", path + " expected an object");
+        let key = next_key(bounds, null);
+        while (key != null) {
+            checkTuningField(path + "." + key, value[key], bounds[key]);
+            key = next_key(bounds, key);
+        }
+        key = next_key(value, null);
+        while (key != null) {
+            requireTuning(contains_key(bounds, key), path + "." + key + " unknown field");
+            key = next_key(value, key);
+        }
+    } elif (bounds == "rgba") {
+        let channels = 4;
+        let channelMax = 255;
+        requireTuning(type(value) == "array" && len(value) == channels, path + " expected RGBA");
+        for (let i=0; i<channels; i++) {
+            checkTuningField(path + "[" + i + "]", value[i], [0,channelMax,true]);
+        }
+    } else {
+        let number = type(value) == "integer" || type(value) == "number";
+        requireTuning(number && value >= bounds[0] && value <= bounds[1],
+               path + " expected " + bounds[0] + " to " + bounds[1]);
+        if (len(bounds) > 2 && bounds[2]) {
+            requireTuning(value == math_floor(value), path + " expected integer");
+        }
+    }
+}
+
+fn checkTuningRelations(data) {
+    let r = data.rules;
+    requireTuning(r.drivePitchMin >= -r.pitchLimit && r.drivePitchMax <= r.pitchLimit,
+           "rules.drivePitchMin and rules.drivePitchMax must fit rules.pitchLimit");
+    requireTuning(data.rig.drivePitch >= r.drivePitchMin && data.rig.drivePitch <= r.drivePitchMax,
+           "rig.drivePitch must fall between rules.drivePitchMin and rules.drivePitchMax");
+    let work = r.service;
+    requireTuning(work.dockMps<=work.travelMps, "rules.service.dockMps exceeds travelMps");
+    requireTuning(work.forkSeatM>data.art.robot.lowForkM, "rules.service.forkSeatM must clear the forks");
+    requireTuning(work.reverseM>work.forkReachM, "rules.service.reverseM must clear the pallet");
+    let radar = data.ui.radar;
+    requireTuning(radar.ticks%(2*2)==0, "ui.radar.ticks must divide into quarters");
+    requireTuning(radar.tickLength<radar.radius, "ui.radar.tickLength exceeds radius");
+    requireTuning(radar.reach <= radar.radius, "ui.radar.reach exceeds radius");
+    requireTuning(radar.pulseAmplitude < radar.pulseRadius, "ui.radar.pulseAmplitude must be below pulseRadius");
+    requireTuning(data.ui.scanner.cellWidth > 2, "ui.scanner.cellWidth must allow for the outline");
+    requireTuning(data.ui.scanner.cellHeight > 2, "ui.scanner.cellHeight must allow for the outline");
+    requireTuning(data.ui.prompt.textY < data.ui.height, "ui.prompt.textY exceeds ui.height");
+}
+
+fn readTuning(path) {
+    let data = json_parse(love.filesystem.read(path));
+    checkTuningField("tuning", data, tuningBounds());
+    checkTuningRelations(data);
+    let toolLayer = 3;
+    let backdropLayer = 4;
+    data.art.layer = {"world":0, "sky":1, "water":2, "tool":toolLayer, "backdrop":backdropLayer};
+    return data;
+}
+
+fn applyTuning(g, path) {
+    let data = readTuning(path);
+    # F5 runs between ticks. Keep the clock and font unless their inputs changed.
+    # Body dimensions, tool anchors and active routes must change together.
+    if (g.shift!=null) {
+        let w = g.rules.service;
+        let live = {"travelMps":true,"dockMps":true,"turnRadPerS":true,"brakeM":true,"pulseHz":true};
+        for (let k=next_key(w,null);k!=null;k=next_key(w,k)) {
+            requireTuning(contains_key(live,k) || w[k]==data.rules.service[k], "rules.service."+k+" requires a restart");
+        }
+    }
+    let timer = g.timer;
+    if (timer != null && g.rules.maxCatchUp != data.rules.maxCatchUp) {
+        timer = OrbitClock(data.rules.hz, data.rules.maxCatchUp);
+    }
+    if (g.font != null && g.ui.fontPx != data.ui.fontPx) {
+        let font = hudFont(data.ui.fontPx);
+        love.graphics.setFont(font);
+        g.font = font;
+    }
+    g.timer = timer;
+    g.rules = data.rules;
+    g.rig = data.rig;
+    g.art = data.art;
+    g.ui = data.ui;
+}
+
+fn loadTuning(g, live=false) {
+    let path = "data/tuning.json";
+    let result = pcall(applyTuning, g, path);
+    if (result.ok) { return null; }
+    let message = path + "  " + result.error;
+    if (!live) { error(message); }
+    return message;
+}
+
+fn reloadTuning(g) {
+    let failure = loadTuning(g, true);
+    let text = "Tuning reloaded";
+    if (failure != null) { text = failure; }
+    print(text, "\n");
+    g.tuningStatus = {"text":text, "expires":os_monotonic()+g.rules.messageSeconds};
+    return failure == null;
+}

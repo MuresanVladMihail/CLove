@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "prefabs": [
+    {
+      "id": "wall",
+      "kind": "wall",
+      "model": null,
+      "origin": [0, 0, 0],
+      "props": {
+        "half_extents": {
+          "type": "vec3",
+          "default": [1, 1, 1],
+          "min": 0.01,
+          "max": 1000000
+        }
+      }
+    },
+    {
+      "id": "player",
+      "kind": "player",
+      "model": null,
+      "origin": [0, 0, 0],
+      "half_extents": [0.35, 0.9, 0.35],
+      "props": {
+        "pitch_rad": {
+          "type": "number",
+          "default": 0,
+          "min": -1.5707963267948966,
+          "max": 1.5707963267948966
+        }
+      }
+    },
+    {
+      "id": "rover",
+      "kind": "rover",
+      "model": "rover",
+      "origin": [0, 0.51, 0],
+      "half_extents": [1.5, 1.35, 3.04],
+      "props": {}
+    },
+    {
+      "id": "beacon",
+      "kind": "wall",
+      "model": "offline",
+      "origin": [0, 0.24, 0],
+      "half_extents": [0.42, 1.14, 0.42],
+      "props": {}
+    },
+    {
+      "id": "cargo",
+      "kind": "cargo",
+      "model": "cargo",
+      "origin": [0, 0, 0],
+      "half_extents": [0.5, 0.5, 0.5],
+      "props": {}
+    },
+    {
+      "id": "patrol",
+      "kind": "patrol",
+      "model": "bot",
+      "origin": [0, 0, 0],
+      "half_extents": [0.64, 0.9, 0.43],
+      "props": {}
+    }
+  ]
+}

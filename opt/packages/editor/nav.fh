@@ -1,0 +1,527 @@
+# ============================================================================
+#  nav.fh -- navigation: blocked cells, routes, and the A* path between them
+# ----------------------------------------------------------------------------
+#  The Navigation tool marks what a walker may not enter and lays down routes
+#  -- ordered waypoints -- on the tile map's grid, and previews the A* path
+#  (love.nav) from each waypoint to the next while you edit. The document grows
+#  one field, and holds only what was authored:
+#
+#    "nav": { "diagonal": false,      # may a walker cut a corner-free diagonal
+#             "solid": true,          # do colliding tiles block it too
+#             "blocked": { "4,2": true },
+#             "routes": [ { "id": 1, "name": "Patrol", "loop": false,
+#                           "points": [[1, 1], [8, 1], [8, 6]] } ] }
+#
+#  Cells are [column, row] of the tile map, keyed "x,y" the way tile cells are.
+#  The paths themselves are never written back: they are worked out from the
+#  level as it is (nav/preview.fh) and a game asks for them again with its own
+#  map -- opt/packages/scene reads the routes and the blocked cells.
+#
+#  The pieces, one constructor per file:
+#
+#      nav/registry.fh         NavRegistry: id -> constructor
+#      nav/mode.fh             NavMode, the parent of the edit modes
+#      nav/mode_block.fh         Block: mark and clear cells
+#      nav/mode_route.fh         Route: add, move and remove waypoints
+#      nav/overlay.fh          NavOverlay, the parent of what is drawn
+#      nav/overlay_area.fh       the rectangle the search grid covers
+#      nav/overlay_blocked.fh    the blocked cells
+#      nav/overlay_paths.fh      the A* path of every leg
+#      nav/overlay_routes.fh     the waypoints, numbered
+#      nav/level.fh            NavLevel: area, blocked cells, the love.nav grid
+#      nav/preview.fh          NavPreview: the legs' queries, stepped per frame
+#
+#  This file is the editor side of it: the document fields, where a click goes,
+#  the panel, and the two registries that say which modes and overlays exist.
+# ============================================================================
+
+include "nav/registry.fh"
+include "nav/mode.fh"
+include "nav/mode_block.fh"
+include "nav/mode_route.fh"
+include "nav/overlay.fh"
+include "nav/overlay_area.fh"
+include "nav/overlay_blocked.fh"
+include "nav/overlay_paths.fh"
+include "nav/overlay_routes.fh"
+include "nav/level.fh"
+include "nav/preview.fh"
+
+
+# Tuning and widget ids, and the two registries, are functions rather than
+# globals on purpose. FH compiles every global initializer of a program -- the
+# editor's, the scene package's and the game's -- into one function whose
+# constant pool holds 255 values, names included, and the editor's globals
+# (cursor glyphs, theme, sizes) already come within a few of that. Nothing in
+# here adds to it.
+fn nav_margin() { return 2; }            # cells of grid around everything authored
+fn nav_max_area() { return 1048576; }    # cells the preview's grid may cover
+fn nav_budget() { return 20000; }        # nodes the preview expands per frame
+fn nav_name_box() { return 1200; }       # widget ids, clear of const.fh's
+fn nav_check_base() { return 1210; }     # .. 1239
+
+# What exists, in the order the panel lists it. A new mode or overlay is a new
+# file above and one add() here; nothing else asks which one it has. nav_init()
+# keeps one of each on the editor state.
+fn nav_mode_kinds() {
+	return NavRegistry()
+		.add("block", NavBlockMode)
+		.add("route", NavRouteMode);
+}
+
+fn nav_overlay_kinds() {
+	return NavRegistry()
+		.add("area", NavAreaOverlay)
+		.add("blocked", NavBlockedOverlay)
+		.add("paths", NavPathsOverlay)
+		.add("routes", NavRoutesOverlay);
+}
+
+
+# ============================================================================
+#  The document side
+# ============================================================================
+
+fn nav_empty() {
+	return { "diagonal": false, "solid": true, "blocked": {}, "routes": [] };
+}
+
+# Fills in what an older or hand-written level is missing, and drops what
+# cannot be a waypoint, so nothing downstream has to ask.
+fn nav_migrate(parsed) {
+	if (!contains_key(parsed, "nav") || type(parsed.nav) != "map") { parsed.nav = nav_empty(); }
+	let nav = parsed.nav;
+	let filled = nav_empty();
+	let k = next_key(filled, null);
+	while (k != null) {
+		if (!contains_key(nav, k)) { nav[k] = filled[k]; }
+		k = next_key(filled, k);
+	}
+	if (type(nav.blocked) != "map") { nav.blocked = {}; }
+	if (type(nav.routes) != "array") { nav.routes = []; }
+	nav.diagonal = nav.diagonal == true;
+	nav.solid = nav.solid != false;
+	for (let r = 0; r < len(nav.routes); r++) {
+		let route = nav.routes[r];
+		if (!contains_key(route, "id")) { route.id = r + 1; }
+		if (!contains_key(route, "name")) { route.name = "Route " + route.id; }
+		if (!contains_key(route, "loop")) { route.loop = false; }
+		if (!contains_key(route, "points")) { route.points = []; }
+		let kept = [];
+		for (let p = 0; p < len(route.points); p++) {
+			let point = route.points[p];
+			if (type(point) == "array" && len(point) == 2) {
+				append(kept, [tointeger(point[0]), tointeger(point[1])]);
+			}
+		}
+		route.points = kept;
+	}
+	return parsed;
+}
+
+fn nav_doc(app) {
+	if (!contains_key(app.doc_data, "nav")) { app.doc_data.nav = nav_empty(); }
+	return app.doc_data.nav;
+}
+
+fn nav_routes(app) { return nav_doc(app).routes; }
+
+# "x,y" -> [x, y] as integers, or null
+fn nav_key_cell(key) {
+	let c = tile_key_cell(key);
+	if (c == null) { return null; }
+	return [tointeger(c[0]), tointeger(c[1])];
+}
+
+# The cell under a world point, as integers.
+fn nav_cell_of(app, wx, wy) {
+	let c = tiles_cell_of(app, wx, wy);
+	return [tointeger(c[0]), tointeger(c[1])];
+}
+
+# Does a painted cell stop a walker: it collides when Play runs, and it is
+# not a sensor, which reports a touch and lets it through.
+fn nav_cell_walls(app, layer, cell) {
+	if (!tiles_cell_is_solid(app, layer, cell)) { return false; }
+	return !tiles_cell_physics(app, layer, cell).sensor;
+}
+
+# --- marked cells -----------------------------------------------------------
+
+fn nav_is_marked(app, cx, cy) {
+	return contains_key(nav_doc(app).blocked, tile_key(cx, cy));
+}
+
+# Opens an edit step only when the cell actually changes, so a stroke dragged
+# back and forth is one undo, the way a tile stroke is.
+fn nav_set_marked(app, cx, cy, on) {
+	if (nav_is_marked(app, cx, cy) == on) { return false; }
+	doc_begin_edit(app);
+	let blocked = nav_doc(app).blocked;
+	if (on) {
+		blocked[tile_key(cx, cy)] = true;
+	} else {
+		delete(blocked, tile_key(cx, cy));
+	}
+	return true;
+}
+
+fn nav_clear_marked(app) {
+	let nav = nav_doc(app);
+	if (len(nav.blocked) == 0) { return 0; }
+	doc_begin_edit(app);
+	let n = len(nav.blocked);
+	nav.blocked = {};
+	log_line(app, "navigation: cleared " + n + " cells");
+	return 0;
+}
+
+# The cells a stroke crosses from `a` to `b`, `b` included and `a` not, so a
+# fast drag leaves no gaps.
+fn nav_cells_between(a, b) {
+	let dx = b[0] - a[0];
+	let dy = b[1] - a[1];
+	let steps = math_max(math_abs(dx), math_abs(dy));
+	let out = [];
+	for (let i = 1; i <= steps; i++) {
+		append(out, [tointeger(math_floor(a[0] + dx * i * 1.0 / steps + 0.5)),
+		             tointeger(math_floor(a[1] + dy * i * 1.0 / steps + 0.5))]);
+	}
+	return out;
+}
+
+# --- routes -----------------------------------------------------------------
+
+fn nav_find_route(app, id) {
+	let routes = nav_routes(app);
+	for (let i = 0; i < len(routes); i++) {
+		if (routes[i].id == id) { return routes[i]; }
+	}
+	return null;
+}
+
+# app.nav_route is a session choice, so it falls back to the first route
+# rather than being something a level has to remember.
+fn nav_current_route(app) {
+	let route = nav_find_route(app, app.nav_route);
+	if (route != null) { return route; }
+	let routes = nav_routes(app);
+	if (len(routes) == 0) { return null; }
+	app.nav_route = routes[0].id;
+	return routes[0];
+}
+
+fn nav_add_route(app) {
+	doc_begin_edit(app);
+	let routes = nav_routes(app);
+	let route = { "id": tiles_next_id(routes),
+	              "name": "Route " + (len(routes) + 1),
+	              "loop": false,
+	              "points": [] };
+	append(routes, route);
+	app.nav_route = route.id;
+	log_line(app, "navigation: " + route.name);
+	return route;
+}
+
+fn nav_delete_route(app, id) {
+	let route = nav_find_route(app, id);
+	if (route == null) { return 0; }
+	doc_begin_edit(app);
+	let kept = [];
+	let routes = nav_routes(app);
+	for (let i = 0; i < len(routes); i++) {
+		if (routes[i].id != id) { append(kept, routes[i]); }
+	}
+	nav_doc(app).routes = kept;
+	app.nav_route = -1;
+	log_line(app, "navigation: deleted " + route.name);
+	return 0;
+}
+
+fn nav_point_at(route, cell) {
+	for (let i = 0; i < len(route.points); i++) {
+		if (route.points[i][0] == cell[0] && route.points[i][1] == cell[1]) { return i; }
+	}
+	return -1;
+}
+
+fn nav_add_point(app, route, cell) {
+	doc_begin_edit(app);
+	append(route.points, [cell[0], cell[1]]);
+	return 0;
+}
+
+fn nav_move_point(app, route, index, cell) {
+	let p = route.points[index];
+	if (p[0] == cell[0] && p[1] == cell[1]) { return false; }
+	doc_begin_edit(app);
+	route.points[index] = [cell[0], cell[1]];
+	return true;
+}
+
+fn nav_remove_point(app, route, index) {
+	doc_begin_edit(app);
+	let kept = [];
+	for (let i = 0; i < len(route.points); i++) {
+		if (i != index) { append(kept, route.points[i]); }
+	}
+	route.points = kept;
+	return 0;
+}
+
+
+# ============================================================================
+#  The editor side
+# ============================================================================
+
+# Session state only: which mode a click is in, which route is current, what
+# is drawn, and the preview. None of it is in the level file.
+fn nav_init(app) {
+	app.nav_mode_kinds = nav_mode_kinds();
+	app.nav_overlay_kinds = nav_overlay_kinds();
+	app.nav_mode = app.nav_mode_kinds.ids()[0];
+	app.nav_modes = app.nav_mode_kinds.make_all();
+	app.nav_overlays = app.nav_overlay_kinds.make_all();
+	app.nav_route = -1;
+	app.nav_route_seen = -2;     # so the name box re-seeds on a new route
+	app.nav_gesture = false;     # a press is being dragged
+	app.nav_always = false;      # draw the overlays with other tools up too
+	app.nav_preview = NavPreview();
+	return 0;
+}
+
+fn nav_current_mode(app) { return app.nav_modes[app.nav_mode]; }
+
+fn nav_select_tool(app) {
+	app.tool = "nav";
+	log_line(app, "tool: navigation -- " + nav_current_mode(app).label);
+	return 0;
+}
+
+fn nav_showing(app) {
+	return app.mode == "edit" && (app.tool == "nav" || app.nav_always);
+}
+
+# --- where a click goes -----------------------------------------------------
+#
+# viewport_input() hands over a press that landed on the scene while the tool
+# is up, then the drag while the button stays down, then the release.
+
+fn nav_press(app, wx, wy, shift) {
+	app.nav_gesture = true;
+	nav_current_mode(app).press(app, nav_cell_of(app, wx, wy), shift);
+	return 0;
+}
+
+fn nav_drag(app, wx, wy) {
+	if (!app.nav_gesture) { return 0; }
+	nav_current_mode(app).drag(app, nav_cell_of(app, wx, wy));
+	return 0;
+}
+
+fn nav_release(app) {
+	if (!app.nav_gesture) { return 0; }
+	app.nav_gesture = false;
+	nav_current_mode(app).release(app);
+	return 0;
+}
+
+fn nav_shift_held() {
+	return love_keyboard_isDown("lshift") || love_keyboard_isDown("rshift");
+}
+
+fn nav_cursor_label(app) {
+	return nav_current_mode(app).describe(app, nav_cell_of(app, app.wx, app.wy),
+		nav_shift_held());
+}
+
+# --- every frame ------------------------------------------------------------
+
+fn nav_update(app) {
+	# the route's name box is seeded from the route, so it is handed back to
+	# microui when another one becomes current -- the rule the layer box keeps
+	let route = nav_current_route(app);
+	let id = -1;
+	if (route != null) { id = route.id; }
+	if (id != app.nav_route_seen) {
+		love_ui_clear_textbox(nav_name_box());
+		app.nav_route_seen = id;
+	}
+
+	if (nav_showing(app)) {
+		app.nav_preview.sync(app);
+		app.nav_preview.step(nav_budget());
+	}
+	return 0;
+}
+
+# Runs the preview to the end now: for a test, or a host that wants the
+# answer this frame.
+fn nav_preview_finish(app) {
+	app.nav_preview.sync(app);
+	app.nav_preview.finish();
+	return app.nav_preview;
+}
+
+# Inside the camera transform: the overlays in registry order, then the cell
+# the next click lands on.
+fn nav_draw(app) {
+	if (!nav_showing(app)) { return 0; }
+	app.nav_preview.sync(app);
+
+	let ids = app.nav_overlay_kinds.ids();
+	for (let i = 0; i < len(ids); i++) {
+		let overlay = app.nav_overlays[ids[i]];
+		if (overlay.visible) { overlay.draw(app, app.nav_preview); }
+	}
+
+	if (app.tool == "nav" && app.hover_viewport) {
+		nav_current_mode(app).draw_hover(app, nav_cell_of(app, app.wx, app.wy),
+			nav_shift_held());
+	}
+	return 0;
+}
+
+
+# ============================================================================
+#  The panel
+# ============================================================================
+
+fn nav_mode_buttons(app) {
+	let ids = app.nav_mode_kinds.ids();
+	let widths = [];
+	for (let i = 0; i < len(ids); i++) { append(widths, 80); }
+	widths[len(widths) - 1] = -1;
+	love_ui_layout_row(len(ids), widths, 0);
+	for (let i = 0; i < len(ids); i++) {
+		let mode = app.nav_modes[ids[i]];
+		let caption = "  " + mode.label;
+		if (app.nav_mode == ids[i]) { caption = "> " + mode.label; }
+		if (love_ui_button(caption, ALIGN_CENTER)) { app.nav_mode = ids[i]; }
+		tip(app, mode.tip);
+	}
+	return 0;
+}
+
+fn nav_summary_text(app, route) {
+	let s = app.nav_preview.summary(route.id);
+	if (len(route.points) < 2) { return "Add two waypoints to see a path."; }
+	if (s.legs == 0) { return "Open the Navigation tool to preview the path."; }
+	let problem = null;
+	let level = app.nav_preview.level();
+	if (level != null) { problem = level.problem(); }
+	if (problem != null) { return "No preview: " + problem + "."; }
+	let text = s.found + " of " + s.legs + " legs found";
+	if (s.unreachable > 0) { text = text + ", " + s.unreachable + " with no path"; }
+	if (s.pending > 0) { text = text + ", " + s.pending + " searching"; }
+	text = text + ". " + s.cells + " steps, cost " + round_to(s.cost, 2) + ", " +
+		s.expanded + " nodes expanded.";
+	return text;
+}
+
+fn nav_routes_section(app) {
+	let routes = nav_routes(app);
+	let current = nav_current_route(app);
+
+	for (let i = 0; i < len(routes); i++) {
+		let route = routes[i];
+		# 7000 + id keeps these rows' ids apart from the layer rows' ones
+		love_ui_pushId(7000 + route.id);
+		love_ui_layout_row(2, [-64, -1], 0);
+		let mark = "  ";
+		if (current != null && current.id == route.id) { mark = "> "; }
+		if (love_ui_button(mark + route.name + " (" + len(route.points) + ")", ALIGN_LEFT)) {
+			app.nav_route = route.id;
+		}
+		if (love_ui_checkbox("loop", route.loop, nav_check_base() + 2)) {
+			doc_begin_edit(app);
+			route.loop = !route.loop;
+		}
+		tip(app, "A looping route goes from its last waypoint back to the " +
+			"first, the way a patrol does.");
+		love_ui_popId();
+	}
+
+	love_ui_layout_row(3, [58, 58, -1], 0);
+	if (love_ui_button("New", ALIGN_CENTER)) { nav_add_route(app); }
+	if (ui_button_enabled("Delete", current != null, ALIGN_CENTER)) {
+		nav_delete_route(app, current.id);
+		current = nav_current_route(app);
+	}
+	if (ui_button_enabled("Clear", current != null && len(current.points) > 0, ALIGN_CENTER)) {
+		doc_begin_edit(app);
+		current.points = [];
+	}
+	tip(app, "New starts an empty route; click the scene in Route mode to " +
+		"give it waypoints. Clear empties the current one.");
+
+	if (current != null) {
+		love_ui_layout_row(2, [64, -1], 0);
+		love_ui_label("Name:");
+		let box = love_ui_textbox(nav_name_box(), current.name);
+		if (box[0] != 0 && len(box[1]) > 0 && box[1] != current.name) {
+			doc_begin_edit(app);
+			current.name = box[1];
+		}
+		love_ui_layout_row(1, [-1], 0);
+		love_ui_text(nav_summary_text(app, current));
+	}
+	return 0;
+}
+
+fn nav_overlay_section(app) {
+	let ids = app.nav_overlay_kinds.ids();
+	love_ui_layout_row(2, [110, -1], 0);
+	for (let i = 0; i < len(ids); i++) {
+		let overlay = app.nav_overlays[ids[i]];
+		if (love_ui_checkbox(overlay.label, overlay.visible, nav_check_base() + 10 + i)) {
+			overlay.visible = !overlay.visible;
+		}
+		tip(app, overlay.tip);
+	}
+	love_ui_layout_row(1, [-1], 0);
+	if (love_ui_checkbox("with other tools too", app.nav_always, nav_check_base() + 3)) {
+		app.nav_always = !app.nav_always;
+	}
+	tip(app, "Keep the navigation overlays on screen while another tool is up.");
+	return 0;
+}
+
+fn nav_panel(app) {
+	let opt = 0;
+	if (app.tool == "nav") { opt = OPT_EXPANDED; }
+	if (!love_ui_header("Navigation", opt)) { return 0; }
+
+	let nav = nav_doc(app);
+
+	love_ui_layout_row(1, [-1], 0);
+	if (love_ui_button("Edit navigation", ALIGN_CENTER)) { nav_select_tool(app); }
+	tip(app, "The Navigation tool: mark cells a walker may not enter, lay " +
+		"down routes, and see the A* path between their waypoints.");
+	if (app.tool == "nav") { nav_mode_buttons(app); }
+
+	love_ui_layout_row(1, [-1], 0);
+	if (love_ui_checkbox("diagonal moves", nav.diagonal, nav_check_base())) {
+		doc_begin_edit(app);
+		nav.diagonal = !nav.diagonal;
+	}
+	tip(app, "Let a walker move diagonally too -- never past the corner of a " +
+		"blocked cell.");
+	if (love_ui_checkbox("solid tiles block", nav.solid, nav_check_base() + 1)) {
+		doc_begin_edit(app);
+		nav.solid = !nav.solid;
+	}
+	tip(app, "Cells that collide when Play runs (a solid layer, a solid tile) " +
+		"are blocked for navigation as well. Sensors are not.");
+
+	love_ui_layout_row(2, [-64, -1], 0);
+	love_ui_label(len(nav.blocked) + " cells marked");
+	if (ui_button_enabled("Clear", len(nav.blocked) > 0, ALIGN_CENTER)) {
+		nav_clear_marked(app);
+	}
+
+	if (love_ui_header("Routes", OPT_EXPANDED)) { nav_routes_section(app); }
+	if (love_ui_header("Show", 0)) { nav_overlay_section(app); }
+	return 0;
+}

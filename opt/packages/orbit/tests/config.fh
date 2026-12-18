@@ -1,0 +1,6 @@
+fn love_config(c) {
+    c.window_title = "Orbit tests";
+    c.window_width = 320;
+    c.window_height = 200;
+    c.window_vsync = false;
+}

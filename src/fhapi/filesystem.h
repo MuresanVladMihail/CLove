@@ -11,3 +11,6 @@
 #include "../3rdparty/FH/src/fh.h"
 
 void fh_filesystem_register(struct fh_program *prog);
+
+int fn_love_filesystem_saveDocument(struct fh_program *prog, struct fh_value *ret,
+                                    struct fh_value *args, int n_args);
