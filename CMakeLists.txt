@@ -384,14 +384,20 @@ set(BOX2D_LIBRARIES box2d)
 # The run-time GLSL to MSL shader translator (CLOVE_SHADERXC).
 include(cmake/shaderxc.cmake)
 
-# The OpenGL backend and its test driver (CLOVE_GFX_GL), EXCLUDE_FROM_ALL until
-# phase 0b-c links it into clove.
+# The OpenGL backend and its test driver (CLOVE_GFX_GL). clove links it, and
+# the backends' registry (src/graphics/backend/backend.c, docs/
+# GRAPHICS_BACKEND.md §3) is one of the engine's sources.
 include(cmake/gfx_gl.cmake)
+list(APPEND SOURCE_FILES src/graphics/backend/backend.c)
+if(CLOVE_GFX_GL)
+    set(CLOVE_GFX_LIBRARIES clove_gfx_gl)
+endif()
 
 # ----------------------------------------------------------------------------
 # Targets
 # ----------------------------------------------------------------------------
 set(CLOVE_LINK_LIBRARIES
+    ${CLOVE_GFX_LIBRARIES}
     ${SDL_LIBRARIES}
     ${GLEW_LIBRARIES}
     ${OPENGL_LIBRARIES}
@@ -428,9 +434,11 @@ endif()
 # Optional reusable libraries built from the engine sources.
 if(STATIC_LIB)
     add_library(love STATIC ${SOURCE_FILES})
+    target_link_libraries(love ${CLOVE_GFX_LIBRARIES})
 endif()
 if(DYNAMIC_LIB)
     add_library(love_shared SHARED ${SOURCE_FILES})
+    target_link_libraries(love_shared ${CLOVE_GFX_LIBRARIES})
 endif()
 
 message(STATUS "Copyright (c) 2015-2026, Mureşan Vlad-Mihail.")

@@ -1,7 +1,8 @@
 #!/bin/sh
-# Compiles the draft graphics backend interface (src/graphics/backend/backend.h)
-# with every warning an error, compile only: nothing is linked or run, so it
-# is safe anywhere. tools/check.sh and the golden CI job run it.
+# Compiles the graphics backend interface (src/graphics/backend/backend.h)
+# with every warning an error, and builds and runs the registry's test
+# (registry.c: fake members, no window, no GPU), so it is safe anywhere.
+# tools/check.sh and the golden CI job run it.
 #
 #   - as strict C99, through tests/gfx_backend/header_c99.c, which fills the
 #     function table positionally and pins the layouts, with every C compiler
@@ -39,6 +40,15 @@ for compiler in $c_compilers; do
     "$compiler" -std=c99 $strict -Wmissing-field-initializers \
         -c "$here/header_c99.c" -o "$out/header_c99.o"
     echo "gfx_backend: backend.h is valid C99 ($compiler)"
+done
+
+# The registry's selection (src/graphics/backend/backend.c) with two fake
+# members, built and run: no window, no GPU.
+for compiler in $c_compilers; do
+    # shellcheck disable=SC2086
+    "$compiler" -std=c99 $strict -I"$backend_dir" "$here/registry.c" -o "$out/registry"
+    "$out/registry" > "$out/registry.log" || { cat "$out/registry.log"; exit 1; }
+    echo "gfx_backend: the registry selects as docs §3 says ($compiler)"
 done
 
 # The header-only checks feed one #include line to the compiler on stdin.
