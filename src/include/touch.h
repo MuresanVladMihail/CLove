@@ -33,7 +33,7 @@
 
 typedef struct {
     int id;          /* 1, 2, ...: stable while the finger is down */
-    float x, y;      /* pixels */
+    double x, y;     /* pixels, to 1/100 */
     float pressure;  /* 0..1; 1 where the hardware cannot tell (LOVE's rule) */
 } touch_Touch;
 
@@ -57,4 +57,4 @@ void touch_releaseAll(void);
 int touch_getTouches(touch_Touch *out, int max);
 
 /* Where finger `id` is; false if no finger with that id is down. */
-bool touch_getPosition(int id, float *x, float *y);
+bool touch_getPosition(int id, double *x, double *y);

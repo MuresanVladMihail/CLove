@@ -23,7 +23,7 @@ typedef struct {
     bool down;
     SDL_TouchID device;
     SDL_FingerID finger;
-    float x, y;
+    double x, y;
     float pressure;
 } Slot;
 
@@ -56,12 +56,14 @@ static bool is_screen_touch(SDL_TouchID device) {
            type != SDL_TOUCH_DEVICE_INDIRECT_RELATIVE;
 }
 
-/* 0..1 of the window to pixels. In double, and to a hundredth of a pixel:
- * a float product carries noise in its last bits (a tap at pixel 1672 came
- * out as 1672.0001220703125), which is no use to anyone and spoils logs. */
-static float to_pixels(float normalized, double size) {
+/* 0..1 of the window to pixels, rounded to a hundredth of a pixel and kept
+ * in double all the way to the script: SDL's float carries noise in its last
+ * bits (a tap at pixel 1672 came out as 1672.0001220703125, and a value
+ * rounded in double but stored back in a float as 278.67001342773438),
+ * which is no use to anyone and spoils logs. */
+static double to_pixels(float normalized, double size) {
     double v = (double) normalized * size;
-    return (float) (SDL_floor(v * 100.0 + 0.5) / 100.0);
+    return SDL_floor(v * 100.0 + 0.5) / 100.0;
 }
 
 static int find_slot(SDL_TouchID device, SDL_FingerID finger) {
@@ -106,10 +108,10 @@ void touch_handleEvent(const SDL_Event *event) {
      * love_graphics_getWidth()/getHeight() report. */
     double w = (double) graphics_getWidth();
     double h = (double) graphics_getHeight();
-    float x = to_pixels(f->x, w);
-    float y = to_pixels(f->y, h);
-    float dx = to_pixels(f->dx, w);
-    float dy = to_pixels(f->dy, h);
+    double x = to_pixels(f->x, w);
+    double y = to_pixels(f->y, h);
+    double dx = to_pixels(f->dx, w);
+    double dy = to_pixels(f->dy, h);
     /* Most touch screens (and the Simulator) cannot measure pressure and
      * report 0 for a finger that is plainly down; LOVE's rule is 1 then. */
     float pressure = f->pressure > 0.0f ? f->pressure : 1.0f;
@@ -168,7 +170,7 @@ void touch_releaseAll(void) {
             continue;
         }
 #ifdef USE_FH
-        fh_touch_released(i + 1, s->x, s->y, 0.0f, 0.0f, s->pressure);
+        fh_touch_released(i + 1, s->x, s->y, 0.0, 0.0, s->pressure);
 #endif
         s->down = false;
     }
@@ -190,7 +192,7 @@ int touch_getTouches(touch_Touch *out, int max) {
     return n;
 }
 
-bool touch_getPosition(int id, float *x, float *y) {
+bool touch_getPosition(int id, double *x, double *y) {
     if (id < 1 || id > TOUCH_MAX_FINGERS || !moduleData.slots[id - 1].down) {
         return false;
     }

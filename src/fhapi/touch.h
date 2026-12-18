@@ -14,6 +14,6 @@ void fh_touch_register(struct fh_program *prog);
 
 /* The optional callbacks, each with one argument t = [id, x, y, dx, dy,
  * pressure]; called from src/touch.c. */
-void fh_touch_pressed(int id, float x, float y, float dx, float dy, float pressure);
-void fh_touch_moved(int id, float x, float y, float dx, float dy, float pressure);
-void fh_touch_released(int id, float x, float y, float dx, float dy, float pressure);
+void fh_touch_pressed(int id, double x, double y, double dx, double dy, float pressure);
+void fh_touch_moved(int id, double x, double y, double dx, double dy, float pressure);
+void fh_touch_released(int id, double x, double y, double dx, double dy, float pressure);

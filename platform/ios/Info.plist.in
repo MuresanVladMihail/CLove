@@ -14,6 +14,9 @@
   itself provides, so App Store Connect does not ask on every upload.
   UIDeviceFamily (iPhone + iPad) comes from TARGETED_DEVICE_FAMILY in
   ios.cmake: Xcode overwrites the key and warns if it is set here.
+  CFBundleSupportedPlatforms is left to Xcode, which writes the one platform
+  of each build (iPhoneOS or iPhoneSimulator); App Store Connect rejects an
+  upload whose list names the simulator (ITMS-90542).
 -->
 <plist version="1.0">
 <dict>
@@ -35,11 +38,6 @@
 	<string>${MACOSX_BUNDLE_SHORT_VERSION_STRING}</string>
 	<key>CFBundleVersion</key>
 	<string>${MACOSX_BUNDLE_BUNDLE_VERSION}</string>
-	<key>CFBundleSupportedPlatforms</key>
-	<array>
-		<string>iPhoneSimulator</string>
-		<string>iPhoneOS</string>
-	</array>
 	<key>MinimumOSVersion</key>
 	<string>${CMAKE_OSX_DEPLOYMENT_TARGET}</string>
 	<key>LSRequiresIPhoneOS</key>

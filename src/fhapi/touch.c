@@ -35,8 +35,8 @@ static struct {
 
 /* id is an integer (it is a key, and "${id}" should print 1, not 1.0); the
  * rest are numbers in pixels, like the mouse. */
-static void call_touch(const char *name, int id, float x, float y,
-                       float dx, float dy, float pressure) {
+static void call_touch(const char *name, int id, double x, double y,
+                       double dx, double dy, float pressure) {
     struct fh_program *prog = moduleData.prog;
     if (!prog || !fh_function_exists(prog, name)) {
         return;
@@ -61,15 +61,15 @@ static void call_touch(const char *name, int id, float x, float y,
     }
 }
 
-void fh_touch_pressed(int id, float x, float y, float dx, float dy, float pressure) {
+void fh_touch_pressed(int id, double x, double y, double dx, double dy, float pressure) {
     call_touch("love_touchpressed", id, x, y, dx, dy, pressure);
 }
 
-void fh_touch_moved(int id, float x, float y, float dx, float dy, float pressure) {
+void fh_touch_moved(int id, double x, double y, double dx, double dy, float pressure) {
     call_touch("love_touchmoved", id, x, y, dx, dy, pressure);
 }
 
-void fh_touch_released(int id, float x, float y, float dx, float dy, float pressure) {
+void fh_touch_released(int id, double x, double y, double dx, double dy, float pressure) {
     call_touch("love_touchreleased", id, x, y, dx, dy, pressure);
 }
 
@@ -117,7 +117,7 @@ static int fn_love_touch_getPosition(struct fh_program *prog,
         return fh_set_error(prog, "love_touch_getPosition(): the touch id must be a number, got %s",
                             fh_type_to_str(prog, args[0].type));
 
-    float x, y;
+    double x, y;
     if (!touch_getPosition((int) fh_get_number(&args[0]), &x, &y)) {
         *ret = fh_new_null();
         return 0;
