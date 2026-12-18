@@ -907,14 +907,9 @@ static void free_slot_texture(gfx_test *t) {
     t->image = image;
     frame_read(t);
     probe(t, FREE_MID, FREE_MID, BLUE, "the slot's texture before its free");
-    /* An unset extra slot samples (0, 0, 0, 1) as an unbound GL unit does
-     * (section 1); white until section 9 binds metal_black_texture(). */
-    const unsigned char *p =
-        t->pixels + ((size_t)FREE_MID * (size_t)t->pixels_w + FREE_STEP + FREE_MID) * GT_RGBA;
-    gt_check(t,
-             p[0] == p[1] && p[1] == p[2] && (p[0] == 0 || p[0] == TEXEL_WHITE[0]) &&
-                 p[ALPHA_INDEX] == TEXEL_WHITE[ALPHA_INDEX],
-             "after the free the slot samples an unset slot, not the freed texture");
+    /* An unset extra slot samples (0, 0, 0, 1), as an unbound GL unit does. */
+    gt_expect(t, FREE_STEP + FREE_MID, FREE_MID, TEXEL_BLACK, GT_EXACT,
+              "after the free the slot samples black, as an unset slot");
     t->gfx->shader_free(shader);
 }
 
