@@ -89,6 +89,12 @@ struct SDL_Window;
 #define CLOVE_GFX_2D_Z_NEAR (-100.0f)
 #define CLOVE_GFX_2D_Z_FAR 100.0f
 
+/* The float counts of this header's arrays: a column-major 4x4 matrix, a
+ * vec4 (an RGBA colour, a texture rect) and a 3D position. */
+#define CLOVE_GFX_MAT4_FLOATS 16
+#define CLOVE_GFX_VEC4_FLOATS 4
+#define CLOVE_GFX_VEC3_FLOATS 3
+
 /* ------------------------------------------------------------------------ */
 /* Opaque handles                                                            */
 /* ------------------------------------------------------------------------ */
@@ -199,13 +205,13 @@ typedef enum {
 typedef struct {
     float pos[2];
     float uv[2];
-    float color[4];
+    float color[CLOVE_GFX_VEC4_FLOATS];
 } clove_gfx_vertex_2d; /* 32 bytes, the same as graphics_Vertex */
 
 typedef struct {
-    float pos[3];
+    float pos[CLOVE_GFX_VEC3_FLOATS];
     float uv[2];
-    float color[4];
+    float color[CLOVE_GFX_VEC4_FLOATS];
 } clove_gfx_vertex_3d; /* 36 bytes, the same as render.c's Vertex */
 
 /* clear() flags. */
@@ -381,17 +387,17 @@ typedef struct {
  * setFragmentBytes (under 4 KB, no buffer); a GL backend sets the loose
  * uniforms of today's header from it, one glUniform call each. */
 typedef struct {
-    float projection[16]; /* after device_projection() */
-    float view[16];
-    float model[16];
-    float texture_rect[4];
+    float projection[CLOVE_GFX_MAT4_FLOATS]; /* after device_projection() */
+    float view[CLOVE_GFX_MAT4_FLOATS];
+    float model[CLOVE_GFX_MAT4_FLOATS];
+    float texture_rect[CLOVE_GFX_VEC4_FLOATS];
     float size[2];
     /* Reserved, 8 bytes at offset 216: kept free for a target height and a
      * flip flag, should gl_FragCoord's origin ever be emulated (it is not:
      * the translator only reports a shader that reads it, and the flip is
      * the backend's to decide). */
     float pad_[2];
-    float color[4];
+    float color[CLOVE_GFX_VEC4_FLOATS];
 } clove_gfx_builtins;
 
 typedef struct {
@@ -558,8 +564,8 @@ typedef struct clove_gfx_backend {
      * canvas gets its y row negated (exactly the old ortho(0, w, 0, h), bit
      * for bit), the screen is unchanged. Metal: unchanged for every target.
      * Only the y flip lives here; the depth range does not (see the spec). */
-    void (*device_projection)(const float projection[16], const clove_gfx_target *target,
-                              float out[16]);
+    void (*device_projection)(const float projection[CLOVE_GFX_MAT4_FLOATS],
+                              const clove_gfx_target *target, float out[CLOVE_GFX_MAT4_FLOATS]);
     /* Submits everything recorded so far and waits until the GPU has done
      * it (glFinish). Shared code calls it when an iOS app goes to the
      * background, where iOS ends an app with GPU work in flight, and draws
@@ -618,10 +624,11 @@ typedef struct clove_gfx_backend {
      * the cheapest path that keeps that order: in place when no GPU work
      * uses the texture; a spare backing for a whole write to a busy one; the
      * upload command buffer, committed before the frame, for a region the
-     * frame has not sampled (a pending clear of that canvas counts as a
-     * write and rules this out); a pass break last. A new size or format is
-     * texture_free() and texture_new(), after which shared code sends the
-     * sampler state it keeps again. */
+     * frame has not used, neither sampled nor drawn into as a target (a
+     * pending clear of that canvas counts as a write and rules this out too);
+     * a pass break last. A new size or format is texture_free() and
+     * texture_new(), after which shared code sends the sampler state it
+     * keeps again. */
     void (*texture_write)(clove_gfx_texture *texture, const clove_gfx_rect *rect,
                           const void *pixels);
     /* Rebuilds the mip chain from level 0, ordered like texture_write(), as
@@ -663,7 +670,7 @@ typedef struct clove_gfx_backend {
      * view-model layer clears depth mid-pass. depth is 0..1 in GL's
      * window-space sense (1 = far). DEPTH on a target without depth is
      * ignored. */
-    void (*clear)(uint32_t flags, const float rgba[4], float depth);
+    void (*clear)(uint32_t flags, const float rgba[CLOVE_GFX_VEC4_FLOATS], float depth);
 
     /* --- State (5) ------------------------------------------------------- */
 

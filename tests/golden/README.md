@@ -26,8 +26,8 @@ tests/golden/run_golden.sh --3d     # and the 3D one (builds with -DCLOVE_3D=ON)
   is being reused when the picture is taken.
 - `CLOVE_HIDDEN=0` on purpose: the pictures are drawn in a window (on Xvfb's
   screen). A hidden run may draw into another framebuffer, where an odd pixel
-  on a triangle's edge can fall the other way (see the hidden-window branch's
-  `offscreen.c`).
+  on a triangle's edge can fall the other way (see `src/graphics/offscreen.c`,
+  on master since PR #65).
 - An `error_*` scene raises a script error in the photographed frame. The
   error screen photographs itself (`CLOVE_ERROR_SCREENSHOT`; the harness
   leaves `CLOVE_NO_ERROR_SCREEN` unset for it) and the engine then exits with

@@ -24,8 +24,6 @@
 #define CHECK(name, condition) typedef char check_##name[(condition) ? 1 : -1]
 
 enum {
-    MATRIX_FLOATS = 16,
-    RGBA_FLOATS = 4,
     FUNCTIONS = 34,
     BUILTINS_BYTES = 240,
     TEXTURE_RECT_OFFSET = 192,
@@ -75,8 +73,8 @@ static bool read_pixels(clove_gfx_target *target, const clove_gfx_rect *rect, un
     (void)rgba;
     return false;
 }
-static void device_projection(const float projection[MATRIX_FLOATS], const clove_gfx_target *target,
-                              float out[MATRIX_FLOATS]) {
+static void device_projection(const float projection[CLOVE_GFX_MAT4_FLOATS],
+                              const clove_gfx_target *target, float out[CLOVE_GFX_MAT4_FLOATS]) {
     (void)projection;
     (void)target;
     (void)out;
@@ -136,7 +134,7 @@ static clove_gfx_target *target_new(clove_gfx_texture *color, bool depth) {
 }
 static void target_free(clove_gfx_target *target) { (void)target; }
 static void set_target(clove_gfx_target *target) { (void)target; }
-static void clear(uint32_t flags, const float rgba[RGBA_FLOATS], float depth) {
+static void clear(uint32_t flags, const float rgba[CLOVE_GFX_VEC4_FLOATS], float depth) {
     (void)flags;
     (void)rgba;
     (void)depth;
