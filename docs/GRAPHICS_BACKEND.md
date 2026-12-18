@@ -1001,6 +1001,31 @@ GL calls that change in phase 0b and draw no pixel differently
   `glScissor` again). A box with a negative size is not sent: GL refused
   it with `GL_INVALID_VALUE` and kept the old one, which is what happens.
 
+And in phase 0c-1 (textures and buffers), with the goldens still bit-exact:
+
+- No texture state is read back from GL: filters, wraps, level 0's size,
+  the largest anisotropy and texture size are kept on the CPU or taken
+  from `caps()`. What `getFilter()`/`getWrap()` return is what master's
+  `glGetTexParameter` calls returned (`tests/fh/test_image_filter_wrap`).
+- A new texture sets only the swizzle its format needs (none for RGBA8);
+  an image of three channels is uploaded as RGBA8 with an opaque alpha,
+  which samples as RGB8 did. One `texture_sampler()` sends a filter or a
+  wrap; with a mip filter `texture_mipmaps()` follows it (master built the
+  chain before setting the filters: the same texels).
+- An image refreshed with data of its size and channels is written in
+  place (`glTexSubImage2D`); data of another size or channels makes a new
+  texture, with a new GL name (master re-specified the same texture). A
+  shader sent the image before keeps the old name until phase 0c-2 moves
+  shaders, so it samples nothing there; it is the one behaviour this
+  changes, and only for that order of calls.
+- A glyph page starts from zeros, an empty glyph uploads nothing, and a
+  page with a mip filter builds its chain again before the next draw after
+  new glyphs (below).
+- Images and canvases draw one shared quad (one vertex array, two static
+  buffers) instead of a vertex array and two buffers each. A batch or mesh
+  buffer of another size is a new buffer (master re-specified the same
+  one), and the batch's vertex array is pointed at it again.
+
 Changed deliberately in phase 0c (each in the CHANGELOG; none is in a golden,
 because each depends on what GL happens to have bound or on undefined
 behaviour):
@@ -1024,6 +1049,11 @@ behaviour):
   (`lights[0].c`, `lights[0].k`): only a trailing `[0]` is cut. Today
   `shader.c:199` cuts the first `[0]` wherever it is, so both members are
   listed as `lights`.
+- **`love.image.getFilter()` returns the anisotropy** as its third item:
+  master grew the array to two items and wrote the third past its end, so
+  a script read `null` there.
+- **`love.image.setWrap()` with an unknown mode is a script error**: master
+  sent an uninitialised value to GL.
 - **A glyph page's mipmaps are rebuilt after new glyphs** (§5.11). Today they
   stay as they were when the page was made, so a font drawn with a mip filter
   samples stale levels for the new glyphs.
