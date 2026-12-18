@@ -74,7 +74,7 @@
 #      gizmo.fh       the transform handles
 #      cursor.fh      the drawn cursor
 #      tools.fh       the viewport tools: Select, Tiles, Nav, Rect, Circle,
-#                     Polygon -- one file each under tools/
+#                     Polygon, Marker, Region -- one file each under tools/
 #      view.fh        the viewport
 #      browser.fh     the "pick an image" dialog
 #      scenes.fh      levels: the Scene menu and switching between them
@@ -108,10 +108,33 @@ include "inspector.fh"
 include "panels.fh"
 
 
+# Input that arrives while a hosted editor is switched off belongs to the
+# game. The host forwards every event either way (see the header), and
+# editor_update() does not run while it is off, so whatever was parked would
+# wait and land on the first frame after F1: the player's E flipping the erase
+# switch, R picking the Rect mode, a click in the game painting a tile. So it
+# is not parked at all. With no editor made yet there is nothing to drop it
+# for, and it is parked as before.
+fn editor_input_off() {
+	let app = EDITOR_INPUT.app;
+	return app != null && !app.active;
+}
+
+# What was parked and not yet picked up: dropped when the editor is switched
+# on, so nothing from before that moment reaches it.
+fn editor_input_clear() {
+	EDITOR_INPUT.keys = [];
+	EDITOR_INPUT.press = null;
+	EDITOR_INPUT.released = false;
+	if (EDITOR_INPUT.app != null) { EDITOR_INPUT.app.wheel = 0; }
+	return 0;
+}
+
 # The modifier is read here, not when the press is handled a frame later, for
 # the same reason the keyboard's is: by then Shift may already have been let
 # go, and a shift-click would arrive as a plain one. m is [x, y, button].
 fn editor_mousepressed(m) {
+	if (editor_input_off()) { return 0; }
 	EDITOR_INPUT.press = {
 		"x": m[0], "y": m[1], "button": m[2],
 		"shift": love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift"),
@@ -122,12 +145,13 @@ fn editor_mousepressed(m) {
 }
 
 fn editor_mousereleased(m) {
+	if (editor_input_off()) { return 0; }
 	EDITOR_INPUT.released = true;
 	return 0;
 }
 
 fn editor_wheelmoved(y) {
-	if (EDITOR_INPUT.app == null) { return 0; }
+	if (EDITOR_INPUT.app == null || editor_input_off()) { return 0; }
 	EDITOR_INPUT.app.wheel = EDITOR_INPUT.app.wheel + y;
 	return 0;
 }
@@ -145,7 +169,7 @@ fn editor_wheelmoved(y) {
 # k is [name, keycode, isrepeat]; a repeat is dropped, since one press of
 # Ctrl+Z means one undo however long it is held.
 fn editor_keypressed(k) {
-	if (k[2]) { return 0; }
+	if (k[2] || editor_input_off()) { return 0; }
 
 	let ctrl = love.keyboard.isDown("lctrl") || love.keyboard.isDown("rctrl") ||
 		love.keyboard.isDown("lgui") || love.keyboard.isDown("rgui");
@@ -702,7 +726,9 @@ fn shortcuts(app) {
 	# naming an entity would fire every shortcut the name happens to contain.
 	if (love.ui.capturesKeyboard()) { return 0; }
 
-	for (let i = 0; i < len(keys); i++) {
+	# Esc can switch a hosted editor off part way through the list; what
+	# follows it in the same frame was meant for the game.
+	for (let i = 0; i < len(keys) && app.active; i++) {
 		shortcut(app, keys[i][0], keys[i][1]);
 	}
 	return 0;
@@ -798,6 +824,7 @@ fn editor_new(opts) {
 	app.pal_drag_to = null;   # and how far it has got
 	app.tile_erase = false;   # the switch Shift flips
 	app.tile_rect  = null;    # the corner a rectangle is being dragged from
+	app.place_from = null;    # where a Region drag started (tools/region.fh)
 	app.last_tile_layer = -2; # so the layer's name box can be re-seeded
 	app.last_brush = "";      # and the tile's, which belongs to the brush
 	app.solid_runs = [];      # what the map collides as, kept between frames
@@ -1003,10 +1030,12 @@ fn editor_draw(app) {
 fn editor_active(app) { return app.active; }
 
 # Switching off hands the mouse back and stops the simulation if Play was
-# running: the game underneath is about to want both.
+# running: the game underneath is about to want both. Switching on starts from
+# an empty input queue: nothing the game was sent reaches the editor.
 fn editor_set_active(app, on) {
 	if (app.active == on) { return 0; }
 	app.active = on;
+	if (on && EDITOR_INPUT.app == app) { editor_input_clear(); }
 	if (!on) {
 		if (app.mode == "play") { sim_stop(app); }
 		love.mouse.setVisible(true);
@@ -1026,5 +1055,13 @@ fn editor_toggle(app) {
 fn editor_revision(app) { return app.revision; }
 
 fn editor_document(app) { return app.doc_data; }
+
+# The level that is open, by its bare file name: with a "levels" folder that is
+# a name inside it ("arena.json"), not a path a host can open as it is.
 fn editor_scene_path(app) { return app.scene_path; }
+
+# The same level as a path from the game directory -- "data/levels/arena.json"
+# with a levels folder, the bare name without one -- which is what Scene() or
+# io_open() take.
+fn editor_scene_file(app) { return level_file(app, app.scene_path); }
 

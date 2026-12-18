@@ -270,15 +270,14 @@ fn Scene(source) {
 	# entity has one.
 	scene.point = fn(e) { return scene.center(e); };
 
-	# Every region covering a world point, topmost first -- the way at_point()
-	# orders entities. Axis-aligned, like the rest of the spatial queries.
+	# Every region covering a world point, topmost first: at_point(), kept to
+	# regions. Axis-aligned, like the rest of the spatial queries -- which is
+	# why the editor does not let a region be turned.
 	scene.regions_at = fn(x, y) {
 		let out = [];
-		for (let i = len(doc.entities) - 1; i >= 0; i = i - 1) {
-			let e = doc.entities[i];
-			if (scene.kind(e) != "region") { continue; }
-			let r = scene.rect(e);
-			if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) { append(out, e); }
+		let all = scene.at_point(x, y);
+		for (let i = 0; i < len(all); i++) {
+			if (scene.kind(all[i]) == "region") { append(out, all[i]); }
 		}
 		return out;
 	};

@@ -19,7 +19,8 @@
 #      tools/circle.fh          Circle
 #      tools/polygon.fh       Polygon
 #      tools/marker.fh          Marker  (PlaceTool, kind "marker")
-#      tools/region.fh          Region  (PlaceTool, kind "region")
+#      tools/region.fh          Region  (PlaceTool, kind "region"; a drag
+#                                        lays out its area)
 #
 #  app.tool stays the current tool's id, a string, so a host or a test can
 #  still say ed.tool = "rect".
@@ -108,6 +109,7 @@ fn editor_gesture_reset(app) {
 	app.paint = null;
 	app.tile_rect = null;
 	app.tile_pick = null;
+	app.place_from = null;
 	nav_release(app);
 	return 0;
 }

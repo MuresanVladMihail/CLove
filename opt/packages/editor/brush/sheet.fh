@@ -20,5 +20,12 @@ fn SheetBrush(sheet, col, row, w, h) {
 		}
 		return [sheet, col + dx, row + dy];
 	};
+
+	# the same block of the same sheet in the new level, if it has the sheet
+	brush.for_level = fn(app, ids) {
+		let moved = ids?.["" + sheet];
+		if (moved == null) { return null; }
+		return SheetBrush(moved, col, row, w, h);
+	};
 	return brush;
 }

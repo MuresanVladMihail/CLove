@@ -29,7 +29,8 @@ the same editor hosted by a program that does nothing else.
 | --- | --- |
 | `editor_revision(ed)` | A number that moves on every edit, undo, redo and load, and on nothing else. Watch it to know the level changed under you; it deliberately does not move for a camera pan or a selection, so a game does not rebuild its world because someone scrolled. |
 | `editor_document(ed)` | The live document. Hand it straight to `Scene()` from `packages/scene` — it takes a parsed map as readily as a path, so nothing goes through a file. |
-| `editor_scene_path(ed)` | The level currently open. |
+| `editor_scene_path(ed)` | The level currently open, by its bare file name. With a `"levels"` folder that is a name *inside* the folder (`arena.json`), not a path to open. |
+| `editor_scene_file(ed)` | The same level as a path from the game directory (`data/levels/arena.json`), which is what `Scene()` or `io_open()` take. Without a levels folder the two are the same. |
 
 When to rebuild is the host's call. The game example does it on the way out of
 the editor, which is what "edit the map, then see the change" means; a host
@@ -57,6 +58,12 @@ fn love_keypressed(k) {
 where `HOST` is the one global map the game parks its state in, since these
 callbacks are handed none.
 
+Forward every event, whether the editor is on or not. While it is switched off
+the package drops what it is sent, and switching it on starts from an empty
+queue — so the keys and clicks the game was playing with (WASD, `E` to
+interact, `R`, a click on an enemy) never reach the editor's one-letter tool
+keys or paint a tile when F1 opens it.
+
 `love_quit()` returning true aborts the quit, which is how the unsaved-changes
 prompt catches the window's close button. Forward it or that prompt never
 appears.
@@ -77,6 +84,12 @@ editor_new({ "levels": "data/levels",
 | `"levels"` | A folder, relative to the game directory (or absolute), that holds the levels and `editor.json`. It is created when missing. The Scene menu lists, makes (New, Save as), renames and deletes only in there; a level is still named by its bare file name, and the folder is added only where the file is opened. `"scene"` names a file in that folder. |
 | `"defaults"` | What a new level starts as — `gravity`, `meter` and the tile map's `cell` ([w, h]), any of them — and what **Level > Reset** puts back. Anything missing or malformed keeps the editor's own (gravity `[0, 900]`, metre 30, 32 px cells). |
 | `"snap_cells"` | Starts **Snap to tile cells** on (until `editor.json` says otherwise). |
+
+A folder that cannot be made — the name is taken by a file, the parent is
+read-only — is logged in the console and the levels go in the game directory
+instead. A save that cannot be written (a folder gone read-only, a full disk)
+is logged too, and the level stays marked unsaved; neither ends the game. Read
+a level back with `Scene(editor_scene_file(ed))`, which adds the folder.
 
 Without `"levels"` the levels sit in the game directory as before. Either way
 the menu lists only JSON files that are scene documents — a map with a
@@ -121,6 +134,8 @@ tool, both from the registry. A new tool is a new file and one `add()`.
 | `N` | Nav | Block cells or lay route waypoints (the Navigation modes). |
 | — | Rect, Circle | Drop a shape, snapped (both are one `PlaceTool` fed a spec). |
 | — | Polygon | Lay collision points; Return closes, Escape drops. |
+| — | Marker | Drop a named point with no body, one snap step (one cell) across — a spawn, a grave, a lever's spot. See [Markers and regions](#markers-and-regions). |
+| — | Region | Drag out a named area with no body, corners snapped (to the cells with Snap to tile cells on); a click drops a default-sized one. |
 
 With **Tiles** up: `B` Brush, `R` Rect, `G` Fill (the three are a small
 `TileMode` family, `tools/tile_mode*.fh`), `E` flips the erase switch, `[` and
@@ -139,13 +154,16 @@ spawns, a pedestal, an arena trigger, a foothold. So an entity has a **kind**:
 | --- | --- | --- |
 | **Body** | A Box2D body with a fixture — everything the editor placed before kinds. | Rect, Circle, Polygon |
 | **Marker** | A point with a name, drawn as a pin of a fixed size on screen. Its box (one snap step a side, so one cell on the tile grid) is only there to pick it by; its point is the box's middle. | Primitives > Marker |
-| **Region** | A rectangle with a name, drawn as a translucent fill and an outline so the floor under it still shows. | Primitives > Region |
+| **Region** | A rectangle with a name, drawn as a translucent fill and an outline so the floor under it still shows. | Primitives > Region, dragged out over the area it covers |
 
 Neither a marker nor a region gets a body in Play, and the inspector shows them
 only the sections they have — identity, groups, properties, links, transform,
-appearance: no collision, body, filter or joints. **Is:** under Identity
-switches an entity's kind, so a box that was standing in for a trigger becomes
-the region it is. The hierarchy tags markers and regions.
+appearance: no collision, body, filter or joints. Neither rotates either: the
+gizmo has no rotate knob for them and the Transform section no Angle, because
+the scene package reads a region axis-aligned (`regions_at()`), so a turned one
+would be drawn one way and read another. **Is:** under Identity switches an
+entity's kind, so a box that was standing in for a trigger becomes the region
+it is — squared up, if it was turned. The hierarchy tags markers and regions.
 
 The kinds are a family (`kinds/kind.fh` and one file per kind, `kinds.fh`
 registers them). The document is version 3; a version 2 level loads with every
@@ -168,6 +186,12 @@ links and joints between pasted things are pointed at the copies. A link to
 something that was not copied is kept only when pasting back into the level it
 came from and the thing is still there — in another level that id would be a
 different entity, or none.
+
+A pasted entity whose name the level already has is called `<name> copy`, then
+`<name> copy 2` and so on, and one the editor named (`Marker 2`, its kind and
+id) takes its new id (`Marker 7`) — so three pasted spawners are three names
+`scene.find()` can tell apart. A door pasted into a level without one is still
+`Door`.
 
 **Duplicate** (`Ctrl+D`) is a paste one grid step across that leaves the
 clipboard alone, so a duplicated door leads to the duplicated exit and the
@@ -236,7 +260,12 @@ is neither solid nor named and collides as the defaults would.
 
 A solid tile also says *what* it collides as: **friction**, **bounce**,
 **sensor** and the collision **filter** (the same layer/hits bit fields an
-entity's fixture has), shown while it is solid. Its name is then also what a
+entity's fixture has). A tile that is not solid itself still collides wherever
+it is painted into a solid layer, and then it collides as its settings say —
+so the fields stay on show, under "In a solid layer it collides as:", for any
+tile that has settings at all. A sensor there is a gap in the wall that Play,
+the navigation preview and `scene.cell_is_solid()` all let walkers through.
+Its name is then also what a
 contact callback is handed when something hits it, since a merged run has no
 entity behind it. An entity's user data is its id, a number; a tile's is that
 string, so a game can tell ice from lava. Cells only merge into one shape when

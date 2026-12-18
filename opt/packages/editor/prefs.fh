@@ -103,8 +103,18 @@ fn prefs_load(app) {
 	return true;
 }
 
+# A settings file that cannot be written is logged and given up on until the
+# next change -- not retried every frame, and never fatal: io_open() raises,
+# so it is asked through pcall.
 fn prefs_save(app) {
-	let file = io_open(level_file(app, EDITOR_DOC.prefs_path), "w");
+	let path = level_file(app, EDITOR_DOC.prefs_path);
+	let opened = pcall(io_open, path, "w");
+	app.prefs_dirty = false;
+	if (!opened.ok) {
+		log_line(app, "could not save " + path);
+		return false;
+	}
+	let file = opened.value;
 	io_write(file, json_stringify({
 		"grid": app.grid,
 		"snap": app.snap,
@@ -119,8 +129,7 @@ fn prefs_save(app) {
 		"scene": app.scene_path
 	}, true));
 	io_close(file);
-	app.prefs_dirty = false;
-	return 0;
+	return true;
 }
 
 # Called once a frame. Held off while the button is down so that dragging the

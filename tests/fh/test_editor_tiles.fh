@@ -457,11 +457,71 @@ fn named_tiles() {
     return 0;
 }
 
+# A tile made solid and a sensor, then switched back to not solid, keeps its
+# settings -- and a solid layer makes its cells collide as those settings say,
+# so in a wall layer it is a gap walkers pass through. The Tilemap panel used
+# to hide the fields as soon as the tile was not solid, so nothing showed why.
+fn settings_in_solid_layer() {
+    let ed = editor_new({ "scene": "no_such_level.json",
+                          "standalone": false, "active": true });
+    let ts = tiles_add_set(ed, "assets/sheet.png");
+    ts.tile_w = 16;
+    ts.tile_h = 16;
+    let layer = tiles_current_layer(ed);
+    layer.solid = true;
+
+    tiles_toggle_tile_solid(ed, ts, 2, 0);
+    tile_settings(ts, 2, 0).sensor = true;
+    tile_settings(ts, 2, 0).friction = 0.05;
+    tiles_toggle_tile_solid(ed, ts, 2, 0);
+    doc_end_edit(ed);
+    let t = tile_settings(ts, 2, 0);
+    check(t != null && !t.solid && t.sensor, "solid off keeps the sensor");
+
+    tiles_put(ed, layer, 3, 3, [ts.id, 2, 0]);
+    tiles_put(ed, layer, 4, 3, [ts.id, 0, 0]);
+    doc_end_edit(ed);
+    let cell = tiles_get(layer, 3, 3);
+    check(tiles_cell_is_solid(ed, layer, cell), "the solid layer makes the cell collide");
+    check(tiles_cell_physics(ed, layer, cell).sensor, "as the tile's settings say: a sensor");
+    let scene = Scene(editor_document(ed));
+    check(!scene.cell_is_solid(3, 3) && scene.cell_is_solid(4, 3),
+          "so the game reads a gap in the wall, beside a cell that is not one");
+
+    editor_select_tool(ed, "tile");
+    ed.brush = [ts.id, 2, 0];
+    return ed;
+}
+
 fn love_load() {
     run();
     named_tiles();
+    return { "ed": settings_in_solid_layer(), "frames": 0 };
+}
+
+# The Tilemap panel, for real, with that tile on the brush: the fields are
+# shown, and a tile with no settings at all shows none.
+fn love_update(dt, g) {
+    let ed = g.ed;
+    editor_update(ed, dt);
+    g.frames = g.frames + 1;
+    if (g.frames < 2) { return 0; }
+
+    let ts = tiles_sets(ed)[0];
+    love.ui.begin();
+    if (love.ui.begin_window("tile section", 0, 0, 260, 400)) {
+        check(tiles_tile_section(ed, ts, 2, 0),
+              "a non-solid tile with settings shows what it collides as");
+        check(!tiles_tile_section(ed, ts, 5, 5), "a tile with no settings shows nothing");
+        love.ui.end_window();
+    }
+    love.ui.end();
+
     println("CLOVE_TEST_OK");
     love.event.quit();
+    return 0;
 }
+
+fn love_draw(g) { editor_draw(g.ed); }
 
 fn main() {}

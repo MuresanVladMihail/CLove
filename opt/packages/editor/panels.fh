@@ -365,10 +365,11 @@ fn panels_hierarchy(app) {
 				"bands over one. Moving, Duplicate and Delete take the whole " +
 				"selection; the gizmo and the inspector work on one entity.");
 			love.ui.text("Markers and regions: Primitives > Marker drops a " +
-				"named point (a spawn, a grave), Region a named rectangle (a " +
-				"trigger, a foothold). Neither gets a body in Play; a game " +
-				"reads them with scene.markers() and scene.regions(). Is: " +
-				"under Identity switches what an entity is.");
+				"named point (a spawn, a grave); with Region, drag out a named " +
+				"rectangle (a trigger, a foothold) over the area it covers. " +
+				"Neither gets a body in Play nor turns; a game reads them with " +
+				"scene.markers() and scene.regions(). Is: under Identity " +
+				"switches what an entity is.");
 			love.ui.text("Primitives: pick Rect or Circle, then click in the " +
 				"viewport. Polygon lays down a collision mesh point by point " +
 				"-- click back on the first point or press Return to close it, " +

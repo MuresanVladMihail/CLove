@@ -6,12 +6,13 @@
 #  scene package hands it back through regions(group) and regions_at(x, y).
 #
 #  Drawn as a translucent fill in its colour with an outline and its name, so
-#  it marks the floor it covers without hiding it.
+#  it marks the floor it covers without hiding it. It does not rotate: the
+#  scene package reads it axis-aligned, so it is drawn and edited that way.
 # ============================================================================
 
 fn RegionKind() {
 	let kind = EntityKind({ "id": "region", "label": "Region", "has_body": false,
-		"sections": kind_common_sections(), "w": 160, "h": 120,
+		"rotates": false, "sections": [], "w": 160, "h": 120,
 		"tip": "An area: a trigger, a foothold, a camera bound. No body in " +
 			"Play; a game reads it with scene.regions() and scene.regions_at()." });
 

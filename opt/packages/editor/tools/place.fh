@@ -15,7 +15,6 @@
 
 fn PlaceTool(spec) {
 	let tool = EditorTool(spec);
-	tool.shape = spec.shape;
 
 	tool.press = fn(app, p) {
 		place_shape(app, p.wx, p.wy, spec);
@@ -42,17 +41,47 @@ fn place_shape(app, wx, wy, spec) {
 		w = snap_size(app, w, snap_step_x(app));
 		h = snap_size(app, h, snap_step_y(app));
 	}
+	return place_rect(app, [snap_x(app, wx - w * 0.5), snap_y(app, wy - h * 0.5), w, h], spec);
+}
 
+# A shape of the spec's kind laid exactly over r = [x, y, w, h], made the
+# selection: what place_shape() and a dragged-out area both end in.
+fn place_rect(app, r, spec) {
 	let c = next_colour(app);
 	let name = spec.prefix + " " + app.doc_data.next_id;
 
 	doc_begin_edit(app);
-	let e = doc_add(app, name, spec.shape,
-		snap_x(app, wx - w * 0.5), snap_y(app, wy - h * 0.5),
-		w, h, c[0], c[1], c[2]);
+	let e = doc_add(app, name, spec.shape, r[0], r[1], r[2], r[3], c[0], c[1], c[2]);
+	let kind = spec?.["kind"];
 	if (kind != null) { e.kind = kind; }
 
 	doc_select_only(app, e.id);
 	log_line(app, "added " + name);
 	return e;
+}
+
+# The rectangle between where a drag started and where it is now, as
+# [x, y, w, h]: each corner snapped on its own axis (to the tile cell with
+# Snap to tile cells on), and never less than one step across -- or four
+# units, with Snap off. A drag back over the start point flips it rather than
+# going negative.
+fn place_span(app, from, wx, wy) {
+	let x0 = snap_x(app, math_min(from[0], wx));
+	let y0 = snap_y(app, math_min(from[1], wy));
+	let x1 = snap_x(app, math_max(from[0], wx));
+	let y1 = snap_y(app, math_max(from[1], wy));
+	let min_w = 4;
+	let min_h = 4;
+	if (app.snap) {
+		min_w = snap_step_x(app);
+		min_h = snap_step_y(app);
+	}
+	return [x0, y0, math_max(x1 - x0, min_w), math_max(y1 - y0, min_h)];
+}
+
+# Did the button move far enough, on screen, to be a drag rather than a click
+# that wobbled? The same few pixels the rubber band allows.
+fn place_dragged(app, from, wx, wy) {
+	let z = app.cam.zoom;
+	return math_abs(wx - from[0]) * z >= 4 || math_abs(wy - from[1]) * z >= 4;
 }

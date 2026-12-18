@@ -168,7 +168,97 @@ fn run(ed) {
     return 0;
 }
 
+fn path_of(ed, cell) { return tiles_find_set(ed, cell[0]).path; }
+
+fn sheet16(ed, path) {
+    let ts = tiles_add_set(ed, path);
+    ts.tile_w = 16;
+    ts.tile_h = 16;
+    return ts;
+}
+
+# The brush outlasts a switch of level, like the entity clipboard -- but its
+# cells name sheets by id, and ids are per level. A house copied in one level
+# used to be stamped from whichever sheet had the same id in the next, in the
+# wrong art. Now the brush is moved to the new level's sheet of the same file,
+# and a cell whose sheet the level does not have is a hole.
+fn across_levels() {
+    let ed = editor_new({ "scene": "brush_lv_a.json", "standalone": false, "active": false });
+    let terrain = sheet16(ed, "assets/sheet.png");
+    let props = sheet16(ed, "assets/async_a.png");
+    let layer = tiles_current_layer(ed);
+    tiles_put(ed, layer, 0, 0, [terrain.id, 3, 1]);     # a two-cell house
+    tiles_put(ed, layer, 1, 0, [terrain.id, 3, 2]);
+    tiles_put(ed, layer, 2, 0, [props.id, 1, 0]);       # and a barrel beside it
+    doc_end_edit(ed);
+    scenes_save(ed);
+
+    # b has both sheets, added the other way round: the ids are swapped
+    scenes_open(ed, "brush_lv_b.json");
+    let b_props = sheet16(ed, "assets/async_a.png");
+    let b_terrain = sheet16(ed, "assets/sheet.png");
+    check(b_props.id == terrain.id, "the same id names another file in b");
+    doc_end_edit(ed);
+    scenes_save(ed);
+
+    # c has only the props sheet
+    scenes_open(ed, "brush_lv_c.json");
+    sheet16(ed, "assets/async_a.png");
+    doc_end_edit(ed);
+    scenes_save(ed);
+
+    # Alt+drag the house and barrel in a, stamp them in b
+    scenes_open(ed, "brush_lv_a.json");
+    editor_select_tool(ed, "tile");
+    check(tiles_copy_region(ed, [0, 0], [2, 0]), "copied in a");
+    scenes_open(ed, "brush_lv_b.json");
+    let bl = tiles_current_layer(ed);
+    tiles_stamp(ed, bl, 5, 0, false);
+    doc_end_edit(ed);
+    check(path_of(ed, tiles_get(bl, 5, 0)) == "assets/sheet.png" &&
+          path_of(ed, tiles_get(bl, 6, 0)) == "assets/sheet.png",
+          "the house is laid in its own art in b: " + json_stringify(tiles_get(bl, 5, 0)));
+    check(tiles_get(bl, 5, 0)[1] == 3 && tiles_get(bl, 6, 0)[2] == 2, "the same tiles of it");
+    check(path_of(ed, tiles_get(bl, 7, 0)) == "assets/async_a.png", "and the barrel in its own");
+
+    # in c the house's sheet is missing: those cells are holes, the barrel stays
+    scenes_open(ed, "brush_lv_c.json");
+    let cl = tiles_current_layer(ed);
+    tiles_stamp(ed, cl, 5, 0, false);
+    doc_end_edit(ed);
+    check(tiles_get(cl, 5, 0) == null && tiles_get(cl, 6, 0) == null,
+          "cells of a sheet c does not have are left out");
+    check(path_of(ed, tiles_get(cl, 7, 0)) == "assets/async_a.png", "the barrel is laid");
+    let said = false;
+    for (let i = 0; i < len(ed.log); i++) {
+        if (string_find(ed.log[i], "2 cells are from sheets this level does not have") >= 0) {
+            said = true;
+        }
+    }
+    check(said, "and the console says how many were left out");
+
+    # a block picked on the palette follows its file too, and so does the
+    # sheet the palette shows
+    scenes_open(ed, "brush_lv_a.json");
+    ed.brush = [terrain.id, 2, 1];
+    ed.tile_set = terrain.id;
+    scenes_open(ed, "brush_lv_b.json");
+    let sb = tiles_brush(ed);
+    check(sb != null && sb.block[0] == b_terrain.id, "the block names b's terrain sheet");
+    check(path_of(ed, sb.first(ed)) == "assets/sheet.png", "the same file");
+    check(ed.tile_set == b_terrain.id, "and the palette shows it");
+    scenes_open(ed, "brush_lv_c.json");
+    check(tiles_brush(ed) == null, "a level without the sheet has no such brush");
+
+    let files = ["brush_lv_a.json", "brush_lv_b.json", "brush_lv_c.json"];
+    for (let i = 0; i < len(files); i++) {
+        if (io_filetype(files[i]) == "file") { io_remove(files[i]); }
+    }
+    return 0;
+}
+
 fn love_load() {
+    across_levels();
     let ed = editor_new({ "scene": "no_such_level.json", "standalone": false, "active": true });
     run(ed);
     # a copied brush up for real: the ghost, the palette and the panel

@@ -8,7 +8,9 @@
 # it. A game also says once what a new level starts as ("defaults": no gravity
 # and 16 px cells for a top-down game), and Snap can round to the tile map's
 # cell, axis by axis, instead of a grid that does not line up with the tiles.
-# Last, a level saved by the editor before any of this still loads.
+# A folder that cannot be made, or a save that cannot be written, is logged
+# rather than fatal. Last, a level saved by the editor before any of this
+# still loads.
 
 include "packages/editor/editor.fh"
 include "packages/scene/scene.fh"
@@ -46,6 +48,7 @@ fn levels_folder() {
     check(ed.levels_dir == dir, "the folder is trimmed of ./ and the trailing slash: " + ed.levels_dir);
     check(io_filetype(dir) == "directory", "editor_new makes the folder, nested");
     check(editor_scene_path(ed) == "first.json", "a level is still named by its file name");
+    check(editor_scene_file(ed) == dir + "/first.json", "and editor_scene_file() adds the folder");
 
     doc_add(ed, "Crate", "rect", 0, 0, 32, 32, 200, 150, 90);
     doc_end_edit(ed);
@@ -107,6 +110,8 @@ fn levels_folder() {
     let named = quiet({ "levels": dir, "scene": "elsewhere/first.json" });
     check(editor_scene_path(named) == "first.json", "scene is a name inside the folder");
     check(len(doc_entities(named)) == 1, "and it loaded from there");
+    check(Scene(editor_scene_file(named)).find("Crate") != null,
+          "and a host reads the saved level through editor_scene_file()");
 
     # an absolute folder works the same way
     let abs = love.filesystem.getWorkingDirectory() + "/hosting_abs/inner";
@@ -265,6 +270,57 @@ fn snap_to_cells() {
     return 0;
 }
 
+fn log_has(ed, text) {
+    for (let i = 0; i < len(ed.log); i++) {
+        if (string_find(ed.log[i], text) >= 0) { return true; }
+    }
+    return false;
+}
+
+# A folder that cannot be made, or a file that cannot be written, used to end
+# the program at the first settings write or Ctrl+S -- io_open() raises -- and
+# the level went with it. Now the levels fall back to the game directory, and
+# a save that fails is logged and leaves the level dirty.
+fn unwritable() {
+    # "levels" is already a file, so the folder cannot be made
+    write_file("hosting_blocked", "not a folder");
+    let ed = quiet({ "levels": "hosting_blocked", "scene": "hosting_fallback.json" });
+    check(ed.levels_dir == "", "a folder that cannot be made falls back to the game directory");
+    check(log_has(ed, "could not create hosting_blocked"), "and the console says so");
+    doc_add(ed, "Crate", "rect", 0, 0, 32, 32, 200, 150, 90);
+    doc_end_edit(ed);
+    check(scenes_save(ed), "Save works there");
+    check(io_filetype("hosting_fallback.json") == "file", "and wrote the level beside the game");
+    check(editor_scene_file(ed) == "hosting_fallback.json", "which is where the host reads it");
+
+    # the folder goes away under a running editor: nothing is fatal
+    ed.levels_dir = "hosting_gone/deeper";
+    doc_begin_edit(ed);
+    doc_add(ed, "Rock", "rect", 40, 0, 16, 16, 120, 120, 120);
+    doc_end_edit(ed);
+    check(ed.dirty, "an unsaved edit");
+    check(!scenes_save(ed), "a save that cannot open its file says so");
+    check(ed.dirty, "and the level stays dirty, so the work is not taken for saved");
+    check(log_has(ed, "could not save hosting_gone/deeper/hosting_fallback.json"),
+          "the console names the file");
+    check(!prefs_save(ed), "a settings write that fails is not fatal either");
+    check(!ed.prefs_dirty, "and is not retried every frame");
+
+    # Save as cannot switch to a copy it could not write
+    scenes_apply_name(ed, "copy", "copy_of_it.json");
+    check(editor_scene_path(ed) == "hosting_fallback.json",
+          "Save as that could not write stays on the level");
+
+    # Rename that cannot move the file keeps the name
+    ed.levels_dir = "";
+    scenes_apply_name(ed, "rename", "hosting_gone/x.json");
+    check(editor_scene_path(ed) == "hosting_fallback.json", "a failed rename keeps the name");
+
+    remove_if_there("hosting_fallback.json");
+    remove_if_there("hosting_blocked");
+    return 0;
+}
+
 fn old_scene() {
     # A level written by the editor before tile names, markers or the levels
     # folder: it loads, migrates, and reads the same through the scene package.
@@ -287,6 +343,7 @@ fn love_load() {
     root_mode();
     new_level_defaults();
     snap_to_cells();
+    unwritable();
     old_scene();
     println("CLOVE_TEST_OK");
     love.event.quit();

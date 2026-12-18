@@ -608,6 +608,26 @@ fn doc_clip_origin(app) {
 	return [clip.x, clip.y];
 }
 
+# The name a pasted entity gets, so that pasting a spawner three times leaves
+# three names a game can tell apart with scene.find(). A name the editor gave
+# ("Marker 2", the prefix and the old id) follows the new id: "Marker 7". Any
+# other name is kept when the level does not have it yet -- a door pasted into
+# a fresh level is still "Door" -- and gets " copy", then " copy 2", ... when
+# it does. `taken` holds every name in use, the pasted ones included.
+fn doc_paste_name(name, old_id, new_id, taken) {
+	let tail = " " + old_id;
+	let n = len(name);
+	let t = len(tail);
+	if (n > t && string_substr(name, n - t, t) == tail) {
+		name = string_substr(name, 0, n - t) + " " + new_id;
+	}
+	if (!contains_key(taken, name)) { return name; }
+	let base = name + " copy";
+	let out = base;
+	for (let i = 2; contains_key(taken, out); i++) { out = base + " " + i; }
+	return out;
+}
+
 # Puts a clipboard's contents into the level with its top-left corner at x, y,
 # as one undo step, and selects what it made. Answers a map from each copied
 # id (as text) to its new one -- empty when there was nothing to paste.
@@ -629,10 +649,17 @@ fn doc_paste_clip(app, clip_text, x, y) {
 		app.doc_data.next_id = app.doc_data.next_id + 1;
 	}
 
+	let taken = {};
+	let present = app.doc_data.entities;
+	for (let i = 0; i < len(present); i++) { taken[present[i].name] = true; }
+
 	let made = [];
 	for (let i = 0; i < len(clip.entities); i++) {
 		let e = clip.entities[i];
+		let old_id = e.id;
 		e.id = remap["" + e.id];
+		e.name = doc_paste_name(e.name, old_id, e.id, taken);
+		taken[e.name] = true;
 		e.transform.x = round_to(e.transform.x + dx, 2);
 		e.transform.y = round_to(e.transform.y + dy, 2);
 
@@ -692,10 +719,6 @@ fn doc_duplicate(app) {
 	let remap = doc_paste_clip(app, clip, at.x + snap_step_x(app), at.y + snap_step_y(app));
 
 	let made = app.selection;
-	for (let i = 0; i < len(made); i++) {
-		let copy = doc_find(app, made[i]);
-		copy.name = copy.name + " copy";
-	}
 	# the primary is the copy of the one that was primary
 	if (contains_key(remap, "" + primary)) { app.selected_id = remap["" + primary]; }
 	log_line(app, "duplicated " + len(made));
@@ -780,8 +803,17 @@ fn doc_delete_selected(app) {
 #  save directory instead -- right for a game's save games, wrong for a
 #  level file that belongs in the repository beside its assets.
 
+# Answers whether the level was written. io_open() raises rather than
+# answering null, and a folder gone read-only, a full disk or a name taken by a
+# directory is no reason to end the session and lose the level with it -- so
+# it is asked through pcall, a failure is logged, and the level stays dirty.
 fn doc_save(app, path) {
-	let file = io_open(path, "w");
+	let opened = pcall(io_open, path, "w");
+	if (!opened.ok) {
+		log_line(app, "could not save " + path);
+		return false;
+	}
+	let file = opened.value;
 	# `true` asks for indented output, so the file stays diffable
 	io_write(file, json_stringify(app.doc_data, true));
 	io_close(file);
@@ -873,6 +905,11 @@ fn doc_migrate(app, parsed) {
 		if (!contains_key(parsed.entities[i], "groups")) { parsed.entities[i].groups = []; }
 		if (!contains_key(parsed.entities[i], "props")) { parsed.entities[i].props = {}; }
 		if (!contains_key(parsed.entities[i], "links")) { parsed.entities[i].links = {}; }
+		# a marker or a region has no angle (kinds/kind.fh); one written by
+		# hand with one is read axis-aligned by the game, so it is shown so
+		if (!doc_kind(app, parsed.entities[i]).rotates) {
+			parsed.entities[i].transform.angle = 0;
+		}
 
 		let fixtures = parsed.entities[i].fixtures;
 		for (let k = 0; k < len(fixtures); k++) {

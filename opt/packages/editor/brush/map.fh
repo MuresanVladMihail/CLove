@@ -7,6 +7,12 @@
 #  is under it alone. `cells` is row by row, w * h entries, each a cell or
 #  null. A sheet removed after the copy reads as holes too, rather than as
 #  cells that name nothing.
+#
+#  The clipboard for entities outlasts a level switch, and so does this: the
+#  house copied in one level is stamped in the next. Its cells name sheets by
+#  id, and ids are per level, so for_level() moves them over to the new
+#  level's sheet of the same file. A cell whose sheet the new level does not
+#  have becomes a hole, and the console says how many.
 # ============================================================================
 
 fn MapBrush(cells, w, h) {
@@ -19,5 +25,29 @@ fn MapBrush(cells, w, h) {
 	};
 
 	brush.covers = fn(dx, dy) { return cells[tointeger(dy * w + dx)] != null; };
+
+	brush.for_level = fn(app, ids) {
+		let out = [];
+		let kept = 0;
+		let lost = 0;
+		for (let i = 0; i < len(cells); i++) {
+			let c = cells[i];
+			let moved = null;
+			if (c != null) { moved = ids?.["" + c[0]]; }
+			if (moved == null) {
+				append(out, null);
+				if (c != null) { lost = lost + 1; }
+			} else {
+				append(out, [moved, c[1], c[2]]);
+				kept = kept + 1;
+			}
+		}
+		if (lost > 0) {
+			log_line(app, "brush: " + lost + " cells are from sheets this level " +
+				"does not have -- left out");
+		}
+		if (kept == 0) { return null; }
+		return MapBrush(out, w, h);
+	};
 	return brush;
 }

@@ -13,7 +13,7 @@
 
 fn MarkerKind() {
 	let kind = EntityKind({ "id": "marker", "label": "Marker", "has_body": false,
-		"sections": kind_common_sections(), "w": 16, "h": 16,
+		"rotates": false, "sections": [], "w": 16, "h": 16,
 		"tip": "A point: a spawn, a grave, a lever's spot. No body in Play; " +
 			"a game reads it with scene.markers() and scene.point()." });
 

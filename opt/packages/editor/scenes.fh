@@ -67,20 +67,29 @@ fn scenes_dir(app) {
 	return path_join(app.game_dir, app.levels_dir);
 }
 
-# Creates the levels folder, a component at a time, when it is not there yet.
+# Creates the levels folder, a component at a time, when it is not there yet:
+# each prefix that ends at a separator, then the whole path. Either separator
+# counts, so a nested Windows folder written with backslashes is made too; a
+# prefix that is only a drive ("C:") or the root already exists or fails
+# harmlessly.
+#
+# A folder that still is not there afterwards -- the name is taken by a file,
+# the parent is read-only -- would make the first save, and the first settings
+# write, fail. So the levels go to the game directory instead, which always
+# exists, and the console says so.
 fn scenes_make_dir(app) {
-	if (len(app.levels_dir) == 0) { return 0; }
-	let parts = string_split(app.levels_dir, "/");
-	let path = "";
-	# an absolute folder keeps its root; string_split drops the empty part
-	if (path_is_sep(string_substr(app.levels_dir, 0, 1))) { path = "/"; }
-	for (let i = 0; i < len(parts); i++) {
-		if (len(parts[i]) == 0 || parts[i] == ".") { continue; }
-		path = path_join(path, parts[i]);
-		if (io_filetype(path) != "directory") { io_mkdir(path); }
+	let dir = app.levels_dir;
+	if (len(dir) == 0) { return 0; }
+	for (let i = 1; i <= len(dir); i++) {
+		if (i == len(dir) || path_is_sep(string_substr(dir, i, 1))) {
+			let part = string_substr(dir, 0, i);
+			if (io_filetype(part) != "directory") { io_mkdir(part); }
+		}
 	}
-	if (io_filetype(app.levels_dir) != "directory") {
-		log_line(app, "could not create " + app.levels_dir);
+	if (io_filetype(dir) != "directory") {
+		log_line(app, "could not create " + dir +
+			" -- the levels go in the game directory instead");
+		app.levels_dir = "";
 	}
 	return 0;
 }
@@ -162,6 +171,7 @@ fn scenes_restore_camera(app) {
 
 fn scenes_open(app, path) {
 	scenes_remember_camera(app);
+	let old_sets = tiles_sets(app);
 
 	if (io_filetype(level_file(app, path)) == "file") {
 		if (!doc_load(app, level_file(app, path))) { return false; }
@@ -182,6 +192,9 @@ fn scenes_open(app, path) {
 	app.sprite_cache = {};
 	app.trace_cache = {};
 	app.piece_cache = {};
+
+	# the brush and the palette's sheet carry over, by file rather than by id
+	tiles_follow_level(app, old_sets);
 
 	prefs_touch(app);          # editor.json remembers the level you are on
 	scenes_restore_camera(app);
@@ -282,8 +295,8 @@ fn scenes_unsaved_dialog(app) {
 			app.scene_pending + " will drop them.");
 
 		love.ui.layout_row(3, [-190, -95, -1], 0);
-		if (love.ui.button("Save first", ui.align_center)) {
-			scenes_save(app);
+		# a save that failed keeps the level open: switching would drop it
+		if (love.ui.button("Save first", ui.align_center) && scenes_save(app)) {
 			let next = app.scene_pending;
 			app.scene_pending = null;
 			scenes_open(app, next);
@@ -324,17 +337,21 @@ fn scenes_apply_name(app, mode, name) {
 
 	if (mode == "copy") {
 		# the document as it stands, written under the new name, and the
-		# editor carries on there -- nothing is lost, so nothing to ask
-		doc_save(app, level_file(app, name));
+		# editor carries on there -- nothing is lost, so nothing to ask. A
+		# write that failed leaves it where it was.
+		if (!doc_save(app, level_file(app, name))) { return 0; }
 		scenes_remember_camera(app);
 		app.scene_path = name;
 		prefs_touch(app);
 		return 0;
 	}
 
-	# rename: a level that has never been written has no file to move
-	if (io_filetype(level_file(app, app.scene_path)) == "file") {
-		io_rename(level_file(app, app.scene_path), level_file(app, name));
+	# rename: a level that has never been written has no file to move, and
+	# one that could not be moved keeps its name
+	if (io_filetype(level_file(app, app.scene_path)) == "file" &&
+	    !io_rename(level_file(app, app.scene_path), level_file(app, name))) {
+		log_line(app, "could not rename " + app.scene_path + " to " + name);
+		return 0;
 	}
 	log_line(app, app.scene_path + " -> " + name);
 	app.scene_path = name;
@@ -412,7 +429,13 @@ fn scenes_delete(app, path) {
 	# reaches io_remove() from here
 	if (!scenes_valid_name(path)) { return 0; }
 	let file = level_file(app, path);
-	if (io_filetype(file) == "file" && scenes_is_scene_doc(file)) { io_remove(file); }
+	if (io_filetype(file) == "file" && scenes_is_scene_doc(file) &&
+	    !pcall(io_remove, file).ok) {
+		# io_remove() raises rather than answering; a read-only folder is
+		# no reason to end the session
+		log_line(app, "could not delete " + path);
+		return 0;
+	}
 	log_line(app, "deleted " + path);
 
 	if (path != app.scene_path) { return 0; }
@@ -445,8 +468,8 @@ fn scenes_quit_dialog(app) {
 		love.ui.text(app.scene_path + " has unsaved changes.");
 
 		love.ui.layout_row(3, [-190, -95, -1], 0);
-		if (love.ui.button("Save and quit", ui.align_center)) {
-			scenes_save(app);
+		# a save that failed does not quit: the work is still only here
+		if (love.ui.button("Save and quit", ui.align_center) && scenes_save(app)) {
 			app.force_quit = true;
 			love.mouse.setVisible(true);
 			love.event.quit();

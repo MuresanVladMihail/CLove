@@ -6,7 +6,10 @@
 # wants one. A paste gives everything fresh ids and points the copies' links
 # and joints at each other rather than at the originals; Duplicate used to
 # clone entities verbatim, so a copied door still led to the original exit and
-# the hinge between the two was left behind.
+# the hinge between the two was left behind. Paste and Duplicate name the
+# copies the same way: a name the level already has gets " copy" (then
+# " copy 2", ...), and a name the editor gave, "Marker 2", follows the new id
+# -- three pasted spawners used to be three rows all called "Marker 2".
 
 include "packages/editor/editor.fh"
 include "packages/scene/scene.fh"
@@ -92,16 +95,36 @@ fn love_load() {
     ed.wx = 233;
     ed.wy = 47;
     editor_paste(ed);
-    let third = by_name(ed, "Door");
-    check(len(third) == 2, "pasted a second time");
-    check(third[1].transform.x == 240 && third[1].transform.y == 40,
-          "on the snapped cursor: " + third[1].transform.x + ", " + third[1].transform.y);
+    check(len(by_name(ed, "Door")) == 1, "pasted a second time, and still one Door");
+    let third = by_name(ed, "Door copy");
+    check(len(third) == 1, "the second is a Door copy, so scene.find() can tell them apart");
+    check(third[0].transform.x == 240 && third[0].transform.y == 40,
+          "on the snapped cursor: " + third[0].transform.x + ", " + third[0].transform.y);
     # away from the viewport, one grid step from where it was copied
     ed.hover_viewport = false;
     editor_paste(ed);
-    let fourth = by_name(ed, "Door");
-    check(fourth[2].transform.x == 120 && fourth[2].transform.y == 120,
-          "one step from the copied spot: " + fourth[2].transform.x + ", " + fourth[2].transform.y);
+    let fourth = by_name(ed, "Door copy 2");
+    check(len(fourth) == 1, "and the third a Door copy 2");
+    check(fourth[0].transform.x == 120 && fourth[0].transform.y == 120,
+          "one step from the copied spot: " + fourth[0].transform.x + ", " + fourth[0].transform.y);
+    check(doc_links(ed, fourth[0]).exit == by_name(ed, "Exit copy 2")[0].id,
+          "and its link follows its own exit");
+
+    # a name the editor gave follows the id: a spawner pasted three times is
+    # three spawners with names of their own
+    let grave = doc_add(ed, "Marker " + editor_document(ed).next_id, "rect", 0, 400, 16, 16, 90, 90, 90);
+    doc_end_edit(ed);
+    doc_select_only(ed, grave.id);
+    doc_copy(ed);
+    doc_paste(ed, 40, 400);
+    let p1 = doc_selected(ed);
+    doc_paste(ed, 80, 400);
+    let p2 = doc_selected(ed);
+    check(p1.name == "Marker " + p1.id && p2.name == "Marker " + p2.id,
+          "pasted markers are named for their own ids: " + p1.name + ", " + p2.name);
+    check(p1.name != grave.name && p2.name != p1.name, "all three differ");
+    let scene_now = Scene(editor_document(ed));
+    check(scene_now.find(p2.name).id == p2.id, "so find() returns the one asked for");
 
     # --- back in the level it came from, an outside link survives ---
     scenes_open(ed, "clip_prefabs.json");

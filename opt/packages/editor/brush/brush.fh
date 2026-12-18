@@ -16,6 +16,14 @@
 #                              block of one sheet, for the palette's outline;
 #                              null otherwise
 #      brush.label             how the console and the palette name it
+#      brush.for_level(app, ids)
+#                              the same brush for the level just opened, or
+#                              null when nothing of it is left. Sheet ids are
+#                              per level, so a brush that outlasts a switch
+#                              has its ids moved over: `ids` maps an old id
+#                              (as a string) to the id of the same sheet in
+#                              the new level, and leaves out a sheet the new
+#                              level does not have. See tiles_follow_level()
 #
 #  Two members: SheetBrush (brush/sheet.fh), a block clicked or dragged out of
 #  the palette, and MapBrush (brush/map.fh), cells copied off the map with
@@ -31,6 +39,7 @@ fn TileBrush(spec) {
 
 	brush.cell = fn(app, dx, dy) { return null; };
 	brush.covers = fn(dx, dy) { return true; };
+	brush.for_level = fn(app, ids) { return null; };
 
 	brush.first = fn(app) {
 		for (let dy = 0; dy < brush.h; dy++) {

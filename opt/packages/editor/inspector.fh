@@ -255,6 +255,18 @@ fn inspector_joints(app, e) {
 	return 0;
 }
 
+# Makes `e` an entity of another kind, as one edit. A kind that does not
+# rotate takes the angle off, so a turned box that becomes a region is the
+# axis-aligned area the game will read rather than one drawn turned.
+fn inspector_set_kind(app, e, id) {
+	doc_begin_edit(app);
+	e.kind = id;
+	let kind = doc_kind(app, e);
+	if (!kind.rotates) { e.transform.angle = 0; }
+	log_line(app, e.name + ": " + kind.label);
+	return 0;
+}
+
 # What the entity is: one button per kind, from the registry (kinds.fh). A wall
 # drawn as a box can become the region it really is without being redrawn.
 fn inspector_kind_row(app, e) {
@@ -271,9 +283,7 @@ fn inspector_kind_row(app, e) {
 		let caption = kind.label;
 		if (current == ids[i]) { caption = "> " + kind.label; }
 		if (love.ui.button(caption, EDITOR_UI.align_center) && current != ids[i]) {
-			doc_begin_edit(app);
-			e.kind = ids[i];
-			log_line(app, e.name + ": " + kind.label);
+			inspector_set_kind(app, e, ids[i]);
 		}
 		tip(app, kind.tip);
 	}
@@ -456,8 +466,12 @@ fn panels_inspector(app) {
 			let w = love.ui.number(f.w, 1, ids.num_w);
 			love.ui.label("H:");
 			let h = love.ui.number(f.h, 1, ids.num_h);
-			love.ui.label("Angle:");
-			let a = love.ui.number(e.transform.angle, 0.01, ids.num_angle);
+			# only a kind with an angle shows one (kinds/kind.fh)
+			let a = e.transform.angle;
+			if (kind.rotates) {
+				love.ui.label("Angle:");
+				a = love.ui.number(e.transform.angle, 0.01, ids.num_angle);
+			}
 
 			x = round_to(x, 2);
 			y = round_to(y, 2);

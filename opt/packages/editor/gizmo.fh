@@ -39,14 +39,17 @@ fn gizmo_handles(app, e) {
 	let f = doc_shape(app, e);
 	let out = [];
 
-	# rotate knob, pushed away from the top edge in screen pixels
-	let top = gizmo_handle_screen(app, e, 0, -1);
+	# rotate knob, pushed away from the top edge in screen pixels -- only on
+	# a kind that has an angle (kinds/kind.fh): a marker or a region does not
 	let ca = math_cos(e.transform.angle);
 	let sa = math_sin(e.transform.angle);
-	append(out, { "id": "rotate", "hx": 0.0, "hy": 0.0,
-	              "x": top[0] + sa * ui.rot_offset,
-	              "y": top[1] - ca * ui.rot_offset,
-	              "r": ui.handle_half + 2 });
+	if (doc_kind(app, e).rotates) {
+		let top = gizmo_handle_screen(app, e, 0, -1);
+		append(out, { "id": "rotate", "hx": 0.0, "hy": 0.0,
+		              "x": top[0] + sa * ui.rot_offset,
+		              "y": top[1] - ca * ui.rot_offset,
+		              "r": ui.handle_half + 2 });
+	}
 
 	# Eight resize grips. The directions are floats on purpose: they end up in
 	# math_atan2() when the cursor picks a glyph for the grip, and FH's math_*
