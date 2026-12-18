@@ -626,104 +626,618 @@ static void gl_api_finish(void) { gl_not_implemented("finish"); }
 
 /* ==== SECTION 6: buffers and stream memory (worker B) ========================================= */
 
-/* Skeleton. Reproduces batch.c, mesh.c and geometry.c's buffer calls. */
+/* Master's buffer calls, as batch.c, mesh.c and geometry.c issue them:
+ *   - a vertex buffer on GL_ARRAY_BUFFER; an index buffer on
+ *     GL_ELEMENT_ARRAY_BUFFER with the vertex array bound first, because the
+ *     element binding is vertex-array state in core GL (batch.c:58-61,
+ *     mesh.c:39-42 bind the default VAO before it);
+ *   - usage hints as batch.h's graphics_BatchUsage values (STATIC, DYNAMIC,
+ *     STREAM_DRAW), mesh.c:34/:42 DYNAMIC, geometry.c:112-114 STREAM;
+ *   - DISCARD is master's orphaning, glBufferData(capacity, NULL) and then
+ *     glBufferSubData of the bytes written (batch.c:247-254, which skips an
+ *     empty SubData); KEEP is glBufferSubData alone (batch.c:201-205). GL
+ *     renames storage under queued draws itself: nothing else is renamed.
+ * Stream memory is the per-draw upload of geometry.c: a draw uploads the
+ * bytes of its chunk with glBufferData(GL_STREAM_DRAW), and the chunk's next
+ * allocation starts at 0 again, so a shape drawn alone uploads exactly what
+ * drawBuffer() uploads today. */
+
+/* What a usage hint is in GL, by clove_gfx_usage. */
+static const GLenum GLB_USAGES[] = {GL_STATIC_DRAW, GL_DYNAMIC_DRAW, GL_STREAM_DRAW};
+
+static GLenum gl_buffer_target(clove_gfx_buffer_kind kind) {
+    return kind == CLOVE_GFX_BUFFER_INDEX ? GL_ELEMENT_ARRAY_BUFFER : GL_ARRAY_BUFFER;
+}
+
+/* Binds a buffer to its target, an index buffer with gl.vao bound first. */
+static void gl_buffer_bind(const clove_gfx_buffer *buffer) {
+    if (buffer->target == GL_ELEMENT_ARRAY_BUFFER) {
+        glBindVertexArray(gl.vao);
+    }
+    glBindBuffer(buffer->target, buffer->id);
+}
+
+/* A buffer struct with its GL name, bound; NULL (logged) when GL gives no
+ * name or memory runs out. */
+static clove_gfx_buffer *gl_buffer_make(clove_gfx_buffer_kind kind, GLenum usage, size_t size) {
+    clove_gfx_buffer *buffer = calloc(1, sizeof *buffer);
+    if (!buffer) {
+        gl_log("buffer: out of memory");
+        return NULL;
+    }
+    glGenBuffers(1, &buffer->id);
+    if (buffer->id == 0) {
+        gl_log("buffer: glGenBuffers gave no name");
+        free(buffer);
+        return NULL;
+    }
+    buffer->target = gl_buffer_target(kind);
+    buffer->usage = usage;
+    buffer->size = size;
+    buffer->epoch = gl.epoch;
+    gl_buffer_bind(buffer);
+    return buffer;
+}
 
 static clove_gfx_buffer *gl_api_buffer_new(clove_gfx_buffer_kind kind, clove_gfx_usage usage,
                                            size_t size, const void *data) {
-    (void)kind;
-    (void)usage;
-    (void)size;
-    (void)data;
-    gl_not_implemented("buffer_new");
-    return NULL;
+    if (!gl.up) {
+        gl_log("buffer_new: the backend is not up");
+        return NULL;
+    }
+    if ((kind != CLOVE_GFX_BUFFER_VERTEX && kind != CLOVE_GFX_BUFFER_INDEX) ||
+        (unsigned)usage > CLOVE_GFX_USAGE_STREAM || size > PTRDIFF_MAX) {
+        gl_log("buffer_new: kind %d, usage %d, %zu bytes: refused", (int)kind, (int)usage, size);
+        return NULL;
+    }
+    clove_gfx_buffer *buffer = gl_buffer_make(kind, GLB_USAGES[usage], size);
+    if (!buffer) {
+        return NULL;
+    }
+    glBufferData(buffer->target, (GLsizeiptr)size, data, buffer->usage);
+    gl_check("buffer_new");
+    return buffer;
 }
 
 static void gl_api_buffer_write(clove_gfx_buffer *buffer, size_t offset, const void *data,
                                 size_t size, uint32_t flags) {
-    (void)buffer;
-    (void)offset;
-    (void)data;
-    (void)size;
-    (void)flags;
-    gl_not_implemented("buffer_write");
+    if (!buffer || !gl_owned(buffer->epoch) || buffer->staging) {
+        gl_log("buffer_write: not a buffer of this context");
+        return;
+    }
+    if (offset > buffer->size || size > buffer->size - offset || (size > 0 && !data)) {
+        gl_log("buffer_write: %zu bytes at %zu of %zu: refused", size, offset, buffer->size);
+        return;
+    }
+    gl_buffer_bind(buffer);
+    if (flags & CLOVE_GFX_WRITE_DISCARD) {
+        glBufferData(buffer->target, (GLsizeiptr)buffer->size, NULL, buffer->usage);
+    }
+    if (size > 0) {
+        glBufferSubData(buffer->target, (GLintptr)offset, (GLsizeiptr)size, data);
+    }
+    gl_check("buffer_write");
 }
 
+/* GL keeps a deleted buffer's storage for the draws already queued on it,
+ * so the free happens now. A stream chunk is the backend's own: refused. */
 static void gl_api_buffer_free(clove_gfx_buffer *buffer) {
-    if (buffer) {
-        free(buffer->staging);
-        free(buffer);
+    if (!buffer) {
+        return;
+    }
+    if (buffer->staging) {
+        gl_log("buffer_free: stream memory is the backend's own");
+        return;
+    }
+    if (gl_owned(buffer->epoch)) {
+        glDeleteBuffers(1, &buffer->id);
+    }
+    free(buffer);
+}
+
+/* ---- stream memory ----------------------------------------------------------------------------
+ */
+
+/* Where a chunk's next allocation may start: 0 once a draw has uploaded it
+ * (geometry.c's one shape per upload), else after its allocations, aligned. */
+static size_t gl_chunk_cursor(const clove_gfx_buffer *chunk) {
+    if (!chunk->pending) {
+        return 0;
+    }
+    return (chunk->used + CLOVE_GFX_RING_ALIGNMENT - 1) / CLOVE_GFX_RING_ALIGNMENT *
+           CLOVE_GFX_RING_ALIGNMENT;
+}
+
+static bool gl_chunk_fits(const clove_gfx_buffer *chunk, size_t size) {
+    size_t at = gl_chunk_cursor(chunk);
+    return at <= chunk->size && size <= chunk->size - at;
+}
+
+/* A new chunk of GLB_STREAM_CHUNK bytes, or of `size` when that is more. Its
+ * CPU copy never moves: pointers handed out stay valid until end_frame. */
+static clove_gfx_buffer *gl_chunk_new(clove_gfx_buffer_kind kind, size_t size) {
+    size_t capacity = size > GLB_STREAM_CHUNK ? size : GLB_STREAM_CHUNK;
+    unsigned char *staging = malloc(capacity);
+    if (!staging) {
+        gl_log("stream_alloc: out of memory for a chunk of %zu bytes", capacity);
+        return NULL;
+    }
+    clove_gfx_buffer *chunk = gl_buffer_make(kind, GL_STREAM_DRAW, capacity);
+    if (!chunk) {
+        free(staging);
+        return NULL;
+    }
+    chunk->staging = staging;
+    return chunk;
+}
+
+/* The chunk that takes `size` bytes: the current one, else the first with
+ * room, else a new one while the kind has fewer than GLB_STREAM_MAX_CHUNKS;
+ * NULL when none can. It becomes the current one. */
+static clove_gfx_buffer *gl_stream_chunk(clove_gfx_buffer_kind kind, size_t size) {
+    gl_stream *stream = &gl.stream[kind];
+    if (stream->count > 0 && gl_chunk_fits(stream->chunks[stream->current], size)) {
+        return stream->chunks[stream->current];
+    }
+    for (int i = 0; i < stream->count; i++) {
+        if (gl_chunk_fits(stream->chunks[i], size)) {
+            stream->current = i;
+            return stream->chunks[i];
+        }
+    }
+    if (stream->count == GLB_STREAM_MAX_CHUNKS) {
+        return NULL;
+    }
+    clove_gfx_buffer *chunk = gl_chunk_new(kind, size);
+    if (chunk) {
+        stream->current = stream->count;
+        stream->chunks[stream->count++] = chunk;
+    }
+    return chunk;
+}
+
+/* An allocation stays valid until end_frame() as long as it is drawn before
+ * the next allocation that follows a draw from its chunk: a draw uploads its
+ * chunk and the chunk then starts again at 0, as geometry.c uploads every
+ * shape on its own. Shared code fills and draws each allocation at once. */
+static void *gl_api_stream_alloc(clove_gfx_buffer_kind kind, size_t size, clove_gfx_buffer **buffer,
+                                 size_t *offset) {
+    if (!buffer || !offset) {
+        gl_log("stream_alloc: no place for the buffer and offset");
+        return NULL;
+    }
+    *buffer = NULL;
+    *offset = 0;
+    if (!gl.up || !gl.in_frame) {
+        return NULL;
+    }
+    if ((kind != CLOVE_GFX_BUFFER_VERTEX && kind != CLOVE_GFX_BUFFER_INDEX) || size == 0 ||
+        size > PTRDIFF_MAX) {
+        gl_log("stream_alloc: kind %d, %zu bytes: refused", (int)kind, size);
+        return NULL;
+    }
+    clove_gfx_buffer *chunk = gl_stream_chunk(kind, size);
+    if (!chunk) {
+        gl_log("stream_alloc: no room for %zu bytes", size);
+        return NULL;
+    }
+    size_t at = gl_chunk_cursor(chunk);
+    chunk->used = at + size;
+    chunk->pending = true;
+    *buffer = chunk;
+    *offset = at;
+    return chunk->staging + at;
+}
+
+/* geometry.c:112-114: glBufferData(target, bytes, data, GL_STREAM_DRAW), a
+ * new storage (orphaning the one queued draws read) holding the chunk's
+ * bytes. A chunk drawn again without a new allocation is not re-uploaded. */
+static void gl_stream_flush(clove_gfx_buffer *buffer) {
+    if (!buffer || !buffer->staging || !buffer->pending || !gl_owned(buffer->epoch)) {
+        return;
+    }
+    gl_buffer_bind(buffer);
+    glBufferData(buffer->target, (GLsizeiptr)buffer->used, buffer->staging, GL_STREAM_DRAW);
+    buffer->pending = false;
+    gl_check("stream upload");
+}
+
+static void gl_stream_rewind(void) {
+    for (int kind = 0; kind < 2; kind++) {
+        gl_stream *stream = &gl.stream[kind];
+        for (int i = 0; i < stream->count; i++) {
+            stream->chunks[i]->used = 0;
+            stream->chunks[i]->pending = false;
+        }
+        stream->current = 0;
     }
 }
 
-static void *gl_api_stream_alloc(clove_gfx_buffer_kind kind, size_t size, clove_gfx_buffer **buffer,
-                                 size_t *offset) {
-    (void)kind;
-    (void)size;
-    *buffer = NULL;
-    *offset = 0;
-    gl_not_implemented("stream_alloc");
-    return NULL;
+static void gl_stream_free_all(void) {
+    for (int kind = 0; kind < 2; kind++) {
+        gl_stream *stream = &gl.stream[kind];
+        for (int i = 0; i < stream->count; i++) {
+            clove_gfx_buffer *chunk = stream->chunks[i];
+            if (gl_owned(chunk->epoch)) {
+                glDeleteBuffers(1, &chunk->id);
+            }
+            free(chunk->staging);
+            free(chunk);
+        }
+        memset(stream, 0, sizeof *stream);
+    }
 }
-
-static void gl_stream_flush(clove_gfx_buffer *buffer) { (void)buffer; }
-
-static void gl_stream_rewind(void) {}
-
-static void gl_stream_free_all(void) {}
 
 /* ==== END SECTION 6 =========================================================================== */
 
 /* ==== SECTION 7: textures, samplers, targets (worker B) ======================================= */
 
-/* Skeleton. Reproduces image.c's uploads, gltools.c (PR #67's order),
- * font.c's pages and canvas.c. */
+/* Master's texture and framebuffer calls, in master's order:
+ *   - a new texture as image.c:223-315 (an image), font.c:65-74 (a glyph
+ *     page) and canvas.c:41-46 (a canvas) make one: bind, the swizzles
+ *     before the upload (image.c:250-264), unpack alignment 1, level 0, then
+ *     MIN and MAG LINEAR, nothing else: wrap stays GL's REPEAT (spec 5.11),
+ *     base and max level GL's defaults;
+ *   - a sampler as PR #67's graphics_Texture_setFilter() (gltools.c:67-107):
+ *     wrap, base level, max level, min and mag filters, LOD bias, anisotropy;
+ *   - mipmaps as #67's buildMipmaps() (gltools.c:40-49): the max level first,
+ *     then glGenerateMipmap;
+ *   - a canvas as canvas.c:38-50: its framebuffer, the colour attachment, the
+ *     completeness check. */
 
-static clove_gfx_texture *gl_api_texture_new(const clove_gfx_texture_desc *desc) {
-    (void)desc;
-    gl_not_implemented("texture_new");
-    return NULL;
+/* The channels of a swizzle: GL_TEXTURE_SWIZZLE_R, _G, _B, _A. */
+enum { GLB_SWIZZLE_CHANNELS = 4 };
+
+/* A clove_gfx_format in GL: internal format, pixel format, bytes a texel,
+ * and the swizzle that makes it sample as backend.h says (0: GL's identity,
+ * left as it is). */
+typedef struct {
+    GLint internal;
+    GLenum format;
+    int bytes;
+    GLint swizzle[GLB_SWIZZLE_CHANNELS];
+} gl_format;
+
+/* image.c:244-288. ALPHA8 is GL_R8 sampled (1, 1, 1, r) and
+ * LUMINANCE_ALPHA8 GL_RG8 sampled (r, r, r, g); both are core in GL 3.3 and
+ * ES 3.0. RGBA8 keeps GL's identity swizzle: image.c sets it only because it
+ * reuses one texture object across refreshes, which free + new replaces. */
+static const gl_format GLB_FORMATS[] = {
+    {GL_RGBA8, GL_RGBA, GLB_RGBA_BYTES, {0}},
+    {GL_R8, GL_RED, 1, {GL_ONE, GL_ONE, GL_ONE, GL_RED}},
+    {GL_RG8, GL_RG, 2, {GL_RED, GL_RED, GL_RED, GL_GREEN}},
+};
+
+static const GLenum GLB_SWIZZLE_NAMES[GLB_SWIZZLE_CHANNELS] = {
+    GL_TEXTURE_SWIZZLE_R, GL_TEXTURE_SWIZZLE_G, GL_TEXTURE_SWIZZLE_B, GL_TEXTURE_SWIZZLE_A};
+
+static bool gl_texture_desc_ok(const clove_gfx_texture_desc *desc) {
+    int max = gl.caps.max_texture_size;
+    if (!desc || (unsigned)desc->format > CLOVE_GFX_FORMAT_LUMINANCE_ALPHA8) {
+        gl_log("texture_new: no or an unknown format");
+        return false;
+    }
+    if (desc->width <= 0 || desc->height <= 0 ||
+        (max > 0 && (desc->width > max || desc->height > max))) {
+        gl_log("texture_new: %d x %d: refused (max %d)", desc->width, desc->height, max);
+        return false;
+    }
+    if (desc->render_target && desc->format != CLOVE_GFX_FORMAT_RGBA8) {
+        gl_log("texture_new: a render target is RGBA8");
+        return false;
+    }
+    return true;
 }
 
+/* The bound texture's level 0, from `pixels` or from zeros: GL leaves a NULL
+ * upload undefined, Mesa happens to zero it, every backend zeroes it (spec
+ * 5.6). A canvas's internal format is unsized GL_RGBA, as canvas.c:43 makes
+ * it (kept for parity); images and glyph pages are sized. */
+static bool gl_texture_upload(const clove_gfx_texture_desc *desc, const gl_format *format) {
+    size_t bytes = (size_t)desc->width * (size_t)desc->height * (size_t)format->bytes;
+    void *zeros = desc->pixels ? NULL : calloc(1, bytes);
+    if (!desc->pixels && !zeros) {
+        gl_log("texture_new: out of memory for %zu bytes of zeros", bytes);
+        return false;
+    }
+    GLint internal = desc->render_target ? GL_RGBA : format->internal;
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, internal, desc->width, desc->height, 0, format->format,
+                 GL_UNSIGNED_BYTE, desc->pixels ? desc->pixels : zeros);
+    free(zeros);
+    return true;
+}
+
+/* A new texture's sampler state: GL's defaults for what CLove leaves unset
+ * (backend.h texture_new, spec 5.11). */
+static const clove_gfx_sampler GLB_SAMPLER_DEFAULTS = {CLOVE_GFX_FILTER_LINEAR,
+                                                       CLOVE_GFX_FILTER_LINEAR,
+                                                       CLOVE_GFX_MIP_NONE,
+                                                       CLOVE_GFX_WRAP_REPEAT,
+                                                       CLOVE_GFX_WRAP_REPEAT,
+                                                       1.0f,
+                                                       0};
+
+/* texture_new() without the checks of the backend's state: init() makes the
+ * white texture through it before the backend is up. */
+static clove_gfx_texture *gl_texture_make(const clove_gfx_texture_desc *desc) {
+    const gl_format *format = &GLB_FORMATS[desc->format];
+    clove_gfx_texture *texture = calloc(1, sizeof *texture);
+    if (texture) {
+        glGenTextures(1, &texture->id);
+    }
+    if (!texture || texture->id == 0) {
+        gl_log("texture_new: out of memory or no GL name");
+        free(texture);
+        return NULL;
+    }
+    glBindTexture(GL_TEXTURE_2D, texture->id);
+    for (int i = 0; format->swizzle[0] && i < GLB_SWIZZLE_CHANNELS; i++) {
+        glTexParameteri(GL_TEXTURE_2D, GLB_SWIZZLE_NAMES[i], format->swizzle[i]);
+    }
+    if (!gl_texture_upload(desc, format)) {
+        glDeleteTextures(1, &texture->id);
+        free(texture);
+        return NULL;
+    }
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    gl_check("texture_new");
+    *texture =
+        (clove_gfx_texture){texture->id,         desc->width,          desc->height, desc->format,
+                            desc->render_target, GLB_SAMPLER_DEFAULTS, gl.epoch};
+    return texture;
+}
+
+/* Master leaves the new texture bound to unit 0; so does this. desc->mipmaps
+ * is only a hint: glGenerateMipmap makes room for a chain itself. */
+static clove_gfx_texture *gl_api_texture_new(const clove_gfx_texture_desc *desc) {
+    if (!gl.up) {
+        gl_log("texture_new: the backend is not up");
+        return NULL;
+    }
+    return gl_texture_desc_ok(desc) ? gl_texture_make(desc) : NULL;
+}
+
+/* font.c:163-169: bind, unpack alignment 1, glTexSubImage2D of level 0. A
+ * whole-image refresh of the same size (image.c:315's glTexImage2D) is this
+ * too: the same texels. NULL rect: all of level 0. */
 static void gl_api_texture_write(clove_gfx_texture *texture, const clove_gfx_rect *rect,
                                  const void *pixels) {
-    (void)texture;
-    (void)rect;
-    (void)pixels;
-    gl_not_implemented("texture_write");
+    if (!texture || !pixels || !gl_owned(texture->epoch)) {
+        gl_log("texture_write: no pixels, or not a texture of this context");
+        return;
+    }
+    clove_gfx_rect r = rect ? *rect : (clove_gfx_rect){0, 0, texture->width, texture->height};
+    if (r.x < 0 || r.y < 0 || r.w < 0 || r.h < 0 || r.x > texture->width - r.w ||
+        r.y > texture->height - r.h) {
+        gl_log("texture_write: (%d, %d, %d, %d) is outside %d x %d", r.x, r.y, r.w, r.h,
+               texture->width, texture->height);
+        return;
+    }
+    glBindTexture(GL_TEXTURE_2D, texture->id);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, r.x, r.y, r.w, r.h, GLB_FORMATS[texture->format].format,
+                    GL_UNSIGNED_BYTE, pixels);
+    gl_check("texture_write");
 }
 
+/* #67's buildMipmaps() level (gltools.c:40-46): floor(log2(max(w, h))), from
+ * the handle's size (ES 3.0 cannot ask GL for it, ios-port gltools.c:50-62). */
+static GLint gl_texture_max_level(const clove_gfx_texture *texture) {
+    GLint side = texture->width > texture->height ? texture->width : texture->height;
+    GLint level = 0;
+    while (side > 1) {
+        side >>= 1;
+        level++;
+    }
+    return level;
+}
+
+/* #67's order (gltools.c:47-48): the max level first, then the chain, or
+ * glGenerateMipmap fills only up to the old max level and the texture draws
+ * black. Back to max level 0 while the sampler has no mip filter, as
+ * setFilter() leaves it (gltools.c:89). Shared code calls this after every
+ * texture_sampler() with a mip filter, so master's MAX_LEVEL/generate/MIN/
+ * MAG/BIAS/ANISO becomes MAX_LEVEL/MIN/MAG/BIAS/ANISO then MAX_LEVEL/
+ * generate: the same texels (glGenerateMipmap ignores the filters) and the
+ * same final state. */
 static void gl_api_texture_mipmaps(clove_gfx_texture *texture) {
-    (void)texture;
-    gl_not_implemented("texture_mipmaps");
+    if (!texture || !gl_owned(texture->epoch)) {
+        gl_log("texture_mipmaps: not a texture of this context");
+        return;
+    }
+    glBindTexture(GL_TEXTURE_2D, texture->id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, gl_texture_max_level(texture));
+    glGenerateMipmap(GL_TEXTURE_2D);
+    if (texture->sampler.mip == CLOVE_GFX_MIP_NONE) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    }
+    gl_check("texture_mipmaps");
 }
 
+/* #67's minFilterFor() (gltools.c:24-33). */
+static GLint gl_min_filter(const clove_gfx_sampler *sampler) {
+    bool linear = sampler->min == CLOVE_GFX_FILTER_LINEAR;
+    if (sampler->mip == CLOVE_GFX_MIP_NONE) {
+        return linear ? GL_LINEAR : GL_NEAREST;
+    }
+    if (sampler->mip == CLOVE_GFX_MIP_NEAREST) {
+        return linear ? GL_LINEAR_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_NEAREST;
+    }
+    return linear ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_LINEAR;
+}
+
+/* #67's setAnisotropy() (gltools.c:56-65): with the extension, always, even
+ * 1, clamped as clampf(a, 1, largest) = maxf(1, minf(largest, a)) with its
+ * comparisons. A NaN passes clampf; GL refuses it and keeps the old value:
+ * skipped here, the same state without the GL error. */
+static void gl_texture_anisotropy(float wanted) {
+    float largest = gl.caps.max_anisotropy;
+    float anisotropy = largest < wanted ? largest : wanted;
+    anisotropy = 1.0f > anisotropy ? 1.0f : anisotropy;
+    if (!gl.anisotropy || anisotropy != anisotropy) {
+        return;
+    }
+    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, anisotropy);
+}
+
+/* #67's graphics_Texture_setFilter() (gltools.c:67-107) with the wrap of the
+ * sampler where it resets wrap to CLAMP (:72-73): shared code keeps
+ * master's reset on its CPU copy and sends the wrap here, where master's
+ * graphics_Image_setWrap() set it right after (image.c:340-343). The level 0
+ * query (:80-84) is gone: level 0 always exists. LOD bias with a mip filter
+ * on desktop GL only (:100-104; ios-port leaves it out on ES). */
 static void gl_api_texture_sampler(clove_gfx_texture *texture, const clove_gfx_sampler *sampler) {
-    (void)texture;
-    (void)sampler;
-    gl_not_implemented("texture_sampler");
+    if (!texture || !sampler || !gl_owned(texture->epoch)) {
+        gl_log("texture_sampler: no sampler, or not a texture of this context");
+        return;
+    }
+    bool mipmaps = sampler->mip != CLOVE_GFX_MIP_NONE;
+    glBindTexture(GL_TEXTURE_2D, texture->id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,
+                    sampler->wrap_u == CLOVE_GFX_WRAP_REPEAT ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T,
+                    sampler->wrap_v == CLOVE_GFX_WRAP_REPEAT ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL,
+                    mipmaps ? gl_texture_max_level(texture) : 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_min_filter(sampler));
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
+                    sampler->mag == CLOVE_GFX_FILTER_LINEAR ? GL_LINEAR : GL_NEAREST);
+#ifndef CLOVE_ES
+    if (mipmaps && (gl.caps.flags & CLOVE_GFX_CAP_LOD_BIAS)) {
+        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, sampler->lod_bias);
+    }
+#endif
+    gl_texture_anisotropy(sampler->max_anisotropy);
+    texture->sampler = *sampler;
+    gl_check("texture_sampler");
 }
 
-static void gl_api_texture_free(clove_gfx_texture *texture) { free(texture); }
+/* GL keeps a deleted texture for the draws already queued with it, and for
+ * a framebuffer it is still attached to, so the free happens now; first
+ * every shader slot holding it lets go (section 9), so none dangles. */
+static void gl_api_texture_free(clove_gfx_texture *texture) {
+    if (!texture) {
+        return;
+    }
+    gl_shader_forget_texture(texture);
+    if (gl_owned(texture->epoch)) {
+        glDeleteTextures(1, &texture->id);
+    }
+    free(texture);
+}
 
+/* ---- targets -----------------------------------------------------------------------------------
+ */
+
+/* A depth buffer for a canvas that asks for one: a DEPTH_COMPONENT24
+ * renderbuffer on the bound framebuffer's depth attachment (master's 2D
+ * canvases have none; the 3D world draws into the screen's). */
+static void gl_target_attach_depth(clove_gfx_target *target) {
+    glGenRenderbuffers(1, &target->depth);
+    glBindRenderbuffer(GL_RENDERBUFFER, target->depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, target->width, target->height);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, target->depth);
+}
+
+static void gl_target_delete(clove_gfx_target *target) {
+    glDeleteFramebuffers(1, &target->fbo);
+    if (target->depth) {
+        glDeleteRenderbuffers(1, &target->depth);
+    }
+    free(target);
+}
+
+/* canvas.c:38-50: the framebuffer, bound; the colour texture on attachment
+ * 0; the completeness check, with master's message, which here also fails
+ * the call. Then the bound target is bound again: master binds the screen
+ * here (canvas.c:61), which shared canvas.c now does itself (docs 5.14). */
 static clove_gfx_target *gl_api_target_new(clove_gfx_texture *color, bool depth) {
-    (void)color;
-    (void)depth;
-    gl_not_implemented("target_new");
-    return NULL;
+    if (!color || !gl_owned(color->epoch) || !color->render_target) {
+        gl_log("target_new: the colour is not a render-target texture of this context");
+        return NULL;
+    }
+    clove_gfx_target *target = calloc(1, sizeof *target);
+    if (target) {
+        glGenFramebuffers(1, &target->fbo);
+    }
+    if (!target || target->fbo == 0) {
+        gl_log("target_new: out of memory or no GL name");
+        free(target);
+        return NULL;
+    }
+    *target = (clove_gfx_target){target->fbo, 0, color, color->width, color->height, gl.epoch};
+    glBindFramebuffer(GL_FRAMEBUFFER, target->fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color->id, 0);
+    if (depth) {
+        gl_target_attach_depth(target);
+    }
+    GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, gl_target_fbo(gl.bound));
+    if (status != GL_FRAMEBUFFER_COMPLETE) {
+        gl_log("target_new: ERROR::FRAMEBUFFER:: Framebuffer is not complete! (0x%X)",
+               (unsigned)status);
+        gl_target_delete(target);
+        return NULL;
+    }
+    gl_check("target_new");
+    return target;
 }
 
-static void gl_api_target_free(clove_gfx_target *target) { free(target); }
+/* The bound canvas is unbound first: GL would fall back to framebuffer 0,
+ * which a hidden run's offscreen screen is not (backend.h). The colour
+ * texture is not this target's. */
+static void gl_api_target_free(clove_gfx_target *target) {
+    if (!target) {
+        return;
+    }
+    if (!gl_owned(target->epoch)) {
+        free(target);
+        return;
+    }
+    if (target == gl.bound) {
+        gl_api_set_target(CLOVE_GFX_SCREEN);
+    }
+    gl_target_delete(target);
+}
 
+/* canvas.c:79 and graphics_bindScreen() (graphics.c:111-113); the viewport
+ * and scissor are shared code's to send again. */
 static void gl_api_set_target(clove_gfx_target *target) {
-    (void)target;
-    gl_not_implemented("set_target");
+    if (!gl.up || (target && !gl_owned(target->epoch))) {
+        gl_log("set_target: not a target of this context");
+        return;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, gl_target_fbo(target));
+    gl.bound = target;
 }
 
-static void gl_texture_bind(clove_gfx_texture *texture) { (void)texture; }
+/* ---- the white texture, binding, target queries -----------------------------------------------
+ */
 
-static bool gl_white_init(void) { return false; }
+static void gl_texture_bind(clove_gfx_texture *texture) {
+    bool own = texture && gl_owned(texture->epoch);
+    glBindTexture(GL_TEXTURE_2D, own ? texture->id : (gl.white ? gl.white->id : 0));
+}
 
-static void gl_white_free(void) {}
+/* Made in init() before the backend is up, so through gl_texture_make(). */
+static bool gl_white_init(void) {
+    static const unsigned char WHITE[GLB_RGBA_BYTES] = {UCHAR_MAX, UCHAR_MAX, UCHAR_MAX, UCHAR_MAX};
+    const clove_gfx_texture_desc desc = {1, 1, CLOVE_GFX_FORMAT_RGBA8, false, false, WHITE};
+    gl.white = gl_texture_make(&desc);
+    return gl.white != NULL;
+}
+
+/* shutdown(), while the context still lives. */
+static void gl_white_free(void) {
+    if (gl.white) {
+        glDeleteTextures(1, &gl.white->id);
+        free(gl.white);
+        gl.white = NULL;
+    }
+}
 
 static GLuint gl_target_fbo(const clove_gfx_target *target) {
     return target ? target->fbo : gl_screen_draw_fbo();
