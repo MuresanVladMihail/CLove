@@ -15,6 +15,11 @@ version 0.8.0 not yet released
 	platform/ios/run_tests_sim.sh runs the FH test suite in a simulator,
 	one app with every test, and .github/workflows/ios.yml runs it in CI.
 	Decisions, state and open risks: docs/IOS_PORT.md.
+* fixed: love.timer.sleep(ms) read an argument that was not there when it
+	was given none, and cast the milliseconds to a short on their way to
+	SDL_Delay's unsigned 32 bits, so sleep(-1) or sleep(40000) slept for
+	about 49 days. A missing, negative or non-finite count is an error now.
+	tests/fh/test_timer_sleep.fh.
 * added: touch input on every platform with a touch screen. The callbacks
 	love_touchpressed(t), love_touchmoved(t) and love_touchreleased(t), with
 	t = [id, x, y, dx, dy, pressure] (id a small integer, the same while the

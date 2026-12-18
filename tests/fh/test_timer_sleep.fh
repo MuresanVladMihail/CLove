@@ -1,0 +1,28 @@
+# love.timer.sleep(ms) read args[0] when it was given no argument, and cast
+# the milliseconds to a short on their way to SDL_Delay's unsigned 32 bits:
+# sleep(-1), or sleep(40000), slept for about 49 days. Each of these is an
+# error now, and a sleep still sleeps.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_load() {
+    let sleep = love.timer.sleep;
+    check(!pcall(sleep).ok, "sleep() without milliseconds must error");
+    check(!pcall(sleep, 10, 20).ok, "sleep takes one argument");
+    check(!pcall(sleep, "10").ok, "the milliseconds are a number");
+    check(!pcall(sleep, -1).ok, "a negative sleep must error, not wait 49 days");
+    check(!pcall(sleep, math_huge()).ok, "an infinite sleep must error");
+    check(!pcall(sleep, math_huge() - math_huge()).ok, "NaN must error");
+
+    let before = love.timer.getTime();
+    sleep(20);
+    let slept = love.timer.getTime() - before;
+    check(slept >= 0.015, "sleep(20) waits about 20 ms, waited " + slept + " s");
+    sleep(0);
+    sleep(2.5);   # a fraction is fine: 2 ms
+
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

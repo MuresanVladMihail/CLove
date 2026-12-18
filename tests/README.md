@@ -87,6 +87,7 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_render_points` | `points()` draws one pixel per point (ES needs `gl_PointSize`); a mipmapped image drawn small keeps its colour |
 | `test_render_shader` | LOVE-style shaders with every kind of `extern` uniform, one uniform in both stages, on GLSL 3.30 and GLSL ES 3.00 |
 | `test_touch_events` | `love.touch` bindings with no touch screen; with `CLOVE_TEST_INPUT=touch`, finger ids, positions in pixels, cancel, polling and `istouch` on the mouse callbacks |
+| `test_timer_sleep` | `love.timer.sleep()` refuses no argument, a negative, infinite or NaN count (a cast to `short` made -1 and 40000 about 49 days), and still sleeps |
 | `test_lifecycle_background` | lifecycle callbacks change nothing on desktop; with `CLOVE_TEST_INPUT=lifecycle`, background and back are each reported once, nothing runs while away, the first `dt` back is one frame |
 | `test_lifecycle_terminate` | with `CLOVE_TEST_INPUT=terminate`, `love_quit` is told once and cannot veto the OS |
 | `test_save_directory` | `getSaveDirectory()` with no arguments, a save round trip, and a missing save read as a catchable error |

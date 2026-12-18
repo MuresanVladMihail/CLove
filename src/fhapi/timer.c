@@ -43,13 +43,21 @@ int fn_love_timer_getAverageDelta(struct fh_program *prog, struct fh_value *ret,
     return 1;
 }
 
+/* love.timer.sleep(ms). It read args[0] with no argument at all, and cast
+ * the milliseconds to a short on their way to SDL_Delay's Uint32: -1 or
+ * 40000 came out as about 49 days. */
 int fn_love_timer_sleep(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
-    if (!fh_is_number(&args[0])) {
-        return fh_set_error(prog,"Expected number, got: %s\n", fh_type_to_str(prog, args[0].type));
-    }
-    timer_sleep((short)fh_get_number(&args[0]));
+    if (n_args != 1)
+        return fh_set_error(prog, "love.timer.sleep(): expected 1 argument (ms), got %d", n_args);
+    if (!fh_is_number(&args[0]))
+        return fh_set_error(prog, "love.timer.sleep(): expected a number of milliseconds, got %s",
+                            fh_type_to_str(prog, args[0].type));
+    double ms = fh_get_number(&args[0]);
+    if (!(ms >= 0 && ms <= UINT32_MAX))
+        return fh_set_error(prog, "love.timer.sleep(): %g ms is not 0..%u", ms, UINT32_MAX);
+    timer_sleep((uint32_t)ms);
     *ret = fh_new_null();
-    return 1;
+    return 0;
 }
 
 
