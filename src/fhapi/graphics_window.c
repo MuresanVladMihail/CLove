@@ -86,8 +86,10 @@ int fn_love_window_getIcon(struct fh_program *prog, struct fh_value *ret, struct
     // FH_IMAGE_TYPE c_objs wrap an fh_image_t*; graphics_getIcon() returns
     // a raw image_ImageData*, which is what FH_IMAGE_DATA_TYPE holds
     // directly (see newImageData() in image.c) - tag it as that instead.
+    // null when the window has no icon: a handle with nothing behind it
+    // crashed every binding it was given.
     image_ImageData *imgd = graphics_getIcon();
-    *ret = fh_new_c_obj(prog, imgd, NULL, FH_IMAGE_DATA_TYPE);
+    *ret = imgd ? fh_new_c_obj(prog, imgd, NULL, FH_IMAGE_DATA_TYPE) : fh_new_null();
     return 0;
 }
 

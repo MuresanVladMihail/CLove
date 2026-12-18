@@ -1,0 +1,94 @@
+# A mipmapped image drew black. graphics_Texture_setFilter() built the mip
+# chain while GL_TEXTURE_MAX_LEVEL was still 0 (an image's first filter has
+# no mipmaps), so glGenerateMipmap built nothing; the max level went up after
+# it, levels 1..n stayed undefined, and GL samples an incomplete texture as
+# black. Vector art stranded its chain the same way when it was re-rasterized
+# at another size.
+#
+# What LÖVE draws, with the same GL calls: every level of a solid colour is
+# that colour, at any scale; a 1-px black and white checker is itself at 1:1
+# and, from level 1 down, the average of its pixels: drawn at 0.3, mid grey
+# all over (without mipmaps it would alias into stripes).
+let scene = {"frame": 0};
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn red(x, y) { return [220, 40, 40]; }
+
+fn checker(x, y) {
+    if ((x + y) % 2 == 0) { return [255, 255, 255]; }
+    return [0, 0, 0];
+}
+
+fn mipmapped(size, colour) {
+    let data = love.graphics.newImageData(size, size);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            let c = colour(x, y);
+            love.image.setPixel(data, x, y, c[0], c[1], c[2], 255);
+        }
+    }
+    let img = love.graphics.newImage(data);
+    love.image.setMipmapFilter(img, "linear", 0);
+    return img;
+}
+
+fn love_load() {
+    scene.solid = mipmapped(64, red);
+    scene.checker = mipmapped(64, checker);
+    check(love.image.getMipmapFilter(scene.solid)[0] == "linear", "the image is mipmapped");
+    scene.vector = love.graphics.newImage("assets/vector.svg");
+    love.image.setMipmapFilter(scene.vector, "linear", 0);
+    return scene;
+}
+
+fn love_draw(self) {
+    love.graphics.setBackgroundColor(100, 100, 112);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(scene.solid, 10, 10);
+    love.graphics.draw(scene.solid, 90, 10, 0, 0.3, 0.3);
+    love.graphics.draw(scene.checker, 120, 10);
+    love.graphics.draw(scene.checker, 200, 10, 0, 0.3, 0.3);
+    # Three times its 80 x 40: re-rasterized at 4 into the same texture.
+    love.graphics.draw(scene.vector, 10, 100, 0, 3, 3);
+}
+
+fn near(shot, x, y, rgb, tolerance, label) {
+    let p = love.image.getPixel(shot, x, y);
+    for (let i = 0; i < 3; i++) {
+        if (p[i] < rgb[i] - tolerance || p[i] > rgb[i] + tolerance) {
+            error(label + ": pixel " + x + "," + y + " is " + p[0] + "," + p[1] + "," + p[2]);
+        }
+    }
+}
+
+fn verify(shot) {
+    near(shot, 40, 40, [220, 40, 40], 0, "a mipmapped image drawn 1:1");
+    near(shot, 99, 19, [220, 40, 40], 2, "a mipmapped image drawn at 0.3");
+    # Drawn 1:1 the checker's squares only have to be light and dark: GPUs
+    # filter a texel-aligned quad a little differently (the macOS CI runner's
+    # GPU gives 159 for white). The bug drew all of it black.
+    near(shot, 150, 40, [192, 192, 192], 63, "the checker 1:1, a white square");
+    near(shot, 151, 40, [63, 63, 63], 63, "the checker 1:1, a black square");
+    # From level 1 down the checker averages to grey; aliasing would give
+    # black and white stripes instead, and the bug gave black.
+    for (let x = 203; x <= 216; x++) {
+        near(shot, x, 19, [128, 128, 128], 48, "the checker at 0.3 is mid grey");
+    }
+    check(love.image.getVectorScale(scene.vector) == 4, "the vector art was re-rasterized");
+    near(shot, 70, 160, [255, 204, 0], 8, "the vector art's circle after re-rasterizing");
+    near(shot, 196, 130, [34, 102, 204], 8, "the vector art's box after re-rasterizing");
+}
+
+fn love_update(dt, self) {
+    scene.frame++;
+    if (scene.frame == 3) { love.graphics.captureScreenshot("image_mipmaps.png"); }
+    if (scene.frame == 5) {
+        verify(love.graphics.newImage("image_mipmaps.png"));
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

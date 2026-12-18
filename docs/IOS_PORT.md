@@ -355,7 +355,8 @@ in this order: master 81edb3ec (#38 to #49), `claude/ios-build` 7dc38123,
 `claude/ios-render` 9ae8880a, `claude/ios-runtime` 62296d20, the
 integration commits below, and then master 62998c79 (#48, FH networking),
 which landed meanwhile, and later master 7abf282f and 0f1ac85c (#51 to #66,
-see "Third master merge" below). Not yet a PR.
+see "Third master merge" below) and 98214cab (#67, see "Fourth master
+merge"). Not yet a PR.
 
 **Conflicts and how they were resolved**
 
@@ -562,13 +563,41 @@ Verified on the review-fix tree:
     paused by the game, and was drawing again.
   - No crash report.
 
+**Fourth master merge** (98214cab: #67, image fixes)
+
+Master's #67 makes mipmapped images draw their colours, with this branch's
+`buildMipmaps()` / `minFilterFor()` / `setAnisotropy()` shape, and an
+ImageData given to `newImage()` stays usable (`fh_image_t.ownsData`, the
+image's c_obj retains the handle). Conflicts in `gltools.c`, `image.c` and
+CHANGELOG.md; `src/fhapi/image.c`, `image.h`, `asset.c`,
+`graphics_window.c`, SKILLS.md and tests/README.md merged by themselves.
+
+- `gltools.c`: master's code, one copy of each helper, with this branch's
+  `CLOVE_ES` parts on top: `hasAnisotropy()` (no GLEW on ES),
+  `level0Size()` (ES 3.0 has no `glGetTexLevelParameteriv`, so
+  `graphics_Texture_setFilter()` takes the uploaded width and height), and
+  no `GL_TEXTURE_LOD_BIAS` on ES. Diffed against master's file, that is all
+  that differs, besides the clang-format indentation of the getters and
+  the unused `glCheckError()` this branch had removed.
+- `image.c`: master's mip chain rebuild for re-rasterized vector art, with
+  the `w, h` argument and the `graphics_checkGLError()` calls kept.
+- CHANGELOG.md: both sides; #67's mipmap entry is the only one.
+
+Verified on the merged tree: on macOS, hidden, with `SDL_AUDIO_DRIVER=dummy`,
+`tools/check.sh` and `tools/check.sh --2d` pass, 123/123 FH tests each
+(`test_image_mipmaps` and `test_image_refresh_data` included), with every
+fixture, and the native gate passes against 4d6b14f and against master
+98214cab. `tests/check_api.py` matches 615 functions. On Linux in Docker
+(gcc 14, Xvfb, `GITHUB_ACTIONS=true`), `tools/check.sh --2d` passes,
+123/123. iPhone Air simulator, headless: `run_tests_sim.sh` passes
+**123/123**, with nothing skipped. Stuck in the Box (126 files, 9.1 MB)
+shows its title at 3x. Arena autoplay at `CLOVE_IOS_LOW_DPI=1` with
+`CLOVE_GL_DEBUG=1` reached box 2 after 40 s at 54 fps, with no GL error.
+No crash report.
+
 **Known gaps**
 
 - No device run, no signing (as before).
-- Master has moved on since the third merge, to 98214cab (#67, image
-  fixes, which takes over the iOS branch's `buildMipmaps()`). It is not
-  merged here. A trial merge (`git merge-tree`) conflicts in
-  `src/graphics/gltools.c` and `src/graphics/image.c`.
 - `tools/check_native.py` sees only what the desktop build compiles: code
   under `CLOVE_IOS` / `CLOVE_ES` (the pacer, the ES line path, platform.c's
   iOS half) is formatted but not clang-tidied.
