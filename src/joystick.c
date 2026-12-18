@@ -82,9 +82,10 @@ void joystick_init() {
         clove_error("Joystick error %s \n", SDL_GetError());
         return;
     }
-    /* The pads that are already plugged in. SDL queues an ADDED event for
-     * each of them too, which finds it open; but after a reload (F5) none
-     * comes, and this is the only way to see them again. */
+    /* The pads that are already plugged in, so that love_load sees them:
+     * SDL queues an ADDED event for each of them too, but the engine reads
+     * those only at the first frame's events, after love_load. That event
+     * then finds the pad open. */
     int count = 0;
     SDL_JoystickID *ids = SDL_GetJoysticks(&count);
     for (int i = 0; ids && i < count; i++) {
@@ -239,10 +240,17 @@ static Uint16 rumble_strength(double strength) { return (Uint16)lround(strength 
 /* SDL_RumbleJoystick, which SDL_RumbleGamepad calls, so a plain joystick
  * with motors rumbles too. SDL takes a duration of 0 ms to mean "until told
  * otherwise", which is never what 0 seconds means here: that stops it. A
- * duration under a millisecond is rounded up, not down to that 0. */
+ * duration under a millisecond is rounded up, not down to that 0.
+ *
+ * A pad with no motors says false to everything, a stop included: SDL says
+ * true to a stop it skips because the motors are at 0 already, and they
+ * always are on such a pad. */
 bool joystick_setVibration(joystick_Joystick *joystick, double low, double high, double seconds) {
     const double ms_per_second = 1000.0;
     const double longest_ms = 0xFFFF; // SDL_MAX_RUMBLE_DURATION_MS
+    if (!joystick_hasVibration(joystick)) {
+        return false;
+    }
     if (seconds <= 0) {
         low = high = 0;
     }

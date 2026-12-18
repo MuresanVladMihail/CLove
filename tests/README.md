@@ -87,8 +87,8 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_render_points` | `points()` draws one pixel per point (ES needs `gl_PointSize`); a mipmapped image drawn small keeps its colour |
 | `test_render_shader` | LOVE-style shaders with every kind of `extern` uniform, one uniform in both stages, on GLSL 3.30 and GLSL ES 3.00 |
 | `test_touch_events` | `love.touch` bindings with no touch screen; with `CLOVE_TEST_INPUT=touch`, finger ids, positions in pixels, cancel, polling and `istouch` on the mouse callbacks |
-| `test_gamepad` | `love.joystick` with no pad: `getJoysticks()` agrees with `getCount()`, every binding refuses a missing pad and bad arguments; with `CLOVE_TEST_INPUT=gamepad`, four virtual pads from SDL's virtual joystick driver (`tests/input/gamepad.c`): `getGamepadType` ps5/xboxone/switchpro/unknown, `getButtonLabel` cross/a/A-on-east, presses by name from a gamepad and by number from a stick and never twice, `isDown` through the mapping of a pad in DirectInput's button order, rumble strengths reaching the motors, 0 seconds stopping them, a short rumble ending by itself, an unplugged stick leaving the list and releasing its button |
-| `test_timer_sleep` | `love.timer.sleep()` refuses no argument, a negative, infinite or NaN count (a cast to `short` made -1 and 40000 about 49 days), and still sleeps |
+| `test_gamepad` | `love.joystick` with no pad: `getJoysticks()` agrees with `getCount()`, every binding refuses a missing pad, a number that is no id (-1, 1.5, 2^40, NaN) and bad arguments; with `CLOVE_TEST_INPUT=gamepad`, five virtual pads from SDL's virtual joystick driver (`tests/input/gamepad.c`), two of them there before the engine starts: `love_load` sees those two, `getJoysticks()` lists all five in the order they came (past the four the list starts with), `getGamepadType` ps5/xboxone/switchpro/unknown, `getButtonLabel` cross/a/A-on-east, presses by name from a gamepad and by number from a stick and never twice, `isDown` through the mapping of a pad in DirectInput's button order, rumble strengths reaching the motors, a 10 s rumble still going 0.3 s later, 0 seconds stopping it, a 0.1 s rumble lasting 0.1 s by SDL's clock, `false` from a pad with no motors even to a stop, a gamepad button released once by name, and the first pad in the list and one in the middle unplugged: they leave the list and release their buttons, the others still answer for themselves |
+| `test_timer_sleep` | `love.timer.sleep()` refuses no argument, an infinite or NaN count and one past 2^32 - 1 (a cast to `short` made -1 and 40000 about 49 days), sleeps 0 ms for a negative one as LOVE does, and still sleeps |
 | `test_lifecycle_background` | lifecycle callbacks change nothing on desktop; with `CLOVE_TEST_INPUT=lifecycle`, background and back are each reported once, nothing runs while away, the first `dt` back is one frame |
 | `test_lifecycle_terminate` | with `CLOVE_TEST_INPUT=terminate`, `love_quit` is told once and cannot veto the OS |
 | `test_save_directory` | `getSaveDirectory()` with no arguments, a save round trip, and a missing save read as a catchable error |
@@ -150,6 +150,15 @@ the mixer is at work, which used to crash. And `tests/audio_none`, with
 `SDL_AUDIO_DRIVER=nosuchdriver`: with no audio device the game must run
 silent, every source loading and none playing, where a stream used to crash
 it.
+
+`tests/callback_error/run.sh` is run by `tools/check.sh` as well. Its scripts
+fail in every input, window and lifecycle callback and in `love_config`, and
+the fixture sends a burst of each kind of input (mouse, keyboard, touch,
+gamepads, going to the background): the first callback must be the only one
+that runs, and its error must be reported once, as FH made it, with one
+traceback. The callbacks used to set the error again from its own rendered
+text, which gave `error: main.fh:...: error: boom` with two tracebacks, and
+the rest of the frame's input still ran the script.
 
 The A* core is plain C with no engine around it, so it has a test of its own:
 `sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds

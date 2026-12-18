@@ -72,6 +72,9 @@ for scenario in touch:test_touch_events lifecycle:test_lifecycle_background \
     (cd "$dir" && CLOVE_TEST_INPUT="$name" "$bin") > "$dir.log"
     grep CLOVE_TEST_OK "$dir.log"
 done
+# One failing callback, among a burst of input, stops the game with its own
+# message reported once, and nothing runs after it.
+sh tests/callback_error/run.sh "$bin"
 (cd tests/audio_device && SDL_AUDIO_DRIVER=dummy CLOVE_TEST_INPUT=audio-format "$bin") > "$build/audio_device.log"
 grep CLOVE_TEST_OK "$build/audio_device.log"
 # The dummy device mixes without pause here, so sources are freed while the

@@ -177,6 +177,11 @@ fn love_config(c) {
 - `love_joystickpressed(j)` , `love_joystickreleased(j)` — `j = [id, button]`;
   see "Gamepads" below
 
+An error in one of them stops the game with that error, reported once with
+its traceback. No input, window or lifecycle callback runs after it, not
+even for the rest of the input that came in the same frame; `love_quit()`
+still does, to clean up.
+
 The two mouse-button callbacks take **one** argument, an array
 `[x, y, button, istouch]` — not separate arguments — with `button` one of
 `"l"`, `"r"`, `"m"`, `"wu"`, `"wd"`. `istouch` is `true` when SDL made the
@@ -568,8 +573,10 @@ fn love_joystickpressed(j) {                      # j = [id, button]
 
 An id is SDL's instance id: an integer that starts at 1 and is never reused,
 so a pad unplugged and plugged back in comes back with a new one. It is not an
-index; `getJoysticks()` lists the ids that are connected now, `getCount()` how
-many. Every call takes one. Asking about an id that is not plugged in is a
+index; `getJoysticks()` lists the ids that are connected now, in the order
+they came, and `getCount()` how many. Pads plugged in before the game starts
+are there already in `love_load`. Every call takes an id. Asking about one
+that is not plugged in, or a number that is no id (`-1`, `1.5`, `2^40`), is a
 script error rather than a crash, except `isConnected`, which answers `false`
 — that is the question it is being asked. The rest: `getName`, `isGamepad`,
 `isDown` (by name or number), `getAxis`, `getGamepadAxis`, `getAxisCount`,
@@ -578,13 +585,16 @@ script error rather than a crash, except `isConnected`, which answers `false`
 `love_joystickpressed(j)` / `love_joystickreleased(j)` get `j = [id, button]`.
 For a gamepad (`isGamepad(id)`, a pad SDL has a mapping for) `button` is the
 name of the gamepad button, once per press; for any other joystick it is the
-raw button number. Unplugging a pad releases what it held.
+raw button number. Unplugging a pad releases what it held, by the same name
+or number.
 
 Button names are SDL's: `"a"`, `"b"`, `"x"`, `"y"`, `"back"`, `"guide"`,
 `"start"`, `"leftstick"`, `"rightstick"`, `"leftshoulder"`, `"rightshoulder"`,
 `"dpup"`, `"dpdown"`, `"dpleft"`, `"dpright"`, `"misc1"`, `"paddle1"`..
-`"paddle4"`, `"touchpad"`. `"a"`, `"b"`, `"x"`, `"y"` are **positions** —
-the south, east, west and north face buttons — not what is printed on them.
+`"paddle4"`, `"touchpad"`, `"misc2"`..`"misc6"` (a GameCube pad's trigger
+clicks are `"misc3"` and `"misc4"`). `"a"`, `"b"`, `"x"`, `"y"` are
+**positions** — the south, east, west and north face buttons — not what is
+printed on them.
 `isDown(id, name)` reads the gamepad button wherever the pad's mapping puts
 it; `isDown(id, number)` reads the raw button.
 
@@ -599,7 +609,8 @@ it; `isDown(id, number)` reads the raw button.
 - `love.joystick.setVibration(id, low, high, seconds)` — rumble the
   low-frequency (heavy) and high-frequency (light) motors at 0..1 for
   `seconds`; `0` seconds stops it, and SDL stops any rumble after 65.535 s.
-  Returns `true` if the pad took it. A new call replaces the one before.
+  Returns `true` if the pad took it; a pad with no motors says `false` to
+  everything, a stop included. A new call replaces the one before.
 - `love.joystick.hasVibration(id)` — whether SDL can rumble it at all.
 
 **Drawing button prompts.** Ask for the label of the position the game uses
@@ -1080,7 +1091,10 @@ file through `stdio`, not PhysFS — so a path chosen this way loads as it is.
 ## Timer — `src/fhapi/timer.c`
 
 `love.timer.getTime`, `getDelta`, `getFPS`, `getAverageDelta`,
-`love.timer.sleep(ms)`.
+`love.timer.sleep(ms)`. `sleep` takes milliseconds (a fraction is cut off);
+a negative count sleeps 0 ms, as in LOVE, so `sleep(budget - spent)` in a
+frame limiter is safe when a frame ran long. No count, an infinite or NaN one,
+or one past 2^32 - 1 is a script error.
 
 ## UI — `src/fhapi/ui.c`
 

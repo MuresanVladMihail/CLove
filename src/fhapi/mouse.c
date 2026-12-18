@@ -9,6 +9,8 @@
 
 #include "mouse.h"
 
+#include "callback.h"
+
 #include "../include/mouse.h"
 
 #include "../3rdparty/FH/src/value.h"
@@ -24,7 +26,7 @@ enum { MOUSE_X, MOUSE_Y, MOUSE_BUTTON, MOUSE_ISTOUCH, MOUSE_ARG_COUNT };
 /* love_mousepressed / love_mousereleased, both optional: a game that doesn't
  * handle the mouse isn't an error. istouch: SDL made the event from a finger. */
 static void call_button(const char *name, int x, int y, int button, bool istouch) {
-    if (!fh_function_exists(moduleData.prog, name)) {
+    if (!fh_callback_wanted(moduleData.prog, name)) {
         return;
     }
     struct fh_value _x = fh_new_number(x);
@@ -39,10 +41,7 @@ static void call_button(const char *name, int x, int y, int button, bool istouch
     arr->items[MOUSE_Y] = _y;
     arr->items[MOUSE_BUTTON] = _button;
     arr->items[MOUSE_ISTOUCH] = fh_new_bool(istouch);
-
-    if (fh_call_function(moduleData.prog, name, &args, 1, NULL) < 0) {
-        fh_set_error(moduleData.prog, "%s", fh_get_error(moduleData.prog));
-    }
+    fh_callback_call(moduleData.prog, name, &args, 1);
 }
 
 void fh_mouse_pressed(int x, int y, int button, bool istouch) {
@@ -54,14 +53,11 @@ void fh_mouse_released(int x, int y, int button, bool istouch) {
 }
 
 void fh_mouse_wheelmoved(int y) {
-    if (!fh_function_exists(moduleData.prog, "love_wheelmoved")) {
+    if (!fh_callback_wanted(moduleData.prog, "love_wheelmoved")) {
         return;
     }
     struct fh_value _y = fh_new_number(y);
-
-    if (fh_call_function(moduleData.prog, "love_wheelmoved", &_y, 1, NULL) < 0) {
-        fh_set_error(moduleData.prog, "%s", fh_get_error(moduleData.prog));
-    }
+    fh_callback_call(moduleData.prog, "love_wheelmoved", &_y, 1);
 }
 
 

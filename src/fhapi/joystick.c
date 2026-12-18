@@ -8,8 +8,11 @@
 */
 
 #include <math.h>
+#include <stdint.h>
 
 #include "joystick.h"
+
+#include "callback.h"
 
 #include "../include/joystick.h"
 
@@ -28,7 +31,7 @@ enum { BUTTON_ID, BUTTON_NAME, BUTTON_ARG_COUNT };
  * gamepad ("a", "dpup", ...) and a number for a plain joystick. */
 static void call_button(const char *callback, SDL_JoystickID id, struct fh_value button) {
     struct fh_program *prog = moduleData.prog;
-    if (!prog || !fh_function_exists(prog, callback)) {
+    if (!fh_callback_wanted(prog, callback)) {
         return;
     }
     struct fh_value j = fh_new_array(prog);
@@ -38,12 +41,7 @@ static void call_button(const char *callback, SDL_JoystickID id, struct fh_value
     }
     items[BUTTON_ID] = fh_new_integer(id);
     items[BUTTON_NAME] = button;
-
-    /* Like the other input callbacks: an error in one stops the game with its
-     * message, through the main loop. */
-    if (fh_call_function(prog, callback, &j, 1, NULL) < 0) {
-        fh_set_error(prog, "%s", fh_get_error(prog));
-    }
+    fh_callback_call(prog, callback, &j, 1);
 }
 
 static const char *button_callback(bool down) {
@@ -55,7 +53,7 @@ static const char *button_callback(bool down) {
  * by the name isDown() takes, and the raw one only from a joystick that is
  * not a gamepad. */
 void fh_joystick_gamepadButton(const SDL_GamepadButtonEvent *event) {
-    if (!moduleData.prog) {
+    if (!fh_callback_wanted(moduleData.prog, button_callback(event->down))) {
         return;
     }
     const char *name = joystick_convert_button_to_str(event->button);
@@ -70,9 +68,20 @@ void fh_joystick_joystickButton(const SDL_JoyButtonEvent *event) {
     call_button(button_callback(event->down), event->which, fh_new_integer(event->button));
 }
 
-// Every call takes the joystick's id, the number the connect/press callbacks
-// report. joystick_get() returns NULL for an id that is not plugged in, and
-// the engine functions below all dereference it, so each binding checks.
+/* The joystick an id names, as getJoysticks() and the callbacks give it:
+ * SDL's instance id, an integer 1..2^32-1. NULL for any other number, which
+ * would not even convert to an SDL_JoystickID (-1, NaN, 2^40), and for an id
+ * that is not plugged in. */
+static joystick_Joystick *stick_by_id(struct fh_value *arg) {
+    double id = fh_get_number(arg);
+    if (!(id >= 1 && id <= UINT32_MAX) || id != floor(id)) {
+        return NULL;
+    }
+    return joystick_get((SDL_JoystickID)id);
+}
+
+// Every call takes the joystick's id. The engine functions below all
+// dereference the joystick, so each binding checks it is there.
 static joystick_Joystick *require_stick(struct fh_program *prog, struct fh_value *args,
                                         int n_args, char const *fn) {
     if (n_args < 1) {
@@ -84,10 +93,9 @@ static joystick_Joystick *require_stick(struct fh_program *prog, struct fh_value
         return NULL;
     }
 
-    joystick_Joystick *js = joystick_get((SDL_JoystickID) fh_get_number(&args[0]));
+    joystick_Joystick *js = stick_by_id(&args[0]);
     if (!js) {
-        fh_set_error(prog, "%s: no joystick with id %d is connected",
-                     fn, (int) fh_get_number(&args[0]));
+        fh_set_error(prog, "%s: no joystick with id %g is connected", fn, fh_get_number(&args[0]));
         return NULL;
     }
     return js;
@@ -124,7 +132,7 @@ static int fn_love_joystick_isConnected(struct fh_program *prog,
 
     // Unlike the rest, this one answers for an id that is not there rather
     // than erroring -- that is the question it is being asked.
-    joystick_Joystick *js = joystick_get((SDL_JoystickID) fh_get_number(&args[0]));
+    joystick_Joystick *js = stick_by_id(&args[0]);
     *ret = fh_new_bool(js != NULL && joystick_isConnected(js));
     return 0;
 }

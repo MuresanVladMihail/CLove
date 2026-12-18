@@ -20,6 +20,7 @@
 #include "include/touch.h"
 #include "include/timer.h"
 #include "include/audio.h"
+#include "fhapi/callback.h"
 #include "fhapi/keyboard.h"
 #include "fhapi/mouse.h"
 #include "fhapi/touch.h"
@@ -68,6 +69,8 @@
 
 typedef struct {
     bool called_quit;
+    /* The main loop has ended and reported the script's error, if any. */
+    bool loop_over;
     bool trace_frames;
     struct fh_program *prog;
     struct fh_value delta;
@@ -87,6 +90,17 @@ typedef struct {
 
 static MainLoopData loopData;
 
+/* love_quit() failed. While the game runs, that stops it, and the end of the
+ * loop reports the error once: printing it here as well rendered it twice
+ * (fh_get_error() renders into the buffer it reads from), wrapped in itself.
+ * Once the loop is over and has said what it had to, it is reported here. */
+static void quit_failed(void) {
+    fh_running = false;
+    if (loopData.loop_over) {
+        clove_error("Error: %s\n", fh_get_error(loopData.prog));
+    }
+}
+
 /* Runs the optional love_quit callback and answers whether the quit should go
  * ahead. Returning true from love_quit aborts it, the way LOVE's love.quit
  * does -- without that a tool has no way to ask "save first?" when the window's
@@ -96,7 +110,7 @@ static bool quit_function(void) {
     if (fh_function_exists(loopData.prog, "love_quit")) {
         struct fh_value ret = fh_new_null();
         if (fh_call_function(loopData.prog, "love_quit", NULL, 0, &ret) < 0) {
-            clove_error("Error: %s\n", fh_get_error(loopData.prog));
+            quit_failed();
         } else if (fh_is_bool(&ret) && fh_get_bool(&ret)) {
             allow = false;
         }
@@ -112,15 +126,13 @@ static bool quit_function(void) {
  * told, and asking love.window.getWidth() every frame is not the same thing:
  * it cannot tell you *that* it changed. */
 static void resize_function(int width, int height) {
-    if (!fh_function_exists(loopData.prog, "love_resize"))
+    if (!fh_callback_wanted(loopData.prog, "love_resize"))
         return;
 
     struct fh_value args[2];
     args[0] = fh_new_number(width);
     args[1] = fh_new_number(height);
-    if (fh_call_function(loopData.prog, "love_resize", args, 2, NULL) == -2) {
-        clove_error("Error: %s\n", fh_get_error(loopData.prog));
-    }
+    fh_callback_call(loopData.prog, "love_resize", args, 2);
 }
 
 /* love_focus(focused) and love_mousefocus(focused) -- dispatched from the SDL
@@ -135,13 +147,11 @@ static void resize_function(int width, int height) {
  * one frame after it happened, because the event pump runs at the end of the
  * loop. Reading it off the event has neither problem. */
 static void focus_callback(char const *name, bool focused) {
-    if (!fh_function_exists(loopData.prog, name))
+    if (!fh_callback_wanted(loopData.prog, name))
         return;
 
     loopData.focus.data.b = focused;
-    if (fh_call_function(loopData.prog, name, &loopData.focus, 1, NULL) == -2) {
-        clove_error("Error: %s\n", fh_get_error(loopData.prog));
-    }
+    fh_callback_call(loopData.prog, name, &loopData.focus, 1);
 }
 
 /* The keyboard focus came or went: forget held keys and buttons on the way
@@ -169,9 +179,8 @@ static void visible_callback(bool visible) { focus_callback("love_visible", visi
 /* love_lowmemory(): the OS is short of memory and may kill the app. Drop
  * caches you can rebuild; FH's collector runs right after. */
 static void lowmemory_callback(void) {
-    if (fh_function_exists(loopData.prog, "love_lowmemory") &&
-        fh_call_function(loopData.prog, "love_lowmemory", NULL, 0, NULL) == -2) {
-        clove_error("Error: %s\n", fh_get_error(loopData.prog));
+    if (fh_callback_wanted(loopData.prog, "love_lowmemory")) {
+        fh_callback_call(loopData.prog, "love_lowmemory", NULL, 0);
     }
     fh_collect_garbage(loopData.prog);
 }
@@ -715,6 +724,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     clove_reload = false;
     clove_running = true;
     loopData.called_quit = false;
+    loopData.loop_over = false;
     loopData.trace_frames = SDL_getenv("CLOVE_FRAME_TRACE") != NULL;
     loopData.focused = -1;
     loopData.resize_pending = false;
@@ -725,6 +735,13 @@ int fh_main_activity_load(int argc, char *argv[]) {
     }
 
     keyboard_init();
+#ifdef CLOVE_TEST_INPUT
+    /* The joysticks that are there when the game starts (tests/input). */
+    extern bool clove_test_input_at_start(void);
+    if (!clove_test_input_at_start()) {
+        return 1;
+    }
+#endif
     joystick_init();
     timer_init();
     touch_init();
@@ -890,6 +907,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
         error_screen_show(message);
         exit_code = 1;
     }
+    loopData.loop_over = true;
 
     if (!loopData.called_quit) {
         /* The loop is already over, so love_quit() gets its chance to clean up

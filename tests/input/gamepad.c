@@ -1,30 +1,39 @@
 #include <SDL3/SDL.h>
 
-// CLOVE_TEST_INPUT=gamepad: four virtual joysticks, plugged in through SDL's
-// virtual joystick driver after love_load and before the first frame. They go
-// through the same driver interface as real ones, so the engine opens them,
-// reads them and rumbles them as it would a pad on a cable.
+// CLOVE_TEST_INPUT=gamepad: five virtual joysticks, plugged in through SDL's
+// virtual joystick driver. Two are there before the engine starts its
+// joysticks, as pads plugged in before the game are; the other three come
+// after love_load and before the first frame, which grows the engine's list
+// past the four it has room for at first. They go through the same driver
+// interface as real ones, so the engine opens them, reads them and rumbles
+// them as it would a pad on a cable.
 // tests/fh/test_gamepad.fh checks each number here:
 //
-//   name                     VID:PID     kind      motors  held from the start
-//   CLove test DualSense     054C:0CE6   gamepad   yes     south   ("a", cross)
-//   CLove test Xbox Series   045E:0B12   gamepad   yes     north   ("y", Y)
-//   CLove test Switch Pro    057E:2009   gamepad   no      east    ("b", labelled A)
-//   CLove test stick         0000:0000   joystick  yes     button 2
+//   name                     VID:PID    kind      motors  plugged in  held from the start
+//   CLove test stick         0000:0000  joystick  yes     at start    button 2
+//   CLove test DualSense     054C:0CE6  gamepad   yes     at start    south  ("a", cross)
+//   CLove test Xbox Series   045E:0B12  gamepad   yes     after load  north  ("y", Y)
+//   CLove test Switch Pro    057E:2009  gamepad   no      after load  east   ("b", labelled A)
+//   CLove test stick 2       0000:0000  joystick  no      after load  button 3
 //
 // SDL maps the virtual gamepads' raw buttons one to one, south first. The
 // DualSense gets the order DirectInput reports a PlayStation pad in instead
 // (square, cross, circle, triangle), so that its cross is raw button 1 and
 // reading a gamepad button by its raw number would read the wrong one.
 //
-// A gamepad with motors reports the last rumble SDL handed its driver on its
-// right stick: the low-frequency motor (0..65535) halved on raw axis 2, the
-// high-frequency one on raw axis 3. So the script reads back, through
-// love.joystick.getAxis(), exactly what reached the pad.
+// A rumble is the one thing a script does to a pad that the fixture hears,
+// so that is how the test drives the pads:
 //
-// The plain stick is unplugged when it is told to rumble: that is the one
-// thing a script can do to it that the fixture hears, and it lets the script
-// choose when, so that the test can wait for it.
+//   - A gamepad with motors reports the last rumble SDL handed its driver on
+//     its right stick: the low-frequency motor (0..65535) halved on raw axis
+//     2, the high-frequency one on raw axis 3. When a rumble stops (SDL hands
+//     the driver 0 and 0, at the script's word or because its time is up),
+//     it reports on raw axis 0 how many milliseconds the rumble lasted by
+//     SDL's clock. So the script reads back, through love.joystick.getAxis(),
+//     what reached the pad and for how long.
+//   - The DualSense lets go of its button when its rumble stops.
+//   - A pad told to rumble both motors at full, setVibration(id, 1, 1, ...),
+//     is unplugged.
 
 typedef struct {
     const char *name;
@@ -32,10 +41,15 @@ typedef struct {
     Uint16 vendor;
     Uint16 product;
     bool motors;
+    bool at_start;       // plugged in before the engine starts its joysticks
     int held;            // a raw button
+    bool lets_go;        // of it when its rumble stops
     const char *mapping; // SDL's mapping after the GUID and name; NULL: SDL's own
     SDL_JoystickID id;
-    SDL_Joystick *joystick; // the fixture's own reference
+    SDL_Gamepad *gamepad;   // the fixture's own reference, for a gamepad
+    SDL_Joystick *joystick; // and to its joystick
+    Uint16 low, high;       // the motors, as the driver last set them
+    Uint64 since_ms;        // when they last changed to a rumble
 } TestPad;
 
 enum {
@@ -43,11 +57,12 @@ enum {
     PAD_BUTTONS = SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1,
     STICK_AXES = 2,
     STICK_BUTTONS = 4,
-    STICK_HELD = 2,
     DINPUT_CROSS = 1,
     GUID_TEXT = 33,       // what SDL_GUIDToString() needs
+    RUMBLE_MS_AXIS = 0,   // left stick x
     RUMBLE_LOW_AXIS = 2,  // right stick x
     RUMBLE_HIGH_AXIS = 3, // right stick y
+    UNPLUG_DELAY_MS = 1,  // from the rumble call, on SDL's timer thread
 };
 
 static const char dinput_order[] =
@@ -65,19 +80,22 @@ enum {
     SWITCH_PRO = 0x2009,
 };
 
+enum { STICK_HELD = 2, STICK_2_HELD = 3 };
+
 static TestPad pads[] = {
-    {"CLove test DualSense", SDL_JOYSTICK_TYPE_GAMEPAD, SONY, DUALSENSE, true, DINPUT_CROSS,
-     dinput_order},
-    {"CLove test Xbox Series", SDL_JOYSTICK_TYPE_GAMEPAD, MICROSOFT, XBOX_SERIES, true,
+    {"CLove test stick", SDL_JOYSTICK_TYPE_ARCADE_STICK, 0, 0, true, true, STICK_HELD},
+    {"CLove test DualSense", SDL_JOYSTICK_TYPE_GAMEPAD, SONY, DUALSENSE, true, true, DINPUT_CROSS,
+     true, dinput_order},
+    {"CLove test Xbox Series", SDL_JOYSTICK_TYPE_GAMEPAD, MICROSOFT, XBOX_SERIES, true, false,
      SDL_GAMEPAD_BUTTON_NORTH},
-    {"CLove test Switch Pro", SDL_JOYSTICK_TYPE_GAMEPAD, NINTENDO, SWITCH_PRO, false,
+    {"CLove test Switch Pro", SDL_JOYSTICK_TYPE_GAMEPAD, NINTENDO, SWITCH_PRO, false, false,
      SDL_GAMEPAD_BUTTON_EAST},
-    {"CLove test stick", SDL_JOYSTICK_TYPE_ARCADE_STICK, 0, 0, true, STICK_HELD},
+    {"CLove test stick 2", SDL_JOYSTICK_TYPE_ARCADE_STICK, 0, 0, false, false, STICK_2_HELD},
 };
 
 static bool is_gamepad(const TestPad *pad) { return pad->type == SDL_JOYSTICK_TYPE_GAMEPAD; }
 
-// SDL's timer thread: the stick goes away as an unplugged one does.
+// SDL's timer thread: the pad goes away as an unplugged one does.
 static Uint32 SDLCALL unplug(void *userdata, SDL_TimerID timer, Uint32 interval) {
     (void)timer;
     (void)interval;
@@ -85,31 +103,64 @@ static Uint32 SDLCALL unplug(void *userdata, SDL_TimerID timer, Uint32 interval)
     if (!SDL_DetachVirtualJoystick(pad->id)) {
         SDL_Log("CLOVE_TEST_INPUT=gamepad: %s did not unplug: %s", pad->name, SDL_GetError());
     }
-    SDL_CloseJoystick(pad->joystick);
+    if (pad->gamepad) {
+        SDL_CloseGamepad(pad->gamepad);
+    } else {
+        SDL_CloseJoystick(pad->joystick);
+    }
     return 0; // once
 }
 
-// Called by SDL_RumbleJoystick() with the joysticks locked; the axes are
-// read on SDL's next update, at the end of the frame.
-static bool SDLCALL rumble(void *userdata, Uint16 low, Uint16 high) {
-    TestPad *pad = userdata;
-    if (!is_gamepad(pad)) {
-        const Uint32 soon_ms = 1;
-        return low == 0 && high == 0 ? true : SDL_AddTimer(soon_ms, unplug, pad) != 0;
+// The rumble that just stopped: how long it lasted, and the DualSense's
+// button.
+static bool report_stop(TestPad *pad) {
+    Uint64 lasted_ms = SDL_min(SDL_GetTicks() - pad->since_ms, SDL_JOYSTICK_AXIS_MAX);
+    bool ok = SDL_SetJoystickVirtualAxis(pad->joystick, RUMBLE_MS_AXIS, (Sint16)lasted_ms);
+    if (pad->lets_go) {
+        ok = ok && SDL_SetJoystickVirtualButton(pad->joystick, pad->held, false);
     }
-    return SDL_SetJoystickVirtualAxis(pad->joystick, RUMBLE_LOW_AXIS, (Sint16)(low / 2)) &&
-           SDL_SetJoystickVirtualAxis(pad->joystick, RUMBLE_HIGH_AXIS, (Sint16)(high / 2));
+    return ok;
 }
 
-static SDL_Joystick *open_pad(const TestPad *pad) {
+// Called by SDL_RumbleJoystick() and SDL's update with the joysticks locked,
+// and again every two seconds with the same strengths while a rumble lasts.
+// The axes and buttons set here are read on SDL's next update, at the end of
+// the frame.
+static bool SDLCALL rumble(void *userdata, Uint16 low, Uint16 high) {
+    TestPad *pad = userdata;
+    if (low == SDL_MAX_UINT16 && high == SDL_MAX_UINT16) {
+        return SDL_AddTimer(UNPLUG_DELAY_MS, unplug, pad) != 0;
+    }
+    if (!is_gamepad(pad)) {
+        return true;
+    }
+    bool was_on = pad->low || pad->high;
+    bool changed = low != pad->low || high != pad->high;
+    pad->low = low;
+    pad->high = high;
+    if (changed && (low || high)) {
+        pad->since_ms = SDL_GetTicks();
+    }
+    bool ok = SDL_SetJoystickVirtualAxis(pad->joystick, RUMBLE_LOW_AXIS, (Sint16)(low / 2)) &&
+              SDL_SetJoystickVirtualAxis(pad->joystick, RUMBLE_HIGH_AXIS, (Sint16)(high / 2));
+    if (ok && was_on && !low && !high) {
+        ok = report_stop(pad);
+    }
+    return ok;
+}
+
+static bool open_pad(TestPad *pad) {
     // Opened as a gamepad here, before the engine sees it: SDL makes gamepad
     // button events only for a joystick that is open as one, and the held
-    // button is pressed at the first update, before the engine opens it.
+    // button is pressed at the first update, which may come before the
+    // engine opens it.
     if (is_gamepad(pad)) {
-        SDL_Gamepad *gamepad = SDL_OpenGamepad(pad->id);
-        return gamepad ? SDL_GetGamepadJoystick(gamepad) : NULL;
+        pad->gamepad = SDL_OpenGamepad(pad->id);
+        pad->joystick = pad->gamepad ? SDL_GetGamepadJoystick(pad->gamepad) : NULL;
+    } else {
+        pad->joystick = SDL_OpenJoystick(pad->id);
     }
-    return SDL_OpenJoystick(pad->id);
+    return pad->joystick != NULL;
 }
 
 // Replaces the mapping SDL made up when the pad was plugged in; it is used
@@ -141,22 +192,37 @@ static bool plug_in(TestPad *pad) {
 
     pad->id = SDL_AttachVirtualJoystick(&desc);
     bool mapped = pad->id && (!pad->mapping || remap(pad));
-    pad->joystick = mapped ? open_pad(pad) : NULL;
-    if (!pad->joystick || !SDL_SetJoystickVirtualButton(pad->joystick, pad->held, true)) {
+    if (!mapped || !open_pad(pad) ||
+        !SDL_SetJoystickVirtualButton(pad->joystick, pad->held, true)) {
         SDL_Log("CLOVE_TEST_INPUT=gamepad: %s: %s", pad->name, SDL_GetError());
         return false;
     }
     return true;
 }
 
-bool clove_test_gamepad(void) {
-    // A hidden window never has the keyboard focus, and SDL drops a press
-    // made while no window of the app has it, unless told otherwise.
-    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+static bool plug_in_all(bool at_start) {
     for (size_t i = 0; i < SDL_arraysize(pads); i++) {
-        if (!plug_in(&pads[i])) {
+        if (pads[i].at_start == at_start && !plug_in(&pads[i])) {
             return false;
         }
     }
     return true;
 }
+
+// Before the engine starts its joysticks (joystick_init()), which then finds
+// these two there.
+bool clove_test_gamepad_at_start(void) {
+    // A hidden window never has the keyboard focus, and SDL drops a press
+    // made while no window of the app has it, unless told otherwise.
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    // SDL counts how often a subsystem was started: the engine's start
+    // after this one is no second start.
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        SDL_Log("CLOVE_TEST_INPUT=gamepad: %s", SDL_GetError());
+        return false;
+    }
+    return plug_in_all(true);
+}
+
+// After love_load, before the first frame.
+bool clove_test_gamepad(void) { return plug_in_all(false); }

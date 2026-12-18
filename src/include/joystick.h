@@ -77,7 +77,7 @@ bool joystick_hasVibration(joystick_Joystick *joystick);
 
 /* Rumble with the low- and high-frequency motors at 0..1 for `seconds`;
  * 0 seconds stops it. SDL ends a rumble after 65.535 s at the most. True
- * if the joystick took it. */
+ * if the joystick took it; false from one with no motors, even to a stop. */
 bool joystick_setVibration(joystick_Joystick *joystick, double low, double high, double seconds);
 
 void joystick_added(SDL_JoystickID id);
@@ -88,8 +88,8 @@ void joystick_remove(SDL_JoystickID id);
 
 /* SDL's gamepad button names: "a", "b", "x", "y" (the south, east, west and
  * north buttons, whatever is printed on them), "back", "guide", "start",
- * "leftstick", ..., "dpright", "misc1", "paddle1".."paddle4", "touchpad".
- * -1 for a name that is none of them. */
+ * "leftstick", ..., "dpright", "misc1", "paddle1".."paddle4", "touchpad",
+ * "misc2".."misc6". -1 for a name that is none of them. */
 int joystick_convert_str_to_button(const char *v);
 
 /* The name of a gamepad button, "" for a number that is none. */
