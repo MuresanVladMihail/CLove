@@ -1323,8 +1323,9 @@ static void metal_api_device_projection(const float projection[16], const clove_
  * its blits run before every draw of the frame (hazard tracking orders them
  * after earlier frames' reads); outside a frame, by metal_upload_flush().
  *
- * Present: nextDrawable at end_frame(PRESENT) only; nil skips the copy and
- * the present (present_skipped), still commits. The PRESENT shader draws a
+ * Present: nextDrawable at end_frame(PRESENT) only, and not while SDL reports
+ * the window minimised or occluded; no drawable skips the copy and the
+ * present (present_skipped), still commits. The PRESENT shader draws a
  * full-screen triangle (vPos in clip space as gl_Position = vec4(vPos, 0, 1),
  * vUV with v = 0 at the top) sampling the resolved screen, linear and clamped
  * (scaled during a live resize). Without a layer PRESENT is OFFSCREEN.
@@ -1666,12 +1667,15 @@ static bool metal_present_state(__strong id<MTLRenderPipelineState> *pipeline,
     return true;
 }
 
-/* Copies the resolved screen into the drawable and presents it. */
+/* Copies the resolved screen into the drawable and presents it. A minimised
+ * or occluded window gets none: nextDrawable could block for up to 1 s. */
 static void metal_present(void) {
     metal_frame *f = &metal_g.frame;
     id<MTLRenderPipelineState> pipeline = nil;
     id<MTLSamplerState> sampler = nil;
-    id<CAMetalDrawable> drawable = [metal_g.layer nextDrawable];
+    const SDL_WindowFlags unseen = SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED;
+    bool shown = !metal_g.window || !(SDL_GetWindowFlags(metal_g.window) & unseen);
+    id<CAMetalDrawable> drawable = shown ? [metal_g.layer nextDrawable] : nil;
     id<MTLTexture> target = drawable ? drawable.texture : nil;
     if (!target || !metal_present_state(&pipeline, &sampler)) {
         metal_g.stats.frame.present_skipped++;
