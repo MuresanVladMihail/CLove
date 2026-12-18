@@ -38,8 +38,9 @@
  * the ones it needs (gt_case.needs) and is skipped on a backend without
  * them, reported as "skip". */
 enum {
-    /* init() runs without SDL's video and leaves *window NULL (Metal; GL
-     * needs a window for its context). */
+    /* init() runs without SDL's video and leaves *window NULL (Metal, only
+     * when the driver opts in with CLOVE_METAL_TEST_WINDOWLESS=1, as
+     * tests/gfx_metal/main.c does; GL needs a window for its context). */
     GT_TRAIT_WINDOWLESS = 1u << 0,
     /* CLOVE_METAL_TEST_LAYER=1: a hidden run gets a detached CAMetalLayer
      * that hands out drawables, so PRESENT has a drawable to fill. */
@@ -47,8 +48,9 @@ enum {
     /* CLOVE_METAL_TEST_DROP_FRAME=<serial>: that frame's command buffer is
      * nil, as when Metal gives none. */
     GT_TRAIT_TEST_DROP_FRAME = 1u << 2,
-    /* The backend watches SDL's app events itself and drops frames and
-     * reads in the iOS background. */
+    /* The backend watches SDL's app events itself: from DID_ENTER_BACKGROUND
+     * to WILL_ENTER_FOREGROUND it submits no GPU work (frames and reads are
+     * dropped, uploads held until the app is back). */
     GT_TRAIT_APP_EVENTS = 1u << 3,
     /* A per-frame ring whose buffer evacuations are counted. */
     GT_TRAIT_RING = 1u << 4,
