@@ -1,0 +1,28 @@
+# Optional smoke checks run on the same scene as the interactive example.
+fn checkHarbor(game) {
+    let world = game.world;
+    let rover = game.rover;
+    let model = OrbitModel("station");
+    assert(model.setScale(2).setPosition(1, 2, 3).setRotation(1, 0, 0) == model,
+           "Transform chaining");
+    assert(!pcall(model.setScale, 0).ok, "Reject zero scale");
+    assert(!pcall(OrbitModel, "missing").ok, "Reject missing mesh");
+    assert(!pcall(world.spawn, "missing", null, 0, 0, 0, 1, 1, 1).ok, "Reject unknown kind");
+
+    let oneStep = 1.0 / 60;
+    let y = 4;
+    rover.place(0, y, 0);
+    world.active = false;
+    assert(world.update(oneStep) == 0, "Pause the entire world");
+    world.active = true;
+    rover.kill();
+    world.update(oneStep);
+    assert(!rover.alive && rover.position()[1] == y, "Disabled body ignores gravity");
+    rover.revive().move(1, 0);
+    assert(world.update(oneStep) == 1, "Fixed physics step");
+    let p = rover.position();
+    assert(p[0] > 0 && p[1] < y, "Drive and fall after revival");
+    let body = OrbitBody(rover.id, "rover");
+    assert(body.position()[0] == p[0], "Wrap an existing body");
+    print("ORBIT_3D_OK\n");
+}

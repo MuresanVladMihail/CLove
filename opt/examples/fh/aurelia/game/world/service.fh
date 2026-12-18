@@ -1,0 +1,211 @@
+include "service_routes.fh"
+
+fn buildService(g,kinds) {
+    g.plan = servicePlan(g.layout);
+    g.lanes = serviceLanes(g.plan,g.rules.service,g.layout.document.paths);
+    g.workModels = {};
+    let names = ["surveyor","carriage","pallet","cartridge","cabinet","dock","powered",
+                 "fault","service_head","grapple","nailer","lens_reef","lens_rubber","weld"];
+    for (let i=0;i<len(names);i++) {
+        g.workModels[names[i]] = love.model.new("models/maintenance.glb",names[i]);
+    }
+    let w = g.rules.service;
+    g.skids = {};
+    g.cabinets = {};
+    g.workerMask = 1 << kinds.patrol;
+    for (let i=0;i<len(g.plan.deliveries);i++) {
+        let d = g.plan.deliveries[i];
+        let p = d.pickup;
+        let c = d.cabinet;
+        g.cabinets[d.driver] = love.scene.body(kinds.wall,c[0]-w.panelDepthM/2,w.panelHalfHeightM,c[2],
+            w.panelDepthM/2,w.panelHalfHeightM,w.panelHalfWidthM,0);
+        g.skids[d.driver] = love.scene.body(kinds.patrol,p[0],w.skidHalfHeightM,p[2],
+            w.skidHalfWidthM,w.skidHalfHeightM,w.skidHalfDepthM,0);
+    }
+}
+
+fn setRoute(bot,route,order) {
+    bot.route = route;
+    bot.step = 0;
+    bot.elapsed = 0;
+    bot.order = order;
+}
+
+fn startShift(g) {
+    let orders = {};
+    let queue = [];
+    let w = g.rules.service;
+    for (let i=0;i<len(g.plan.deliveries);i++) {
+        let d = g.plan.deliveries[i];
+        let job = {"spec":d,"stage":"stock","site":d.pickup,"carrier":false,
+                   "cell":"skid","powered":false};
+        orders[d.driver] = job;
+        append(queue,job);
+    }
+    g.shift = {"orders":orders,"queue":queue,"round":0};
+    for (let i=0;i<len(g.bots);i++) {
+        let b = g.bots[i];
+        b.hold = 0;
+        b.angle = b.yaw;
+        b.lift = 0;
+        b.blocked = false;
+        b.technician = b.key==g.plan.technician;
+        love.scene.place(b.id,b.start[0],b.start[1],b.start[2],b.angle,1);
+        setRoute(b,[],null);
+        if (contains_key(orders,b.key)) {
+            let job = orders[b.key];
+            setRoute(b,freightRoute(job.spec,w,g.lanes[b.key].points),job);
+        }
+    }
+    syncSkids(g);
+}
+
+fn syncSkids(g) {
+    let w = g.rules.service;
+    for (let i=0;i<len(g.bots);i++) {
+        let b = g.bots[i];
+        if (b.technician || b.order==null) { continue; }
+        let job = b.order;
+        let x = job.site[0];
+        let z = job.site[2];
+        let height = 0;
+        let yaw = 0;
+        if (job.site==job.spec.dock) { yaw = math_pi(); }
+        if (job.carrier) {
+            let p = love.scene.position(b.id);
+            yaw = b.angle;
+            x = p[0]-math_sin(yaw)*w.forkReachM;
+            z = p[2]+math_cos(yaw)*w.forkReachM;
+            height = b.lift*g.art.robot.liftM;
+        }
+        # A stationary pallet keeps its contact manifold. F9 creates a new
+        # body even if the skid returns to exactly the same coordinates.
+        let id = g.skids[b.key];
+        if (job.body==id && job.x==x && job.z==z && job.yaw==yaw && job.height==height) { continue; }
+        job.body = id;
+        job.x = x;
+        job.z = z;
+        job.height = height;
+        job.yaw = yaw;
+        love.scene.place(id,x,height+w.skidHalfHeightM,z,yaw,1);
+    }
+}
+
+fn nextService(g,b) {
+    let shift = g.shift;
+    let queue = shift.queue;
+    for (let i=0;i<len(queue);i++) {
+        let job = queue[i];
+        if (job.stage=="delivered" && job.cell=="skid") {
+            setRoute(b,repairRoute(job.spec,g.rules.service,false),job);
+            return;
+        }
+    }
+    # Keep inspecting pressure cabinets while no replacement has arrived.
+    let job = queue[shift.round];
+    shift.round = (shift.round+1)%len(queue);
+    let reverse = job!=queue[0];
+    setRoute(b,repairRoute(job.spec,g.rules.service,true,g.lanes[b.key],reverse),job);
+}
+
+fn currentTask(b) {
+    if (b.step>=len(b.route)) { return "idle"; }
+    return b.route[b.step].kind;
+}
+
+fn finishTask(b) {
+    b.step++;
+    b.elapsed = 0;
+}
+
+fn workOperation(b,op,dt) {
+    let job = b.order;
+    let kind = op.kind;
+    if (kind=="wait" && job.stage!="empty") { return; }
+    b.elapsed = b.elapsed+dt;
+    let t = 1;
+    if (op.seconds>0) { t = math_min(1,b.elapsed/op.seconds); }
+    let lift = kind=="lift" || kind=="retrieve";
+    let lower = kind=="lower" || kind=="unload";
+    if (lift || lower) {
+        job.carrier = true;
+        b.lift = (1-math_cos(t*math_pi()))/2;
+        if (lower) { b.lift = 1-b.lift; }
+    }
+    if (kind=="grip") { job.cell = "claw"; }
+    if (t<1) { return; }
+    if (lower) {
+        job.carrier = false;
+        job.site = job.spec.dock;
+        if (kind=="unload") { job.site = job.spec.pickup; }
+    }
+    if (kind=="lift") { job.stage = "outbound"; }
+    elif (kind=="release") { job.stage = "delivered"; }
+    elif (kind=="clear") { job.stage = "empty"; }
+    elif (kind=="retrieve") { job.stage = "returning"; }
+    elif (kind=="park") { job.stage = "parked"; }
+    elif (kind=="insert") { job.cell = "socket"; }
+    elif (kind=="repair") { job.powered = true; }
+    finishTask(b);
+}
+
+# Box3D kinematic bodies cannot be stopped by a dynamic contact. Probe both
+# edges and the centre before driving into a pedestrian, crate or parked truck.
+fn laneBlocked(g,p,dx,dz,reach,clearance) {
+    let w = g.rules.service;
+    for (let side=-1;side<=1;side=side+1) {
+        let offset = side*clearance;
+        let hit = love.scene.trace(p[0]-dz*offset,w.skidHalfHeightM,p[2]+dx*offset,
+                                   dx*reach,0,dz*reach,g.workerMask,0);
+        if (hit[0]!=0) { return true; }
+    }
+    return false;
+}
+
+fn driveWorker(g,b,op,dt) {
+    let w = g.rules.service;
+    let p = love.scene.position(b.id);
+    let dx = op.x-p[0];
+    let dz = op.z-p[2];
+    let distanceM = math_sqrt(dx*dx+dz*dz);
+    if (distanceM<w.arriveM) { finishTask(b); return; }
+    let heading = math_atan2(-dx,dz);
+    if (op.reverse) { heading = math_atan2(dx,-dz); }
+    let delta = heading-b.angle;
+    delta = math_atan2(math_sin(delta),math_cos(delta));
+    let turn = w.turnRadPerS*dt;
+    b.angle = b.angle+math_min(turn,math_max(-turn,delta));
+    if (math_abs(delta)>turn) { return; }
+    let speed = w.travelMps;
+    if (op.slow) { speed = w.dockMps; }
+    let reach = w.forkReachM+w.skidHalfDepthM;
+    if (op.reverse) { reach = g.layout.prefabs.patrol.half_extents[0]; }
+    elif (b.technician) { reach = w.clawReachM; }
+    let probe = math_min(distanceM,w.brakeM)+reach;
+    let clearance = w.skidHalfWidthM;
+    if (g.lanes[b.key]!=null) { clearance = g.lanes[b.key].clearance_m; }
+    b.blocked = laneBlocked(g,p,dx/distanceM,dz/distanceM,probe,clearance);
+    if (b.blocked) { return; }
+    let rate = math_min(speed,distanceM/dt)/distanceM;
+    b.vx = dx*rate;
+    b.vz = dz*rate;
+}
+
+fn workShift(g,dt) {
+    for (let i=0;i<len(g.bots);i++) {
+        let b = g.bots[i];
+        b.vx = 0;
+        b.vz = 0;
+        b.blocked = false;
+        if (b.hold>0) { b.hold = math_max(0,b.hold-dt); }
+        else {
+            if (b.technician && b.step>=len(b.route)) { nextService(g,b); }
+            if (b.step<len(b.route)) {
+                let op = b.route[b.step];
+                if (op.kind=="travel") { driveWorker(g,b,op,dt); }
+                else { workOperation(b,op,dt); }
+            }
+        }
+        love.scene.move(b.id,b.vx,b.vz,0,b.angle);
+    }
+}

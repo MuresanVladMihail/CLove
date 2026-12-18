@@ -1,84 +1,87 @@
 # love.filesystem: the two roots, and the calls that move between them.
 #
-# love_filesystem_setSource() passed its arguments to PHYSFS_mount() the wrong
+# love.filesystem.setSource() passed its arguments to PHYSFS_mount() the wrong
 # way round -- it mounted the *previous* source and used the new one as the
 # mount point, an absolute host path, which is not a valid place inside the
 # virtual filesystem. It also kept the caller's string rather than a copy, and
-# love_filesystem_getSource() free()d a pointer that was not its to release.
+# love.filesystem.getSource() free()d a pointer that was not its to release.
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
 fn test_directories() {
-    let wd = love_filesystem_getWorkingDirectory();
+    let wd = love.filesystem.getWorkingDirectory();
     check(wd != null && len(wd) > 0, "there is a working directory");
 
-    let home = love_filesystem_getHomeDirectory();
+    let home = love.filesystem.getHomeDirectory();
     check(home != null && len(home) > 0, "and a home directory");
 
-    let save = love_filesystem_getSaveDirectory();
+    let save = love.filesystem.getSaveDirectory();
     check(save != null && len(save) > 0, "and a save directory");
 }
 
 fn test_source_round_trip() {
-    let wd = love_filesystem_getWorkingDirectory();
+    let wd = love.filesystem.getWorkingDirectory();
 
-    check(love_filesystem_setSource(wd), "mounting the working directory should succeed");
-    check(love_filesystem_getSource() == wd, "and getSource should report it back");
+    check(love.filesystem.setSource(wd), "mounting the working directory should succeed");
+    check(love.filesystem.getSource() == wd, "and getSource should report it back");
 
     # Reading it twice must not corrupt anything: getSource used to free what
     # it returned, so the second call read freed memory.
-    check(love_filesystem_getSource() == wd, "getSource is repeatable");
-    check(love_filesystem_getSource() == wd, "and again");
+    check(love.filesystem.getSource() == wd, "getSource is repeatable");
+    check(love.filesystem.getSource() == wd, "and again");
 }
 
 fn test_read_and_info() {
-    let wd = love_filesystem_getWorkingDirectory();
-    love_filesystem_setSource(wd);
+    let wd = love.filesystem.getWorkingDirectory();
+    love.filesystem.setSource(wd);
 
     # main.fh is this very file, copied in by the runner.
-    check(love_filesystem_exists("main.fh"), "the mounted source can be read from");
+    check(love.filesystem.exists("main.fh"), "the mounted source can be read from");
 
-    let info = love_filesystem_getInfo("main.fh");
+    let info = love.filesystem.getInfo("main.fh");
     check(info != false, "getInfo finds a file under the mounted source");
     check(info[0] == "file", "and calls it a file");
     check(info[1] > 0, "with a size");
 
-    let text = love_filesystem_read("main.fh");
+    let missing = pcall(love.filesystem.read, "missing-document-07.json");
+    check(!missing.ok, "missing document raises a recoverable error");
+    check(string_find(missing.error, "missing-document-07.json") >= 0, "read reports the file");
+    let text = love.filesystem.read("main.fh");
     check(len(text) > 0, "and read gives its contents back");
 }
 
 fn test_write_read_delete() {
-    love_filesystem_setIdentity("clove_test_identity");
+    love.filesystem.setIdentity("clove_test_identity");
 
-    love_filesystem_write("clove_test.txt", "hello");
-    check(love_filesystem_exists("clove_test.txt"), "a written file exists");
-    check(love_filesystem_read("clove_test.txt") == "hello", "and reads back what went in");
+    love.filesystem.write("clove_test.txt", "hello");
+    check(love.filesystem.exists("clove_test.txt"), "a written file exists");
+    check(love.filesystem.read("clove_test.txt") == "hello", "and reads back what went in");
 
-    love_filesystem_append("clove_test.txt", " world");
-    check(love_filesystem_read("clove_test.txt") == "hello world", "append adds to the end");
+    love.filesystem.append("clove_test.txt", " world");
+    check(love.filesystem.read("clove_test.txt") == "hello world", "append adds to the end");
 
     # remove() used to call C's remove(), which addresses the real filesystem
     # relative to the process's working directory -- a different place from
     # where write() had just put the file -- and returned 0-for-success
     # straight back as the bool, so the answer was inverted too.
-    check(love_filesystem_remove("clove_test.txt"), "remove reports success");
-    check(!love_filesystem_exists("clove_test.txt"), "and the file is gone");
+    check(love.filesystem.remove("clove_test.txt"), "remove reports success");
+    check(!love.filesystem.exists("clove_test.txt"), "and the file is gone");
 }
 
 fn test_rename() {
-    love_filesystem_setIdentity("clove_test_identity");
+    love.filesystem.setIdentity("clove_test_identity");
 
-    love_filesystem_write("before.txt", "contents");
-    check(love_filesystem_rename("before.txt", "after.txt"), "rename reports success");
-    check(!love_filesystem_exists("before.txt"), "the old name is gone");
-    check(love_filesystem_exists("after.txt"), "the new name is there");
-    check(love_filesystem_read("after.txt") == "contents", "with the same contents");
+    love.filesystem.write("before.txt", "contents");
+    check(love.filesystem.rename("before.txt", "after.txt"), "rename reports success");
+    check(!love.filesystem.exists("before.txt"), "the old name is gone");
+    check(love.filesystem.exists("after.txt"), "the new name is there");
+    check(love.filesystem.read("after.txt") == "contents", "with the same contents");
 
-    love_filesystem_remove("after.txt");
+    love.filesystem.remove("after.txt");
 }
 
 fn test_list() {
-    let entries = love_filesystem_list(".");
+    let entries = love.filesystem.list(".");
     check(entries != null, "the working directory lists");
     check(len(entries) > 0, "and has something in it");
 
@@ -103,7 +106,7 @@ fn run() {
 fn love_load() {
     run();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

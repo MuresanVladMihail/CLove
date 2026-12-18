@@ -2,8 +2,8 @@
 # returned 0 both for "not pressed" and for "no such button", so a script that
 # guessed LOVE's "left" instead of CLove's "l" was wrong forever, in silence.
 fn love_load() {
-    love_mouse_isDown("left");
+    love.mouse.isDown("left");
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 fn main() {}

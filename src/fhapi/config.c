@@ -37,15 +37,20 @@ int fh_config(struct fh_program *prog) {
         graphics_setTitle(GET_VAL_STRING_DATA(&ret));
     }
 
+    // A window manager may apply SDL resize requests asynchronously. Read
+    // both requested dimensions before making a single request.
+    int width = graphics_getWidth();
+    int height = graphics_getHeight();
     key = fh_new_string(prog, "window_width");
-    if (fh_get_map_object_value(map, &key, &ret) == 0) {
-        graphics_setWindowSize(fh_get_number(&ret), graphics_getHeight());
-    }
-
+    bool has_width = fh_get_map_object_value(map, &key, &ret) == 0;
+    if (has_width)
+        width = fh_get_number(&ret);
     key = fh_new_string(prog, "window_height");
-    if (fh_get_map_object_value(map, &key, &ret) == 0) {
-        graphics_setWindowSize(graphics_getWidth(), fh_get_number(&ret));
-    }
+    bool has_height = fh_get_map_object_value(map, &key, &ret) == 0;
+    if (has_height)
+        height = fh_get_number(&ret);
+    if (has_width || has_height)
+        graphics_setWindowSize(width, height);
 
     key = fh_new_string(prog, "window_min_width");
     if (fh_get_map_object_value(map, &key, &ret) == 0) {

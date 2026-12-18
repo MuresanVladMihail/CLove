@@ -1,12 +1,12 @@
 # love.asset: loading a texture without stalling the frame.
 #
 # Decoding a PNG is pure CPU work on a file -- it does not need the GPU and it
-# does not need to happen between two frames. love_graphics_newImage() does it
+# does not need to happen between two frames. love.graphics.newImage() does it
 # anyway, on the thread that is drawing, so a level that pulls in a handful of
 # large textures freezes for as long as the decode takes.
 #
-# love_asset_loadImage() hands the decode to a worker thread and returns a job
-# id right away. The pixels come back in memory; love_asset_take() turns them
+# love.asset.loadImage() hands the decode to a worker thread and returns a job
+# id right away. The pixels come back in memory; love.asset.take() turns them
 # into an Image, which is the only part that has to be on this thread (a GL
 # context belongs to one thread) and is the cheap half.
 #
@@ -39,7 +39,7 @@ fn love_load() {
 
 fn love_keypressed(key) {
 	let k = key[0];
-	if (k == "escape") { love_event_quit(); }
+	if (k == "escape") { love.event.quit(); }
 	elif (k == "1") { APP.loader.load_blocking(); }
 	elif (k == "2") { APP.loader.load_async(); }
 	elif (k == "r") {
@@ -56,40 +56,40 @@ fn love_update(dt, app) {
 }
 
 fn draw_readout(app) {
-	love_graphics_setColor(10, 12, 18, 220);
-	love_geometry_rectangle("fill", 10, 10, 780, 128);
+	love.graphics.setColor(10, 12, 18, 220);
+	love.geometry.rectangle("fill", 10, 10, 780, 128);
 
 	let mode = app.loader.mode;
 	let loaded = len(app.loader.images);
-	let pending = love_asset_pending();
-	let fps = love_timer_getFPS();
+	let pending = love.asset.pending();
+	let fps = love.timer.getFPS();
 
-	love_graphics_setColor(235, 235, 245);
-	love_graphics_print("mode: ${mode}    loaded ${loaded} of ${TILES}" +
+	love.graphics.setColor(235, 235, 245);
+	love.graphics.print("mode: ${mode}    loaded ${loaded} of ${TILES}" +
 		"    still loading ${pending}", 22, 22);
 
-	love_graphics_setColor(200, 205, 218);
+	love.graphics.setColor(200, 205, 218);
 	let worst_ms = tointeger(app.graph.worst * 1000);
 	let worst = "worst frame since the last reset: ${worst_ms} ms";
 	if (app.loader.wall > 0.0) {
 		let took = tointeger(app.loader.wall * 1000);
 		worst = "took ${took} ms      " + worst;
 	}
-	love_graphics_print(worst, 22, 48);
+	love.graphics.print(worst, 22, 48);
 
-	love_graphics_setColor(150, 155, 170);
-	love_graphics_print(app.loader.note, 22, 74);
-	love_graphics_print("1 blocking    2 async    r unload    escape quit    " +
+	love.graphics.setColor(150, 155, 170);
+	love.graphics.print(app.loader.note, 22, 74);
+	love.graphics.print("1 blocking    2 async    r unload    escape quit    " +
 		"${fps} fps", 22, 100);
 	return 0;
 }
 
 fn love_draw(app) {
-	love_graphics_setBackgroundColor(18, 20, 28);
+	love.graphics.setBackgroundColor(18, 20, 28);
 
 	app.loader.draw(20, 150, 108.0, 4);
 	draw_readout(app);
-	app.graph.draw(10, love_window_getHeight() - 190, love_window_getWidth() - 20, 180);
+	app.graph.draw(10, love.window.getHeight() - 190, love.window.getWidth() - 20, 180);
 	return 0;
 }
 

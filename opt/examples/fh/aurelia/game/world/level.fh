@@ -1,0 +1,88 @@
+include "scene_data.fh"
+include "scene_text.fh"
+include "service.fh"
+
+fn spawnBody(entity, prefab, kinds, yaw) {
+    let p = entity.position;
+    let offset = prefab.origin;
+    let half = null;
+    if (entity.prefab == "wall") { half = entityProperty(entity, prefab, "half_extents"); }
+    else { half = prefab.half_extents; }
+    # The player's yaw controls the view, independently of the upright capsule.
+    if (entity.prefab == "player") { yaw = 0; }
+    return love.scene.body(kinds[prefab.kind], p[0]+offset[0], p[1]+offset[1], p[2]+offset[2],
+                           half[0], half[1], half[2], yaw);
+}
+
+fn spawnEntity(g, entity, kinds) {
+    let layout = g.layout;
+    let prefab = layout.prefabs[entity.prefab];
+    let yaw = sceneYaw(entity);
+    let id = spawnBody(entity, prefab, kinds, yaw);
+    layout.bodies[entity.id] = id;
+    if (entity.prefab == "player") { g.player = id; }
+    elif (entity.prefab == "rover") {
+        g.car = id;
+        g.rover = OrbitBody(id, prefab.model);
+    }
+    elif (entity.prefab == "beacon") {
+        append(g.stations, {"id":id, "pos":entity.position, "lit":false});
+    }
+    elif (entity.prefab == "cargo") {
+        append(g.cargo, {"id":id, "start":entity.position, "yaw":yaw});
+    }
+    elif (entity.prefab == "patrol") {
+        append(g.bots, {"id":id,"key":entity.id, "start":entity.position, "yaw":yaw});
+    }
+}
+
+fn buildLevel(g) {
+    love.scene.load("models/"+g.layout.document.terrain);
+    g.tracks = love.model.new("models/maintenance.glb","undercarriage");
+    g.stationWear = love.model.new("models/maintenance.glb","station");
+    g.hauler = love.model.new("models/maintenance.glb","hauler");
+    g.wheel = love.model.new("models/maintenance.glb","wheel");
+    let kinds = bodyKinds();
+    g.skipPlayer = 1 << kinds.player;
+    g.skipRiders = g.skipPlayer | (1 << kinds.rover);
+    g.buildings = OrbitGroup();
+    g.buildings.add(OrbitModel("island"));
+    g.buildings.add(OrbitModel("station"));
+    g.stations = [];
+    g.cargo = [];
+    g.bots = [];
+    g.layout.bodies = {};
+    let entities = g.layout.document.entities;
+    for (let i=0; i<len(entities); i++) { spawnEntity(g, entities[i], kinds); }
+    buildService(g,kinds);
+}
+
+fn reset(g) {
+    let layout = g.layout;
+    g.yaw = layout.yaw;
+    g.pitch = layout.pitch;
+    g.heading = layout.heading;
+    g.speed = 0;
+    g.driving = false;
+    g.paused = false;
+    g.jump = 0;
+    g.walk = 0;
+    g.clock = 0;
+    g.online = 0;
+    g.phase = 0;
+    g.cool = 0;
+    g.notice = "";
+    g.noticeEnd = 0;
+    g.timer = OrbitClock(g.rules.hz, g.rules.maxCatchUp);
+    let p = layout.start;
+    love.scene.place(g.player, p[0], p[1], p[2], 0, 1);
+    g.wheelRoll = 0;
+    g.rover.place(layout.car[0], layout.car[1]+layout.prefabs.rover.origin[1], layout.car[2], g.heading);
+    for (let i=0; i<len(g.stations); i++) { g.stations[i].lit = false; }
+    for (let i=0; i<len(g.cargo); i++) {
+        let box = g.cargo[i].start;
+        love.scene.place(g.cargo[i].id, box[0], box[1], box[2], g.cargo[i].yaw, 1);
+    }
+    startShift(g);
+    love.scene.capture(1);
+}

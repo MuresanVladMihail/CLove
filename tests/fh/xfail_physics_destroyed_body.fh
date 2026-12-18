@@ -1,16 +1,16 @@
 # Using a body after its world is gone must be a script error, not a crash.
 
 fn run() {
-    let world = love_physics_newWorld(0, 100);
-    let body = love_physics_newBody(world, 0, 0, "dynamic");
-    love_world_destroy(world);
-    love_body_getX(body);
+    let world = love.physics.newWorld(0, 100);
+    let body = love.physics.newBody(world, 0, 0, "dynamic");
+    love.world.destroy(world);
+    love.body.getX(body);
 }
 
 fn love_load() {
     run();
     println("CLOVE_TEST_OK"); # must NOT be reached
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

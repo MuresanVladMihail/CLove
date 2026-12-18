@@ -1,0 +1,9 @@
+# A budget is how many nodes a step may expand; zero is a mistake, not a
+# request to do nothing, and it must be an error rather than a silent no-op.
+fn love_load() {
+    let q = love.nav.newGrid(4, 4):request(0, 0, 3, 3);
+    q:step(0);
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}

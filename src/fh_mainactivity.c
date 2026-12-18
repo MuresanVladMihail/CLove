@@ -49,6 +49,7 @@
 #endif
 #include "fhapi/config.h"
 #include "fhapi/physics.h"
+#include "fhapi/nav.h"
 
 #include "include/batch.h"
 #include "include/geometry.h"
@@ -62,6 +63,7 @@
 
 typedef struct {
     bool called_quit;
+    bool trace_frames;
     struct fh_program *prog;
     struct fh_value delta;
     struct fh_value focus;
@@ -92,7 +94,7 @@ static bool quit_function(void) {
 
 /* love_resize(w, h) -- optional, and two real arguments, the way LOVE's
  * love.resize has them. A program that lays anything out by hand needs to be
- * told, and asking love_window_getWidth() every frame is not the same thing:
+ * told, and asking love.window.getWidth() every frame is not the same thing:
  * it cannot tell you *that* it changed. */
 static void resize_function(int width, int height) {
     if (!fh_function_exists(loopData.prog, "love_resize"))
@@ -241,7 +243,21 @@ static void screenshot_tick(void) {
     }
 }
 
+static Uint64 trace_clock(void) { return loopData.trace_frames ? SDL_GetTicksNS() : 0; }
+
+/* Attribute the platform event pump separately from handlers. The final
+ * poll can block in the window system even when the queue stays empty. */
+static bool poll_event(SDL_Event *event, Uint64 *poll_ns) {
+    if (!loopData.trace_frames)
+        return SDL_PollEvent(event);
+    Uint64 start = SDL_GetTicksNS();
+    bool ready = SDL_PollEvent(event);
+    *poll_ns += SDL_GetTicksNS() - start;
+    return ready;
+}
+
 void fh_main_loop(int argc, char **argv) {
+    Uint64 start = trace_clock();
     timer_step();
     matrixstack_origin();
     loopData.delta.data.num = (double) timer_getDelta();
@@ -277,10 +293,13 @@ void fh_main_loop(int argc, char **argv) {
 
     screenshot_tick();
 
+    Uint64 present = trace_clock();
     graphics_swap();
+    Uint64 dispatch = trace_clock();
 
     SDL_Event event;
-    while (SDL_PollEvent(&event)) {
+    Uint64 poll_ns = 0;
+    while (poll_event(&event, &poll_ns)) {
         /* SDL3 gave every window event its own type instead of packing them
          * into one SDL_WINDOWEVENT with a sub-field, so these sit alongside
          * the key and mouse cases rather than in a switch of their own. */
@@ -403,7 +422,19 @@ void fh_main_loop(int argc, char **argv) {
 #endif
         }
     }
+    Uint64 audio = trace_clock();
     audio_updateStreams();
+    Uint64 pace = trace_clock();
+#ifdef CLOVE_3D
+    // Include input and audio in the deadline instead of adding them to a full wait.
+    scene_pace_frame();
+#endif
+    if (loopData.trace_frames) {
+        printf("PHASE_NS %llu %llu %llu %llu %llu %llu\n", (unsigned long long)(present - start),
+               (unsigned long long)(dispatch - present), (unsigned long long)poll_ns,
+               (unsigned long long)(audio - dispatch - poll_ns), (unsigned long long)(pace - audio),
+               (unsigned long long)(SDL_GetTicksNS() - pace));
+    }
 }
 
 int fh_main_activity_load(int argc, char *argv[]) {
@@ -414,6 +445,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     clove_reload = false;
     clove_running = true;
     loopData.called_quit = false;
+    loopData.trace_frames = SDL_getenv("CLOVE_FRAME_TRACE") != NULL;
     loopData.prog = fh_new_program();
     if (!loopData.prog) {
         clove_error("ERROR: out of memory for initializing language FH\n");
@@ -478,6 +510,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     asyncload_init(0);
     fh_graphics_canvas_register(loopData.prog);
     fh_physics_register(loopData.prog);
+    fh_nav_register(loopData.prog);
     fh_love_register(loopData.prog);
 #ifdef CLOVE_3D
     scene_register(loopData.prog);

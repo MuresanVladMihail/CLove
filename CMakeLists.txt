@@ -118,9 +118,11 @@ elseif(APPLE)
     find_library(FOUNDATION_LIB    Foundation)
     find_library(IOKIT_LIB         IOKit)
 
-    # SDL3 wants a deployment target of at least 10.13; 10.11 is what the SDL2
-    # build used and no longer passes its platform guard.
-    set(MTCL_BUILD_FLAGS "-mmacosx-version-min=10.13")
+    # macOS 10.15 or later. SDL3 needs at least 10.13, and Box2D needs 10.15:
+    # its core.c allocates with aligned_alloc(), which macOS only has from
+    # 10.15, so on 10.13 and 10.14 the first Box2D allocation would call a
+    # function the OS does not have.
+    set(MTCL_BUILD_FLAGS "-mmacosx-version-min=10.15")
     set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} ${MTCL_BUILD_FLAGS} -Wall -Wvla -O3 -DOSX")
     set(CMAKE_C_FLAGS_DEBUG   "${CMAKE_C_FLAGS_DEBUG} ${MTCL_BUILD_FLAGS} -D__Debug__ -g3")
     set(CMAKE_CXX_FLAGS       "${CMAKE_CXX_FLAGS} ${MTCL_BUILD_FLAGS} -O3 -DOSX")
@@ -138,7 +140,12 @@ elseif(APPLE)
 elseif(UNIX)
     find_package(OpenGL REQUIRED)
 
-    set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} -std=c99 -g -Wall -Wvla -static-libgcc -fPIC -DLINUX")
+    # -std=c99 is strict ISO C, which hides POSIX from the C library headers:
+    # without _DEFAULT_SOURCE, glibc declares no strdup (src/system.c), lstat
+    # or readlink (PhysFS). An undeclared strdup is implicitly `int` and cuts
+    # the pointer it returns to 32 bits; GCC 14 refuses all three outright.
+    set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} -std=c99 -D_DEFAULT_SOURCE -g -Wall -Wvla -fPIC -DLINUX")
+    add_link_options(-static-libgcc)
     set(CMAKE_C_FLAGS_DEBUG   "${CMAKE_C_FLAGS_DEBUG} -D__Debug__")
     set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -O3")
     set(CMAKE_CXX_FLAGS         "${CMAKE_CXX_FLAGS} -fPIC -DLINUX")
@@ -174,6 +181,7 @@ file(GLOB SOURCE_FILES CONFIGURE_DEPENDS
     src/svg/*.c           src/svg/*.h
     src/tools/*.c         src/tools/*.h
     src/math/*.c          src/math/*.h
+    src/nav/*.c           src/nav/*.h
     src/timer/*.c         src/timer/*.h
     src/tween/*.c         src/tween/*.h
     src/net/*.c           src/net/*.h
@@ -255,6 +263,31 @@ set(SDL_LIBRARIES SDL3-static)
 include_directories(src/3rdparty/SDL3/include)
 # mojoAL includes its own "al.h" / "alc.h" unqualified.
 include_directories(src/3rdparty/mojoAL/AL)
+# When the device changes format (another output, after the player unplugs a
+# monitor or headphones), mojoAL switches its context to the new channel count
+# but keeps the old frame size, and overflows its mix buffer. CLove keeps the
+# context in its first format instead: these two route mojoAL's calls to
+# src/audio/device.c. mojoal.c itself stays as upstream ships it.
+set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
+    COMPILE_DEFINITIONS
+        SDL_GetAudioStreamDevice=audio_getStreamDevice
+        SDL_GetAudioDeviceFormat=audio_getDeviceFormat)
+# mojoAL tags its NEON functions SDL_TARGETING("neon"), that is
+# __attribute__((target("neon"))). Clang takes that on ARM; GCC does not
+# ("pragma or attribute 'target("neon")' is not valid"), so a GCC build for ARM
+# Linux, a Raspberry Pi for one, stopped at mojoal.c. With SDL_DISABLE_NEON
+# mojoAL mixes with the scalar code it keeps for CPUs without NEON. mojoal.c
+# itself stays as upstream ships it.
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm)")
+    set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
+        COMPILE_DEFINITIONS SDL_DISABLE_NEON)
+endif()
+# CLove puts a limiter on the final mix and so needs the SDL stream mojoAL
+# plays through, which mojoAL keeps to itself. It opens that stream with
+# SDL_OpenAudioDeviceStream(); this has it call the function of the same
+# signature in src/audio/output.c instead, again without touching mojoal.c.
+set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
+    COMPILE_DEFINITIONS SDL_OpenAudioDeviceStream=audio_openDeviceStream)
 
 if(USE_LUA)
     add_subdirectory(src/3rdparty/lua)
@@ -375,4 +408,73 @@ option(CLOVE_TEST_INPUT "Enable the SDL input regression fixture" OFF)
 if(CLOVE_TEST_INPUT)
     target_sources(clove PRIVATE tests/input/events.c)
     target_compile_definitions(clove PRIVATE CLOVE_TEST_INPUT)
+endif()
+
+# Optional desktop 3D demo. Box3D builds only its C17 core as a subproject.
+option(CLOVE_3D "Enable FH 3D scenes, GLB and native Box3D physics" OFF)
+if(CLOVE_3D)
+    if(NOT USE_FH OR EMSCRIPTEN)
+        message(FATAL_ERROR "CLOVE_3D requires desktop OpenGL and USE_FH")
+    endif()
+    add_subdirectory(src/3rdparty/box3d EXCLUDE_FROM_ALL)
+    file(GLOB DUEL_SOURCES CONFIGURE_DEPENDS native/aurelia/*.c)
+    target_include_directories(clove PRIVATE src/3rdparty/FH/src native/aurelia)
+    set(CLOVE_SCENE_SOURCES ${DUEL_SOURCES} src/scene3d/arena.c src/scene3d/scene.c src/scene3d/render.c src/scene3d/model.c)
+    target_sources(clove PRIVATE ${CLOVE_SCENE_SOURCES})
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+        # Box3D public headers require C17 in the calling translation units too.
+        set_property(SOURCE ${CLOVE_SCENE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -std=gnu17)
+        # Apply strict diagnostics to the game and its document bridge only.
+        set_property(SOURCE ${CLOVE_SCENE_SOURCES} src/fhapi/document.c
+                     APPEND PROPERTY COMPILE_OPTIONS -Wall -Wextra -Werror)
+    endif()
+    target_compile_definitions(clove PRIVATE CLOVE_3D)
+    target_link_libraries(clove box3d)
+endif()
+
+# ----------------------------------------------------------------------------
+# Portability checks (CI turns this on for every job)
+#
+# Each of these warnings is what a platform mismatch usually looks like on the
+# platform that has it wrong: a function another OS's headers declare and this
+# one's don't (or hide behind a feature-test macro), an #ifdef branch that
+# hands a pointer to an int or a handle of the wrong type, a function that
+# falls off the end on one side of an #ifdef. Warnings scroll past; as errors
+# they stop the build on the runner of the platform that broke.
+#
+# Only CLove's own sources get them. `clove` and `love` also compile vendored
+# code (FH, PhysFS, mojoAL, microui, stb, ...), which is fixed upstream rather
+# than here, so the flags go on source files, not on the targets.
+# ----------------------------------------------------------------------------
+option(CLOVE_STRICT_PORTABILITY
+    "Make portability warnings errors in CLove's own sources" OFF)
+if(CLOVE_STRICT_PORTABILITY)
+    if(MSVC)
+        message(WARNING "CLOVE_STRICT_PORTABILITY knows only GCC/Clang flags; ignored for MSVC")
+    else()
+        set(CLOVE_OWN_SOURCES ${SOURCE_FILES} ${SOURCE_FH_FILES} ${SOURCE_LUA_FILES})
+        if(CLOVE_TEST_INPUT)
+            list(APPEND CLOVE_OWN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/input/events.c)
+        endif()
+        list(FILTER CLOVE_OWN_SOURCES INCLUDE REGEX "\\.c$")
+        list(FILTER CLOVE_OWN_SOURCES EXCLUDE REGEX "/src/3rdparty/")
+        list(FILTER CLOVE_OWN_SOURCES EXCLUDE REGEX "/src/include/stb_[^/]*\\.c$")
+        set(CLOVE_STRICT_FLAGS
+            -Werror=implicit-function-declaration
+            -Werror=implicit-int
+            -Werror=int-conversion
+            -Werror=incompatible-pointer-types
+            -Werror=return-type)
+        if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+            # Clang only (GCC has no such warning): a call to an API newer
+            # than the deployment target, e.g. -mmacosx-version-min, or an
+            # iOS/Android minimum. It links, and fails at run time on the
+            # older OS the build claims to support.
+            list(APPEND CLOVE_STRICT_FLAGS -Werror=unguarded-availability)
+        endif()
+        set_property(SOURCE ${CLOVE_OWN_SOURCES} APPEND PROPERTY COMPILE_OPTIONS
+            ${CLOVE_STRICT_FLAGS})
+        list(LENGTH CLOVE_OWN_SOURCES CLOVE_OWN_SOURCE_COUNT)
+        message(STATUS "CLOVE_STRICT_PORTABILITY: portability warnings are errors in ${CLOVE_OWN_SOURCE_COUNT} CLove sources")
+    endif()
 endif()

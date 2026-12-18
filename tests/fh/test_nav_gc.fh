@@ -1,0 +1,121 @@
+# A query keeps its grid or graph alive. The script below builds each map
+# inside a function and keeps only the query, then forces collections while
+# the search is pending: the map must survive (the C query holds it, and the
+# query's FH object retains the map's), come back from query:getMap() as the
+# same object, and the search must finish with the right answer. A query the
+# script drops is collected and leaves the shared budget's queue.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn collect() {
+    for (let i = 0; i < 3000; i++) { let junk = [i, "churn" + i, {"k": [i]}]; }
+    gc();
+    gc();
+}
+
+# Only the query escapes; nothing else references the grid.
+fn orphan_grid_query() {
+    let grid = love.nav.newGrid(20, 20);
+    for (let y = 0; y < 19; y++) { grid:setBlocked(10, y, true); }
+    let q = grid:request(0, 0, 19, 0);
+    q:step(5);
+    return q;
+}
+
+fn orphan_graph_query() {
+    let nodes = [];
+    let links = [];
+    for (let i = 0; i < 50; i++) {
+        append(nodes, [i, 0, 0]);
+        if (i > 0) { append(links, [i - 1, i]); }
+    }
+    let q = love.nav.newGraph(nodes, links):request(0, 49);
+    q:step(3);
+    return q;
+}
+
+fn test_pending_survives() {
+    let q = orphan_grid_query();
+    let g = orphan_graph_query();
+    collect();
+    check(q:getState() == "pending" && g:getState() == "pending", "both still pending");
+
+    # the maps are alive and still the maps they were
+    let grid = q:getMap();
+    check(grid:getWidth() == 20 && grid:isBlocked(10, 5), "the grid survived collection intact");
+    check(q:getMap() == grid, "and is the same object every time");
+    collect();
+
+    let state = q:getState();
+    while (state == "pending") {
+        state = q:step(7);
+        collect();
+    }
+    check(state == "found", "the search finished after the collections");
+    check(q:getCost() == 19 + 19 + 19, "round the wall: " + q:getCost());
+
+    while (g:step(2) == "pending") { collect(); }
+    check(g:getCost() == 49 && len(g:getPath()) == 50, "the graph search too");
+    check(g:getMap():getNodeCount() == 50, "its graph intact");
+    return 0;
+}
+
+# The path array is made once and handed out after that; it outlives the
+# collections because the query keeps it.
+fn test_path_ownership() {
+    let q = orphan_grid_query();
+    while (q:step(100) == "pending") {}
+    let a = q:getPath();
+    let alias = q;
+    collect();
+    let b = alias:getPath();
+    check(a == b, "the same path array every time, through any alias");
+    check(b[len(b) - 1][0] == 19 && b[len(b) - 1][1] == 0, "and its contents survived");
+    return 0;
+}
+
+fn start_and_drop(n) {
+    let grid = love.nav.newGrid(64, 64);
+    for (let i = 0; i < n; i++) { grid:request(0, i, 63, 63 - i); }
+    return 0;
+}
+
+# A pending query nobody holds any more is collected, and leaves the queue --
+# the shared budget is not spent on searches whose result nobody can read.
+fn test_dropped_queries() {
+    let before = love.nav.getPendingCount();
+    start_and_drop(10);
+    check(love.nav.getPendingCount() == before + 10, "ten pending");
+    collect();
+    check(love.nav.getPendingCount() == before, "collected, they left the queue");
+    check(love.nav.update(1000) == 0, "and there is nothing left to spend on");
+
+    # churn: start, step, drop, collect, over and over, with some kept
+    let kept = [];
+    for (let round = 0; round < 40; round++) {
+        let grid = love.nav.newGrid(16, 16, round % 2 == 0);
+        let q = grid:request(0, 0, 15, 15);
+        q:step(1 + round % 5);
+        if (round % 4 == 0) { append(kept, q); }
+        love.nav.update(10);
+        if (round % 3 == 0) { collect(); }
+    }
+    collect();
+    check(love.nav.getPendingCount() <= len(kept), "only the kept ones can still be pending");
+    while (love.nav.getPendingCount() > 0) { love.nav.update(100); }
+    for (let i = 0; i < len(kept); i++) {
+        check(kept[i]:getState() == "found", "kept query " + i + " finished");
+        check(kept[i]:getMap():getWidth() == 16, "on its own grid");
+    }
+    return 0;
+}
+
+fn love_load() {
+    test_pending_survives();
+    test_path_ownership();
+    test_dropped_queries();
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

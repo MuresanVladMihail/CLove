@@ -2,7 +2,7 @@
 #
 # The two are not interchangeable:
 #
-#   * love_keyboard_isDown("left") answers "is it held right now". Right for
+#   * love.keyboard.isDown("left") answers "is it held right now". Right for
 #     movement, wrong for a toggle -- polled every frame, a toggle flips sixty
 #     times a second while the key is down.
 #   * love_keypressed(key) fires once per press. Right for toggles, menus and
@@ -41,7 +41,7 @@ let APP = {
 fn love_load() {
 	APP.player = Player(320.0, 270.0, [28, 76, 620, 470]);
 	APP.log = EventLog(8);
-	APP.sticks = love_joystick_getCount();
+	APP.sticks = love.joystick.getCount();
 	return APP;
 }
 
@@ -49,7 +49,7 @@ fn love_load() {
 
 fn love_keypressed(key) {
 	APP.last_key = key[0];
-	if (key[0] == "escape") { love_event_quit(); }
+	if (key[0] == "escape") { love.event.quit(); }
 
 	# A toggle belongs here, not in isDown().
 	if (key[0] == "t") { APP.player.toggle_trail(); }
@@ -111,25 +111,25 @@ fn love_update(dt, app) {
 }
 
 fn love_draw(app) {
-	love_graphics_setBackgroundColor(22, 24, 32);
+	love.graphics.setBackgroundColor(22, 24, 32);
 
-	love_graphics_setColor(60, 64, 78);
-	love_geometry_rectangle("line", FIELD[0], FIELD[1], FIELD[2], FIELD[3]);
+	love.graphics.setColor(60, 64, 78);
+	love.geometry.rectangle("line", FIELD[0], FIELD[1], FIELD[2], FIELD[3]);
 
 	app.player.draw();
 	hud_pointer(app.player);
 
-	love_graphics_setColor(235, 235, 245);
-	love_graphics_print("input -- polling and events", 20, 16);
-	love_graphics_setColor(150, 155, 170);
-	love_graphics_print("WASD / arrows / left stick to move    T trail    escape quit",
+	love.graphics.setColor(235, 235, 245);
+	love.graphics.print("input -- polling and events", 20, 16);
+	love.graphics.setColor(150, 155, 170);
+	love.graphics.print("WASD / arrows / left stick to move    T trail    escape quit",
 		20, 38);
 
 	hud_state(app, app.player);
 	hud_joystick(app.sticks);
 
-	love_graphics_setColor(120, 200, 255);
-	love_graphics_print("events", 20, 510);
+	love.graphics.setColor(120, 200, 255);
+	love.graphics.print("events", 20, 510);
 	app.log.draw(20, 534, 18);
 	return 0;
 }

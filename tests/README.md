@@ -15,15 +15,23 @@ Build CLove first (`./build_osx.sh` or `./build_linux.sh`), then:
 
 Exit code is 0 only if every test passes, so it drops straight into CI.
 
+`CLOVE_TEST_SKIP="test_a test_b"` leaves the named tests out (reported as
+`SKIP`). It is for a failure that is understood, tracked elsewhere and specific
+to one platform; set it next to a comment that says which and why. A name that
+matches no test is an error.
+
 A short-lived window appears per test. To try a windowless run (only the
 non-GL tests are guaranteed to work) set `CLOVE_HEADLESS=1` — it forces SDL's
 dummy video driver.
+
+Audio goes to SDL's dummy driver, which mixes without playing, unless
+`SDL_AUDIO_DRIVER` names another one.
 
 ## Layout
 
 - `fh/test_*.fh` — positive tests. Each is a standalone CLove program whose
   `love_load()` runs assertions (failing via FH's `error()`), prints
-  `CLOVE_TEST_OK`, then calls `love_event_quit()`. Pass = exit 0 **and** the
+  `CLOVE_TEST_OK`, then calls `love.event.quit()`. Pass = exit 0 **and** the
   marker was printed.
 - `fh/xfail_*.fh` — negative tests, expected to exit non-zero. These lock in
   the argument-validation guards in the bindings (e.g. `setPixel` with too few
@@ -43,13 +51,26 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_imagedata` | `newImageData` + `setPixel`/`getPixel` round-trip and pixel independence |
 | `test_math_noise` | simplex noise is deterministic, bounded to [-1,1], works in 1..4 D |
 | `test_window` | window getters are self-consistent |
-| `test_version` | `love_getVersion()` shape |
+| `test_version` | `love.getVersion()` shape |
 | `test_svg` | vector art: `.svg` loads through `newImage`, reports its authored size, pins/reads its rasterization scale, and re-rasterizes when drawn 8x |
 | `test_optional_callbacks` | a game that defines neither `love_load` nor `love_update` still runs its frame instead of erroring out on the missing callback |
-| `test_keyboard_isdown` | `love_keyboard_isDown()` answers false for key names the engine doesn't know instead of reading past the end of the key-name table |
-| `test_fh_std_namespaces` | FH's `math.`/`string.`/`io.tar.`/`os.`/`json.` spellings are the same functions as the flat names and work next to the `love_*` API |
+| `test_keyboard_isdown` | `love.keyboard.isDown()` answers false for key names the engine doesn't know instead of reading past the end of the key-name table |
+| `test_fh_std_namespaces` | FH's `math.`/`string.`/`io.tar.`/`os.`/`json.` spellings are the same functions as the flat names and work next to the `love.*` API |
 | `test_fh_gc_frames` | FH keeps collecting while a game allocates every frame: 60 frames of temporaries leave the live heap small (an earlier collector stopped after its first automatic run) |
 | `test_audio_ogg_stream` | an Ogg Vorbis file opens as a `"stream"` source (an uninitialised error code rejected every stream), plays, stops and reports its duration |
+| `test_audio_stream_replay` | a stream plays from the top after `stop()`, after `stop()` and `play()` in one frame, and after its end; pause and resume keep the place |
+| `test_audio_stream_tell_loop` | `tell()` on a looping stream matches what is heard, loop after loop |
+| `test_audio_stream_seek` | `seek()` on a stream lands on the sample: 30 ms before the end of a tone it is heard, 30 ms after it is not; out-of-range positions clamp |
+| `test_audio_stream_underrun` | a stream that ran dry in a long hitch plays on |
+| `test_audio_limiter` | the limiter holds a mix over full scale, leaves one that fits alone, and can be switched off |
+| `test_audio_pan` | a centred mono source plays at 0.707 per speaker, a stereo one at 1 |
+| `xfail_audio_missing_ogg` | a missing `.ogg` is a script error (stb_vorbis 1.25 reports more than -1) |
+| `xfail_audio_limiter_argtype` | `setLimiterEnabled` takes a bool only |
+| `test_nav_grid` | love.nav on grids: every search on generated maps (with and without diagonals, costs below and above 1) matches a Dijkstra written in FH and its path is walked back; start == goal, blocked and walled-in goals, slicing, invalidation, cancellation, the shared budget |
+| `test_nav_graph` | love.nav on graphs: one-way ramps, disconnected floors, a link cheaper than its length switching the heuristic off, and the Dijkstra oracle on generated graphs |
+| `test_nav_gc` | a pending query keeps the map only it references alive through forced collections; a dropped query leaves the shared queue |
+| `test_nav_errors`, `test_nav_bad_handles` | every love.nav binding refuses bad handles, cells and nodes off the map, non-finite or fractional numbers, invalid links and budgets below 1 with an error, never a crash |
+| `test_editor_nav` | the editor's Navigation tool: strokes, waypoints, the A* preview, solid and sensor tiles, nothing but authored data saved, and the scene package building the same grid |
 | `xfail_setpixel_argcount` | `setPixel` with missing channels must error |
 | `xfail_getpixel_argcount` | `getPixel` without coords must error |
 | `xfail_setviewport_argcount` | `setViewport` with a missing component must error |
@@ -59,8 +80,8 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 ## Adding a test
 
 Copy an existing `fh/test_*.fh`, keep the `check()` helper and the
-`love_load()` → `CLOVE_TEST_OK` → `love_event_quit()` shape, and assert
-through the `love_*` API. Pure-logic and data bindings (math, image data,
+`love_load()` → `CLOVE_TEST_OK` → `love.event.quit()` shape, and assert
+through the `love.*` API. Pure-logic and data bindings (math, image data,
 quads, timers, window/version metadata) are the most reliable to assert on;
 drawing output isn't checked.
 
@@ -68,9 +89,22 @@ drawing output isn't checked.
 
 Run `tools/check.sh` with CMake in PATH. It creates a separate release build,
 runs every CLove test, pushes events through SDL in a test-only executable
-and times four equivalent FH calls. In `API_NS` the columns are the legacy
-function, namespace, receiver method and cached function, in ns/iteration.
-All four must compute the same result. Timings are descriptive, with no
+and times three equivalent FH calls. In `API_NS` the columns are the
+namespace (`love.image.getWidth(img)`), the receiver method (`img:getWidth()`)
+and a function cached in a local, in ns/iteration. All three must compute the
+same result. Timings are descriptive, with no
 machine-specific pass threshold. For the standalone interpreter, run
 `src/3rdparty/FH/run_tests` for the full ASan + UBSan suite or
 `make -C src/3rdparty/FH test-gc` for a quick collector check.
+
+`tests/audio_device` is run by `tools/check.sh` too, because it needs that
+test-only executable: `CLOVE_TEST_INPUT=audio-format` changes the format of
+SDL's dummy audio device under a playing sound, as unplugging a monitor or
+headphones does, and the sound must carry on in time and the program exit
+cleanly.
+
+The A* core is plain C with no engine around it, so it has a test of its own:
+`sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds
+`tests/nav/test_nav.c` with ASan and UBSan and checks every search against a
+Dijkstra oracle. CI runs it with both compilers. `tests/nav/bench_nav.c` times
+the fixtures in `docs/astar/README.md`.

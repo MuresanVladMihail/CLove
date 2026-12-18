@@ -5,46 +5,49 @@
 # that used to take the process with it. A game can now lose one texture
 # instead of the session.
 #
-# This is also the test that CLove's ~680 registered bindings are all still
-# reachable by name: FH's c_funcs table used to hold pointers into an array
-# that reallocs as it grows, so the ones registered first stopped resolving
-# once the table crossed 512 entries.
+# It also checks that functions registered early and late in FH's c_funcs
+# table both still answer: that table used to hold pointers into an array that
+# reallocs as it grows, so the ones registered first stopped resolving once it
+# crossed 512 entries. tests/check_api.py covers every love.* name.
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
 fn love_load() {
     # --- a binding whose file is not there ---
-    let miss = pcall(love_graphics_newImage, "definitely_not_here.png");
+    let miss = pcall(love.graphics.newImage, "definitely_not_here.png");
     check(miss.ok == false, "a missing image should be caught, not fatal");
     check(len(miss.error) > 0, "and it should say what happened");
 
     # --- a binding called wrongly ---
-    let bad = pcall(love_graphics_newImageData, 64);
+    let bad = pcall(love.graphics.newImageData, 64);
     check(bad.ok == false, "a wrong argument count is caught too");
 
     # --- a binding that succeeds comes back with its value ---
-    let good = pcall(love_graphics_newImage, "assets/async_a.png");
+    let good = pcall(love.graphics.newImage, "assets/async_a.png");
     check(good.ok == true, "a load that works reports ok");
-    check(love_image_getWidth(good.value) == 64, "and hands back the image itself");
+    check(love.image.getWidth(good.value) == 64, "and hands back the image itself");
 
     # --- an engine error raised from inside a script function ---
+    # A job that was never queued is an error every time. A freshly queued one
+    # is not: a worker can finish it first. Taking a job that is still pending
+    # is xfail_async_take_pending.fh's case.
     let inner = pcall(fn() {
-        let job = love_asset_loadImage("assets/async_a.png");
-        return love_asset_take(job);          # still pending: an error
+        let job = -1;
+        return love.asset.take(job);
     });
-    check(inner.ok == false, "taking a pending job is caught");
+    check(inner.ok == false, "taking a job that does not exist is caught");
     check(inner.line > 0, "and carries the line it happened on");
     check(len(inner.traceback) > 0, "and a traceback");
 
     # --- the engine is fully usable afterwards ---
-    let img = love_graphics_newImage("assets/async_a.png");
-    check(love_image_getWidth(img) == 64, "the engine still works after a caught error");
-    check(love_window_getWidth() > 0, "and so does the window");
+    let img = love.graphics.newImage("assets/async_a.png");
+    check(love.image.getWidth(img) == 64, "the engine still works after a caught error");
+    check(love.window.getWidth() > 0, "and so does the window");
 
     # --- functions registered early in the table still resolve ---
     # love.graphics is registered first and love.asset last; both must answer.
-    check(love_asset_pending() >= 0, "a late-registered binding resolves");
-    check(love_timer_getTime() > 0, "and an early one still does");
+    check(love.asset.pending() >= 0, "a late-registered binding resolves");
+    check(love.timer.getTime() > 0, "and an early one still does");
 
     # --- a caught error does not leave the program in an error state ---
     let after = pcall(fn() { return "fine"; });
@@ -55,7 +58,7 @@ fn love_load() {
     check(("err: " + after.error) == "err: null", "null concatenates as a word");
 
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
     return {};
 }
 

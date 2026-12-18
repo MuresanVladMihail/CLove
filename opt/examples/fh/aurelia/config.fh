@@ -1,0 +1,9 @@
+fn love_config(c) {
+    c.window_title = "AURELIA   /   Station 07     •     CLove + FH";
+    c.window_width = 1280;
+    c.window_height = 720;
+    c.window_x = -1;
+    c.window_y = -1;
+    c.window_vsync = false;
+    c.window_resizable = false;
+}

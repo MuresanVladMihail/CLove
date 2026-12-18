@@ -4,9 +4,9 @@
 #
 #   * Ordinary relative paths ("save.txt", "../assets/x.png") resolve against
 #     the working directory -- where main.fh was loaded from. That is what
-#     love_graphics_newImage and friends use.
-#   * love_filesystem_read/write/append go through PhysFS, whose write root is
-#     the save directory (love_filesystem_getSaveDirectory).
+#     love.graphics.newImage and friends use.
+#   * love.filesystem.read/write/append go through PhysFS, whose write root is
+#     the save directory (love.filesystem.getSaveDirectory).
 #
 #   W  write a file      A  append to it      D  delete it
 #   UP/DOWN  walk the directory listing      ENTER  descend      BACKSPACE  up
@@ -30,12 +30,12 @@ let APP = { "browser": null, "store": null };
 fn love_load() {
 	# setIdentity picks the folder under the save directory that writes land
 	# in. It has to be a plain folder name, not a path.
-	love_filesystem_setIdentity("clove_filesystem_example");
+	love.filesystem.setIdentity("clove_filesystem_example");
 
 	# getInfo/read go through PhysFS, which only sees what has been mounted.
 	# Mounting the working directory is what makes the listing below
 	# inspectable as well as walkable.
-	love_filesystem_setSource(love_filesystem_getWorkingDirectory());
+	love.filesystem.setSource(love.filesystem.getWorkingDirectory());
 
 	APP.browser = Browser(".");
 	APP.browser.refresh();
@@ -48,7 +48,7 @@ fn love_load() {
 fn love_keypressed(key) {
 	let k = key[0];
 
-	if (k == "escape") { love_event_quit(); }
+	if (k == "escape") { love.event.quit(); }
 	elif (k == "w") { APP.store.write(); }
 	elif (k == "a") { APP.store.append(); }
 	elif (k == "d") { APP.store.remove(); }
@@ -60,15 +60,15 @@ fn love_keypressed(key) {
 }
 
 fn love_draw(app) {
-	love_graphics_setBackgroundColor(24, 26, 34);
+	love.graphics.setBackgroundColor(24, 26, 34);
 
-	love_graphics_setColor(235, 235, 245);
-	love_graphics_print("love.filesystem", 20, 16);
+	love.graphics.setColor(235, 235, 245);
+	love.graphics.print("love.filesystem", 20, 16);
 	readout_roots(20, 50);
 
 	app.browser.draw(20, 160, ROWS, ROW_HEIGHT);
-	love_graphics_setColor(150, 155, 170);
-	love_graphics_print(len(app.browser.entries) + " entries    UP/DOWN select   " +
+	love.graphics.setColor(150, 155, 170);
+	love.graphics.print(len(app.browser.entries) + " entries    UP/DOWN select   " +
 		"ENTER descend   BACKSPACE up", 20, 194 + ROWS * ROW_HEIGHT);
 
 	readout_info(app.browser, 470, 160);

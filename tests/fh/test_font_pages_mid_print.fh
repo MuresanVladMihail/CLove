@@ -21,10 +21,10 @@ let ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 let MIXED = "Quick zephyrs blow, vexing daft Jim! 0123456789 @#&";
 
 fn love_load() {
-    T.small = love_graphics_newFont("assets/vera.ttf", 12);
-    T.mid = love_graphics_newFont("assets/vera.ttf", 48);
-    T.big = love_graphics_newFont("assets/vera.ttf", 120);
-    T.huge = love_graphics_newFont("assets/vera.ttf", 160);
+    T.small = love.graphics.newFont("assets/vera.ttf", 12);
+    T.mid = love.graphics.newFont("assets/vera.ttf", 48);
+    T.big = love.graphics.newFont("assets/vera.ttf", 120);
+    T.huge = love.graphics.newFont("assets/vera.ttf", 160);
     return T;
 }
 
@@ -41,51 +41,51 @@ fn differs(a, b) {
 fn ink_in(shot, bg, x0, x1, y0, y1) {
     for (let y = y0; y < y1; y = y + 2) {
         for (let x = x0; x < x1; x = x + 2) {
-            if (differs(love_image_getPixel(shot, x, y), bg)) { return true; }
+            if (differs(love.image.getPixel(shot, x, y), bg)) { return true; }
         }
     }
     return false;
 }
 
 fn love_draw(self) {
-    love_graphics_setBackgroundColor(0, 0, 0);
-    love_graphics_setColor(255, 255, 255);
+    love.graphics.setBackgroundColor(0, 0, 0);
+    love.graphics.setColor(255, 255, 255);
 
     # Every frame: the alphabet in the big font, a quarter size, on one
     # line. On the first frame every one of these glyphs is new.
-    love_graphics_setFont(T.big);
-    love_graphics_print(ABC, 10, 10, 0, 0.25, 0.25);
+    love.graphics.setFont(T.big);
+    love.graphics.print(ABC, 10, 10, 0, 0.25, 0.25);
 
     # Then fonts with other page counts, in an order that changes per frame.
     let order = [T.small, T.huge, T.mid];
     for (let i = 0; i < 3; i++) {
-        love_graphics_setFont(order[(i + T.n) % 3]);
-        love_graphics_print(MIXED, 10, 80 + i * 60, 0, 0.3, 0.3);
+        love.graphics.setFont(order[(i + T.n) % 3]);
+        love.graphics.print(MIXED, 10, 80 + i * 60, 0, 0.3, 0.3);
     }
 
     # Wrapped text goes through printf, which had the same bug.
-    love_graphics_setFont(T.huge);
-    love_graphics_printf("wrapped text with new glyphs: xyz QWERTY", 10, 300, 1600, "left", 0, 0.2, 0.2);
+    love.graphics.setFont(T.huge);
+    love.graphics.printf("wrapped text with new glyphs: xyz QWERTY", 10, 300, 1600, "left", 0, 0.2, 0.2);
 }
 
 fn love_update(dt, self) {
     T.n++;
-    if (T.n == 20) { love_graphics_captureScreenshot("font_pages_shot.png"); }
+    if (T.n == 20) { love.graphics.captureScreenshot("font_pages_shot.png"); }
     if (T.n == 22) {
-        let shot = love_graphics_newImage("font_pages_shot.png");
-        let bg = love_image_getPixel(shot, 790, 590);
+        let shot = love.graphics.newImage("font_pages_shot.png");
+        let bg = love.image.getPixel(shot, 790, 590);
 
         # The alphabet line: the first letters were on the first pages, the
         # last ones on pages made during the very first print.
-        love_graphics_setFont(T.big);
-        let w = tointeger(love_font_getWidth(ABC) * 0.25);
+        love.graphics.setFont(T.big);
+        let w = tointeger(love.font.getWidth(ABC) * 0.25);
         check(w > 100, "the alphabet should be wide");
         check(ink_in(shot, bg, 10, 10 + w / 4, 10, 45), "the first letters should be drawn");
         check(ink_in(shot, bg, 10 + (w * 3) / 4, 10 + w, 10, 45),
               "the last letters, on pages created mid-print, should be drawn");
 
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
     if (T.n > 60) {
         error("the screenshot never came back");

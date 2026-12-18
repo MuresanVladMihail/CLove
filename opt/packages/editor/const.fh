@@ -14,7 +14,7 @@
 let EDITOR_INPUT = { "press": null, "released": false, "app": null, "keys": [] };
 
 # --- microui flags ----------------------------------------------------------
-# love_ui_opt() and love_ui_align() name some of microui's MU_OPT_* flags; the
+# love.ui.opt() and love.ui.align() name some of microui's MU_OPT_* flags; the
 # rest are plain bit values from src/3rdparty/microui/src/microui.h, and they
 # combine by addition.
 let ALIGN_LEFT   = 0;
@@ -59,8 +59,8 @@ let MIN_PANEL_H = 90;
 # Clamped here rather than where they are dragged, because a window that shrinks
 # has to push them back too.
 fn editor_layout(app) {
-	app.screen_w = love_window_getWidth();
-	app.screen_h = love_window_getHeight();
+	app.screen_w = love.window.getWidth();
+	app.screen_h = love.window.getHeight();
 
 	let room = app.screen_w - MIN_VP_W - 2 * SPLIT_W;
 	if (app.panel_l < MIN_PANEL_W) { app.panel_l = MIN_PANEL_W; }
@@ -279,7 +279,7 @@ fn next_colour(app) {
 # mean something fixed: once a customised theme is remembered in editor.json,
 # what microui holds at startup is the customised one.
 #
-# Names are love_ui_getColor()/setColor()'s, and only the ones the Theme editor
+# Names are love.ui.getColor()/setColor()'s, and only the ones the Theme editor
 # offers are listed -- microui's other slots keep its own defaults.
 let THEME_DEFAULT = [
 	["windowBg",    [50, 50, 50]],
@@ -293,9 +293,9 @@ fn theme_apply(app, table) {
 	for (let i = 0; i < len(table); i++) {
 		let name = table[i][0];
 		let rgb = table[i][1];
-		let c = love_ui_getColor(name);
+		let c = love.ui.getColor(name);
 		# c[4] is the MU_COLOR_* id the name resolved to, c[3] its alpha
-		love_ui_setColor(c[4], rgb[0], rgb[1], rgb[2], c[3]);
+		love.ui.setColor(c[4], rgb[0], rgb[1], rgb[2], c[3]);
 	}
 	return 0;
 }
@@ -306,7 +306,7 @@ fn theme_current(app) {
 	let out = [];
 	for (let i = 0; i < len(THEME_DEFAULT); i++) {
 		let name = THEME_DEFAULT[i][0];
-		let c = love_ui_getColor(name);
+		let c = love.ui.getColor(name);
 		append(out, [name, [c[0], c[1], c[2]]]);
 	}
 	return out;
@@ -315,11 +315,11 @@ fn theme_current(app) {
 
 # --- tooltips ---------------------------------------------------------------
 #
-# Called straight after a widget: love_ui_hovered() answers for the one just
+# Called straight after a widget: love.ui.hovered() answers for the one just
 # built, so a tip is one line under whatever it explains rather than a table of
 # rectangles kept in step by hand.
 #
-#     if (love_ui_button("Play", ALIGN_CENTER)) { sim_play(app); }
+#     if (love.ui.button("Play", ALIGN_CENTER)) { sim_play(app); }
 #     tip(app, "Build a Box2D world from the level and run it.");
 #
 # The text is parked on the app and drawn once at the end of the frame, in a
@@ -332,7 +332,7 @@ let TIP_OFFSET  = 18;   # from the cursor, so the pointer does not cover it
 
 fn tip(app, text) {
 	if (!app.tips) { return 0; }
-	if (love_ui_hovered()) { app.tip = text; }
+	if (love.ui.hovered()) { app.tip = text; }
 	return 0;
 }
 
@@ -346,7 +346,7 @@ fn tip_draw(app) {
 	# to one more line than the count assumed had its last line cut off by the
 	# window it was drawn in.
 	let usable = TIP_W - TIP_PAD * 2;
-	let lines = math_floor(love_font_getWidth(app.tip) / usable) + 1;
+	let lines = math_floor(love.font.getWidth(app.tip) / usable) + 1;
 	let h = TIP_PAD + lines * TIP_LINE;
 	let x = app.mx + TIP_OFFSET;
 	let y = app.my + TIP_OFFSET;
@@ -355,15 +355,15 @@ fn tip_draw(app) {
 	if (x + TIP_W > app.screen_w) { x = app.mx - TIP_W - TIP_OFFSET; }
 	if (y + h > app.screen_h) { y = app.my - h - TIP_OFFSET; }
 
-	love_ui_setWindowRect("tip", x, y, TIP_W, h);
-	love_ui_bringToFront("tip");
+	love.ui.setWindowRect("tip", x, y, TIP_W, h);
+	love.ui.bringToFront("tip");
 
-	let opts = love_ui_opt("notitle") + love_ui_opt("noresize") +
-		love_ui_opt("noclose") + love_ui_opt("noscroll");
-	if (love_ui_begin_window("tip", x, y, TIP_W, h, opts)) {
-		love_ui_layout_row(1, [-1], 0);
-		love_ui_text(app.tip);
-		love_ui_end_window();
+	let opts = love.ui.opt("notitle") + love.ui.opt("noresize") +
+		love.ui.opt("noclose") + love.ui.opt("noscroll");
+	if (love.ui.begin_window("tip", x, y, TIP_W, h, opts)) {
+		love.ui.layout_row(1, [-1], 0);
+		love.ui.text(app.tip);
+		love.ui.end_window();
 	}
 	app.tip = null;
 	return 0;
@@ -373,8 +373,8 @@ fn tip_draw(app) {
 # A button that is drawn but does nothing when there is nothing for it to do.
 # Greying out beats a button that looks live and silently ignores the click.
 fn ui_button_enabled(label, enabled, align) {
-	if (enabled) { return love_ui_button(label, align); }
-	love_ui_button(label, align + OPT_DISABLED);
+	if (enabled) { return love.ui.button(label, align); }
+	love.ui.button(label, align + OPT_DISABLED);
 	return false;
 }
 

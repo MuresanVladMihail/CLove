@@ -1,0 +1,116 @@
+# Named meshes use the engine's model handle. Orbit supplies the same lifecycle
+# and dot-call convention as sprites while transforms stay in C.
+fn OrbitModel(mesh) {
+    let model = love.model.new(mesh);
+    let node = OrbitNode();
+    node.setPosition = fn(x, y, z) {
+        model:setPosition(x, y, z);
+        return node;
+    };
+    node.setRotation = fn(pitch, yaw, roll) {
+        model:setRotation(pitch, yaw, roll);
+        return node;
+    };
+    node.setScale = fn(scale) {
+        model:setScale(scale);
+        return node;
+    };
+    node.draw = fn() {
+        if (node.alive && node.visible) { model:draw(); }
+    };
+    return node;
+}
+
+# A body already owns its transform. Use a null mesh for invisible colliders.
+fn OrbitBody(id, mesh=null) {
+    let body = OrbitNode();
+    body.id = id;
+    body.mesh = mesh;
+    body.position = fn() { return love.scene.position(id); };
+    body.place = fn(x, y, z, yaw=0) {
+        love.scene.place(id, x, y, z, yaw, 1);
+        body.alive = true;
+        return body;
+    };
+    body.move = fn(vx, vz, jump=0, yaw=0) {
+        love.scene.move(id, vx, vz, jump, yaw);
+        return body;
+    };
+    body.kill = fn() {
+        love.scene.place(id, 0, 0, 0, 0, 0);
+        body.alive = false;
+        return body;
+    };
+    body.revive = fn() {
+        let p = body.position();
+        return body.place(p[0], p[1], p[2]);
+    };
+    body.draw = fn() {
+        if (body.alive && body.visible && body.mesh != null) {
+            love.scene.drawBody(id, body.mesh);
+        }
+    };
+    return body;
+}
+
+# CLove has one scene at a time. Loading another GLB replaces all its bodies.
+fn OrbitWorld3D(path) {
+    assert(love.scene != null, "OrbitWorld3D requires CLove with CLOVE_3D enabled");
+    love.scene.load(path);
+    let kinds = {"static":0, "player":1, "cargo":2, "rover":3, "patrol":4};
+    let world = OrbitGroup();
+    world.clock = OrbitClock(60);
+    world.spawn = fn(kind, mesh, x, y, z, hx, hy, hz, yaw=0) {
+        assert(kinds[kind] != null, "Unknown body kind");
+        let id = love.scene.body(kinds[kind], x, y, z, hx, hy, hz, yaw);
+        return world.add(OrbitBody(id, mesh));
+    };
+    let updateNodes = world.update;
+    let tick = fn(step) {
+        updateNodes(step);
+        love.scene.step();
+    };
+    world.update = fn(dt) {
+        if (!world.active || !world.alive) { return 0; }
+        return world.clock.update(dt, tick);
+    };
+    return world;
+}
+
+# Right-handed camera. At zero yaw and pitch, forward is -Z and up is +Y.
+fn OrbitView3D(x=0, y=0, z=0) {
+    let view = {"x":x, "y":y, "z":z, "yaw":0, "pitch":0, "sky":null, "water":null};
+    view.setPosition = fn(px, py, pz) {
+        view.x = px;
+        view.y = py;
+        view.z = pz;
+        return view;
+    };
+    view.lookAt = fn(tx, ty, tz) {
+        let dx = 1.0 * (tx - view.x);
+        let dy = 1.0 * (ty - view.y);
+        let dz = 1.0 * (tz - view.z);
+        let horizontal = math_sqrt(dx * dx + dz * dz);
+        if (horizontal > 0) { view.yaw = math_atan2(dx, -dz); }
+        if (horizontal > 0 || dy != 0) { view.pitch = math_atan2(dy, horizontal); }
+        return view;
+    };
+    let skyLayer = 1;
+    let waterLayer = 2;
+    let drawScene = fn(scene) {
+        if (view.sky != null) {
+            love.scene.draw(view.sky, view.x, view.y, view.z, 0, 0, 1, skyLayer);
+        }
+        if (view.water != null) {
+            love.scene.draw(view.water, 0, 0, 0, 0, 0, 1, waterLayer);
+        }
+        scene.draw();
+    };
+    view.draw = fn(scene, time=0) {
+        love.scene.begin(view.x, view.y, view.z, view.yaw, view.pitch, time);
+        let result = pcall(drawScene, scene);
+        love.scene.finish();
+        if (!result.ok) { error(result.error); }
+    };
+    return view;
+}

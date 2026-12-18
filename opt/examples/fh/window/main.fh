@@ -25,7 +25,7 @@ let APP = { "window": null, "log": null };
 fn love_load() {
 	APP.window = WindowState("CLove -- love.window");
 	APP.log = EventLog(10);
-	APP.log.add("started at " + love_window_getWidth() + "x" + love_window_getHeight());
+	APP.log.add("started at " + love.window.getWidth() + "x" + love.window.getHeight());
 	return APP;
 }
 
@@ -54,7 +54,7 @@ fn love_keypressed(key) {
 	let k = key[0];
 	let window = APP.window;
 
-	if (k == "escape") { love_event_quit(); }
+	if (k == "escape") { love.event.quit(); }
 	elif (k == "f") { APP.log.add(window.toggle_fullscreen()); }
 	elif (k == "b") { APP.log.add(window.toggle_borderless()); }
 	elif (k == "v") { APP.log.add(window.toggle_vsync()); }
@@ -67,21 +67,21 @@ fn love_keypressed(key) {
 }
 
 fn love_draw(app) {
-	love_graphics_setBackgroundColor(24, 26, 34);
+	love.graphics.setBackgroundColor(24, 26, 34);
 
-	let w = love_window_getWidth();
-	let h = love_window_getHeight();
+	let w = love.window.getWidth();
+	let h = love.window.getHeight();
 
 	readout_frame(w, h);
-	love_graphics_setColor(235, 235, 245);
-	love_graphics_print("love.window", 30, 34);
+	love.graphics.setColor(235, 235, 245);
+	love.graphics.print("love.window", 30, 34);
 	readout_table(app.window);
 	app.log.draw(30, 330, 20);
 
-	love_graphics_setColor(150, 155, 170);
-	love_graphics_print("F fullscreen   B borderless   V vsync   T retitle   C centre",
+	love.graphics.setColor(150, 155, 170);
+	love.graphics.print("F fullscreen   B borderless   V vsync   T retitle   C centre",
 		30, h - 54);
-	love_graphics_print("1/2/3 resize   drag the corner   escape quit", 30, h - 34);
+	love.graphics.print("1/2/3 resize   drag the corner   escape quit", 30, h - 34);
 	return 0;
 }
 

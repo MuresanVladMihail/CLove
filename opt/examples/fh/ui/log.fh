@@ -9,7 +9,7 @@ let LOG_LIMIT = 60;
 let LOG_TRIM = 10;        # dropped in one go, so trimming is rare
 
 fn Log() {
-	let self = { "lines": [], "panel": love_ui_newContainer() };
+	let self = { "lines": [], "panel": love.ui.newContainer() };
 
 	self.add = fn(line) {
 		append(self.lines, line);
@@ -22,26 +22,26 @@ fn Log() {
 	};
 
 	self.draw_lines = fn() {
-		love_ui_layout_row(1, [-1], -30);
-		love_ui_begin_panel(self.panel, "log", 0);
-		love_ui_layout_row(1, [-1], 0);
-		for (let i = 0; i < len(self.lines); i++) { love_ui_text(self.lines[i]); }
-		love_ui_end_panel();
+		love.ui.layout_row(1, [-1], -30);
+		love.ui.begin_panel(self.panel, "log", 0);
+		love.ui.layout_row(1, [-1], 0);
+		for (let i = 0; i < len(self.lines); i++) { love.ui.text(self.lines[i]); }
+		love.ui.end_panel();
 		return 0;
 	};
 
-	# love_ui_textbox(id) -> [res, text]; microui owns the buffer, so what you
+	# love.ui.textbox(id) -> [res, text]; microui owns the buffer, so what you
 	# type survives between frames and is cleared explicitly.
 	self.draw_entry = fn() {
-		love_ui_layout_row(2, [-70, -1], 0);
-		let box = love_ui_textbox(LOG_BOX);
+		love.ui.layout_row(2, [-70, -1], 0);
+		let box = love.ui.textbox(LOG_BOX);
 
-		let submitted = box[0] == love_ui_res_state("submit");
-		if (love_ui_button("Submit", ALIGN_CENTER)) { submitted = true; }
+		let submitted = box[0] == love.ui.res_state("submit");
+		if (love.ui.button("Submit", ALIGN_CENTER)) { submitted = true; }
 
 		if (submitted && len(box[1]) > 0) {
 			self.add(box[1]);
-			love_ui_clear_textbox(LOG_BOX);
+			love.ui.clear_textbox(LOG_BOX);
 		}
 		return 0;
 	};

@@ -13,6 +13,12 @@
 # from the process exit code (0 = ok) and, for positive tests, the presence of
 # the CLOVE_TEST_OK marker.
 #
+# CLOVE_TEST_SKIP="test_a test_b" leaves the named tests out; each is listed
+# as SKIP and counted apart. It is for a failure that is understood, tracked
+# and specific to one platform -- whoever sets it says why, next to it. A name
+# that matches no test is an error, so a renamed test cannot drop out of the
+# skip list and back into silence.
+#
 # Usage: tests/run_tests.sh [path-to-clove-binary]
 set -u
 
@@ -35,6 +41,12 @@ fi
 # SDL's dummy driver has no GL, so only force it when explicitly requested.
 [ "${CLOVE_HEADLESS:-0}" = "1" ] && export SDL_VIDEODRIVER=dummy
 
+# The audio tests play at full volume and measure the mix. SDL's dummy driver
+# mixes all the same, in silence; name another driver to override it.
+if [ -z "${SDL_AUDIO_DRIVER:-}" ] && [ -z "${SDL_AUDIODRIVER:-}" ]; then
+    export SDL_AUDIO_DRIVER=dummy
+fi
+
 # A failing script normally gets the pink error screen, which waits for a
 # keypress. Every xfail_* test would hang on it, so switch it off here; the
 # exit code the runner reads is the same either way.
@@ -45,13 +57,29 @@ trap 'rm -rf "$scratch"' EXIT
 
 pass=0
 fail=0
+skip=0
 failed_list=""
+skip_list=${CLOVE_TEST_SKIP:-}
+
+for s in $skip_list; do
+    if [ ! -e "$here/fh/$s.fh" ]; then
+        echo "error: CLOVE_TEST_SKIP names $s, but there is no tests/fh/$s.fh"
+        exit 2
+    fi
+done
 
 run_one() {
     test_file=$1
     name=$(basename "$test_file" .fh)
     expect_fail=0
     case "$name" in xfail_*) expect_fail=1 ;; esac
+
+    case " $skip_list " in
+        *" $name "*)
+            skip=$((skip + 1))
+            printf '  SKIP  %s (CLOVE_TEST_SKIP)\n' "$name"
+            return ;;
+    esac
 
     rm -f "$scratch/main.fh"
     cp "$test_file" "$scratch/main.fh"
@@ -117,7 +145,11 @@ done
 
 echo
 echo "------------------------------------"
-echo "passed: $pass   failed: $fail"
+if [ "$skip" -ne 0 ]; then
+    echo "passed: $pass   failed: $fail   skipped: $skip"
+else
+    echo "passed: $pass   failed: $fail"
+fi
 if [ "$fail" -ne 0 ]; then
     echo "failed:$failed_list"
     exit 1

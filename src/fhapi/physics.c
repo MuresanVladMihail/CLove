@@ -11,11 +11,11 @@
  * love.physics for FH, on top of Box2D 3.x.
  *
  * Names follow CLove's flattened LÖVE convention: love.physics.newWorld() is
- * love_physics_newWorld(), world:update(dt) is love_world_update(world, dt),
- * body:getX() is love_body_getX(body), and so on.
+ * love.physics.newWorld(), world:update(dt) is love.world.update(world, dt),
+ * body:getX() is love.body.getX(body), and so on.
  *
  * Everything the script passes or receives is in pixels and radians; the
- * pixel/meter conversion (love_physics_setMeter, 30 by default) happens here
+ * pixel/meter conversion (love.physics.setMeter, 30 by default) happens here
  * so scripts never see meters, exactly as in LÖVE.
  *
  * Differences from LÖVE 11, all forced by Box2D 3 dropping features:
@@ -200,7 +200,7 @@ static bool opt_bool(struct fh_value *args, int n_args, int index, bool fallback
 /* Returning tuples                                                    */
 /* ------------------------------------------------------------------ */
 
-/* CLove returns multiple values as an array (see love_quad_getViewport). The
+/* CLove returns multiple values as an array (see love.quad.getViewport). The
  * array is pinned while it is being filled so the objects stored into it are
  * reachable if a later allocation triggers a collection. */
 #define ARRAY_BEGIN(count)                                             \
@@ -2173,7 +2173,7 @@ static int fn_love_shape_getPoints(struct fh_program *prog,
     if (!shape)
         return -1;
     if (shape->type == physics_ShapeType_circle)
-        return fh_set_error(prog, "A circle Shape has no points; use love_shape_getPoint");
+        return fh_set_error(prog, "A circle Shape has no points; use love.shape.getPoint");
 
     if (shape->type == physics_ShapeType_edge) {
         ARRAY_BEGIN(4);

@@ -1,7 +1,7 @@
-# love_window_setMode() read args[0] and args[1] before looking at n_args.
+# love.window.setMode() read args[0] and args[1] before looking at n_args.
 fn love_load() {
-    love_window_setMode();
+    love.window.setMode();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 fn main() {}

@@ -1,0 +1,92 @@
+# Replay against the same FH code and Box3D world as the game.
+fn advance(g,frames,f,a){
+    let i=0;
+    while(i<frames){
+        tick(g,f,a,false);
+        i=i+1;
+    }
+}
+fn check_scene(g,which){
+    if(which=="pause"){ g.paused=true; return; }
+    advance(g,30,0,0);
+    let p=love.scene.position(g.player);
+    assert(math_abs(p[1]-0.9)<0.02);
+    g.jump=g.rules.jumpMps;
+    advance(g,19,0,0);
+    assert(love.scene.position(g.player)[1]>1.95);
+    advance(g,58,0,0);
+    assert(math_abs(love.scene.position(g.player)[1]-0.9)<0.02);
+    g.yaw=0;
+    love.scene.place(g.player,13.4,0.91,0,0,1);
+    advance(g,100,1,0);
+    let stop=love.scene.position(g.player);
+    assert(stop[2] > -4.5 && stop[2] < -4);
+    let blocked=love.scene.trace(13.4,1.5,0,0,0,-12,2,0);
+    assert(blocked[1]<0.42);
+    print("PASS  jump, landing, impact and wall occlusion\n");
+    reset(g);
+    love.scene.place(g.player,2.5,0.92,8,0,1);
+    car_toggle(g);
+    assert(g.driving);
+    advance(g,40,1,1);
+    let r=love.scene.position(g.car);
+    assert(r[2]<2 && g.heading>0 && g.wheelRoll<0);
+    if(which=="drive"){ return; }
+    car_toggle(g);
+    assert(!g.driving);
+    print("PASS  enter, steer, drive and exit\n");
+    reset(g);
+    assert(g.wheelRoll==0);
+    let centre = g.rover.position()[1];
+    let half = g.layout.prefabs.rover.half_extents;
+    assert(centre>=half[1] && g.rules.floorProbeM>centre);
+    assert(g.rules.exitOffsetM>half[0]+g.rules.clearanceM);
+    g.heading = 0;
+    g.rover.place(7.5,centre,2,0);
+    love.scene.place(g.player,5.1,0.92,2,0,1);
+    car_toggle(g);
+    assert(g.driving);
+    advance(g,53,1,0);
+    let nose = g.rover.position()[2]-half[2];
+    assert(nose < -7,"Hauler blocked at hangar entrance");
+    print("PASS  six-wheel transport and hangar clearance\n");
+    reset(g);
+    love.scene.place(g.player,1.7,0.9,1,0,1);
+    g.yaw=0;
+    g.pitch=-0.37;
+    pulse(g);
+    advance(g,20,0,0);
+    assert(love.scene.position(g.cargo[2].id)[2]<-2.25);
+    print("PASS  cargo impulse\n");
+    reset(g);
+    let i=0;
+    while(i<len(g.stations)){
+        let s=g.stations[i];
+        love.scene.place(g.player,s.pos[0],0.9,s.pos[2]+4,0,1);
+        g.yaw=0;
+        g.pitch=0;
+        pulse(g);
+        assert(s.lit && g.online==i+1);
+        advance(g,30,0,0);
+        pulse(g);
+        assert(g.online==i+1);
+        advance(g,30,0,0);
+        i=i+1;
+    }
+    # Three seconds of simulation must only begin the first light transition.
+    assert(g.phase>0 && math_abs(g.phase-g.clock/g.sky.transitionSeconds)<0.001);
+    assert(promptFor(g, love.scene.position(g.player), g.rover.position()) ==
+           "Station 07 online    /    R to restart");
+    print("PASS  3/3 single activations\n");
+    if(which=="inside"){
+        love.scene.place(g.player,10.7,0.9,-10,0,1);
+        g.yaw=-1.24;
+        g.pitch=0.07;
+        return;
+    }
+    if(which=="complete"){ return; }
+    reset(g);
+    advance(g,600,0,0);
+    assert(g.online==0 && g.phase==0 && g.clock>9);
+    print("PASS  restart and 600 steps\n");
+}

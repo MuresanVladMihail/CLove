@@ -1,7 +1,7 @@
 # ============================================================================
 #  trace.fh -- collision traced from the artwork
 # ----------------------------------------------------------------------------
-#  love_image_getVectorContours() flattens the drawing's paths into polylines
+#  love.image.getVectorContours() flattens the drawing's paths into polylines
 #  in document coordinates. Those are *derived* data -- they come from the
 #  asset, so they are recomputed here instead of being written into scene.json,
 #  and the collision follows the art whenever the art changes.
@@ -100,15 +100,15 @@ fn trace_reduce_hull(app, hull, limit) {
 # fixture box. Returns a flat [x0, y0, x1, y1, ...] or null.
 fn trace_points(app, e) {
 	let img = sprite_of(app, e);
-	if (img == null || !love_image_isVector(img)) { return null; }
+	if (img == null || !love.image.isVector(img)) { return null; }
 
 	let f = doc_shape(app, e);
 	let key = e.sprite.path + "|" + f.w + "|" + f.h;
 	if (contains_key(app.trace_cache, key)) { return app.trace_cache[key]; }
 
-	let iw = love_image_getWidth(img);
-	let ih = love_image_getHeight(img);
-	let contours = love_image_getVectorContours(img, 1.0);
+	let iw = love.image.getWidth(img);
+	let ih = love.image.getHeight(img);
+	let contours = love.image.getVectorContours(img, 1.0);
 
 	let pts = [];
 	for (let c = 0; c < len(contours); c++) {

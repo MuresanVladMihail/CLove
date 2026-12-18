@@ -1,0 +1,250 @@
+# love.nav on graphs: XYZ points and directed links. Two floors that overlap
+# on the plan connect only through a real ramp, a ramp can be one-way, a link
+# cheaper than its length switches the heuristic off rather than letting it
+# overestimate, and every search on generated graphs matches a Dijkstra
+# written here in FH.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn close(a, b) {
+    return math_abs(a - b) <= 0.000000001 * (1 + math_abs(a) + math_abs(b));
+}
+
+fn run_to_end(q, slice) {
+    let state = q:getState();
+    while (state == "pending") { state = q:step(slice); }
+    return state;
+}
+
+# Two decks of three points, deck 1 right above deck 0, and a ramp up from
+# the far end of deck 0 to the far end of deck 1.
+fn decks(ramp_down) {
+    let nodes = [[0, 0, 0], [4, 0, 0], [8, 0, 0],
+                 [0, 0, 3], [4, 0, 3], [8, 0, 3]];
+    let links = [[0, 1], [1, 0], [1, 2], [2, 1],
+                 [3, 4], [4, 3], [4, 5], [5, 4],
+                 [2, 5]];
+    if (ramp_down) { append(links, [5, 2]); }
+    return love.nav.newGraph(nodes, links);
+}
+
+fn test_floors_and_ramps() {
+    let g = decks(false);
+    check(g:getNodeCount() == 6 && g:getLinkCount() == 9, "six points, nine links");
+    let p = g:getNode(4);
+    check(p[0] == 4 && p[1] == 0 && p[2] == 3, "a point reads back as [x, y, z]");
+    check(love.nav.getHeuristic(g) == "euclidean", "links at their length keep Euclidean");
+    check(g:getLinkCost(2, 5) == 3, "a link costs its length unless told otherwise");
+
+    let up = g:request(0, 3);
+    check(run_to_end(up, 2) == "found", "up the ramp");
+    check(close(up:getCost(), 4 + 4 + 3 + 4 + 4), "the walk plus the ramp: " + up:getCost());
+    let path = up:getPath();
+    check(len(path) == 6, "six nodes, both ends included");
+    check(path[0] == 0 && path[2] == 2 && path[3] == 5 && path[5] == 3,
+          "through the ramp: " + path[0] + "," + path[1] + "," + path[2] + "," + path[3]);
+
+    # the floors overlap on the plan, but nothing leads down
+    check(run_to_end(g:request(3, 0), 2) == "unreachable", "a one-way ramp is one way");
+    check(g:isLinkEnabled(5, 2) == null, "there is no link down at all");
+    check(g:getLinkCost(5, 2) == null, "so it has no cost either");
+
+    let both = decks(true);
+    check(run_to_end(both:request(3, 0), 2) == "found", "a ramp both ways goes down too");
+
+    # close the ramp: two disconnected floors
+    g:setLinkEnabled(2, 5, false);
+    check(g:isLinkEnabled(2, 5) == false, "the ramp reads as closed");
+    check(run_to_end(g:request(0, 5), 3) == "unreachable", "closed, the floors do not connect");
+    g:setLinkEnabled(2, 5, true);
+
+    # a blocked point is a lift that is not there
+    g:setBlocked(2, true);
+    check(g:isBlocked(2), "blocked");
+    check(run_to_end(g:request(0, 5), 3) == "unreachable", "and nothing passes through it");
+    check(g:request(2, 2):getState() == "unreachable", "not even a stay where you are");
+    g:setBlocked(2, false);
+
+    let same = g:request(4, 4);
+    check(same:getState() == "found" && len(same:getPath()) == 1 && same:getPath()[0] == 4,
+          "start == goal is one node");
+    return 0;
+}
+
+# A lift that is faster than walking its height: the Euclidean estimate would
+# overestimate through it, so the graph searches without one.
+fn test_cheap_link() {
+    let g = decks(false);
+    let walk = g:request(0, 5);
+    run_to_end(walk, 10);
+    check(close(walk:getCost(), 4 + 4 + 3), "walking up costs 11");
+
+    g:setLinkCost(2, 5, 0.5);
+    check(g:getLinkCost(2, 5) == 0.5, "a fast lift");
+    check(love.nav.getHeuristic(g) == "zero", "one link under its length turns Euclidean off");
+    let lift = g:request(0, 5);
+    run_to_end(lift, 10);
+    check(close(lift:getCost(), 8.5), "and the cheap link is still found: " + lift:getCost());
+    check(love.nav.getHeuristic(lift) == "zero", "the query used no heuristic");
+
+    g:setLinkCost(2, 5, null);
+    check(g:getLinkCost(2, 5) == 3, "null puts it back to its length");
+    check(love.nav.getHeuristic(g) == "euclidean", "and Euclidean comes back");
+
+    # an explicit cost above the length keeps the heuristic
+    let slow = love.nav.newGraph([[0, 0], [1, 0]], [[0, 1, 5]]);
+    check(love.nav.getHeuristic(slow) == "euclidean", "a dear link is still fine");
+    check(slow:getNode(1)[2] == 0, "a 2D point gets z = 0");
+    return 0;
+}
+
+# --- the oracle -----------------------------------------------------------
+
+fn dijkstra(n, links, blocked, start, goal) {
+    if (blocked[start] || blocked[goal]) { return -1; }
+    let dist = [];
+    let done = [];
+    for (let i = 0; i < n; i++) { append(dist, -1); append(done, false); }
+    dist[start] = 0;
+    while (true) {
+        let u = -1;
+        for (let i = 0; i < n; i++) {
+            if (!done[i] && dist[i] >= 0 && (u < 0 || dist[i] < dist[u])) { u = i; }
+        }
+        if (u < 0) { return -1; }
+        if (u == goal) { return dist[u]; }
+        done[u] = true;
+        for (let k = 0; k < len(links); k++) {
+            let l = links[k];
+            if (l[0] != u || blocked[l[1]] || !l[3]) { continue; }
+            if (dist[l[1]] < 0 || dist[u] + l[2] < dist[l[1]]) { dist[l[1]] = dist[u] + l[2]; }
+        }
+    }
+    return -1;
+}
+
+fn test_oracle() {
+    math_randomseed(424242);
+    let compared = 0;
+    for (let round = 0; round < 30; round++) {
+        let n = 2 + math_random(22);
+        let nodes = [];
+        for (let i = 0; i < n; i++) {
+            # distinct heights, so no two points share a place
+            append(nodes, [math_random(200) / 10.0, math_random(200) / 10.0, i * 0.5]);
+        }
+        let links = [];       # what is handed to newGraph
+        let model = [];       # [from, to, cost, enabled] for the oracle
+        let seen = {};
+        for (let k = 0; k < n * 3; k++) {
+            let a = math_random(n) - 1;
+            let b = math_random(n) - 1;
+            let key = a + ">" + b;
+            if (a == b || contains_key(seen, key)) { continue; }
+            seen[key] = true;
+            let pa = nodes[a];
+            let pb = nodes[b];
+            let length = math_sqrt((pa[0] - pb[0]) * (pa[0] - pb[0]) +
+                                   (pa[1] - pb[1]) * (pa[1] - pb[1]) +
+                                   (pa[2] - pb[2]) * (pa[2] - pb[2]));
+            if (round % 3 == 0 && math_random(4) == 1) {
+                # cheaper than its length now and then
+                let c = 0.25 * math_random(8);
+                append(links, [a, b, c]);
+                append(model, [a, b, c, true]);
+            } elif (math_random(3) == 1) {
+                let c = 20 + math_random(20);
+                append(links, [a, b, c]);
+                append(model, [a, b, c, true]);
+            } else {
+                append(links, [a, b]);
+                append(model, [a, b, length, true]);
+            }
+        }
+        let g = love.nav.newGraph(nodes, links);
+        let blocked = [];
+        for (let i = 0; i < n; i++) { append(blocked, false); }
+        if (round % 4 == 1) {
+            let b = math_random(n) - 1;
+            g:setBlocked(b, true);
+            blocked[b] = true;
+        }
+        if (round % 4 == 2 && len(model) > 0) {
+            g:setLinkEnabled(model[0][0], model[0][1], false);
+            model[0][3] = false;
+        }
+
+        for (let k = 0; k < 4; k++) {
+            let s = math_random(n) - 1;
+            let t = math_random(n) - 1;
+            let want = dijkstra(n, model, blocked, s, t);
+            let q = g:request(s, t);
+            let state = run_to_end(q, math_random(4));
+            let label = "round " + round + " " + s + "->" + t;
+            if (want < 0) {
+                check(state == "unreachable", label + ": expected unreachable, got " + state);
+            } else {
+                check(state == "found", label + ": expected found, got " + state);
+                check(close(q:getCost(), want), label + ": cost " + q:getCost() + ", Dijkstra " + want);
+                let p = q:getPath();
+                check(p[0] == s && p[len(p) - 1] == t, label + ": the path runs start to goal");
+                let total = 0;
+                for (let i = 1; i < len(p); i++) {
+                    let c = g:getLinkCost(p[i - 1], p[i]);
+                    check(c != null && g:isLinkEnabled(p[i - 1], p[i]), label + ": a real, open link");
+                    total = total + c;
+                }
+                check(close(total, q:getCost()), label + ": and its links add up to its cost");
+            }
+            compared++;
+        }
+    }
+    check(compared == 120, "compared " + compared);
+    return 0;
+}
+
+# A graph query stepped one node at a time is the same search as one done in a
+# single step, and a link change mid-search invalidates it.
+fn test_slices_and_invalidation() {
+    let nodes = [];
+    let links = [];
+    for (let y = 0; y < 12; y++) {
+        for (let x = 0; x < 12; x++) {
+            append(nodes, [x, y, 0]);
+            let id = y * 12 + x;
+            if (x < 11) { append(links, [id, id + 1]); append(links, [id + 1, id]); }
+            if (y < 11) { append(links, [id, id + 12]); append(links, [id + 12, id]); }
+        }
+    }
+    let g = love.nav.newGraph(nodes, links);
+    let whole = g:request(0, 143);
+    run_to_end(whole, 100000);
+    let sliced = g:request(0, 143);
+    run_to_end(sliced, 1);
+    check(whole:getCost() == 22 && sliced:getCost() == 22, "corner to corner is 22");
+    check(whole:getExpansions() == sliced:getExpansions(), "slices expand the same nodes");
+    let a = whole:getPath();
+    let b = sliced:getPath();
+    for (let i = 0; i < len(a); i++) { check(a[i] == b[i], "and walk the same path, node " + i); }
+
+    let q = g:request(0, 143);
+    q:step(3);
+    g:setLinkCost(0, 1, 2);
+    check(q:getState() == "invalidated", "a cost change mid-search invalidates it");
+    let r = g:request(0, 143);
+    r:step(3);
+    g:setLinkEnabled(0, 1, false);
+    check(r:step(10) == "invalidated", "and so does closing a link");
+    return 0;
+}
+
+fn love_load() {
+    test_floors_and_ramps();
+    test_cheap_link();
+    test_oracle();
+    test_slices_and_invalidation();
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

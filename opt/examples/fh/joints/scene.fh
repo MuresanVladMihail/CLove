@@ -10,7 +10,7 @@ let GRAB_RADIUS2 = 2500;   # 50 pixels, squared: picking compares, never measure
 
 fn Scene(gravity_y) {
 	let self = {};
-	self.world = love_physics_newWorld(0, gravity_y);
+	self.world = love.physics.newWorld(0, gravity_y);
 	self.bodies = [];
 	self.joints = [];
 	self.labels = [];
@@ -49,21 +49,21 @@ fn Scene(gravity_y) {
 			let b = self.bodies[i];
 			if (!b:is_dynamic() || b:distance2(x, y) >= GRAB_RADIUS2) { continue; }
 
-			self.grab = love_physics_newMouseJoint(b.body, x, y);
-			love_mousejoint_setMaxForce(self.grab, 6000);
+			self.grab = love.physics.newMouseJoint(b.body, x, y);
+			love.mousejoint.setMaxForce(self.grab, 6000);
 			return true;
 		}
 		return false;
 	};
 
 	self.drag_to = fn(x, y) {
-		if (self.grab != null) { love_mousejoint_setTarget(self.grab, x, y); }
+		if (self.grab != null) { love.mousejoint.setTarget(self.grab, x, y); }
 		return 0;
 	};
 
 	self.release = fn() {
 		if (self.grab == null) { return 0; }
-		love_joint_destroy(self.grab);
+		love.joint.destroy(self.grab);
 		self.grab = null;
 		return 0;
 	};
@@ -75,20 +75,20 @@ fn Scene(gravity_y) {
 
 		for (let i = 0; i < len(self.joints); i++) {
 			let j = self.joints[i];
-			let kind = love_joint_getType(j);
+			let kind = love.joint.getType(j);
 			if (kind == "revolute") {
-				love_revolutejoint_setMotorSpeed(j, 3.0 * self.direction);
+				love.revolutejoint.setMotorSpeed(j, 3.0 * self.direction);
 			} elif (kind == "prismatic") {
-				love_prismaticjoint_setMotorSpeed(j, 80.0 * self.direction);
+				love.prismaticjoint.setMotorSpeed(j, 80.0 * self.direction);
 			} elif (kind == "wheel") {
-				love_wheeljoint_setMotorSpeed(j, -6.0 * self.direction);
+				love.wheeljoint.setMotorSpeed(j, -6.0 * self.direction);
 			}
 		}
 		return 0;
 	};
 
 	self.update = fn(dt) {
-		love_world_update(self.world, dt);
+		love.world.update(self.world, dt);
 		return 0;
 	};
 
@@ -102,21 +102,21 @@ fn Scene(gravity_y) {
 	# A joint drawn as the line between its two anchors, with a dot at each:
 	# that is what a joint *is*, whatever else it does to the bodies.
 	self.draw_joints = fn() {
-		love_graphics_setColor(255, 190, 90);
+		love.graphics.setColor(255, 190, 90);
 		for (let i = 0; i < len(self.joints); i++) {
-			let p = love_joint_getAnchors(self.joints[i]);
-			love_geometry_polygon("line", [p[0], p[1], p[2], p[3]]);
-			love_geometry_circle("fill", p[0], p[1], 3);
-			love_geometry_circle("fill", p[2], p[3], 3);
+			let p = love.joint.getAnchors(self.joints[i]);
+			love.geometry.polygon("line", [p[0], p[1], p[2], p[3]]);
+			love.geometry.circle("fill", p[0], p[1], 3);
+			love.geometry.circle("fill", p[2], p[3], 3);
 		}
 		return 0;
 	};
 
 	self.draw_labels = fn() {
-		love_graphics_setColor(200, 205, 218);
+		love.graphics.setColor(200, 205, 218);
 		for (let i = 0; i < len(self.labels); i++) {
 			let l = self.labels[i];
-			love_graphics_print(l[0], l[1], l[2]);
+			love.graphics.print(l[0], l[1], l[2]);
 		}
 		return 0;
 	};

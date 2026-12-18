@@ -1,0 +1,154 @@
+# Every love.nav binding refuses what it cannot use with a script error that
+# says what was wrong -- an unknown handle, a cell or node off the map, a
+# number that is not finite or not whole, a link that cannot be, a budget
+# below 1, the wrong number of arguments -- and a refused call changes
+# nothing. pcall() catches binding errors, so one test covers them all; the
+# xfail_nav_* tests make sure an uncaught one ends the program cleanly.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+let NAN = math_huge() - math_huge();
+
+# The call must fail, and its message must contain `says`.
+fn refuses(f, args, says) {
+    let r = null;
+    if (len(args) == 0) { r = pcall(f); }
+    elif (len(args) == 1) { r = pcall(f, args[0]); }
+    elif (len(args) == 2) { r = pcall(f, args[0], args[1]); }
+    elif (len(args) == 3) { r = pcall(f, args[0], args[1], args[2]); }
+    elif (len(args) == 4) { r = pcall(f, args[0], args[1], args[2], args[3]); }
+    elif (len(args) == 5) { r = pcall(f, args[0], args[1], args[2], args[3], args[4]); }
+    else { r = pcall(f, args[0], args[1], args[2], args[3], args[4], args[5]); }
+    check(!r.ok, "expected an error mentioning '" + says + "'");
+    check(string_find(r.error, says) >= 0, "expected '" + says + "' in: " + r.error);
+    return r.error;
+}
+
+fn test_handles() {
+    let grid = love.nav.newGrid(4, 4);
+    let graph = love.nav.newGraph([[0, 0], [1, 0]], [[0, 1]]);
+    let q = grid:request(0, 0, 3, 3);
+    let image = love.graphics.newImageData(2, 2);
+
+    refuses(love.nav.setBlocked, [image, 0, 0, true], "expected a nav grid or graph");
+    refuses(love.nav.setBlocked, [42, 0, 0, true], "expected a nav grid or graph");
+    refuses(love.nav.setBlocked, [q, 0, 0, true], "got a nav query");
+    refuses(love.nav.request, [null, 0, 0, 1, 1], "expected a nav grid or graph");
+    refuses(love.nav.step, [grid, 10], "expected a nav query as argument 1, got a nav grid");
+    refuses(love.nav.step, [image, 10], "expected a nav query");
+    refuses(love.nav.getPath, ["query"], "expected a nav query");
+    refuses(love.nav.setCellCost, [graph, 0, 0, 1], "expected a nav grid as argument 1, got a nav graph");
+    refuses(love.nav.getWidth, [graph], "expected a nav grid");
+    refuses(love.nav.setLinkEnabled, [grid, 0, 1, false], "expected a nav graph");
+    refuses(love.nav.getNode, [q, 0], "expected a nav graph");
+    refuses(love.nav.getRevision, [image], "expected a nav grid or graph");
+    return 0;
+}
+
+fn test_grids() {
+    refuses(love.nav.newGrid, [0, 5], "at least 1x1");
+    refuses(love.nav.newGrid, [5, -2], "at least 1x1");
+    refuses(love.nav.newGrid, [100000, 100000], "at most");
+    refuses(love.nav.newGrid, [2.5, 2], "the width must be a whole number");
+    refuses(love.nav.newGrid, [math_huge(), 2], "whole number");
+    refuses(love.nav.newGrid, [NAN, 2], "whole number");
+    refuses(love.nav.newGrid, ["8", 8], "the width must be a number");
+    refuses(love.nav.newGrid, [8, 8, 1], "diagonal must be true or false");
+    refuses(love.nav.newGrid, [8], "expected (width, height [, diagonal])");
+
+    let grid = love.nav.newGrid(8, 6);
+    check(love.nav.newGrid(8.0, 6.0):getWidth() == 8, "8.0 is a whole number");
+    let r = grid:getRevision();
+
+    refuses(love.nav.setBlocked, [grid, 8, 0, true], "cell (8, 0) is outside the 8x6 grid");
+    refuses(love.nav.setBlocked, [grid, 0, -1, true], "cell (0, -1) is outside");
+    refuses(love.nav.setBlocked, [grid, 0.5, 0, true], "x must be a whole number");
+    refuses(love.nav.setBlocked, [grid, 0, 0, 1], "blocked must be true or false");
+    refuses(love.nav.setBlocked, [grid, 0, 0], "expected (grid, x, y, blocked)");
+    refuses(love.nav.isBlocked, [grid, 0, 6], "outside the 8x6 grid");
+    refuses(love.nav.setCellCost, [grid, 0, 0, 0], "above 0");
+    refuses(love.nav.setCellCost, [grid, 0, 0, -3], "above 0");
+    refuses(love.nav.setCellCost, [grid, 0, 0, NAN], "finite number");
+    refuses(love.nav.setCellCost, [grid, 0, 0, math_huge()], "finite number");
+    refuses(love.nav.setCellCost, [grid, 0, 0, 2000000000], "at most");
+    refuses(love.nav.setCellCost, [grid, 0, 0, "cheap"], "the cost must be a number");
+    refuses(love.nav.getCellCost, [grid, 9, 9], "outside");
+    check(grid:getRevision() == r, "nothing refused moved the revision");
+    check(grid:getCellCost(0, 0) == 1 && !grid:isBlocked(0, 0), "or changed a cell");
+
+    refuses(love.nav.request, [grid, 0, 0, 8, 0], "the goal (8, 0) is outside the 8x6 grid");
+    refuses(love.nav.request, [grid, -1, 0, 1, 0], "the start (-1, 0) is outside");
+    refuses(love.nav.request, [grid, 0, 0, 1], "expected (grid, startX, startY, goalX, goalY)");
+    return 0;
+}
+
+fn test_graphs() {
+    refuses(love.nav.newGraph, [[], []], "a graph has 1 to");
+    refuses(love.nav.newGraph, ["points", []], "the nodes must be an array");
+    refuses(love.nav.newGraph, [[[0, 0], [1]], []], "node 1 must be [x, y] or [x, y, z]");
+    refuses(love.nav.newGraph, [[[0, 0], [1, 2, 3, 4]], []], "node 1 must be");
+    refuses(love.nav.newGraph, [[[0, "a"]], []], "node 0 has a string where a coordinate should be");
+    refuses(love.nav.newGraph, [[[0, NAN]], []], "a coordinate must be a finite number");
+    refuses(love.nav.newGraph, [[[math_huge(), 0]], []], "a coordinate must be a finite number");
+    refuses(love.nav.newGraph, [[[0, 0, 200000000]], []], "a coordinate must be");
+
+    let pts = [[0, 0, 0], [3, 4, 0], [3, 4, 0]];
+    refuses(love.nav.newGraph, [pts, null], "the links must be an array");
+    refuses(love.nav.newGraph, [pts, [[0]]], "link 0 must be [from, to] or [from, to, cost]");
+    refuses(love.nav.newGraph, [pts, [[0, 1], [1, 3]]], "link 1 goes to node 3, which is not in the graph");
+    refuses(love.nav.newGraph, [pts, [[-1, 1]]], "link 0 goes from node -1");
+    refuses(love.nav.newGraph, [pts, [[0, 1.5]]], "link 0's to must be a whole number");
+    refuses(love.nav.newGraph, [pts, [[1, 1]]], "link 0 joins node 1 to itself");
+    refuses(love.nav.newGraph, [pts, [[0, 1], [1, 0], [0, 1]]], "link 2 repeats a link from node 0 to node 1");
+    refuses(love.nav.newGraph, [pts, [[1, 2]]], "link 0 joins two nodes at the same place");
+    refuses(love.nav.newGraph, [pts, [[0, 1, 0]]], "link 0's cost must be a finite number above 0");
+    refuses(love.nav.newGraph, [pts, [[0, 1, NAN]]], "link 0's cost");
+    refuses(love.nav.newGraph, [pts, [[0, 1, -5]]], "above 0");
+    refuses(love.nav.newGraph, [pts], "expected (nodes, links)");
+    # a link between two points in the same place is fine with a cost
+    let g = love.nav.newGraph(pts, [[0, 1], [1, 2, 1]]);
+    check(g:getLinkCost(1, 2) == 1, "the same place, with a cost");
+    check(g:getLinkCost(0, 1) == 5, "and a 3-4-5 link costs 5");
+
+    let r = g:getRevision();
+    refuses(love.nav.setBlocked, [g, 3, true], "node 3 is not in the graph, whose nodes are 0 to 2");
+    refuses(love.nav.setBlocked, [g, 0, 0, true], "expected (grid, x, y, blocked) or (graph, node, blocked)");
+    refuses(love.nav.setLinkEnabled, [g, 1, 0, false], "there is no link from node 1 to node 0");
+    refuses(love.nav.setLinkEnabled, [g, 0, 7, false], "to node 7 is not in the graph");
+    refuses(love.nav.setLinkCost, [g, 1, 0, 2], "there is no link from node 1 to node 0");
+    refuses(love.nav.setLinkCost, [g, 0, 1, 0], "above 0");
+    refuses(love.nav.getNode, [g, 5], "node 5 is not in the graph");
+    refuses(love.nav.request, [g, 0, 3], "the goal node 3 is not in the graph");
+    refuses(love.nav.request, [g, 0.5, 1], "the start node must be a whole number");
+    check(g:getRevision() == r, "nothing refused moved the graph's revision");
+    return 0;
+}
+
+fn test_queries() {
+    let grid = love.nav.newGrid(10, 10);
+    let q = grid:request(0, 0, 9, 9);
+    refuses(love.nav.step, [q, 0], "must be at least 1, got 0");
+    refuses(love.nav.step, [q, -5], "must be at least 1");
+    refuses(love.nav.step, [q, 2.5], "the budget must be a whole number");
+    refuses(love.nav.step, [q, NAN], "whole number");
+    refuses(love.nav.step, [q, "lots"], "the budget must be a number");
+    refuses(love.nav.step, [q], "expected (query, budget)");
+    refuses(love.nav.update, [0], "must be at least 1");
+    refuses(love.nav.update, [], "expected (budget)");
+    refuses(love.nav.getPendingCount, [1], "expected no arguments");
+    check(q:getState() == "pending" && q:getExpansions() == 0, "refused steps did no work");
+    check(q:step(1000) == "found", "and the query still runs");
+    return 0;
+}
+
+fn love_load() {
+    check(NAN != NAN, "NaN is not equal to itself");
+    test_handles();
+    test_grids();
+    test_graphs();
+    test_queries();
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

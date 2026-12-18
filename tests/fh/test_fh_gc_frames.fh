@@ -22,7 +22,7 @@ fn love_update(dt, self) {
         check(self.peak > 0, "gc_info() reports the live heap");
         check(self.peak < 16000000, "the live heap stays small: " + self.peak);
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
 }
 

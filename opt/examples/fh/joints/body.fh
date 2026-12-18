@@ -11,9 +11,9 @@
 
 fn BodyProto() {
 	return {
-		"is_dynamic": fn(self) { return love_body_getType(self.body) == "dynamic"; },
-		"x": fn(self) { return love_body_getX(self.body); },
-		"y": fn(self) { return love_body_getY(self.body); },
+		"is_dynamic": fn(self) { return love.body.getType(self.body) == "dynamic"; },
+		"x": fn(self) { return love.body.getX(self.body); },
+		"y": fn(self) { return love.body.getY(self.body); },
 
 		# Squared distance to a point, for picking: no square root, because
 		# the only thing asked of it is a comparison against a radius.
@@ -44,25 +44,25 @@ fn BodyProto() {
 				append(pts, x + cx[i] * c - cy[i] * s);
 				append(pts, y + cx[i] * s + cy[i] * c);
 			}
-			love_geometry_polygon("line", pts);
+			love.geometry.polygon("line", pts);
 			return 0;
 		},
 
 		"draw_circle": fn(self, x, y, angle) {
-			love_geometry_circle("line", x, y, self.w);
+			love.geometry.circle("line", x, y, self.w);
 			# a spoke, so rotation is visible on something round
-			love_geometry_polygon("line", [x, y,
+			love.geometry.polygon("line", [x, y,
 				x + math_cos(angle) * self.w, y + math_sin(angle) * self.w]);
 			return 0;
 		},
 
 		"draw": fn(self) {
 			let c = self:colour();
-			love_graphics_setColor(c[0], c[1], c[2]);
+			love.graphics.setColor(c[0], c[1], c[2]);
 
 			let x = self:x();
 			let y = self:y();
-			let angle = love_body_getAngle(self.body);
+			let angle = love.body.getAngle(self.body);
 
 			if (self.shape == "circle") {
 				return self:draw_circle(x, y, angle);
@@ -82,20 +82,20 @@ fn body_proto() {
 }
 
 fn Box(world, x, y, w, h, kind, density) {
-	let body = love_physics_newBody(world, x, y, kind);
-	let fixture = love_physics_newFixture(body,
-		love_physics_newRectangleShape(w, h), density);
-	love_fixture_setRestitution(fixture, 0.1);
-	love_fixture_setFriction(fixture, 0.4);
+	let body = love.physics.newBody(world, x, y, kind);
+	let fixture = love.physics.newFixture(body,
+		love.physics.newRectangleShape(w, h), density);
+	love.fixture.setRestitution(fixture, 0.1);
+	love.fixture.setFriction(fixture, 0.4);
 
 	return setproto({ "body": body, "shape": "rect", "w": w, "h": h }, body_proto());
 }
 
 fn Ball(world, x, y, r, kind, density) {
-	let body = love_physics_newBody(world, x, y, kind);
-	let fixture = love_physics_newFixture(body,
-		love_physics_newCircleShape(r), density);
-	love_fixture_setRestitution(fixture, 0.35);
+	let body = love.physics.newBody(world, x, y, kind);
+	let fixture = love.physics.newFixture(body,
+		love.physics.newCircleShape(r), density);
+	love.fixture.setRestitution(fixture, 0.35);
 
 	return setproto({ "body": body, "shape": "circle", "w": r, "h": r }, body_proto());
 }

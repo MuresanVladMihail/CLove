@@ -213,37 +213,37 @@ fn gizmo_draw(app, e) {
 	let sa = math_sin(e.transform.angle);
 
 	# X axis, red
-	love_graphics_setColor(230, 90, 80, 255);
-	love_geometry_line([c[0], c[1], c[0] + ca * ARROW_LEN, c[1] + sa * ARROW_LEN]);
-	love_geometry_circle("fill", c[0] + ca * ARROW_LEN, c[1] + sa * ARROW_LEN, 4, 10);
+	love.graphics.setColor(230, 90, 80, 255);
+	love.geometry.line([c[0], c[1], c[0] + ca * ARROW_LEN, c[1] + sa * ARROW_LEN]);
+	love.geometry.circle("fill", c[0] + ca * ARROW_LEN, c[1] + sa * ARROW_LEN, 4, 10);
 
 	# Y axis, green
-	love_graphics_setColor(120, 210, 110, 255);
-	love_geometry_line([c[0], c[1], c[0] - sa * ARROW_LEN, c[1] + ca * ARROW_LEN]);
-	love_geometry_circle("fill", c[0] - sa * ARROW_LEN, c[1] + ca * ARROW_LEN, 4, 10);
+	love.graphics.setColor(120, 210, 110, 255);
+	love.geometry.line([c[0], c[1], c[0] - sa * ARROW_LEN, c[1] + ca * ARROW_LEN]);
+	love.geometry.circle("fill", c[0] - sa * ARROW_LEN, c[1] + ca * ARROW_LEN, 4, 10);
 
 	let handles = gizmo_handles(app, e);
 	for (let i = 0; i < len(handles); i++) {
 		let h = handles[i];
 		if (h.id == "scale") {
-			love_graphics_setColor(235, 235, 240, 255);
-			love_geometry_rectangle("fill", h.x - HANDLE_HALF, h.y - HANDLE_HALF,
+			love.graphics.setColor(235, 235, 240, 255);
+			love.geometry.rectangle("fill", h.x - HANDLE_HALF, h.y - HANDLE_HALF,
 				HANDLE_HALF * 2, HANDLE_HALF * 2);
-			love_graphics_setColor(40, 44, 54, 255);
-			love_geometry_rectangle("line", h.x - HANDLE_HALF, h.y - HANDLE_HALF,
+			love.graphics.setColor(40, 44, 54, 255);
+			love.geometry.rectangle("line", h.x - HANDLE_HALF, h.y - HANDLE_HALF,
 				HANDLE_HALF * 2, HANDLE_HALF * 2);
 		} else if (h.id == "rotate") {
 			let top = gizmo_handle_screen(app, e, 0, -1);
-			love_graphics_setColor(120, 190, 255, 255);
-			love_geometry_line([top[0], top[1], h.x, h.y]);
-			love_geometry_circle("fill", h.x, h.y, 5, 14);
+			love.graphics.setColor(120, 190, 255, 255);
+			love.geometry.line([top[0], top[1], h.x, h.y]);
+			love.geometry.circle("fill", h.x, h.y, 5, 14);
 		}
 	}
 
 	# free-move square in the middle
-	love_graphics_setColor(255, 214, 90, 255);
-	love_geometry_rectangle("fill", c[0] - 4, c[1] - 4, 8, 8);
+	love.graphics.setColor(255, 214, 90, 255);
+	love.geometry.rectangle("fill", c[0] - 4, c[1] - 4, 8, 8);
 
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }

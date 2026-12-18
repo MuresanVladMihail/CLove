@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurelia • Station 07 | Combat gallery</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(14px,3vw,42px);max-width:1512px;background:#102338;color:#f7f9e9;font:16px/1.5 system-ui,sans-serif}
+header,footer,.controls{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+h1,h2,p,figure{margin:0}
+header{margin-bottom:20px;border-left:6px solid #ff7625;padding-left:16px}
+h1{font-size:clamp(1.3rem,3vw,2rem);line-height:1.2}
+small,footer,button{font:600 .8rem/1.4 ui-monospace,Menlo,monospace;letter-spacing:.04em}
+small,footer,p{color:#bad2da}
+a{color:#70ebdd;text-underline-offset:4px}
+button{color:#f7f9e9;border:1px solid #507795;background:#1c4055;padding:.65rem .95rem;cursor:pointer}
+button:hover,a:focus-visible,button:focus-visible{outline:2px solid #ff9a33}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(216px,22%);gap:20px}
+img{display:block;width:100%;aspect-ratio:16/9}
+figcaption{padding:16px 0}
+h2{font-size:1.15rem;margin-bottom:.3rem}
+nav{display:grid;gap:5px;align-content:start}
+nav a{display:flex;align-items:center;gap:10px;padding:4px 8px;border-left:4px solid transparent;color:inherit;text-decoration:none;font-size:.88rem}
+nav img{width:26%}
+nav a[aria-current=true]{border-color:#ff7625;background:#25495c}
+nav a:hover{background:#1c4055}
+footer{padding-top:16px;border-top:1px solid #38617a;margin-top:12px}
+@media(max-width:820px){main{grid-template-columns:1fr}nav{grid-template-columns:1fr 1fr}nav a{padding-left:4px;gap:6px}nav img{width:32%}}
+</style>
+<header><div><small>AURELIA &nbsp; / &nbsp; STATION 07</small><h1>The yard</h1></div>
+<div class="controls"><button id="prev" aria-label="Previous screenshot">←</button><small id="count"></small><button id="next" aria-label="Next screenshot">→</button></div></header>
+<main>
+<figure><a id="open" href="flank.png" title="Open the full-size PNG"><img id="frame" src="flank.png" alt="Firing past the cargo cover on the beach"></a>
+<figcaption aria-live="polite"><h2 id="title">Flanking the crew</h2><p id="caption">Two Porters guard the beach approach. A white hit marker confirms a hull strike.</p></figcaption></figure>
+<nav aria-label="Gameplay screenshots">
+<a href="flank.png" data-caption="Two Porters guard the beach approach. A white hit marker confirms a hull strike.">Flanking the crew</a>
+<a href="spawn.png" data-caption="F9 opens the training yard. The station roof is reachable via the yellow lift at the right entrance.">Arrival</a>
+<a href="riveter.png" data-caption="Hold the trigger to fire ten rivets per second. The magazine holds 36 rounds.">Riveter</a>
+<a href="crossfire.png" data-caption="Watch the visor before the burst. The first burst deliberately misses to give you time to move.">Crossfire</a>
+<a href="impact.png" data-caption="Five hits disable a Porter. The red X confirms the kill. The red arc points to incoming fire.">Impact</a>
+<a href="arc.png" data-caption="Hold for 0.9 seconds and release. A charged pulse costs 70% heat. The four cells on the scanner change colour.">Charged Arc</a>
+<a href="scan.png" data-caption="Press F to reveal the remaining hull strength of each Porter. The pulse is audible to nearby enemies.">Scanner</a>
+<a href="porter.png" data-caption="F1 shows what each Porter sees and remembers, its current decision and its attack token. Only two can attack together.">Porter decisions</a>
+<a href="terrace.png" data-caption="Walk around the right side of the crates and press E on the lift. The roof gives you a second angle on the yard.">High ground</a>
+<a href="shield.png" data-caption="After a shield break, take cover. Recharge begins 4.5 seconds after the last hit.">Shield break</a>
+<a href="defeat.png" data-caption="The idle test player goes down under sustained fire. Enter restores the suit, magazine and all three Porters.">Suit offline</a>
+<a href="victory.png" data-caption="An automated aiming test landed all 15 shots. Human players decide whether the encounter feels right.">Yard secured</a>
+</nav>
+</main>
+<footer><span>CLove + FH • Apple M4 • OpenGL 4.1 • 1920 × 1080 • 4× MSAA</span><a href="duels.csv">100 seeded duels ↓ CSV</a></footer>
+<script>
+const byId=id=>document.getElementById(id);
+const shots=Array.from(document.querySelectorAll('nav a'));
+let current=0;
+function select(index){
+  current=(index+shots.length)%shots.length;
+  const item=shots[current];
+  shots.forEach((link,i)=>link.setAttribute('aria-current',String(i===current)));
+  byId('frame').src=byId('open').href=item.href;
+  byId('frame').alt=byId('caption').textContent=item.dataset.caption;
+  byId('title').textContent=item.textContent;
+  byId('count').textContent=String(current+1).padStart(2,'0')+' / '+shots.length;
+}
+shots.forEach((item,index)=>{
+  const thumb=document.createElement('img');
+  thumb.src=item.href;
+  thumb.alt='';
+  item.prepend(thumb);
+  item.addEventListener('click',event=>{
+    if(event.metaKey||event.ctrlKey||event.shiftKey)return;
+    event.preventDefault();
+    select(index);
+  });
+});
+byId('prev').onclick=()=>select(current-1);
+byId('next').onclick=()=>select(current+1);
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight')select(current+1);
+  if(e.key==='ArrowLeft')select(current-1);
+});
+select(0);
+</script>
+</html>

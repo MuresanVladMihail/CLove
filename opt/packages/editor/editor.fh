@@ -54,6 +54,7 @@
 #      camera.fh      pan, zoom, world <-> screen
 #      sprites.fh     the image cache
 #      tiles.fh       spritesheets, the tile map, and the palette
+#      nav.fh         blocked cells, routes, and the A* path between waypoints
 #      poly.fh        cutting a drawn outline into convex pieces for Box2D
 #      trace.fh       collision traced from vector art
 #      world.fh       Edit and Play, the Box2D side
@@ -73,6 +74,7 @@ include "properties.fh"
 include "camera.fh"
 include "sprites.fh"
 include "tiles.fh"
+include "nav.fh"
 include "poly.fh"
 include "trace.fh"
 include "world.fh"
@@ -91,7 +93,7 @@ include "panels.fh"
 fn editor_mousepressed(m) {
 	EDITOR_INPUT.press = {
 		"x": m[0], "y": m[1], "button": m[2],
-		"shift": love_keyboard_isDown("lshift") || love_keyboard_isDown("rshift")
+		"shift": love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift")
 	};
 	return 0;
 }
@@ -108,7 +110,7 @@ fn editor_wheelmoved(y) {
 }
 
 # Shortcuts come from the event too, for the same reason the mouse does:
-# love_keyboard_isDown() only reports the state at the moment love_update()
+# love.keyboard.isDown() only reports the state at the moment love_update()
 # runs, so a key tapped between two frames is never seen at all.
 #
 # The modifier is read *here* rather than when the shortcut is handled, because
@@ -122,8 +124,8 @@ fn editor_wheelmoved(y) {
 fn editor_keypressed(k) {
 	if (k[2]) { return 0; }
 
-	let ctrl = love_keyboard_isDown("lctrl") || love_keyboard_isDown("rctrl") ||
-		love_keyboard_isDown("lgui") || love_keyboard_isDown("rgui");
+	let ctrl = love.keyboard.isDown("lctrl") || love.keyboard.isDown("rctrl") ||
+		love.keyboard.isDown("lgui") || love.keyboard.isDown("rgui");
 	append(EDITOR_INPUT.keys, [k[0], ctrl]);
 	return 0;
 }
@@ -443,7 +445,7 @@ fn polygon_add_vertex(app, e) {
 }
 
 fn viewport_input(app, dt) {
-	let m = love_mouse_getPosition();
+	let m = love.mouse.getPosition();
 	app.mx = m[0];
 	app.my = m[1];
 
@@ -451,7 +453,7 @@ fn viewport_input(app, dt) {
 	app.wx = w[0];
 	app.wy = w[1];
 
-	let down = love_mouse_isDown("l");
+	let down = love.mouse.isDown("l");
 	app.mouse_down = down;
 
 	# one press and one release per frame, taken from the event queue
@@ -484,9 +486,9 @@ fn viewport_input(app, dt) {
 	# the delete confirmation float over it -- ask microui whether the pointer
 	# is over one of its containers rather than only testing the rectangle.
 	let inside = point_in(app.mx, app.my, app.vp_x, app.vp_y, app.vp_w, app.vp_h) &&
-		!love_ui_mouse_over();
+		!love.ui.mouse_over();
 	let press_inside = point_in(px, py, app.vp_x, app.vp_y, app.vp_w, app.vp_h) &&
-		!love_ui_mouse_over();
+		!love.ui.mouse_over();
 	app.hover_viewport = inside;   # read by the F shortcut
 
 	# A groove being dragged owns the mouse until it is let go.
@@ -545,7 +547,7 @@ fn viewport_input(app, dt) {
 	}
 
 	# A microui popup is dismissed by the click that lands outside it, and
-	# viewport_input() runs a whole pass before love_ui_begin() -- so without
+	# viewport_input() runs a whole pass before love.ui.begin() -- so without
 	# this the same press both closed the Primitives menu and dropped a body
 	# where the menu was pointing. Swallow that one press, the way a menu
 	# anywhere else does.
@@ -559,6 +561,9 @@ fn viewport_input(app, dt) {
 	    app.delete_scene == null && !app.quitting) {
 		if (app.tool == "polygon") {
 			polygon_click(app, pwx, pwy);
+		} else if (app.tool == "nav") {
+			# Shift from the press, for the reason the tile branch gives
+			nav_press(app, pwx, pwy, add);
 		} else if (app.tool == "tile") {
 			# Shift is read from the press, not from what is held now: by the
 			# time the event is handled a frame later it may already be up,
@@ -650,6 +655,14 @@ fn viewport_input(app, dt) {
 		app.paint_from = [app.wx, app.wy];
 	}
 
+	# A navigation stroke or a waypoint being dragged follows the pointer the
+	# same way, over the scene only; it ends when the button comes up.
+	if (app.nav_gesture && down && inside) {
+		nav_drag(app, app.wx, app.wy);
+	} else if (app.nav_gesture && !down) {
+		nav_release(app);
+	}
+
 	if (app.vertex >= 0 && down) {
 		let e = doc_selected(app);
 		if (e != null) { polygon_move_vertex(app, e, app.vertex, app.wx, app.wy); }
@@ -671,6 +684,7 @@ fn viewport_input(app, dt) {
 		}
 
 		if (app.marquee != null) { marquee_finish(app); }
+		nav_release(app);
 
 		# the box follows the points once a vertex has been let go, so the
 		# entity's position still means its top-left corner
@@ -690,7 +704,7 @@ fn viewport_input(app, dt) {
 
 fn shortcut(app, name, ctrl) {
 	# Esc backs out of whatever is open, one layer at a time. It used to be
-	# polled with love_keyboard_isDown(), which meant a quick tap between two
+	# polled with love.keyboard.isDown(), which meant a quick tap between two
 	# frames did nothing at all.
 	if (!ctrl && (name == "return" || name == "enter")) {
 		if (len(app.draft) > 0) { polygon_finish(app); }
@@ -715,8 +729,8 @@ fn shortcut(app, name, ctrl) {
 		# a request to get out of the way and let the game have the screen.
 		if (!app.standalone) { editor_set_active(app, false); return 0; }
 		if (app.dirty) { app.quitting = true; return 0; }
-		love_mouse_setVisible(true);
-		love_event_quit();
+		love.mouse.setVisible(true);
+		love.event.quit();
 		return 0;
 	}
 
@@ -754,7 +768,7 @@ fn shortcuts(app) {
 	# A text box being typed into takes the keyboard, and so does a slider
 	# being dragged. Those keystrokes belong to the widget: drop them, or
 	# naming an entity would fire every shortcut the name happens to contain.
-	if (love_ui_capturesKeyboard()) { return 0; }
+	if (love.ui.capturesKeyboard()) { return 0; }
 
 	for (let i = 0; i < len(keys); i++) {
 		shortcut(app, keys[i][0], keys[i][1]);
@@ -834,6 +848,10 @@ fn editor_new(opts) {
 	app.tile_batch_rev = -1;  # the revision they were built from
 	app.solid_rev  = -1;      # the revision that was worked out at
 
+	# Navigation: which mode a click is in, the current route, what is drawn
+	# and the A* preview. Session state, like the tile side's; see nav.fh.
+	nav_init(app);
+
 	prefs_defaults(app);      # grid, snap, what is drawn, and the dock sizes
 	editor_layout(app);
 	app.show_style = false;
@@ -865,9 +883,9 @@ fn editor_new(opts) {
 	app.tip = null;           # the hover help to show this frame, if any
 
 	# where relative sprite paths resolve, and where the file picker starts.
-	# love_filesystem_getCurrentDirectory() is a different thing despite the
+	# love.filesystem.getCurrentDirectory() is a different thing despite the
 	# name: it answers the directory the executable lives in.
-	app.game_dir = love_filesystem_getWorkingDirectory();
+	app.game_dir = love.filesystem.getWorkingDirectory();
 	if (app.game_dir == null) { app.game_dir = "."; }
 	app.browser = null;       # the file picker, while it is open
 
@@ -891,9 +909,9 @@ fn editor_new(opts) {
 	app.pal_i = 0;
 	app.hover_viewport = false;   # is the pointer over the scene, not a panel
 
-	app.browser_panel   = love_ui_newContainer();
-	app.console_panel   = love_ui_newContainer();
-	app.hierarchy_panel = love_ui_newContainer();
+	app.browser_panel   = love.ui.newContainer();
+	app.console_panel   = love.ui.newContainer();
+	app.hierarchy_panel = love.ui.newContainer();
 
 	app.doc_data = doc_empty(app);
 
@@ -928,7 +946,7 @@ fn editor_quit() {
 		app.quitting = true;
 		return true;
 	}
-	love_mouse_setVisible(true);   # the OS cursor is ours to give back
+	love.mouse.setVisible(true);   # the OS cursor is ours to give back
 	return false;
 }
 
@@ -946,7 +964,7 @@ fn editor_update(app, dt) {
 	let layer_id = -1;
 	if (layer != null) { layer_id = layer.id; }
 	if (layer_id != app.last_tile_layer) {
-		love_ui_clear_textbox(LAYER_NAME_BOX);
+		love.ui.clear_textbox(LAYER_NAME_BOX);
 		app.last_tile_layer = layer_id;
 	}
 
@@ -956,18 +974,21 @@ fn editor_update(app, dt) {
 		brush_key = app.brush[0] + ":" + app.brush[1] + "," + app.brush[2];
 	}
 	if (brush_key != app.last_brush) {
-		love_ui_clear_textbox(TILE_NAME_BOX);
+		love.ui.clear_textbox(TILE_NAME_BOX);
 		app.last_brush = brush_key;
 	}
 
+	# the route's name box the same way, and the A* preview a frame's work on
+	nav_update(app);
+
 	if (app.selected_id != app.last_selected) {
 		# hand the text boxes back to microui so they re-seed from the new entity
-		love_ui_clear_textbox(NAME_BOX);
-		love_ui_clear_textbox(SPRITE_BOX);
-		love_ui_clear_textbox(GROUP_BOX);
-		love_ui_clear_textbox(PROP_KEY_BOX);
-		love_ui_clear_textbox(PROP_VAL_BOX);
-		love_ui_clear_textbox(LINK_KEY_BOX);
+		love.ui.clear_textbox(NAME_BOX);
+		love.ui.clear_textbox(SPRITE_BOX);
+		love.ui.clear_textbox(GROUP_BOX);
+		love.ui.clear_textbox(PROP_KEY_BOX);
+		love.ui.clear_textbox(PROP_VAL_BOX);
+		love.ui.clear_textbox(LINK_KEY_BOX);
 		app.prop_key = "";
 		app.prop_value = "";
 		app.link_key = "";
@@ -984,7 +1005,7 @@ fn editor_update(app, dt) {
 	# left behind -- it runs before the panels do
 	app.popup_open = false;
 
-	love_ui_begin();
+	love.ui.begin();
 	panels_toolbar(app);
 	panels_hierarchy(app);
 	panels_console(app);
@@ -998,7 +1019,7 @@ fn editor_update(app, dt) {
 
 	# last, so it is built after everything that might have set it
 	tip_draw(app);
-	love_ui_end();
+	love.ui.end();
 }
 
 fn editor_draw(app) {
@@ -1021,10 +1042,11 @@ fn editor_set_active(app, on) {
 	app.active = on;
 	if (!on) {
 		if (app.mode == "play") { sim_stop(app); }
-		love_mouse_setVisible(true);
+		love.mouse.setVisible(true);
 		app.dragging = false;
 		app.gizmo = null;
 		app.paint = null;
+		nav_release(app);
 	}
 	return 0;
 }

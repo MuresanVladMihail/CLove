@@ -14,9 +14,9 @@ fn check(cond, msg) { if (!cond) { error(msg); } }
 # Builds a body and drops every handle but the body's, which is how a spawn
 # function normally looks.
 fn makeBall(world, x) {
-    let body = love_physics_newBody(world, x, 100, "dynamic");
-    let shape = love_physics_newCircleShape(20);
-    let fixture = love_physics_newFixture(body, shape, 1.0);
+    let body = love.physics.newBody(world, x, 100, "dynamic");
+    let shape = love.physics.newCircleShape(20);
+    let fixture = love.physics.newFixture(body, shape, 1.0);
     return body;
 }
 
@@ -28,18 +28,18 @@ fn churn() {
 
 fn love_load() {
     let self = {};
-    love_physics_setMeter(64.0);
-    self.world = love_physics_newWorld(0.0, 2000.0, true);
+    love.physics.setMeter(64.0);
+    self.world = love.physics.newWorld(0.0, 2000.0, true);
 
-    self.ground = love_physics_newBody(self.world, 0, 400, "static");
-    love_physics_newFixture(self.ground, love_physics_newRectangleShape(0, 0, 2000, 40), 0);
-    check(len(love_body_getFixtures(self.ground)) == 1,
+    self.ground = love.physics.newBody(self.world, 0, 400, "static");
+    love.physics.newFixture(self.ground, love.physics.newRectangleShape(0, 0, 2000, 40), 0);
+    check(len(love.body.getFixtures(self.ground)) == 1,
           "the ground should report the fixture whose handle was never kept");
 
     self.ball = makeBall(self.world, 100);
 
-    self.doomed = love_physics_newBody(self.world, 300, 100, "dynamic");
-    self.doomedFixture = love_physics_newFixture(self.doomed, love_physics_newCircleShape(20), 1.0);
+    self.doomed = love.physics.newBody(self.world, 300, 100, "dynamic");
+    self.doomedFixture = love.physics.newFixture(self.doomed, love.physics.newCircleShape(20), 1.0);
 
     self.n = 0.0;
     return self;
@@ -47,30 +47,30 @@ fn love_load() {
 
 fn love_update(dt, self) {
     self.n = self.n + 1.0;
-    love_world_update(self.world, 0.0166, 6);
+    love.world.update(self.world, 0.0166, 6);
 
     if (self.n == 40.0) {
-        let p = love_body_getPosition(self.ball);
+        let p = love.body.getPosition(self.ball);
         check(p[1] < 500.0, "the ball should be resting on the ground, got y=" + p[1]);
 
         # Explicit teardown still has to work, in both directions.
-        love_fixture_destroy(self.doomedFixture);
-        check(love_fixture_isDestroyed(self.doomedFixture),
+        love.fixture.destroy(self.doomedFixture);
+        check(love.fixture.isDestroyed(self.doomedFixture),
               "fixture:destroy() should mark the fixture destroyed");
-        check(len(love_body_getFixtures(self.doomed)) == 0,
+        check(len(love.body.getFixtures(self.doomed)) == 0,
               "a destroyed fixture should be off its body");
 
-        love_body_destroy(self.doomed);
-        check(love_body_isDestroyed(self.doomed), "body:destroy() should mark the body destroyed");
+        love.body.destroy(self.doomed);
+        check(love.body.isDestroyed(self.doomed), "body:destroy() should mark the body destroyed");
     }
 
     if (self.n > 40.0 && self.n < 110.0) { churn(); }
 
     if (self.n == 150.0) {
-        check(len(love_body_getFixtures(self.ground)) == 1,
+        check(len(love.body.getFixtures(self.ground)) == 1,
               "the ground should still have its fixture after a collection");
 
-        let p = love_body_getPosition(self.ball);
+        let p = love.body.getPosition(self.ball);
         check(p[1] < 500.0, "the ball should still be resting, got y=" + p[1]);
 
         # A body built after all that churn has to land like any other.
@@ -78,11 +78,11 @@ fn love_update(dt, self) {
     }
 
     if (self.n == 260.0) {
-        let p = love_body_getPosition(self.late);
+        let p = love.body.getPosition(self.late);
         check(p[1] < 500.0, "a ball built after a collection should land, got y=" + p[1]);
 
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
 }
 

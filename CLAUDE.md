@@ -1,6 +1,12 @@
 # CLAUDE.md
 
-Guidance for Claude Code (and humans) working in the CLove repository.
+Read [AGENTS.md](AGENTS.md) first for project rules and approval gates. [SKILLS.md](SKILLS.md) covers the FH namespaces and Orbit. [PROGRES.md](docs/PROGRES.md) describes the current Station 07 milestone. Use `tools/check.sh` for the complete verification run.
+
+Read the [shared 3D skill](.agents/skills/clove-3d/SKILL.md) for camera math,
+aspect ratio, physics, FH and replay tests. Its two reference files travel with
+the skill. Station 07 is paused at Wave 1. Audio is enabled by default.
+Always use [Sculta](art/sculta/README.md) to create or revise 3D models,
+including prototypes. Keep Blender sources for historical reference only.
 
 ## Project overview
 
@@ -69,9 +75,11 @@ src/
   image/               CPU-side image data (pixel get/set, load/save)
   math/                vectors, matrices, random, noise, triangulation
   physics/             the love.physics object model over Box2D 3
+  nav/                 A* over grids and 3D graphs (love.nav), plain C99
   filesystem/, timer/, net/, tools/, ui/   supporting modules
   include/             CLove's own headers, plus vendored stb_image.c,
-                       stb_image_write.h and stb_vorbis.c/.h
+                       stb_image_write.h and stb_vorbis.c (stb_vorbis.h is
+                       CLove's: it includes the .c's header part)
   3rdparty/            vendored deps: FH, SDL3, box2d, mojoAL, microtar, slre,
                        microui, physfs, glew, noise, CMath
 ```
@@ -137,9 +145,10 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
   FH's standard library as `math.sin` etc. (see SKILLS.md). Don't register a
   CLove global under one of those names.
 - `pcall(f [, args...])` works on CLove's bindings, not only on script
-  functions, so a failed `love_graphics_newImage()` is recoverable rather
-  than fatal. See SKILLS.md; `tests/fh/test_pcall.fh` locks it in and doubles
-  as the check that all ~680 bindings still resolve by name.
+  functions, so a failed `love.graphics.newImage()` is recoverable rather
+  than fatal. See SKILLS.md; `tests/fh/test_pcall.fh` locks it in.
+  `tests/check_api.py` checks that every registered function is reachable as
+  `love.area.name` and that no flat `love_area_name` is.
 
 ## Physics (Box2D)
 
@@ -158,7 +167,7 @@ without linking it, the same arrangement freetype has.
 LÖVE's API needs on top of Box2D:
 
 - **Pixels in, pixels out.** Scripts never see metres. `physics_scaleDown` /
-  `physics_scaleUp` convert with `love_physics_setMeter()` (30 by default).
+  `physics_scaleUp` convert with `love.physics.setMeter()` (30 by default).
   Lengths and forces scale once, torque and rotational inertia twice.
 - **A child retains its parent** (fixture -> body -> world; joint -> world and
   both bodies), and a parent keeps a *weak* list of live children only so
@@ -177,49 +186,31 @@ LÖVE's API needs on top of Box2D:
 The API's differences from LÖVE 11 (no gear/pulley joints, callbacks by name,
 number/string user data) are listed in SKILLS.md.
 
-## The vendored mojoAL is patched — offsets
+## Audio: mojoAL and what CLove adds
 
-`src/3rdparty/mojoAL/mojoal.c` is upstream
-(https://github.com/icculus/mojoAL) **plus an implementation of
-`AL_SEC_OFFSET` / `AL_SAMPLE_OFFSET` / `AL_BYTE_OFFSET`**, which upstream
-leaves as `FIXME("offsets")` in all four places (get and set, float and int).
-Without them a source cannot say where it is or be moved, so
-`love_audio_tell()` and `love_audio_seek()` have nothing to stand on — and
-that rules out anything that lines up with the audio: a rhythm game, a
-cutscene, a replay, a loop point.
+`src/3rdparty/mojoAL/mojoal.c` is upstream (https://github.com/icculus/mojoAL),
+**unpatched** — keep it that way. What it lacks is done around it:
 
-The patch is `source_current_buffer()`, `source_offset_units()`,
-`source_get_offset()` and `source_set_offset()` just above `alSourcefv()`,
-plus the four case bodies that call them. It leans on state the mixer already
-keeps: `src->offset` (bytes into the *converted* float32 data, at the
-buffer's channel count) and `src->offset_latched`, which `source_play()`
-already honours. `tests/fh/test_audio_wav.fh` fails without it.
+- **The limiter** (`src/audio/output.c`) sits between mojoAL and the device.
+  CMake compiles mojoal.c with `SDL_OpenAudioDeviceStream` defined as
+  `audio_openDeviceStream`, which gives mojoAL a stream of CLove's to mix into.
+  Do not move it to `SDL_SetAudioPostmixCallback()`: with one set, SDL clips
+  the mix to full scale *before* calling it, so it looks limited and is not.
+- **A stream's position** comes from `chunks[]`, what each queued buffer holds.
+  mojoAL's `AL_SAMPLE_OFFSET` divides by a float32 frame, so it is half of the
+  truth for 16-bit data; `audio_StreamSource_tell()` reads `AL_BYTE_OFFSET`.
+- **Every queue starts with an empty buffer** (`primeQueue()`): a source stopped
+  and played before the mixer has run loses its first one.
+- **The pan law is mojoAL's**, -3 dB for a centred mono source; SKILLS.md says
+  why it stays.
+- **stb_vorbis** (`src/include/stb_vorbis.c`) is upstream v1.25, unpatched. To
+  upgrade, copy the new file over it; `stb_vorbis.h` needs no change. Then run
+  `test_audio_stream_seek` and `test_audio_stream_tell_loop`: the first checks
+  that seeks land on the sample, the second that loops stay gapless. Since 1.23
+  `stb_vorbis_decode_filename()` fails with any negative number, not just -1.
 
-**Upstream has since implemented this itself**, with the same two function
-names — so the patch is a backport, not a divergence, and it is written to
-match upstream's semantics so that dropping it later is clean: an offset out
-of range is `AL_INVALID_VALUE` rather than a clamp (CLove clamps in
-`audio_StaticSource_seek()` instead), and seeking a *streaming* source is
-`AL_INVALID_OPERATION`, which is what upstream does too — only CLove knows
-about the vorbis decoder behind the queue, so `audio_StreamSource_seek()`
-moves the decoder and rebuilds the queue itself.
-
-What blocks simply taking upstream is that **mojoAL has moved to SDL3**
-(`SDL_PutAudioStreamData` and friends) while CLove vendors SDL 2.32.10. So
-the upgrade is an SDL3 port of the engine, not a file copy. When that
-happens, delete this patch — do not merge it.
-
-One thing the patch does *not* copy from upstream: their streaming getter
-assumes every queued buffer is the same length
-(`processed * buffer->len + offset`). CLove counts each buffer's real size as
-it is unqueued, in `audio_StreamSource`'s `samplesPlayed`, which is where the
-decoder lives anyway.
-
-One upstream quirk the patch does **not** change: `alGetBufferi(AL_SIZE)`
-reports mojoAL's float32 length while `AL_BITS` reports the source file's
-depth, so the two do not divide into each other. That is why
-`audio_StaticSource_getDuration()` takes the length from the decoders
-(`audio_wav_load` / `audio_vorbis_load` report it) instead of asking OpenAL.
+To hear a change without hearing it: `SDL_AUDIO_DRIVER=disk
+SDL_AUDIO_DISK_OUTPUT_FILE=mix.raw` records the mix as float32 stereo, 44.1 kHz.
 
 ## Asynchronous loading
 
@@ -227,7 +218,7 @@ depth, so the two do not divide into each other. That is why
 thread; `src/fhapi/asset.c` is `love.asset` on top of it. Two invariants:
 
 - **The GL upload stays on the main thread.** A worker produces an
-  `image_ImageData` — pixels in memory — and `love_asset_take()` turns that
+  `image_ImageData` — pixels in memory — and `love.asset.take()` turns that
   into a `graphics_Image`. A GL context belongs to one thread.
 - **A `Job *` is only valid while the lock is held.** The job array is one
   contiguous block that `asyncload_requestImage()` reallocs as it grows, so a
@@ -239,6 +230,42 @@ Vector art is refused on purpose: `src/graphics/svg.c` keeps one shared
 `NSVGrasterizer`. `image_ImageData` grew an `ownsPath` flag for this — the
 worker's copy of the path outlives the worker, so the ImageData frees it,
 while the four ordinary constructors keep borrowing the caller's string.
+
+## Path finding (A*)
+
+`src/nav/nav.c` (+ `src/include/nav.h`) is CLove's own A*, plain C99 with no
+engine or FH dependency, so `tests/nav/run.sh` tests it alone under ASan and
+UBSan against a Dijkstra oracle (the CI job `nav`). `src/fhapi/nav.c` is
+`love.nav` on top; `docs/astar/README.md` documents both. Invariants:
+
+- **A query holds its map twice**: a C reference (`nav_Map_retain`), so the
+  collector may free a query and its map in either order, and the query's
+  c_obj `retained` slot holds `[map, cached path]`, so `getMap()` returns the
+  script's own object. Nothing is allocated after the query's c_obj is made in
+  `request()` -- a fresh c_obj is not a C root.
+- **Determinism is part of the contract**: the heap orders by (f, h, node id),
+  and `step(n)` is only "stop after n pops", so slicing never changes a
+  result. Tests compare sliced and one-shot searches path for path.
+- **Storage is never cleared**: workspaces are pooled per map and a stamp per
+  search says which entries are current. A change to the map moves its
+  revision; a pending query on an older revision is invalidated, not finished.
+- Every pending query joins one `nav_Scheduler` in the binding;
+  `love.nav.update(budget)` runs it. A collected query unlinks itself.
+
+The editor's Navigation tool is `opt/packages/editor/nav.fh` plus `nav/`, and
+the scene package reads its data back (`scene.nav_*`). Two FH limits shaped
+that code and bite any large FH package, not just this one:
+
+- Every global initializer of a program compiles into one function with a
+  255-entry constant pool (names included), and the editor's globals come
+  within a few entries of it. Adding globals to the editor fails with "too
+  many constants in function" at whatever global comes last; keep new
+  settings in functions or on the app map.
+- FH's compiler merges inner functions with identical code and constants
+  without comparing their upvalues (`get_func_inner_func_reg` in
+  `src/3rdparty/FH/src/compiler.c`), so `t.a = fn() { return a; };
+  t.b = fn() { return b; };` makes `t.b()` return `a`. Until FH fixes it
+  upstream, keep such state in one private map (`my.a`, `my.b`).
 
 ## The error screen and screenshots
 
@@ -344,6 +371,17 @@ What every change has to respect:
 
 ## Platform gotchas
 
+- **The audio device changing format** (the player unplugs a monitor or
+  headphones, and the system moves the output elsewhere): mojoAL switches its
+  context to the new device's channel count but keeps the old frame size, so
+  with more channels than before every mix wrote past the end of its buffer.
+  The heap was corrupt from then on, and `alcCloseDevice()` aborted at exit
+  ("pointer being freed was not allocated"). CLove keeps mojoAL's context in
+  the format it was made with and lets SDL convert: CMake routes mojoal.c's
+  `SDL_GetAudioStreamDevice` and `SDL_GetAudioDeviceFormat` to
+  `src/audio/device.c`; mojoal.c is still upstream's. `tools/check.sh` runs
+  `tests/audio_device`, where a test-only hook (`CLOVE_TEST_INPUT=audio-format`
+  in `tests/input/events.c`) changes the dummy device to 8 channels at 48 kHz.
 - **macOS shutdown (fixed):** the bundled SDL 2.0.8 CoreAudio backend used to
   block ~15s closing the audio device at exit (`mojoAL alcCloseDevice` → SDL,
   and via `SDL_Quit`). This was fixed by upgrading the vendored SDL to

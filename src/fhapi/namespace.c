@@ -1,5 +1,7 @@
-// Expose the *same* C callbacks as love.graphics.draw, image:draw and
-// love_graphics_draw. No script wrappers, per-frame string creation or second
+// Expose the C callbacks as love.graphics.draw and image:draw. The binding
+// tables register them under internal flat names, which are taken out of FH's
+// function table once love.* is built, so love.area.name is the one spelling a
+// script can use. No script wrappers, per-frame string creation or second
 // hand-maintained function catalogue.
 #include "../3rdparty/FH/src/program.h"
 #include "../include/physics.h"
@@ -14,6 +16,7 @@
 #include "graphics_quad.h"
 #include "graphics_shader.h"
 #include "image.h"
+#include "nav.h"
 #include "physics.h"
 #include "tween.h"
 #include "ui.h"
@@ -96,9 +99,15 @@ int fh_namespace_register(struct fh_program *prog) {
         fh_add_global_var(prog, registry_name, &registry) < 0)
         return fh_set_error(prog, "Cannot allocate CLove namespaces");
 
+    static const char api_prefix[] = "love_";
     stack_foreach(struct named_c_func, *, entry, &prog->c_funcs) {
-        if (strncmp(entry->name, "love_", 5) == 0 && expose(prog, root, entry) < 0)
+        if (strncmp(entry->name, api_prefix, sizeof api_prefix - 1) != 0)
+            continue;
+        if (expose(prog, root, entry) < 0)
             return -1;
+        // Only love.area.name reaches it from now on: a script that writes
+        // the flat name gets "unknown variable or function".
+        map_remove(&prog->c_funcs_map, entry->name);
     }
 
     static const struct { int type; const char *area; bool drawable; } objects[] = {
@@ -112,6 +121,7 @@ int fh_namespace_register(struct fh_program *prog) {
         {FH_PHYSICS_WORLD, "world"}, {FH_PHYSICS_BODY, "body"},
         {FH_PHYSICS_SHAPE, "shape"}, {FH_PHYSICS_FIXTURE, "fixture"},
         {FH_PHYSICS_CONTACT, "contact"}, {FH_PHYSICS_JOINT, "joint"},
+        {FH_NAV_GRID, "nav"}, {FH_NAV_GRAPH, "nav"}, {FH_NAV_QUERY, "nav"},
 #ifdef CLOVE_3D
         {FH_SCENE_MODEL, "model"},
 #endif

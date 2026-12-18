@@ -10,6 +10,7 @@
 #include "../include/filesystem.h"
 #include "../include/utils.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -295,7 +296,7 @@ int filesystem_read(char const* filename, char** output) {
     if (!file)
         return -1;
     PHYSFS_sint64 size = PHYSFS_fileLength(file);
-    if (size < 0) {
+    if (size < 0 || size > INT_MAX) {
         PHYSFS_close(file);
         return -1;
     }
@@ -306,20 +307,14 @@ int filesystem_read(char const* filename, char** output) {
         return -1;
     }
 
-    PHYSFS_sint64 read = PHYSFS_read(file, *output, 1, (PHYSFS_uint32) size);
-    if (read < 0) {
-        read = 0;
+    PHYSFS_sint64 count = PHYSFS_readBytes(file, *output, (PHYSFS_uint64)size);
+    if (!PHYSFS_close(file) || count != size) {
+        free(*output);
+        *output = NULL;
+        return -1;
     }
-
-    // '\n' used to go here instead of the terminator, so the buffer was never
-    // terminated at all: every caller that treated it as a C string ran off
-    // the end of the allocation, and the text came back with a newline and
-    // whatever followed it in the heap.
-    (*output)[read] = '\0';
-
-    PHYSFS_close(file);
-
-    return (int) read;
+    (*output)[count] = '\0';
+    return (int)count;
 
 #else
     FILE* infile = fopen(filename, "r");
@@ -446,6 +441,25 @@ const char* filesystem_getSource() {
         moduleData.source = copy;
     }
     return moduleData.source;
+}
+
+static bool plain_name(const char *name) {
+    return *name && strcmp(name, ".") && strcmp(name, "..") && !strpbrk(name, "/\\:");
+}
+
+bool filesystem_setAppIdentity(const char *app, const char *org) {
+    if (!plain_name(app) || !plain_name(org))
+        return false;
+    const char *dir = PHYSFS_getPrefDir(org, app);
+    if (!dir || !PHYSFS_mount(dir, NULL, 0))
+        return false;
+    if (!PHYSFS_setWriteDir(dir)) {
+        if (!PHYSFS_unmount(dir))
+            SDL_Log("Could not unmount application directory %s", dir);
+        return false;
+    }
+    moduleData.hasIdentitySet = true;
+    return true;
 }
 
 bool filesystem_setIdentity(const char* name)

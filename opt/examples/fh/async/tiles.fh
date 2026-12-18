@@ -13,26 +13,26 @@ fn generate_tile(index) {
 	let n = TILE_SIZE;
 	printf("generating %s (%dx%d), first run only...\n", tile_path(index), n, n);
 
-	let data = love_graphics_newImageData(n, n);
+	let data = love.graphics.newImageData(n, n);
 	let shift = index * 32;
 	for (let y = 0; y < n; y++) {
 		for (let x = 0; x < n; x++) {
 			# bands rather than noise, so the PNG compresses: the point of the
 			# file is its pixel count, not its size on disk
-			love_image_setPixel(data, x, y,
+			love.image.setPixel(data, x, y,
 				(tointeger(x / 6) + shift) % 256,
 				(tointeger(y / 6) + shift) % 256,
 				tointeger((x + y) / 8) % 256,
 				255);
 		}
 	}
-	love_image_save(data, tile_path(index));
+	love.image.save(data, tile_path(index));
 	return 0;
 }
 
 fn generate_tiles() {
 	for (let i = 0; i < TILES; i++) {
-		if (!love_filesystem_exists(tile_path(i))) { generate_tile(i); }
+		if (!love.filesystem.exists(tile_path(i))) { generate_tile(i); }
 	}
 	return 0;
 }

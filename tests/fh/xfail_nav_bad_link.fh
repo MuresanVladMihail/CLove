@@ -1,0 +1,7 @@
+# A link to a node the graph does not have is refused when the graph is made.
+fn love_load() {
+    love.nav.newGraph([[0, 0, 0], [1, 0, 0]], [[0, 1], [1, 2]]);
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}

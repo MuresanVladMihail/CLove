@@ -142,6 +142,42 @@ per painted cell would cost more than it saves.
 Reading it back from a game is `opt/packages/scene`; `opt/examples/fh/game`
 draws a map and collides with it in about sixty lines.
 
+## Navigation
+
+**Inspector > Navigation > Edit navigation** is the Navigation tool. It works
+on the tile map's grid:
+
+| Mode | What a click does |
+| --- | --- |
+| **Block** | Marks the cell a walker may not enter; a drag marks every cell it crosses; Shift clears. |
+| **Route** | Adds a waypoint to the end of the current route; a press on a waypoint drags it; Shift+click removes it. |
+
+**solid tiles block** (on by default) makes every cell that collides when Play
+runs blocked as well, except sensors; **diagonal moves** lets a walker move
+diagonally, never past the corner of a blocked cell. Routes are named, can loop
+back to their first waypoint, and are listed, added, deleted, cleared and renamed
+in the panel.
+
+While the tool is up the viewport shows the area the search grid covers, the
+blocked cells, each route's waypoints and the A* path (`love.nav`) of every
+leg, searched on the level as it is a frame's budget at a time; a leg with no
+path is a red dashed line. Each overlay has a checkbox under **Show**, and
+**with other tools too** keeps them up while you paint or select.
+
+The document grows one field, and only what was authored goes in it:
+
+```json
+"nav": { "diagonal": false, "solid": true, "blocked": { "20,7": true },
+         "routes": [ { "id": 1, "name": "Patrol", "loop": true,
+                       "points": [[14, 10], [26, 10], [26, 15]] } ] }
+```
+
+The paths, their costs and the searches live on the editor session and are
+never saved; `opt/packages/scene` reads the routes back and works out the same
+grid (`scene.nav_area()`, `scene.nav_blocked_cells()`). The code is `nav.fh`
+plus one file per mode and overlay under `nav/`, each built on a parent
+(`NavMode`, `NavOverlay`) and found through a registry.
+
 ## Layout
 
 The panel metrics are fixed; the window is not. The screen size and the

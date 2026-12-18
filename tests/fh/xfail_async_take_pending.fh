@@ -6,10 +6,10 @@
 fn love_load() {
     let last = 0;
     for (let i = 0; i < 200; i++) {
-        last = love_asset_loadImage("assets/async_a.png");
+        last = love.asset.loadImage("assets/async_a.png");
     }
-    love_asset_take(last);
+    love.asset.take(last);
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 fn main() {}

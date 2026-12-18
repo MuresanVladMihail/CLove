@@ -1,0 +1,87 @@
+fn arenaVisor(b) {
+    if (b.life<=0) { return "rubber"; }
+    if (b.warning>0) { return "flame"; }
+    if (b.state=="engage") { return "petals"; }
+    if (b.alert>0) { return "gold"; }
+    return "reef";
+}
+
+fn arenaRobots(a) {
+    let layer = a.art.layer.world;
+    let rig = a.view.robot;
+    for (let i=0;i<len(a.state.bots);i++) {
+        let b = a.state.bots[i];
+        let pitch = -rig.flinchRad*b.flinch/a.balance.porter.reaction;
+        let floor = b.y-a.balance.porter.half[1];
+        let y = floor+a.art.robot.bearingM;
+        if (b.life<=0) { y = rig.fallY; pitch = math_pi()/2; }
+        love.scene.draw("footprint",b.x,0,b.z,b.yaw,0,1,layer);
+        a.tracks:setPosition(b.x,floor,b.z):setRotation(0,b.chassis,0):draw();
+        a.loader:setPosition(b.x,y,b.z):setRotation(pitch,b.yaw,0):draw();
+        let lens = a.lenses[arenaVisor(b)];
+        lens:setPosition(b.x,y,b.z):setRotation(pitch,b.yaw,0):draw();
+    }
+}
+
+# At 60 Hz a nail already travelled two metres before its first draw.
+# Fill that swept span with the existing projectile mesh in world space.
+fn drawLaunchTrail(a,s,mesh) {
+    if (s.age>2) { return; }
+    let tip = a.view.riveterTip;
+    let speed = a.balance.riveter.speed;
+    if (s.arc) { tip = a.view.arcTip; speed = a.balance.arc.speed; }
+    let stride = tip.tracerLengthM*tip.trailScale;
+    let travel = speed/a.rules.hz;
+    let x = math_sin(s.yaw)*math_cos(s.pitch);
+    let y = math_sin(s.pitch);
+    let z = -math_cos(s.yaw)*math_cos(s.pitch);
+    for (let d=travel-stride/2;d>0;d=d-stride) {
+        love.scene.draw(mesh,s.x-x*d,s.y-y*d,s.z-z*d,s.yaw,s.pitch,tip.trailScale,a.art.layer.world);
+    }
+}
+
+fn arenaTracers(a) {
+    let layer = a.art.layer.world;
+    for (let i=0;i<len(a.state.shots);i++) {
+        let s = a.state.shots[i];
+        let mesh = "bolt";
+        if (s.source==a.state.id) {
+            mesh = "nail";
+            if (s.arc) { mesh = "pulse"; }
+            drawLaunchTrail(a,s,mesh);
+        }
+        love.scene.draw(mesh,s.x,s.y,s.z,s.yaw,s.pitch,1,layer);
+    }
+    for (let i=0;i<len(a.fx.impacts);i++) {
+        let e = a.fx.impacts[i];
+        if (e.end>a.clock) { love.scene.draw(e.spark,e.x,e.y,e.z,0,0,1,layer); }
+        if (e.kind=="wall") { love.scene.draw("mark",e.x,e.y,e.z,0,0,1,layer); }
+    }
+}
+
+fn arenaGun(a) {
+    let pose = weaponPose(a,false);
+    let mesh = "riveter";
+    if (a.state.arc) {
+        let cells = math_floor(a.state.heat*a.view.gun.cells/a.balance.arc.maxHeat);
+        mesh = "arc"+tointeger(cells);
+    }
+    if (pose.flash>0) { mesh = mesh+"_fire"; }
+    love.scene.draw(mesh,pose.x,pose.y,pose.z,pose.yaw,pose.pitch,pose.scale,a.art.layer.tool);
+}
+
+fn drawArena(a) {
+    love.scene.begin(a.p[0],a.eye,a.p[2],a.yaw,a.pitch,a.clock);
+    lightTerrace(a);
+    drawWeather(a,a.p[0],a.eye,a.p[2],a.art);
+    love.scene.draw("yard",0,0,0,0,0,1,a.art.layer.world);
+    a.yardWear:draw();
+    arenaRobots(a);
+    arenaTracers(a);
+    if (a.state.hp>0) { arenaGun(a); }
+    love.scene.finish();
+    love.graphics.push();
+    love.graphics.scale(love.graphics.getWidth()*1.0/a.ui.width,love.graphics.getHeight()*1.0/a.ui.height);
+    arenaHud(a);
+    love.graphics.pop();
+}

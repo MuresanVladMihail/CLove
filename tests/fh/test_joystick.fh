@@ -9,26 +9,26 @@
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
 fn run() {
-    let n = love_joystick_getCount();
+    let n = love.joystick.getCount();
     check(n >= 0, "the joystick count is never negative");
 
     # Nothing is connected under test, so id 0 is absent -- and isConnected
     # is the one call that answers instead of erroring.
-    check(!love_joystick_isConnected(9999), "an id that is not there is not connected");
+    check(!love.joystick.isConnected(9999), "an id that is not there is not connected");
 
     if (n > 0) {
         # If a stick really is plugged in, the shape of the answers still holds.
-        check(len(love_joystick_getName(0)) >= 0, "a connected stick has a name");
-        check(love_joystick_getAxisCount(0) >= 0, "and a number of axes");
-        check(love_joystick_getButtonCount(0) >= 0, "and of buttons");
-        check(love_joystick_getHatCount(0) >= 0, "and of hats");
+        check(len(love.joystick.getName(0)) >= 0, "a connected stick has a name");
+        check(love.joystick.getAxisCount(0) >= 0, "and a number of axes");
+        check(love.joystick.getButtonCount(0) >= 0, "and of buttons");
+        check(love.joystick.getHatCount(0) >= 0, "and of hats");
     }
 }
 
 fn love_load() {
     run();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

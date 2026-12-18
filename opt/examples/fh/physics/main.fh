@@ -22,7 +22,7 @@ let BATCH = 8;
 
 let APP = { "world": null, "contacts": 0 };
 
-# love_world_setCallbacks() takes the *names* of global functions: from C, FH
+# love.world.setCallbacks() takes the *names* of global functions: from C, FH
 # can only call a global by name -- which is also why the count lives on APP.
 fn on_begin_contact(a, b, contact) {
 	APP.contacts = APP.contacts + 1;
@@ -30,12 +30,12 @@ fn on_begin_contact(a, b, contact) {
 }
 
 fn love_load() {
-	love_window_setTitle("CLove — love.physics (Box2D)");
-	love_graphics_setBackgroundColor(BACKGROUND[0], BACKGROUND[1], BACKGROUND[2]);
-	love_graphics_setFont(love_graphics_newFont(14));
+	love.window.setTitle("CLove — love.physics (Box2D)");
+	love.graphics.setBackgroundColor(BACKGROUND[0], BACKGROUND[1], BACKGROUND[2]);
+	love.graphics.setFont(love.graphics.newFont(14));
 
 	APP.world = World(WIDTH, HEIGHT);
-	love_world_setCallbacks(APP.world.world, "on_begin_contact", null);
+	love.world.setCallbacks(APP.world.world, "on_begin_contact", null);
 
 	APP.world.build_room();
 	APP.world.drop_batch(BATCH);
@@ -44,7 +44,7 @@ fn love_load() {
 
 fn love_update(dt, app) {
 	app.world.update();
-	app.world.drag_to(love_mouse_getX(), love_mouse_getY());
+	app.world.drag_to(love.mouse.getX(), love.mouse.getY());
 	return 0;
 }
 
@@ -62,7 +62,7 @@ fn love_mousereleased(m) {
 
 # And one array here too, [name, code, isrepeat].
 fn love_keypressed(key) {
-	if (key[0] == "escape") { love_event_quit(); }
+	if (key[0] == "escape") { love.event.quit(); }
 	elif (key[0] == "space") { APP.world.drop_batch(BATCH); }
 	return 0;
 }
@@ -72,12 +72,12 @@ fn love_draw(app) {
 
 	let bodies = app.world.count();
 	let contacts = app.contacts;
-	let fps = love_timer_getFPS();
+	let fps = love.timer.getFPS();
 
-	love_graphics_setColor(220, 224, 230);
-	love_graphics_print("bodies: ${bodies}   contacts so far: ${contacts}" +
+	love.graphics.setColor(220, 224, 230);
+	love.graphics.print("bodies: ${bodies}   contacts so far: ${contacts}" +
 		"   fps: ${fps}", 50, 50);
-	love_graphics_print("left mouse: grab or drop    space: more    esc: quit", 50, 70);
+	love.graphics.print("left mouse: grab or drop    space: more    esc: quit", 50, 70);
 	return 0;
 }
 

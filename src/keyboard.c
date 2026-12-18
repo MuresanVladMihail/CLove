@@ -265,7 +265,7 @@ SDL_Keycode keyboard_getKeycode(char const* name) {
      * (the highest normalized keycode + 1, in the hundreds), while this array
      * only has one entry per name. Using it here read hundreds of entries past
      * the end of the array and strcmp'd whatever pointers it found there, so
-     * love_keyboard_isDown("...") with a name that isn't in the table (or that
+     * love.keyboard.isDown("...") with a name that isn't in the table (or that
      * only matches late) crashed the engine.
      */
     for(size_t i = 0; i < sizeof(keynames) / sizeof(KeyName); ++i) {

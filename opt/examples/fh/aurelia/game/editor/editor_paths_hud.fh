@@ -1,0 +1,80 @@
+fn pathStrip(a,b,x,z,width,color) {
+    let u = x*width;
+    let v = z*width;
+    ink(color);
+    love.geometry.polygon("fill",[a[0]-u,a[1]-v,b[0]-u,b[1]-v,b[0]+u,b[1]+v,a[0]+u,a[1]+v]);
+}
+
+fn drawPathSegment(ui,a,b) {
+    if (a==null || b==null) { return; }
+    let dx = b[0]-a[0];
+    let dy = b[1]-a[1];
+    let lengthPx = math_sqrt(dx*dx+dy*dy);
+    if (lengthPx<1) { return; }
+    let x = dx/lengthPx;
+    let y = dy/lengthPx;
+    let edge = ui.mission.barWidth;
+    pathStrip(a,b,-y,x,edge,ui.menu);
+    pathStrip(a,b,-y,x,edge/2,ui.powered);
+    let r = ui.fontPx/2;
+    if (lengthPx<2*(ui.fontPx+r)) { return; }
+    let cx = (a[0]+b[0])/2;
+    let cy = (a[1]+b[1])/2;
+    ink(ui.ink);
+    love.geometry.polygon("fill",[cx+r*x,cy+r*y,cx-r*(x+y),cy+r*(x-y),cx+r*(y-x),cy-r*(x+y)]);
+}
+
+fn drawPathNode(g,i,p) {
+    if (p==null) { return; }
+    let ed = g.edit;
+    let ui = g.ui;
+    let last = len(ed.lane.points)-1;
+    let color = ui.powered;
+    if (ed.node==i) { color = ui.accent; }
+    let r = ui.fontPx;
+    ink(color);
+    love.geometry.circle("fill",p[0],p[1],r);
+    ink(ui.menu);
+    love.geometry.circle("fill",p[0],p[1],r-ui.mission.barWidth);
+    let text = ""+i;
+    if (i==0) { text = "A"; }
+    elif (i==last) { text = "B"; }
+    ink(color);
+    love.graphics.print(text,p[0]-love.font.getWidth(text)/2,p[1]-love.font.getHeight()/2);
+    if (i!=0 && i!=last) { return; }
+    let name = "PICKUP";
+    if (i==last) { name = "DELIVERY"; }
+    if (ed.path==g.plan.technician) {
+        name = "PANEL  2";
+        if (i==last) { name = "PANEL  1"; }
+    }
+    let cx = p[0]+r*2+love.font.getWidth(name)/2;
+    editorTag(g,name,cx,p[1]-love.font.getHeight()/2,ui.ink);
+}
+
+fn drawEditorPath(g) {
+    let ed = g.edit;
+    let points = ed.lane.points;
+    let screen = [];
+    let metres = 0;
+    for (let i=0;i<len(points);i++) {
+        let p = points[i];
+        append(screen,editorProject(ed.camera,p[0],p[1],p[2]));
+        if (i==0) { continue; }
+        let dx = p[0]-points[i-1][0];
+        let dz = p[2]-points[i-1][2];
+        metres = metres+math_sqrt(dx*dx+dz*dz);
+        drawPathSegment(g.ui,screen[i-1],screen[i]);
+    }
+    for (let i=0;i<len(points);i++) { drawPathNode(g,i,screen[i]); }
+    let pad = g.ui.fontPx;
+    let text = "A  >  B     /     Points  "+(len(points)-2)+"     /     "+string_format("%g m",metres);
+    let y = editorBarHeight(g)+pad;
+    editorTag(g,text,pad+love.font.getWidth(text)/2,y,g.ui.powered);
+    let hint = "Insert after A";
+    if (ed.node>0) {
+        let p = points[ed.node];
+        hint = "Insert after "+ed.node+string_format("     X  %g    Z  %g",p[0]*1.0,p[2]*1.0);
+    }
+    editorTag(g,hint,pad+love.font.getWidth(hint)/2,y+pad+love.font.getHeight(),g.ui.ink);
+}

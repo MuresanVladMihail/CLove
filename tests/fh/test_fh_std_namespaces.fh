@@ -7,10 +7,10 @@ fn love_load() {
     check(math.sin == math_sin, "math.sin is math_sin");
     check(io.tar.open == io_tar_open, "io_tar_* lives under io.tar");
 
-    let w = love_graphics_getWidth();
+    let w = love.graphics.getWidth();
     check(math.floor(w / 2) == math_floor(w / 2), "both spellings give the same result");
 
-    let os_name = love_system_getOS();
+    let os_name = love.system.getOS();
     check(string.upper(os_name) == string_upper(os_name), "string. works on engine strings");
 
     let doc = json.parse(json.stringify({"w": w}));
@@ -21,7 +21,7 @@ fn love_load() {
     check(abs(0 - w) == w, "a local copy is an ordinary function value");
 
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

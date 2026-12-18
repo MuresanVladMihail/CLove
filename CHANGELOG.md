@@ -1,5 +1,121 @@
 version 0.8.0 not yet released
 ========================
+* changed: the engine API has one spelling, love.area.name. The flat
+	love_area_name that the binding tables register internally is no longer
+	reachable from a script: src/fhapi/namespace.c takes it out of FH's
+	function table once love.* is built, so love_graphics_draw(...) is now
+	"unknown variable or function" when the script loads. Every script,
+	test, example, package, document and editor file in the repository uses
+	love.graphics.draw (or image:draw) instead; callbacks keep their names
+	(fn love_load, love_update, love_draw, ...). Error messages from the
+	bindings name the dotted function, and tests/check_api.py fails if a C
+	string names a flat one. The Sublime, VS Code and vim support lists only
+	love.* names; Sublime completes them one level at a time through a small
+	plugin (tools/Sublime/CLove/clove_api.py), since "." ends a word there.
+	tests/fh/xfail_api_flat_name.fh checks that a script using a flat name
+	fails to load. tools/migrate_dotted_api.py rewrites a game, a package or
+	a branch being merged (dry run by default; --apply to write). tests/bench_api times the three remaining call styles. A
+	love.area.name call looks two names up in a map, about 20-25 ns more than
+	a direct call on an M3; in a hot loop, copy the function to a local.
+* fixed: a crash at exit, "pointer being freed was not allocated" in
+	alcCloseDevice(), after the audio output changed under a running game:
+	a monitor or headphones unplugged, a Mac waking up with another display.
+	When the new device has more channels, mojoAL switched its mixing to them
+	but kept the old frame size, so every mix wrote past the end of its
+	buffer (four times its size from 2 to 8 channels) and the sound ran that
+	much too fast. CLove now keeps mojoAL mixing in the format it started
+	with, and SDL converts for the new device. mojoal.c is unchanged; see
+	CLAUDE.md. tests/audio_device, run by tools/check.sh.
+* changed: stb_vorbis, the Ogg Vorbis decoder, is v1.25 (November 2026); it was
+	v1.04, from 2014. It is vendored unmodified now: CLove's copy had one
+	local line, an alloca.h include that upstream has had since.
+	- seek() on a stream lands on the sample asked for. It landed 1024
+	  frames late past the first Ogg page (32 ms at 32 kHz, in every one of
+	  the game's music files), and up to 48 ms early in short files; a debug
+	  build could stop at an assertion instead.
+	- the fixes for CVE-2019-13217 to -13223 (crashes on crafted files) and
+	  the checks for bad files since; no undefined behaviour under UBSan.
+	- the decoded audio differs by 1 LSB at most, over 82 dB below the
+	  signal, and is just as long and as fast to decode.
+	stb_vorbis_decode_filename() fails with any negative error code now, not
+	-1, and a missing .ogg loaded as a static source would have been taken
+	for one that was there. tests/fh/test_audio_stream_seek.fh,
+	tests/fh/xfail_audio_missing_ogg.fh.
+* fixed: a "stream" source could not be played again. stop() left the decoder
+	where it was, so play() carried on seconds further into the file. A
+	stream now goes back to the start when it is stopped or ends, and
+	isPlaying() stays true until the end is heard (it went false up to three
+	seconds early). resume() on a paused stream queued its buffers twice.
+	tests/fh/test_audio_stream_replay.fh.
+* fixed: love_audio_tell() on a stream. When looping it went back to 0 as the
+	decoder reached the end, seconds before the speaker did, and within each
+	buffer it ran at half speed. tests/fh/test_audio_stream_tell_loop.fh.
+* fixed: a stream that ran dry (a long hitch, an app in the background) stayed
+	silent for good; it now plays on. tests/fh/test_audio_stream_underrun.fh.
+* fixed: streams lost a 32 ms block now and then, the first one half a second
+	in: the decoder's buffer was grown without keeping what was in it.
+* added: a limiter on the final mix, on by default. Sounds that add up to more
+	than full scale are turned down instead of clipped; a mix that fits comes
+	out unchanged. love_audio_setLimiterEnabled(), love_audio_isLimiterEnabled()
+	and love_audio_getPeaks(), which measures the mix before and after it.
+* documented: a centred mono source plays 3 dB down in each speaker, and stays
+	that way: OpenAL Soft, which LOVE uses, has it at -4.5 dB. See SKILLS.md.
+* changed: tests/run_tests.sh uses SDL's dummy audio driver unless
+	SDL_AUDIO_DRIVER names another, so the suite makes no sound.
+* added: love.nav, A* path search written for CLove in portable C99
+	(src/nav/nav.c, FH bindings in src/fhapi/nav.c). It searches a 2D grid
+	(4 neighbours, or diagonals that never cut past a blocked cell; a cost
+	per cell; Manhattan or octile distance scaled by the cheapest cell) or a
+	3D graph of points with directed links, so a ramp can be one way
+	(Euclidean distance while every link costs at least its length, no
+	heuristic once one costs less). A query is resumable: query:step(n)
+	expands at most n nodes and returns "pending", "found", "unreachable",
+	"invalidated" (the map changed under it; every real change moves the
+	map's revision) or "cancelled". love.nav.update(budget) shares one
+	budget between every pending query, round robin. Ties break on f, h and
+	node id, so a search sliced into steps finds what a one-shot one does;
+	search storage is reused between queries; a query keeps its map alive;
+	bad arguments are script errors. docs/astar/README.md replaces the
+	design note of #39 with what ships, including numbers.
+	tests/nav/test_nav.c checks the core against a Dijkstra oracle under
+	ASan and UBSan (a new CI job, gcc-14 and clang);
+	tests/fh/test_nav_{grid,graph,gc,errors,bad_handles}.fh and three
+	xfail_nav_* tests cover the FH side.
+* added: the editor's Navigation tool (Inspector > Navigation). Block mode
+	marks cells a walker may not enter (solid tiles block on their own,
+	sensors do not); Route mode lays down, drags and removes a route's
+	waypoints; the preview searches the A* path of every leg a frame's
+	budget at a time and draws it. The level saves only what was authored
+	(a "nav" field: diagonal, solid, blocked, routes), never a path, and
+	opt/packages/scene reads it back (scene.nav_area(), nav_blocked_cells(),
+	nav_route(), ...) so a game builds the grid the editor previewed.
+	tests/fh/test_editor_nav.fh.
+* added: love_window_getSafeArea() -> [x, y, w, h], the part of the window
+	no system UI covers (a phone's notch / Dynamic Island and home
+	indicator), as LOVE's love.window.getSafeArea. On desktop it is the whole
+	window. It lands ahead of the iOS port, which fills in the phone case,
+	so that games written for both can already call it.
+	tests/fh/test_window_safearea.fh.
+* changed: re-synced the vendored FH (src/3rdparty/FH) with upstream (FH
+	PR #27), still a plain copy. io_read() no longer fails on a file with
+	CRLF line endings read through a text-mode handle on Windows, so the
+	Windows CI job runs test_editor_tiles and test_scene_package again
+	instead of skipping them. On Windows, io_remove() can delete a directory
+	and os_time() is precise to the microsecond (it moved once per ~15.6 ms
+	scheduler tick, so os_difftime() of two close calls came out 0).
+* fixed: CLove did not build with GCC on ARM Linux (a Raspberry Pi, an
+	ARM server). mojoAL tags its NEON functions
+	__attribute__((target("neon"))), which Clang accepts on ARM and GCC
+	rejects. mojoal.c is now compiled with SDL_DISABLE_NEON when GCC targets
+	ARM, so mojoAL mixes with the scalar code it keeps for CPUs without NEON;
+	mojoal.c itself is unchanged. CI builds and runs the suite on Linux arm64
+	with GCC 14.
+* changed: CLove now needs macOS 10.15 or later (it was 10.13).
+	Box2D's core.c allocates with aligned_alloc(), which macOS only has
+	from 10.15, so on 10.13 and 10.14 the first Box2D allocation called a
+	function the OS does not have. CMakeLists.txt builds with
+	-mmacosx-version-min=10.15 and tools/make_app_bundle.sh writes 10.15 as
+	LSMinimumSystemVersion.
 * fixed: love_graphics_setFont() kept only a C pointer to the font, so a
 	script that set a font without holding its own reference
 	(setFont(newFont(...))) had it garbage-collected while it was still the

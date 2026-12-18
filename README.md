@@ -7,20 +7,33 @@ Mac/Linux/Windows/Web, made in C with OpenGL. Games are scripted in
 [FH](https://github.com/MuresanVladMihail/FH) — a fast scripting language built for CLove —
 or in Lua.
 
+## Aurelia · Station 07
+
+[![A Riveter firing at a tracked Porter on the quay below Aurelia’s parent planet](opt/data/station-07.jpg)](opt/examples/fh/aurelia/README.md)
+
+*Captured in CLove on an Apple M4, in the F9 combat yard.* Follow the forklifts
+as they deliver parts, drive the six-wheel hauler into the station or edit a
+robot’s route and watch it run. FH scripts control the mission and editor.
+The optional desktop renderer loads GLB models and the C engine runs Box3D.
+
+[Run Station 07 and see controls](opt/examples/fh/aurelia/README.md) ·
+[Follow a repair in pictures](docs/shift/README.md) ·
+[3D development guide](.agents/skills/clove-3d/SKILL.md)
+
+## 2D examples and scripting
+
 The bundled FH interpreter (vendored under `src/3rdparty/FH`) ships with a
 register-based VM, separate integer/float types, fused loop opcodes, an
 adaptive garbage collector and a small-object allocator — on the bundled
-benchmarks it outruns Lua 5.4, Python and Ruby. Scripts can call the engine
-as `love.graphics.draw(...)` or `love_graphics_draw(...)`, and FH's own
-library as `math.sin(...)` or `math_sin(...)`. In each pair, both spellings
-call the same function.
+benchmarks it outruns Lua 5.4, Python and Ruby. Scripts call the engine
+as `love.graphics.draw(...)`, or as a method on what it returns
+(`image:draw(x, y)`), and FH's own library as `math.sin(...)` or
+`math_sin(...)`, two spellings of the same function.
 
 There is a level editor, a particle system, Box2D 3 physics, tweening, SVG
 that stays sharp as you scale it, image loading on worker threads, and a
 `pcall` that lets a game survive a bad level file instead of closing on the
-player. Everything below is a screenshot of something in
-[`opt/examples/fh`](opt/examples/fh) — run any of them yourself in two
-commands.
+player. The three examples below are included in [`opt/examples/fh`](opt/examples/fh).
 
 <p align="center">
   <a href="#complete-programs"><img src="opt/data/example_sunset.png?raw=true" width="32%" alt="A sunset drawn from shapes"></a>
@@ -28,6 +41,14 @@ commands.
   <a href="#complete-programs"><img src="opt/data/example_sunflower.png?raw=true" width="32%" alt="1500 seeds at the golden angle"></a>
 </p>
 <p align="center"><sub>Three complete programs of 37 to 54 lines each, with their code <a href="#complete-programs">below</a>.</sub></p>
+
+### Orbit for FH
+
+[Orbit](opt/packages/orbit/README.md) brings sprites, animation, input, groups,
+fixed steps and 3D models into one FH package. The [offline guide](opt/packages/orbit/index.html)
+pairs each runnable example with a screenshot and a short code sample.
+The [scripting guide](SKILLS.md) covers the `love.*` API and native methods.
+Run `tools/check.sh` for the interpreter, rendering and game integration tests.
 
 How to build
 ============
@@ -85,8 +106,8 @@ Run `clove` from the directory that contains your `main.fh` (and optionally
 `config.fh`), or pass a packaged game: `clove mygame.love`. See `opt/examples/fh`
 for ready-to-run FH examples and `opt/examples/lua` for the Lua ones.
 
-Testing
-=======
+## Testing
+
 ```sh
 ./tests/run_tests.sh   # every case in tests/fh, run through the real engine
 tools/check.sh         # a separate test build, the cases, the SDL input fixture and the API bench
@@ -102,9 +123,8 @@ software OpenGL. `tests/README.md` explains how the cases are written.
 Features
 ========
 - Scripting languages: FH and Lua
-- The FH API in two spellings, `love.graphics.draw` and `love_graphics_draw`,
-  with the module functions also available as methods on resources
-  (`image:draw(x, y)`).
+- The FH API as `love.graphics.draw`, with the module functions also
+  available as methods on resources (`image:draw(x, y)`).
 - Can be used as a shared or static library.
 - Native C support.
 - Easy to learn and use api.
@@ -144,11 +164,12 @@ The state returned by `love_load` is passed back to `love_update` and
 `love_draw`. Callbacks like `love_keypressed`, `love_focus` or `love_quit`
 are optional — define only the ones you need.
 
-`love.graphics.draw(...)` and `love_graphics_draw(...)` are the same function.
-A resource also takes its module's functions as methods, so `image:draw(x, y)`
-is `love.graphics.draw(image, x, y)`. In a hot loop, copy the function into a
-local first (`let draw = love.graphics.draw;`). That is as fast as the flat
-name; looking `love.graphics.draw` up on every call costs more.
+The engine API has one spelling, `love.graphics.draw(...)`. A resource also
+takes its module's functions as methods, so `image:draw(x, y)` is
+`love.graphics.draw(image, x, y)`. In a hot loop, copy the function into a
+local first (`let draw = love.graphics.draw;`): a call through the local is
+one call, while writing `love.graphics.draw` looks the name up in two maps
+every time.
 
 ~~~php
 # Example of drawing an image
@@ -348,8 +369,8 @@ fn main() {}
 #### A sunflower head — [`sunflower`](opt/examples/fh/sunflower)
 
 1500 seeds, each turned by the golden angle from the one before, redrawn every
-frame. The functions are copied into locals before the loop, which makes each
-call as cheap as the flat `love_geometry_circle`.
+frame. The functions are copied into locals before the loop, so each call in
+it is one plain call instead of a lookup in the `love` maps.
 
 ~~~php
 # A sunflower head: 1500 seeds, each turned by the golden angle from the one
@@ -372,7 +393,7 @@ fn love_update(dt, self) {
 fn love_draw(self) {
 	love.graphics.setBackgroundColor(10, 10, 18);
 	# Copied into locals, these are called as cheaply as math_sin and
-	# love_geometry_circle. Writing love.geometry.circle(...) in the loop would
+	# love.geometry.circle. Writing love.geometry.circle(...) in the loop would
 	# look the function up in a map on every call (see tests/bench_api).
 	let sin = math.sin;
 	let cos = math.cos;
@@ -396,18 +417,15 @@ fn main() {}
 Editor support
 --------------
 
-- **Sublime Text:** `tools/Sublime/CLove` is a package for CLove games. It
-  highlights and completes every binding in the flat `love_*` spelling (the
-  dotted `love.*` one is not in it yet) and every `config.fh` key, and has a
-  build system that runs `clove`. It builds on the FH package
-  in `src/3rdparty/FH/tools/Sublime/FH`, which must be installed too; see
-  `tools/Sublime/CLove/README.md`. The FH package adds FH's built-ins in both
-  spellings, completions after `math.`, `string.` and the other namespaces,
-  and each built-in's documentation on hover.
-- **VS Code and Cursor:** the FH extension in
-  `src/3rdparty/FH/tools/VSCode/extensions/gwl.fh-0.1.0` covers FH itself:
-  highlighting, completions and hover documentation for its built-ins. It
-  does not know the `love` API yet.
+Install the [FH editor package](src/3rdparty/FH/tools) for your editor first.
+CLove provides additional highlighting for `love.*` calls, resource methods and Orbit.
+
+- **Sublime Text** uses [the CLove package](tools/Sublime/CLove/README.md)
+  for syntax, completions, config keys and a build command.
+- **VS Code and Cursor** use the [CLove grammar injection](tools/VSCode/clove).
+  Install the FH VSIX followed by the CLove VSIX.
+- **Vim** loads [fh.vim](tools/vim/after/syntax/fh.vim) from
+  `~/.vim/after/syntax/` after the FH syntax file.
 
 Contact
 -------
@@ -508,6 +526,24 @@ CLove on the web build, on Linux and on OS X:
 ![Web](opt/data/1.png?raw=true "Web")
 ![Linux](opt/data/2.png?raw=true "Linux")
 ![Os X](opt/data/3.png?raw=true "Os X")
+
+### Path finding
+
+`love.nav` is CLove's own A*, in portable C: a 2D grid of cells or a 3D graph of
+points joined by one-way or two-way links, searched a few hundred nodes a frame
+if you like, with one budget shared by every pending search. The editor's
+Navigation tool marks blocked cells and routes on a level and previews the path
+between their waypoints. [docs/astar/README.md](docs/astar/README.md) has the
+API, the editor side and the numbers.
+
+```php
+let floor = love.nav.newGrid(64, 64);
+floor:setBlocked(10, 8, true);
+let walk = floor:request(2, 8, 30, 8);
+if (walk:step(500) == "found") { let cells = walk:getPath(); }
+```
+
+![Navigation in the editor](opt/data/editor_navigation.png?raw=true "Navigation in the editor")
 
 Contributors
 ------------

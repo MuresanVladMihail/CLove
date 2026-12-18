@@ -1,6 +1,6 @@
 # The font given to setFont() must stay alive while it is the current font.
 #
-# love_graphics_setFont() stored only a C pointer to the font. A script that
+# love.graphics.setFont() stored only a C pointer to the font. A script that
 # did not keep its own reference -- setFont(newFont(...)) -- had the font
 # collected at the next garbage collection, and the following print() read
 # the freed font: a NULL texture array in prepareBatches, SIGSEGV. It showed
@@ -23,30 +23,30 @@ fn churn() {
 }
 
 fn love_load() {
-    love_graphics_setFont(love_graphics_newFont("assets/vera.ttf", 24));
+    love.graphics.setFont(love.graphics.newFont("assets/vera.ttf", 24));
     check(churn() == 2000, "churn");
     gc();
     return T;
 }
 
 fn love_draw(self) {
-    love_graphics_setBackgroundColor(0, 0, 0);
-    love_graphics_setColor(255, 255, 255);
+    love.graphics.setBackgroundColor(0, 0, 0);
+    love.graphics.setColor(255, 255, 255);
     # the TTF font set in love_load, never referenced by the script
     if (T.n < 4) {
-        love_graphics_print("the font is still here " + tostring(T.n), 10, 10);
+        love.graphics.print("the font is still here " + tostring(T.n), 10, 10);
     } elif (T.n < 8) {
         # a bitmap font, also dropped at once
         if (T.n == 4) {
-            love_graphics_setFont(love_graphics_newBitmapFont("assets/bitmapfont.png", " abcd\n", 9));
+            love.graphics.setFont(love.graphics.newBitmapFont("assets/bitmapfont.png", " abcd\n", 9));
             churn();
             gc();
         }
-        love_graphics_print("abcd", 10, 40);
+        love.graphics.print("abcd", 10, 40);
     } else {
         # the built-in font at several sizes, again and again
-        love_graphics_setFont(12 + T.n % 5);
-        love_graphics_print("built-in font", 10, 70);
+        love.graphics.setFont(12 + T.n % 5);
+        love.graphics.print("built-in font", 10, 70);
     }
 }
 
@@ -55,7 +55,7 @@ fn love_update(dt, self) {
     if (T.n % 2 == 0) { churn(); gc(); }
     if (T.n == 20) {
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
 }
 

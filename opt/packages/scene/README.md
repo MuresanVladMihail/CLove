@@ -13,8 +13,8 @@ fn love_load() {
     let player  = scene.find("Player");
     let pickups = scene.in_group("pickups");
 
-    love_physics_setMeter(scene.meter());
-    let world = love_physics_newWorld(scene.gravity()[0], scene.gravity()[1]);
+    love.physics.setMeter(scene.meter());
+    let world = love.physics.newWorld(scene.gravity()[0], scene.gravity()[1]);
 }
 ```
 
@@ -46,16 +46,16 @@ level that will not load is a bug, not a state every caller should poll for.
 `has_group`, `props`, `prop`, `has_prop`, `links`, `link`.
 
 `filter_data(e)` is `[category, mask, group]` — what the thing is, what it is willing
-to touch, and the group override — ready for `love_fixture_setFilterData()`. A
+to touch, and the group override — ready for `love.fixture.setFilterData()`. A
 level written before the filter existed reads as Box2D's own default.
 
 `sprite_path()` returns a path or `null`, and `sprite_quad()` the rectangle of
 that image the entity actually draws — `[x, y, w, h]` when its artwork is one
 tile of a spritesheet, `null` when it is the whole file. The editor stores
-nothing else about a sprite. `love_graphics_newImage()` loads `.svg` and `.png`
-through the same call, and `love_image_isVector()` tells them apart afterwards;
-a crop becomes drawable with `love_graphics_newQuad(x, y, w, h, image width,
-image height)`, passed to `love_graphics_draw()` before the position.
+nothing else about a sprite. `love.graphics.newImage()` loads `.svg` and `.png`
+through the same call, and `love.image.isVector()` tells them apart afterwards;
+a crop becomes drawable with `love.graphics.newQuad(x, y, w, h, image width,
+image height)`, passed to `love.graphics.draw()` before the position.
 
 `position()` is the document's top-left corner; Box2D wants `center()`.
 
@@ -148,17 +148,17 @@ let cells = scene.tile_cells(scene.tile_layers()[0]);
 # one batch per (layer, sheet), built once: the cells only change when the
 # editor changes them, and a screenful drawn one at a time is a screenful of
 # draw calls every frame for a picture that did not move
-let batch = love_graphics_newSpriteBatch(sheet_image, len(cells));
+let batch = love.graphics.newSpriteBatch(sheet_image, len(cells));
 for (let i = 0; i < len(cells); i++) {
     let c = cells[i];
     let ts = scene.tileset(c[2]);
     let src = scene.tile_source(ts, c[3], c[4]);
-    love_graphics_batch_add(batch, quad_for(src),
+    love.graphics.batch.add(batch, quad_for(src),
         c[0] * size[0], c[1] * size[1], 0,
         size[0] / ts.tile_w, size[1] / ts.tile_h);
 }
 # ...and then, every frame:
-love_graphics_draw(batch, 0, 0);
+love.graphics.draw(batch, 0, 0);
 ```
 
 A batch cannot grow past the size it was made with, so count the cells that use
@@ -178,7 +178,7 @@ filled-in `tile_physics()`:
 ```
 
 `solid_tile_rects()` hands back one entry per merged run, in world units, ready
-for `love_physics_newRectangleShape()` on a static body:
+for `love.physics.newRectangleShape()` on a static body:
 
 ```
 { "x": 0, "y": 320, "w": 160, "h": 32,
@@ -205,6 +205,40 @@ their own. Anything that has to move is an entity — the editor's
 **Brush -> new entity** makes one wearing a tile, and `sprite_quad()` is how it
 comes back.
 
+## Navigation
+
+What the editor's Navigation tool authored: cells a walker may not enter and
+routes -- ordered waypoints -- on the tile map's grid. The paths between the
+waypoints are not in the file; a game searches them with `love.nav` on the map
+as it is when it runs.
+
+| Call | Returns |
+| --- | --- |
+| `nav_routes()` | Every route: `{ "id", "name", "loop", "points": [[x, y], ...] }`, in cells. |
+| `nav_route(name)` | One by name, or `null`. |
+| `nav_area()` | `[x0, y0, x1, y1]` in cells, inclusive: every painted tile, marked cell and waypoint and two cells around them -- the rectangle the editor previews on. `null` for an empty map. |
+| `nav_blocked_cells()` | `[[x, y], ...]`: the marked cells and, while the level's `solid` switch is on (the default), every cell that collides except sensors. |
+| `nav_is_blocked(x, y)` | Whether one cell is. |
+| `nav_diagonal()` | Whether the level allows diagonal moves. |
+| `nav()` | The whole field, defaults filled in. |
+
+The grid the editor previewed, built game-side:
+
+```
+let area = scene.nav_area();
+let grid = love.nav.newGrid(area[2] - area[0] + 1, area[3] - area[1] + 1,
+                            scene.nav_diagonal());
+let blocked = scene.nav_blocked_cells();
+for (let i = 0; i < len(blocked); i++) {
+    grid:setBlocked(blocked[i][0] - area[0], blocked[i][1] - area[1], true);
+}
+let p = scene.nav_route("Patrol").points;
+let q = grid:request(p[0][0] - area[0], p[0][1] - area[1],
+                     p[1][0] - area[0], p[1][1] - area[1]);
+```
+
+A level from before navigation reads as no blocked cells and no routes.
+
 ## Spatial queries
 
 | Call | Returns |
@@ -223,7 +257,7 @@ nearby; use the physics world for anything exact.
 `raw()`, `version()`, `meter()`, `gravity()`.
 
 `meter()` is the pixels-per-metre the level was authored at. Pass it to
-`love_physics_setMeter()` before building a world, or every distance is off by
+`love.physics.setMeter()` before building a world, or every distance is off by
 that ratio.
 
 ## Scope

@@ -1,4 +1,4 @@
-# love_graphics_printf(): wrapped, aligned text.
+# love.graphics.printf(): wrapped, aligned text.
 #
 # graphics_Font_printf() was a `//TODO make me` stub -- declared, called
 # nothing, drew nothing -- and had no binding either, so wrapped or aligned
@@ -12,18 +12,18 @@ let T = {"n": 0, "font": null};
 let TXT = "wrapping and alignment, several lines of it, so that the last line is short";
 
 fn love_load() {
-    T.font = love_graphics_newFont("assets/vera.ttf", 16);
+    T.font = love.graphics.newFont("assets/vera.ttf", 16);
     return T;
 }
 
 fn love_draw(self) {
-    love_graphics_setBackgroundColor(0, 0, 0);
-    love_graphics_setColor(255, 255, 255);
-    love_graphics_setFont(T.font);
+    love.graphics.setBackgroundColor(0, 0, 0);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.setFont(T.font);
 
-    love_graphics_printf(TXT, 20, 20, 200, "left");
-    love_graphics_printf(TXT, 20, 160, 200, "right");
-    love_graphics_printf(TXT, 20, 300, 200, "center");
+    love.graphics.printf(TXT, 20, 20, 200, "left");
+    love.graphics.printf(TXT, 20, 160, 200, "right");
+    love.graphics.printf(TXT, 20, 300, 200, "center");
 }
 
 # Ink is "differs from the background", sampled from a corner the text can
@@ -45,7 +45,7 @@ fn ink_span(shot, bg, x0, x1, y, h) {
     let hi = -1;
     for (let yy = y; yy < y + h; yy++) {
         for (let xx = x0; xx < x1; xx++) {
-            if (differs(love_image_getPixel(shot, xx, yy), bg)) {
+            if (differs(love.image.getPixel(shot, xx, yy), bg)) {
                 if (lo < 0 || xx < lo) { lo = xx; }
                 if (xx > hi) { hi = xx; }
             }
@@ -71,10 +71,10 @@ fn last_line_span(shot, bg, x0, x1, y0, y1) {
 
 fn love_update(dt, self) {
     T.n++;
-    if (T.n == 3) { love_graphics_captureScreenshot("printf_shot.png"); }
+    if (T.n == 3) { love.graphics.captureScreenshot("printf_shot.png"); }
     if (T.n == 5) {
-        let shot = love_graphics_newImage("printf_shot.png");
-        let bg = love_image_getPixel(shot, 700, 500);
+        let shot = love.graphics.newImage("printf_shot.png");
+        let bg = love.image.getPixel(shot, 700, 500);
 
         # Something was drawn, it wrapped onto several lines, and no line ran
         # past the 200px limit.
@@ -97,7 +97,7 @@ fn love_update(dt, self) {
         check(left[1] < centre[1], "while left-aligned ends soonest");
 
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
     if (T.n > 40) { error("the screenshot never came back"); }
 }

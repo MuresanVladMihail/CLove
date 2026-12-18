@@ -34,7 +34,7 @@ static struct {
 /* The font a script passes to setFont() becomes the one print() draws with,
  * but currentFont / currentBitmapFont are plain C pointers: nothing told the
  * collector the font was still in use. A script that set a font without
- * keeping its own reference -- love_graphics_setFont(love_graphics_newFont(..))
+ * keeping its own reference -- love.graphics.setFont(love.graphics.newFont(..))
  * -- had it collected at the next collection, and the following print()
  * read a freed font (its texture array already NULL): a crash in
  * prepareBatches. The current font's value is kept in a global the collector
@@ -55,7 +55,8 @@ static void gcFont(void *data) {
 static int fn_love_graphics_newFont(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love_graphics_newFont(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.newFont(): expected at least 1 argument, got %d",
+                            n_args);
 
     const char *filename = NULL;
     moduleData.currentFontSize = 12;
@@ -110,7 +111,7 @@ static void graphics_loadDefaultFont() {
  * only a valid FT face once graphics_loadDefaultFont() has run -- measuring
  * before any font was set dereferenced an uninitialised face and crashed.
  * Going through here loads the default font on demand, exactly like
- * love_graphics_print() does.
+ * love.graphics.print() does.
  */
 static graphics_Font *graphics_measuringFont(void) {
     if (!moduleData.currentFont) {
@@ -122,7 +123,7 @@ static graphics_Font *graphics_measuringFont(void) {
 static int fn_love_graphics_setFont(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_graphics_setFont(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.setFont(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_FONT_TYPE)) {
         moduleData.isBitmapFont = false;
@@ -168,7 +169,8 @@ static int fn_love_graphics_getFont(struct fh_program *prog,
 static int fn_love_graphics_print(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love_graphics_print(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.print(): expected at least 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Expected string");
@@ -198,7 +200,7 @@ static int fn_love_graphics_print(struct fh_program *prog,
     return 0;
 }
 
-/* love_graphics_printf(text, x, y, limit [, align [, r, sx, sy, ox, oy, kx, ky]])
+/* love.graphics.printf(text, x, y, limit [, align [, r, sx, sy, ox, oy, kx, ky]])
  *
  * Wrapped, aligned text -- LOVE's love.graphics.printf. `limit` is the width
  * to wrap at, in pixels, and the alignment is relative to that width, not to
@@ -208,15 +210,17 @@ static int fn_love_graphics_printf(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 4)
         return fh_set_error(prog,
-                "love_graphics_printf(): expected at least 4 arguments "
-                "(text, x, y, limit), got %d", n_args);
+                            "love.graphics.printf(): expected at least 4 arguments "
+                            "(text, x, y, limit), got %d",
+                            n_args);
 
     if (!fh_is_string(&args[0]))
-        return fh_set_error(prog, "love_graphics_printf(): expected a string to print");
+        return fh_set_error(prog, "love.graphics.printf(): expected a string to print");
 
     for (int i = 1; i <= 3; i++) {
         if (!fh_is_number(&args[i]))
-            return fh_set_error(prog, "love_graphics_printf(): argument %d must be a number", i + 1);
+            return fh_set_error(prog, "love.graphics.printf(): argument %d must be a number",
+                                i + 1);
     }
 
     if (!moduleData.currentFont && !moduleData.isBitmapFont) {
@@ -231,7 +235,7 @@ static int fn_love_graphics_printf(struct fh_program *prog,
     graphics_TextAlign align = graphics_TextAlign_left;
     if (n_args > 4 && !fh_is_null(&args[4])) {
         if (!fh_is_string(&args[4]))
-            return fh_set_error(prog, "love_graphics_printf(): the alignment must be a string");
+            return fh_set_error(prog, "love.graphics.printf(): the alignment must be a string");
 
         const char *a = fh_get_string(&args[4]);
         if (strcmp(a, "left") == 0)         align = graphics_TextAlign_left;
@@ -240,8 +244,9 @@ static int fn_love_graphics_printf(struct fh_program *prog,
         else if (strcmp(a, "justify") == 0) align = graphics_TextAlign_justify;
         else
             return fh_set_error(prog,
-                    "love_graphics_printf(): '%s' is not an alignment "
-                    "(\"left\", \"center\", \"right\" or \"justify\")", a);
+                                "love.graphics.printf(): '%s' is not an alignment "
+                                "(\"left\", \"center\", \"right\" or \"justify\")",
+                                a);
     }
 
     double r  = fh_optnumber(args, n_args, 5, 0);
@@ -267,11 +272,12 @@ static int fn_love_graphics_printf(struct fh_program *prog,
 static int fn_love_font_getHeight(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args > 1)
-        return fh_set_error(prog, "love_font_getHeight(): expected at most 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.font.getHeight(): expected at most 1 argument, got %d",
+                            n_args);
 
     if (n_args == 0) {
         /* no font given: measure with the default one, the same fallback
-         * love_font_getWidth() takes */
+         * love.font.getWidth() takes */
         *ret = fh_new_number((int) graphics_Font_getHeight(graphics_measuringFont()));
         return 0;
     }
@@ -293,14 +299,16 @@ static int fn_love_font_getHeight(struct fh_program *prog,
 static int fn_love_font_getWidth(struct fh_program *prog,
                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love_font_getWidth(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.font.getWidth(): expected at least 1 argument, got %d",
+                            n_args);
 
     int string_index = 0;
     if (fh_is_c_obj_of_type(&args[0], FH_FONT_TYPE) ||
         fh_is_c_obj_of_type(&args[0], FH_BITMAP_FONT_TYPE)) {
         if (n_args < 2) {
-            return fh_set_error(prog, "love_font_getWidth(): expected a string after the font, got %d argument(s)",
-                                n_args);
+            return fh_set_error(
+                prog, "love.font.getWidth(): expected a string after the font, got %d argument(s)",
+                n_args);
         }
         if (!fh_is_string(&args[1])) {
             return fh_set_error(prog, "Expected string");
@@ -333,7 +341,7 @@ static int fn_love_font_getWidth(struct fh_program *prog,
 static int fn_love_font_getDescent(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_font_getDescent(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.font.getDescent(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_FONT_TYPE)) {
         return fh_set_error(prog, "Expected font");
@@ -347,7 +355,7 @@ static int fn_love_font_getDescent(struct fh_program *prog,
 static int fn_love_font_getAscent(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_font_getAscent(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.font.getAscent(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_FONT_TYPE)) {
         return fh_set_error(prog, "Expected font");
@@ -361,7 +369,7 @@ static int fn_love_font_getAscent(struct fh_program *prog,
 static int fn_love_font_getBaseline(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_font_getBaseline(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.font.getBaseline(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_FONT_TYPE)) {
         return fh_set_error(prog, "Expected font");
@@ -376,7 +384,7 @@ static int fn_love_font_getBaseline(struct fh_program *prog,
 static int fn_love_font_getWrap(struct fh_program *prog,
                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_font_getWrap(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.font.getWrap(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_string(&args[1]) || !fh_is_number(&args[2])) {
         return fh_set_error(prog, "Expected string and wrap limit");
@@ -500,7 +508,7 @@ static int fn_love_font_setFilter(struct fh_program *prog,
 static int fn_love_font_getFilter(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_font_getFilter(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.font.getFilter(): expected 1 argument, got %d", n_args);
 
     graphics_Font *font = NULL;
     graphics_BitmapFont *bitmapFont = NULL;

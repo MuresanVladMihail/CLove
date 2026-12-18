@@ -1,0 +1,54 @@
+# ============================================================================
+#  nav/overlay.fh -- NavOverlay, the parent of what navigation draws
+# ----------------------------------------------------------------------------
+#  The navigation side draws four things over the scene -- the area the search
+#  grid covers, the blocked cells, the routes' waypoints and the A* paths
+#  between them -- and each is a constructor in nav/overlay_*.fh built on this
+#  one. nav_draw() walks them in registry order and calls draw() on the ones
+#  that are switched on; the panel shows one checkbox per overlay from the
+#  same registry. All of it is drawn inside the camera transform, in world
+#  units, and none of it is saved.
+#
+#      overlay.id / overlay.label / overlay.tip
+#      overlay.visible                 the panel's checkbox
+#      overlay.draw(app, preview)      preview is the NavPreview: its level()
+#                                      and legs() are what there is to draw
+# ============================================================================
+
+fn NavOverlay(spec) {
+	let overlay = {};
+	overlay.id = spec.id;
+	overlay.label = spec.label;
+	overlay.tip = spec.tip;
+	overlay.visible = true;
+
+	overlay.draw = fn(app, preview) { return 0; };
+
+	# A line `px` screen pixels wide whatever the zoom, then put back.
+	overlay.with_width = fn(app, px, body) {
+		let old = love.geometry.getLineWidth();
+		love.geometry.setLineWidth(px * 1.0 / app.cam.zoom);
+		body();
+		love.geometry.setLineWidth(old);
+		return 0;
+	};
+
+	# The span of cells on screen, [x0, y0, x1, y1], so an overlay draws what
+	# can be seen rather than everything there is.
+	overlay.visible_cells = fn(app) {
+		let m = tiles_map(app);
+		let tl = cam_to_world(app, app.vp_x, app.vp_y);
+		let br = cam_to_world(app, app.vp_x + app.vp_w, app.vp_y + app.vp_h);
+		return [math_floor(tl[0] / m.tile_w), math_floor(tl[1] / m.tile_h),
+		        math_floor(br[0] / m.tile_w), math_floor(br[1] / m.tile_h)];
+	};
+
+	# Red is kept for "no path", so routes take the other colours.
+	overlay.route_colour = fn(index) {
+		let colours = [[90, 200, 190], [230, 180, 80], [170, 130, 230],
+		               [140, 205, 110], [100, 170, 230]];
+		return colours[index % len(colours)];
+	};
+
+	return overlay;
+}

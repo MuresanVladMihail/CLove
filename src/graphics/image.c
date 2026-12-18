@@ -113,7 +113,7 @@ static void graphics_Image_updateVectorScale(graphics_Image *image, float sx, fl
     if (!image->svg || image->vectorPinScale > 0.0f)
         return;
 
-    /* love_graphics_scale() and friends are part of the size on screen too. */
+    /* love.graphics.scale() and friends are part of the size on screen too. */
     mat4x4 const *head = matrixstack_head();
     float globalX = hypotf(head->m[0][0], head->m[0][1]);
     float globalY = hypotf(head->m[1][0], head->m[1][1]);

@@ -26,11 +26,11 @@ fn Loader() {
 		self.release();
 		self.mode = "blocking";
 
-		let started = love_timer_getTime();
+		let started = love.timer.getTime();
 		for (let i = 0; i < TILES; i++) {
-			append(self.images, love_graphics_newImage(tile_path(i)));
+			append(self.images, love.graphics.newImage(tile_path(i)));
 		}
-		self.wall = love_timer_getTime() - started;
+		self.wall = love.timer.getTime() - started;
 		self.note = "eight newImage() calls, all inside this one frame";
 		return 0;
 	};
@@ -40,13 +40,13 @@ fn Loader() {
 	self.load_async = fn() {
 		self.release();
 		self.mode = "async";
-		self.started = love_timer_getTime();
+		self.started = love.timer.getTime();
 
 		for (let i = 0; i < TILES; i++) {
-			append(self.jobs, love_asset_loadImage(tile_path(i)));
+			append(self.jobs, love.asset.loadImage(tile_path(i)));
 		}
 		self.note = "queued in " +
-			tointeger((love_timer_getTime() - self.started) * 1000000) + " microseconds";
+			tointeger((love.timer.getTime() - self.started) * 1000000) + " microseconds";
 		return 0;
 	};
 
@@ -59,22 +59,22 @@ fn Loader() {
 	self.collect = fn() {
 		if (len(self.jobs) == 0) { return 0; }
 
-		let deadline = love_timer_getTime() + TAKE_BUDGET;
+		let deadline = love.timer.getTime() + TAKE_BUDGET;
 		let still = [];
 		for (let i = 0; i < len(self.jobs); i++) {
 			let job = self.jobs[i];
-			let status = love_asset_status(job);
+			let status = love.asset.status(job);
 
 			if (status == "pending") {
 				append(still, job);
 			} elif (status == "ready") {
-				if (love_timer_getTime() < deadline) {
-					append(self.images, love_asset_take(job));
+				if (love.timer.getTime() < deadline) {
+					append(self.images, love.asset.take(job));
 				} else {
 					append(still, job);      # ready, collected next frame
 				}
 			}
-			# "failed" is dropped; love_asset_take() would say which file it was
+			# "failed" is dropped; love.asset.take() would say which file it was
 		}
 		self.jobs = still;
 
@@ -83,7 +83,7 @@ fn Loader() {
 	};
 
 	self.finish = fn() {
-		self.wall = love_timer_getTime() - self.started;
+		self.wall = love.timer.getTime() - self.started;
 		self.note = "all " + len(self.images) + " on screen after " +
 			tointeger(self.wall * 1000) + " ms, without a frame over budget";
 		return 0;
@@ -91,9 +91,9 @@ fn Loader() {
 
 	# What was loaded, small, in a grid.
 	self.draw = fn(x, y, side, per_row) {
-		love_graphics_setColor(255, 255, 255);
+		love.graphics.setColor(255, 255, 255);
 		for (let i = 0; i < len(self.images); i++) {
-			love_graphics_draw(self.images[i],
+			love.graphics.draw(self.images[i],
 				x + (i % per_row) * (side + 10),
 				y + tointeger(i / per_row) * (side + 10),
 				0, side / TILE_SIZE, side / TILE_SIZE);

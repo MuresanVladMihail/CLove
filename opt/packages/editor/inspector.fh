@@ -40,7 +40,7 @@ fn panels_text_to_groups(app, text) {
 fn panels_shape_button(app, f, label) {
 	let caption = "  " + label;
 	if (f.shape == label) { caption = "> " + label; }
-	if (love_ui_button(caption, ALIGN_CENTER)) {
+	if (love.ui.button(caption, ALIGN_CENTER)) {
 		doc_begin_edit(app);
 		f.shape = label;
 	}
@@ -50,7 +50,7 @@ fn panels_shape_button(app, f, label) {
 fn panels_body_type_button(app, e, label) {
 	let caption = "  " + label;
 	if (e.body.type == label) { caption = "> " + label; }
-	if (love_ui_button(caption, ALIGN_CENTER)) {
+	if (love.ui.button(caption, ALIGN_CENTER)) {
 		doc_begin_edit(app);
 		e.body.type = label;
 	}
@@ -64,19 +64,19 @@ fn inspector_level(app, open_it) {
 	let opt = 0;
 	if (open_it) { opt = OPT_EXPANDED; }
 
-	love_ui_layout_row(1, [-1], 0);
-	if (!love_ui_header("Level", opt)) { return 0; }
+	love.ui.layout_row(1, [-1], 0);
+	if (!love.ui.header("Level", opt)) { return 0; }
 
 	let g = app.doc_data.gravity;
 
-	love_ui_layout_row(2, [86, -1], 0);
-	love_ui_label("gravity X:");
-	let gx = round_to(love_ui_number(g[0], 5, ID_NUM_GRAV_X, ALIGN_CENTER, 0), 2);
+	love.ui.layout_row(2, [86, -1], 0);
+	love.ui.label("gravity X:");
+	let gx = round_to(love.ui.number(g[0], 5, ID_NUM_GRAV_X, ALIGN_CENTER, 0), 2);
 	tip(app, "Sideways pull, in pixels per second squared. Wind, or a level " +
 		"that is on its side.");
 
-	love_ui_label("gravity Y:");
-	let gy = round_to(love_ui_number(g[1], 5, ID_NUM_GRAV_Y, ALIGN_CENTER, 0), 2);
+	love.ui.label("gravity Y:");
+	let gy = round_to(love.ui.number(g[1], 5, ID_NUM_GRAV_Y, ALIGN_CENTER, 0), 2);
 	tip(app, "Downward pull, in pixels per second squared. Positive is down, " +
 		"the way the screen is. 900 is roughly earth at 30 pixels a metre.");
 
@@ -86,11 +86,11 @@ fn inspector_level(app, open_it) {
 		app.doc_data.gravity[1] = gy;
 		# A world that is already running takes it now, so Play is where you
 		# find the right number rather than a thing you restart to try one.
-		if (app.mode == "play") { love_world_setGravity(app.world, gx, gy); }
+		if (app.mode == "play") { love.world.setGravity(app.world, gx, gy); }
 	}
 
-	love_ui_label("meter:");
-	let meter = love_ui_number(app.doc_data.meter, 1, ID_NUM_METER, ALIGN_CENTER, 0);
+	love.ui.label("meter:");
+	let meter = love.ui.number(app.doc_data.meter, 1, ID_NUM_METER, ALIGN_CENTER, 0);
 	if (meter < 1) { meter = 1; }
 	tip(app, "Pixels per Box2D metre. Box2D is tuned for objects a metre or " +
 		"so across, so this is what keeps a 90-pixel crate from behaving like " +
@@ -101,9 +101,9 @@ fn inspector_level(app, open_it) {
 		app.doc_data.meter = meter;
 	}
 
-	love_ui_layout_row(2, [-95, -1], 0);
-	love_ui_label(doc_count(app) + " entities");
-	if (love_ui_button("Reset", ALIGN_CENTER)) {
+	love.ui.layout_row(2, [-95, -1], 0);
+	love.ui.label(doc_count(app) + " entities");
+	if (love.ui.button("Reset", ALIGN_CENTER)) {
 		let same = app.doc_data.gravity[0] == LEVEL_GRAVITY[0] &&
 			app.doc_data.gravity[1] == LEVEL_GRAVITY[1] &&
 			app.doc_data.meter == LEVEL_METER;
@@ -113,7 +113,7 @@ fn inspector_level(app, open_it) {
 			app.doc_data.gravity[1] = LEVEL_GRAVITY[1];
 			app.doc_data.meter = LEVEL_METER;
 			if (app.mode == "play") {
-				love_world_setGravity(app.world, LEVEL_GRAVITY[0], LEVEL_GRAVITY[1]);
+				love.world.setGravity(app.world, LEVEL_GRAVITY[0], LEVEL_GRAVITY[1]);
 			}
 			log_line(app, "level settings back to the default");
 		}
@@ -132,7 +132,7 @@ fn inspector_level(app, open_it) {
 # rather than letting someone wonder why their notch does nothing.
 fn inspector_polygon(app, e, f) {
 	if (!contains_key(f, "points") || len(f.points) < 6) {
-		love_ui_text("No points yet. Pick Polygon from Primitives and click " +
+		love.ui.text("No points yet. Pick Polygon from Primitives and click " +
 			"them out in the viewport.");
 		return 0;
 	}
@@ -141,21 +141,21 @@ fn inspector_polygon(app, e, f) {
 	let pieces = sim_pieces(app, e);
 
 	if (len(pieces) == 0) {
-		love_ui_text(n + " points, but they do not make a simple outline -- " +
+		love.ui.text(n + " points, but they do not make a simple outline -- " +
 			"an edge crossing another has no inside for Box2D to fill.");
 	} else if (len(pieces) == 1) {
-		love_ui_label(n + " points, one convex piece");
+		love.ui.label(n + " points, one convex piece");
 	} else {
-		love_ui_text(n + " points, cut into " + len(pieces) + " convex pieces " +
+		love.ui.text(n + " points, cut into " + len(pieces) + " convex pieces " +
 			"-- Box2D only has convex shapes, so the outline becomes that " +
 			"many fixtures on the one body and collides exactly as drawn.");
 	}
 
-	love_ui_layout_row(2, [-95, -1], 0);
-	if (love_ui_button("Add point", ALIGN_CENTER)) { polygon_add_vertex(app, e); }
-	if (love_ui_button("Recentre", ALIGN_CENTER)) { doc_polygon_recentre(app, e); }
-	love_ui_layout_row(1, [-1], 0);
-	love_ui_label("drag a vertex to move it, Shift+click to remove");
+	love.ui.layout_row(2, [-95, -1], 0);
+	if (love.ui.button("Add point", ALIGN_CENTER)) { polygon_add_vertex(app, e); }
+	if (love.ui.button("Recentre", ALIGN_CENTER)) { doc_polygon_recentre(app, e); }
+	love.ui.layout_row(1, [-1], 0);
+	love.ui.label("drag a vertex to move it, Shift+click to remove");
 	return 0;
 }
 
@@ -168,13 +168,13 @@ fn inspector_polygon(app, e, f) {
 # of each, which is as many toggles as fit without the panel becoming a
 # switchboard.
 fn inspector_bit_row(app, label, value, id_base) {
-	love_ui_layout_row(2, [56, -1], 0);
-	love_ui_label(label);
+	love.ui.layout_row(2, [56, -1], 0);
+	love.ui.label(label);
 
 	let widths = [];
 	for (let i = 0; i < FILTER_BITS; i++) { append(widths, 22); }
 	append(widths, -1);
-	love_ui_layout_row(FILTER_BITS + 1, widths, 0);
+	love.ui.layout_row(FILTER_BITS + 1, widths, 0);
 
 	let out = value;
 	for (let i = 0; i < FILTER_BITS; i++) {
@@ -183,16 +183,16 @@ fn inspector_bit_row(app, label, value, id_base) {
 
 		# every toggle shares the label of some other row's toggle, so the
 		# index goes on the id stack
-		love_ui_pushId(id_base + i);
-		if (love_ui_button(mark, ALIGN_CENTER)) { out = bit_toggle(out, i); }
-		love_ui_popId();
+		love.ui.pushId(id_base + i);
+		if (love.ui.button(mark, ALIGN_CENTER)) { out = bit_toggle(out, i); }
+		love.ui.popId();
 	}
-	love_ui_label("");
+	love.ui.label("");
 	return out;
 }
 
 fn inspector_filter(app, e, f) {
-	if (!love_ui_header("Filter", 0)) { return 0; }
+	if (!love.ui.header("Filter", 0)) { return 0; }
 
 	let category = inspector_bit_row(app, "layer:", f.category, 900);
 	let mask = inspector_bit_row(app, "hits:", f.mask, 950);
@@ -204,8 +204,8 @@ fn inspector_filter(app, e, f) {
 		live.mask = mask;
 	}
 
-	love_ui_layout_row(1, [-1], 0);
-	love_ui_label("layer " + f.category + ", hits " + f.mask);
+	love.ui.layout_row(1, [-1], 0);
+	love.ui.label("layer " + f.category + ", hits " + f.mask);
 	return 0;
 }
 
@@ -214,32 +214,32 @@ fn inspector_filter(app, e, f) {
 # the joints already touching it, so a hinge can be found and removed from
 # either end.
 fn inspector_joints(app, e) {
-	if (!love_ui_header("Joints", 0)) { return 0; }
+	if (!love.ui.header("Joints", 0)) { return 0; }
 
 	let mine = doc_joints_of(app, e.id);
 
-	love_ui_layout_row(1, [-1], 0);
+	love.ui.layout_row(1, [-1], 0);
 	if (len(app.selection) == 2) {
 		let a = app.selection[0];
 		let b = app.selection[1];
 		let other = doc_find(app, a);
 		if (a == e.id) { other = doc_find(app, b); }
 
-		love_ui_label("with " + other.name + ":");
-		love_ui_layout_row(2, [-95, -1], 0);
-		if (love_ui_button("Distance", ALIGN_CENTER)) {
+		love.ui.label("with " + other.name + ":");
+		love.ui.layout_row(2, [-95, -1], 0);
+		if (love.ui.button("Distance", ALIGN_CENTER)) {
 			doc_add_joint(app, "distance", a, b);
 		}
-		if (love_ui_button("Revolute", ALIGN_CENTER)) {
+		if (love.ui.button("Revolute", ALIGN_CENTER)) {
 			doc_add_joint(app, "revolute", a, b);
 		}
 	} else {
-		love_ui_label("select two entities to join them");
+		love.ui.label("select two entities to join them");
 	}
 
-	love_ui_layout_row(1, [-1], 0);
+	love.ui.layout_row(1, [-1], 0);
 	if (len(mine) == 0) {
-		love_ui_label("none on this one");
+		love.ui.label("none on this one");
 		return 0;
 	}
 
@@ -251,14 +251,14 @@ fn inspector_joints(app, e) {
 		let name = "?";
 		if (other != null) { name = other.name; }
 
-		love_ui_layout_row(2, [-64, -1], 0);
-		love_ui_label(j.type + " to " + name);
+		love.ui.layout_row(2, [-64, -1], 0);
+		love.ui.label(j.type + " to " + name);
 
 		# every row's button says the same thing, so the joint id keeps them
 		# apart on the id stack
-		love_ui_pushId(j.id);
-		if (love_ui_button("Remove", ALIGN_CENTER)) { doc_delete_joint(app, j.id); }
-		love_ui_popId();
+		love.ui.pushId(j.id);
+		if (love.ui.button("Remove", ALIGN_CENTER)) { doc_delete_joint(app, j.id); }
+		love.ui.popId();
 	}
 	return 0;
 }
@@ -266,8 +266,8 @@ fn inspector_joints(app, e) {
 fn panels_inspector(app) {
 	if (panels_dock(app, "Inspector", app.screen_w - app.panel_r, TOOLBAR_H,
 	                app.panel_r, app.screen_h - TOOLBAR_H)) {
-		love_ui_layout_row(1, [-1], 0);
-		love_ui_label("INSPECTOR");
+		love.ui.layout_row(1, [-1], 0);
+		love.ui.label("INSPECTOR");
 
 		# The level's own settings sit above the entity's, always: hiding them
 		# behind "select nothing first" made them findable only by accident.
@@ -281,27 +281,30 @@ fn panels_inspector(app) {
 		# picked -- which is how a map is usually painted.
 		tiles_panel(app);
 
+		# and so does where a walker may go, which is drawn on the map's grid
+		nav_panel(app);
+
 		if (e == null) {
-			love_ui_layout_row(1, [-1], 0);
-			love_ui_text("Nothing selected. Pick an entity in the viewport or " +
+			love.ui.layout_row(1, [-1], 0);
+			love.ui.text("Nothing selected. Pick an entity in the viewport or " +
 				"in the hierarchy.");
-			love_ui_end_window();
+			love.ui.end_window();
 			return 0;
 		}
 
 		let f = doc_shape(app, e);
 
 		if (app.mode == "play") {
-			love_ui_text("Playing. Edits apply to the document, not to the running simulation.");
+			love.ui.text("Playing. Edits apply to the document, not to the running simulation.");
 		}
 
-		if (love_ui_header("Identity", OPT_EXPANDED)) {
-			love_ui_layout_row(2, [56, -1], 0);
-			love_ui_label("Id:");
-			love_ui_label("" + e.id);
-			love_ui_label("Name:");
+		if (love.ui.header("Identity", OPT_EXPANDED)) {
+			love.ui.layout_row(2, [56, -1], 0);
+			love.ui.label("Id:");
+			love.ui.label("" + e.id);
+			love.ui.label("Name:");
 
-			let box = love_ui_textbox(NAME_BOX, e.name);
+			let box = love.ui.textbox(NAME_BOX, e.name);
 			# box[0] is a MU_RES_* bitmask, box[1] the current text
 			if (box[0] != 0 && len(box[1]) > 0 && box[1] != e.name) {
 				doc_begin_edit(app);
@@ -309,10 +312,10 @@ fn panels_inspector(app) {
 			}
 		}
 
-		if (love_ui_header("Groups", OPT_EXPANDED)) {
-			love_ui_layout_row(1, [-1], 0);
+		if (love.ui.header("Groups", OPT_EXPANDED)) {
+			love.ui.layout_row(1, [-1], 0);
 			let current = panels_groups_to_text(app, e);
-			let box = love_ui_textbox(GROUP_BOX, current);
+			let box = love.ui.textbox(GROUP_BOX, current);
 			if (box[0] != 0 && box[1] != current) {
 				doc_begin_edit(app);
 				e.groups = panels_text_to_groups(app, box[1]);
@@ -320,7 +323,7 @@ fn panels_inspector(app) {
 			tip(app, "Tags a game queries on: scene.in_group(\"pickups\"). " +
 				"Groups say what a thing is; properties say with what " +
 				"parameters.");
-			love_ui_label("comma separated, queried by the scene package");
+			love.ui.label("comma separated, queried by the scene package");
 		}
 
 		# groups say what a thing is, props say with what parameters -- between
@@ -328,12 +331,12 @@ fn panels_inspector(app) {
 		props_panel(app, e);
 		links_panel(app, e);
 
-		if (love_ui_header("Collision", OPT_EXPANDED)) {
+		if (love.ui.header("Collision", OPT_EXPANDED)) {
 			# Two rows of two: four across the inspector's 250px left "polygon"
 			# reading as "olyg". A positive first width, because microui reads
 			# a negative one as "the container's width plus this" -- two of
 			# those fill the row each and give one button per line.
-			love_ui_layout_row(2, [112, -1], 0);
+			love.ui.layout_row(2, [112, -1], 0);
 			panels_shape_button(app, f, "rect");
 			panels_shape_button(app, f, "circle");
 			panels_shape_button(app, f, "traced");
@@ -342,28 +345,28 @@ fn panels_inspector(app) {
 				"the fixture box; traced follows vector artwork; polygon is a " +
 				"mesh you draw yourself.");
 
-			love_ui_layout_row(1, [-1], 0);
+			love.ui.layout_row(1, [-1], 0);
 			if (f.shape == "polygon") {
 				inspector_polygon(app, e, f);
 			} else if (f.shape == "traced") {
 				let poly = trace_points(app, e);
 				if (poly == null) {
-					love_ui_text("Nothing to trace: give it vector art first.");
+					love.ui.text("Nothing to trace: give it vector art first.");
 				} else {
-					love_ui_label((len(poly) / 2) + " vertices, hulled");
+					love.ui.label((len(poly) / 2) + " vertices, hulled");
 				}
 			}
 		}
 
-		if (love_ui_header("Sprite", OPT_EXPANDED)) {
+		if (love.ui.header("Sprite", OPT_EXPANDED)) {
 			# Only the path is stored, plus the crop when the artwork is one
-			# tile of a sheet. love_graphics_newImage() takes .svg and .png
+			# tile of a sheet. love.graphics.newImage() takes .svg and .png
 			# alike, so the format never has to be recorded.
-			love_ui_layout_row(1, [-1], 0);
+			love.ui.layout_row(1, [-1], 0);
 			let current = "";
 			if (e.sprite != null) { current = e.sprite.path; }
 
-			let box = love_ui_textbox(SPRITE_BOX, current);
+			let box = love.ui.textbox(SPRITE_BOX, current);
 			if (box[0] != 0 && box[1] != current) {
 				doc_begin_edit(app);
 				if (len(box[1]) == 0) {
@@ -374,29 +377,29 @@ fn panels_inspector(app) {
 			}
 
 			# typing a path works, but browsing for one is the usual way in
-			love_ui_layout_row(2, [-90, -1], 0);
-			if (love_ui_button("Browse...", ALIGN_CENTER)) { browser_open(app, e); }
+			love.ui.layout_row(2, [-90, -1], 0);
+			if (love.ui.button("Browse...", ALIGN_CENTER)) { browser_open(app, e); }
 			tip(app, "Pick an image from anywhere on the machine. Only the " +
 				"path is stored -- relative when it is inside the game " +
 				"folder, absolute otherwise.");
-			if (love_ui_button("Clear", ALIGN_CENTER)) {
+			if (love.ui.button("Clear", ALIGN_CENTER)) {
 				if (e.sprite != null) {
 					doc_begin_edit(app);
 					e.sprite = null;
-					love_ui_clear_textbox(SPRITE_BOX);
+					love.ui.clear_textbox(SPRITE_BOX);
 				}
 			}
 
-			love_ui_layout_row(1, [-1], 0);
+			love.ui.layout_row(1, [-1], 0);
 
 			# the crop, when the sprite is one tile of a sheet: what it is,
 			# and a way back to the whole image
 			if (e.sprite != null && contains_key(e.sprite, "quad") &&
 			    e.sprite.quad != null) {
 				let q = e.sprite.quad;
-				love_ui_layout_row(2, [-90, -1], 0);
-				love_ui_label("tile " + q[0] + "," + q[1] + " " + q[2] + "x" + q[3]);
-				if (love_ui_button("Whole", ALIGN_CENTER)) {
+				love.ui.layout_row(2, [-90, -1], 0);
+				love.ui.label("tile " + q[0] + "," + q[1] + " " + q[2] + "x" + q[3]);
+				if (love.ui.button("Whole", ALIGN_CENTER)) {
 					doc_begin_edit(app);
 					e.sprite = { "path": e.sprite.path };
 				}
@@ -404,33 +407,33 @@ fn panels_inspector(app) {
 					"in Tilemap > Brush puts one back.");
 			}
 
-			love_ui_layout_row(1, [-1], 0);
+			love.ui.layout_row(1, [-1], 0);
 			let img = sprite_of(app, e);
 			if (img == null) {
-				love_ui_label("no sprite -- drawing the fixture");
-			} else if (love_image_isVector(img)) {
-				love_ui_label("vector, rasterised at " +
-					love_image_getVectorScale(img) + "x");
+				love.ui.label("no sprite -- drawing the fixture");
+			} else if (love.image.isVector(img)) {
+				love.ui.label("vector, rasterised at " +
+					love.image.getVectorScale(img) + "x");
 			} else {
-				love_ui_label("bitmap " + love_image_getWidth(img) +
-					"x" + love_image_getHeight(img));
+				love.ui.label("bitmap " + love.image.getWidth(img) +
+					"x" + love.image.getHeight(img));
 			}
 		}
 
-		if (love_ui_header("Transform", OPT_EXPANDED)) {
-			# love_ui_number() is a drag-to-edit field: no fixed range,
+		if (love.ui.header("Transform", OPT_EXPANDED)) {
+			# love.ui.number() is a drag-to-edit field: no fixed range,
 			# which is what coordinates and sizes want.
-			love_ui_layout_row(2, [56, -1], 0);
-			love_ui_label("X:");
-			let x = love_ui_number(e.transform.x, 1, ID_NUM_X);
-			love_ui_label("Y:");
-			let y = love_ui_number(e.transform.y, 1, ID_NUM_Y);
-			love_ui_label("W:");
-			let w = love_ui_number(f.w, 1, ID_NUM_W);
-			love_ui_label("H:");
-			let h = love_ui_number(f.h, 1, ID_NUM_H);
-			love_ui_label("Angle:");
-			let a = love_ui_number(e.transform.angle, 0.01, ID_NUM_ANGLE);
+			love.ui.layout_row(2, [56, -1], 0);
+			love.ui.label("X:");
+			let x = love.ui.number(e.transform.x, 1, ID_NUM_X);
+			love.ui.label("Y:");
+			let y = love.ui.number(e.transform.y, 1, ID_NUM_Y);
+			love.ui.label("W:");
+			let w = love.ui.number(f.w, 1, ID_NUM_W);
+			love.ui.label("H:");
+			let h = love.ui.number(f.h, 1, ID_NUM_H);
+			love.ui.label("Angle:");
+			let a = love.ui.number(e.transform.angle, 0.01, ID_NUM_ANGLE);
 
 			x = round_to(x, 2);
 			y = round_to(y, 2);
@@ -449,23 +452,23 @@ fn panels_inspector(app) {
 			}
 		}
 
-		if (love_ui_header("Body", OPT_EXPANDED)) {
+		if (love.ui.header("Body", OPT_EXPANDED)) {
 			# microui reads a negative width as "container width + w", so a
 			# row of them makes the first cell swallow the whole line.
-			love_ui_layout_row(3, [62, 72, -1], 0);
+			love.ui.layout_row(3, [62, 72, -1], 0);
 			panels_body_type_button(app, e, "static");
 			panels_body_type_button(app, e, "dynamic");
 			panels_body_type_button(app, e, "kinematic");
 
-			love_ui_layout_row(2, [86, -1], 0);
-			love_ui_label("Density:");
-			let d = love_ui_number(f.density, 0.05, ID_NUM_DENSITY);
-			love_ui_label("Friction:");
-			let fr = love_ui_number(f.friction, 0.02, ID_NUM_FRICTION);
-			love_ui_label("Bounce:");
-			let re = love_ui_number(f.restitution, 0.02, ID_NUM_BOUNCE);
-			love_ui_label("Gravity:");
-			let gs = love_ui_number(e.body.gravity_scale, 0.05, ID_NUM_GRAVITY);
+			love.ui.layout_row(2, [86, -1], 0);
+			love.ui.label("Density:");
+			let d = love.ui.number(f.density, 0.05, ID_NUM_DENSITY);
+			love.ui.label("Friction:");
+			let fr = love.ui.number(f.friction, 0.02, ID_NUM_FRICTION);
+			love.ui.label("Bounce:");
+			let re = love.ui.number(f.restitution, 0.02, ID_NUM_BOUNCE);
+			love.ui.label("Gravity:");
+			let gs = love.ui.number(e.body.gravity_scale, 0.05, ID_NUM_GRAVITY);
 
 			d  = round_to(math_max(d, 0), 3);
 			fr = round_to(math_max(fr, 0), 3);
@@ -481,12 +484,12 @@ fn panels_inspector(app) {
 				e.body.gravity_scale = gs;
 			}
 
-			love_ui_layout_row(1, [-1], 0);
-			if (love_ui_checkbox("Sensor", f.sensor, 4)) {
+			love.ui.layout_row(1, [-1], 0);
+			if (love.ui.checkbox("Sensor", f.sensor, 4)) {
 				doc_begin_edit(app);
 				f.sensor = !f.sensor;
 			}
-			if (love_ui_checkbox("Fixed rotation", e.body.fixed_rotation, 5)) {
+			if (love.ui.checkbox("Fixed rotation", e.body.fixed_rotation, 5)) {
 				doc_begin_edit(app);
 				e.body.fixed_rotation = !e.body.fixed_rotation;
 			}
@@ -495,14 +498,14 @@ fn panels_inspector(app) {
 		inspector_filter(app, e, f);
 		inspector_joints(app, e);
 
-		if (love_ui_header("Appearance", OPT_EXPANDED)) {
-			love_ui_layout_row(2, [56, -1], 0);
-			love_ui_label("R:");
-			let r = love_ui_slider(e.color[0], 0, 255, 1, ID_COL_R, ALIGN_CENTER);
-			love_ui_label("G:");
-			let g = love_ui_slider(e.color[1], 0, 255, 1, ID_COL_G, ALIGN_CENTER);
-			love_ui_label("B:");
-			let b = love_ui_slider(e.color[2], 0, 255, 1, ID_COL_B, ALIGN_CENTER);
+		if (love.ui.header("Appearance", OPT_EXPANDED)) {
+			love.ui.layout_row(2, [56, -1], 0);
+			love.ui.label("R:");
+			let r = love.ui.slider(e.color[0], 0, 255, 1, ID_COL_R, ALIGN_CENTER);
+			love.ui.label("G:");
+			let g = love.ui.slider(e.color[1], 0, 255, 1, ID_COL_G, ALIGN_CENTER);
+			love.ui.label("B:");
+			let b = love.ui.slider(e.color[2], 0, 255, 1, ID_COL_B, ALIGN_CENTER);
 
 			r = round_to(r, 0);
 			g = round_to(g, 0);
@@ -516,23 +519,23 @@ fn panels_inspector(app) {
 			}
 
 			# a swatch painted straight into the next layout cell
-			love_ui_layout_row(1, [-1], 28);
-			let sw = love_ui_layout_next();
-			love_ui_rect(sw[0], sw[1], sw[2], sw[3], e.color[0], e.color[1], e.color[2], 255);
-			love_ui_control_text(tointeger(e.color[0]) + ", " +
+			love.ui.layout_row(1, [-1], 28);
+			let sw = love.ui.layout_next();
+			love.ui.rect(sw[0], sw[1], sw[2], sw[3], e.color[0], e.color[1], e.color[2], 255);
+			love.ui.control_text(tointeger(e.color[0]) + ", " +
 				tointeger(e.color[1]) + ", " + tointeger(e.color[2]),
-				sw[0], sw[1], sw[2], sw[3], 0, love_ui_align("center"));
+				sw[0], sw[1], sw[2], sw[3], 0, love.ui.align("center"));
 
 			# The colour modulates the sprite as well as the plain shape, so
 			# getting back to "untinted" wants to be one click, not three
 			# sliders dragged to the end.
-			love_ui_layout_row(2, [-90, -1], 0);
+			love.ui.layout_row(2, [-90, -1], 0);
 			if (e.sprite == null) {
-				love_ui_label("fill colour");
+				love.ui.label("fill colour");
 			} else {
-				love_ui_label("tints the sprite");
+				love.ui.label("tints the sprite");
 			}
-			if (love_ui_button("White", ALIGN_CENTER)) {
+			if (love.ui.button("White", ALIGN_CENTER)) {
 				if (e.color[0] != 255 || e.color[1] != 255 || e.color[2] != 255) {
 					doc_begin_edit(app);
 					e.color[0] = 255;
@@ -541,17 +544,17 @@ fn panels_inspector(app) {
 				}
 			}
 
-			love_ui_layout_row(1, [-1], 0);
-			if (love_ui_checkbox("Visible", e.visible, 6)) {
+			love.ui.layout_row(1, [-1], 0);
+			if (love.ui.checkbox("Visible", e.visible, 6)) {
 				doc_begin_edit(app);
 				e.visible = !e.visible;
 			}
 		}
 
-		love_ui_layout_row(1, [-1], 0);
-		if (love_ui_button("Delete entity", ALIGN_CENTER)) { app.confirm = true; }
+		love.ui.layout_row(1, [-1], 0);
+		if (love.ui.button("Delete entity", ALIGN_CENTER)) { app.confirm = true; }
 
-		love_ui_end_window();
+		love.ui.end_window();
 	}
 	return 0;
 }

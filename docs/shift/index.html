@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurelia • Station 07 | The last service call</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d141a;color:#ecedeb;font:16px/1.5 system-ui,sans-serif}
+main{width:min(94%,1170px);margin:2em auto}header,.row,.buttons{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:clamp(23px,3.8vw,40px);font-weight:550;letter-spacing:-.04em;margin:.08em 0 .45em}
+small,time{color:#f5ac68;font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.11em}
+button{color:#eaf1f3;background:#1a2934;border:1px solid #354450;border-radius:4px;padding:.62em 1em;font:inherit;cursor:pointer}
+button:hover,button:focus-visible,button[aria-pressed=true]{border-color:#e59a52;color:#ffbe7b}
+#scene{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;max-height:64vh;background:#0a1014}
+.row{margin-top:14px}h2{font-size:1.26rem;margin:0}p{color:#c3ced4;margin:.4em 0 1.15em;max-width:76ch}
+#strip{display:flex;overflow-x:auto;gap:9px;padding:4px 0 10px;scrollbar-color:#586572 transparent}
+#strip button{padding:0;flex:0 0 150px;overflow:hidden;text-align:left;font-size:13px;border-width:2px}
+#strip img{display:block;width:100%;aspect-ratio:16/9}#strip span{display:block;padding:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+footer{padding-top:12px;color:#8b9daa;font-size:.82rem}#quick{display:flex;gap:9px;flex-wrap:wrap;margin:15px 0}
+#quick button{font-size:14px}a{color:#a7dadd}time{white-space:nowrap}
+@media(max-width:640px){header{flex-wrap:wrap;gap:0}main{margin:12px auto}.buttons{margin-bottom:10px}#strip button{flex-basis:108px}p{font-size:15px}}
+</style>
+<main><header><div><small>AURELIA &nbsp; / &nbsp; STATION 07</small><h1>The last service call</h1></div>
+<div class="buttons"><button id="prev" aria-label="Previous frame">←</button><button id="play">Play sequence</button><button id="next" aria-label="Next frame">→</button></div></header>
+<a id="full" href="01-pickup.jpg"><img id="scene" src="01-pickup.jpg" alt="An empty forklift approaches the first pallet"></a>
+<section aria-live="polite"><div class="row"><h2 id="title"></h2><time id="clock"></time></div><p id="caption"></p></section>
+<nav id="strip" aria-label="Work sequence"></nav>
+<div id="quick"><button data-frame="08-offline">Before repair</button><button data-frame="09-repair">At work</button><button data-frame="10-powered">After repair</button></div>
+<footer>CLove · Apple M4 · Recorded at 60 simulation ticks per second. Select a frame to view its source image. Arrow keys move through the sequence.</footer></main>
+<script>
+const frames=[
+ [
+  "01-pickup",
+  184,
+  "Approach",
+  "The first machine lines up its empty tines with the two openings under the crate."
+ ],
+ [
+  "02-lift",
+  334,
+  "Lift",
+  "The load clears the ground. The orange cartridge sits between two guides on top of the case."
+ ],
+ [
+  "03-transit",
+  686,
+  "Coast road",
+  "The tracks pivot. The case moves north past the recovery truck."
+ ],
+ [
+  "04-delivery",
+  990,
+  "Receiving bay",
+  "The forklift slows down and lowers the load onto the painted marks."
+ ],
+ [
+  "15-quay",
+  1089,
+  "Second delivery",
+  "A second forklift crosses the yard with the spare for the far end of the power hall."
+ ],
+ [
+  "05-release",
+  1200,
+  "Release",
+  "The forks slide out. The driver waits for the mechanic to clear the bay."
+ ],
+ [
+  "08-offline",
+  1520,
+  "West feed offline",
+  "Three red indicators mark the fault. The technician is still checking the second cabinet."
+ ],
+ [
+  "06-grip",
+  2260,
+  "Collect",
+  "The technician grips the orange cartridge while the case stays on the skid."
+ ],
+ [
+  "07-cartridge",
+  2388,
+  "Back away",
+  "The cartridge stays in the raised jaws. The forklift can recover the empty case once the technician clears the bay."
+ ],
+ [
+  "14-insert",
+  2826,
+  "Fit the cartridge",
+  "The arm pivots down into the socket. The fault lights stay on while the contacts are loose."
+ ],
+ [
+  "09-repair",
+  2933,
+  "Lock the contacts",
+  "The driver pulses against the terminals. A scan here interrupts the work for four seconds."
+ ],
+ [
+  "10-powered",
+  3410,
+  "Power restored",
+  "The bus lights up and the cartridge stays in the socket. Scan the cabinet to read its status."
+ ],
+ [
+  "11-return",
+  3520,
+  "Empty return",
+  "The same case is back at the first loading mark. Its cartridge is now on the wall."
+ ],
+ [
+  "12-second",
+  5005,
+  "Second circuit",
+  "The technician uses the second shipment to repair the feed at the other end of the hall."
+ ],
+ [
+  "13-rounds",
+  6540,
+  "Inspection rounds",
+  "Both circuits are live. The forklifts have parked. The lone technician keeps checking the feeds."
+ ]
+];
+const get=id=>document.getElementById(id);
+let index=0, timer=null;
+const buttons=frames.map(([file,tick,title],i)=>{
+    const button=document.createElement("button"),img=document.createElement("img"),label=document.createElement("span");
+    img.alt="";img.src=file+".jpg";label.textContent=(i+1)+"  "+title;
+    button.append(img,label);get("strip").append(button);
+    button.onclick=()=>jump(i);
+    return button;
+});
+function show(i) {
+    index=(i+frames.length)%frames.length;
+    const [file,tick,title,caption]=frames[index];
+    get("scene").src=get("full").href=file+".jpg";
+    get("scene").alt=caption;
+    get("title").textContent=title;
+    get("caption").textContent=caption;
+    get("clock").textContent=(tick/60).toFixed(1)+" s  /  "+(index+1)+" of "+frames.length;
+    buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(index===j)));
+    const strip=get("strip"), active=buttons[index];
+    strip.scrollLeft=active.offsetLeft-buttons[0].offsetLeft-(strip.clientWidth-active.offsetWidth)/2;
+}
+function stop(){clearInterval(timer);timer=null;get("play").textContent="Play sequence"}
+function jump(i){stop();show(i)}
+get("prev").onclick=()=>jump(index-1);
+get("next").onclick=()=>jump(index+1);
+get("play").onclick=()=>{
+    if(timer!==null){stop();return}
+    if(index===frames.length-1)show(0);
+    get("play").textContent="Pause";
+    timer=setInterval(()=>{show(index+1);if(index===frames.length-1)stop()},2500);
+};
+document.querySelectorAll("[data-frame]").forEach(b=>b.onclick=()=>jump(frames.findIndex(f=>f[0]===b.dataset.frame)));
+document.addEventListener("keydown",event=>{
+    if(event.key==="ArrowLeft")jump(index-1);
+    if(event.key==="ArrowRight")jump(index+1);
+});
+show(0);
+</script></html>

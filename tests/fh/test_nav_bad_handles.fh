@@ -1,0 +1,151 @@
+# Every love.nav binding, called every wrong way: with no arguments, with one
+# missing, with one too many, and with each argument in turn replaced by
+# something it cannot use -- null, numbers, a string, an array, a map, and
+# handles of the wrong kind (another engine object, another nav object). Each
+# call goes through pcall and has to come back: an error where one is due,
+# never a crash. Where a handle is expected and gets anything that is not a
+# nav object, it has to be an error.
+#
+# Nav objects have no destroy(): a grid, graph or query lives exactly as long
+# as something references it, so a script cannot hold a freed one.
+# test_nav_gc covers the one way they go away, collection.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn call(f, args) {
+    let n = len(args);
+    if (n == 0) { return pcall(f); }
+    if (n == 1) { return pcall(f, args[0]); }
+    if (n == 2) { return pcall(f, args[0], args[1]); }
+    if (n == 3) { return pcall(f, args[0], args[1], args[2]); }
+    if (n == 4) { return pcall(f, args[0], args[1], args[2], args[3]); }
+    if (n == 5) { return pcall(f, args[0], args[1], args[2], args[3], args[4]); }
+    return pcall(f, args[0], args[1], args[2], args[3], args[4], args[5]);
+}
+
+fn without_last(args) {
+    let out = [];
+    for (let i = 0; i < len(args) - 1; i++) { append(out, args[i]); }
+    return out;
+}
+
+fn with_extra(args) {
+    let out = [];
+    for (let i = 0; i < len(args); i++) { append(out, args[i]); }
+    append(out, 1);
+    return out;
+}
+
+fn replaced(args, at, value) {
+    let out = [];
+    for (let i = 0; i < len(args); i++) {
+        if (i == at) { append(out, value); } else { append(out, args[i]); }
+    }
+    return out;
+}
+
+fn love_load() {
+    let grid = love.nav.newGrid(4, 4);
+    let graph = love.nav.newGraph([[0, 0], [1, 0], [2, 0]], [[0, 1], [1, 2]]);
+    let query = grid:request(0, 0, 3, 3);
+    let image = love.graphics.newImageData(2, 2);
+    let tween = love.tween.new(0, 1, 1.0);
+
+    # not a nav object at all: must be refused wherever a handle goes
+    let foreign = [null, 0, 7, -1, 2.5, math_huge(), "grid", [], [1, 2], {}, {"w": 4},
+                   image, tween, love.nav.newGrid, true];
+    # nav objects, but maybe the wrong kind: must not crash
+    let natives = [grid, graph, query];
+
+    # [name, function, good arguments, index of the handle or -1]
+    let calls = [
+        ["newGrid", love.nav.newGrid, [4, 4], -1],
+        ["newGraph", love.nav.newGraph, [[[0, 0], [1, 0]], [[0, 1]]], -1],
+        ["getWidth", love.nav.getWidth, [grid], 0],
+        ["getHeight", love.nav.getHeight, [grid], 0],
+        ["getNodeCount", love.nav.getNodeCount, [grid], 0],
+        ["getLinkCount", love.nav.getLinkCount, [graph], 0],
+        ["getNode", love.nav.getNode, [graph, 1], 0],
+        ["getRevision", love.nav.getRevision, [grid], 0],
+        ["getHeuristic", love.nav.getHeuristic, [graph], 0],
+        ["setBlocked", love.nav.setBlocked, [grid, 1, 1, false], 0],
+        ["isBlocked", love.nav.isBlocked, [grid, 1, 1], 0],
+        ["setCellCost", love.nav.setCellCost, [grid, 1, 1, 1], 0],
+        ["getCellCost", love.nav.getCellCost, [grid, 1, 1], 0],
+        ["setLinkEnabled", love.nav.setLinkEnabled, [graph, 0, 1, true], 0],
+        ["isLinkEnabled", love.nav.isLinkEnabled, [graph, 0, 1], 0],
+        ["setLinkCost", love.nav.setLinkCost, [graph, 0, 1, 1], 0],
+        ["getLinkCost", love.nav.getLinkCost, [graph, 0, 1], 0],
+        ["request", love.nav.request, [grid, 0, 0, 3, 3], 0],
+        ["step", love.nav.step, [query, 1], 0],
+        ["getState", love.nav.getState, [query], 0],
+        ["getPath", love.nav.getPath, [query], 0],
+        ["getCost", love.nav.getCost, [query], 0],
+        ["getExpansions", love.nav.getExpansions, [query], 0],
+        ["cancel", love.nav.cancel, [query], 0],
+        ["getMap", love.nav.getMap, [query], 0],
+        ["update", love.nav.update, [1], -1],
+        ["getPendingCount", love.nav.getPendingCount, [], -1]
+    ];
+
+    let tried = 0;
+    for (let c = 0; c < len(calls); c++) {
+        let name = calls[c][0];
+        let f = calls[c][1];
+        let good = calls[c][2];
+        let handle = calls[c][3];
+
+        # what the binding was given is right: it works
+        let ok = call(f, good);
+        check(ok.ok, name + " with good arguments failed: " + ok.error);
+
+        if (len(good) > 0) {
+            check(!call(f, []).ok, name + "() with no arguments must be an error");
+            check(!call(f, without_last(good)).ok, name + " with an argument missing must be an error");
+        }
+        check(!call(f, with_extra(good)).ok, name + " with an argument too many must be an error");
+        tried = tried + 3;
+
+        for (let at = 0; at < len(good); at++) {
+            for (let k = 0; k < len(foreign); k++) {
+                let r = call(f, replaced(good, at, foreign[k]));
+                if (at == handle) {
+                    check(!r.ok, name + ": argument " + (at + 1) + " = " + type(foreign[k]) +
+                          " (#" + k + ") must be refused");
+                }
+                tried++;
+            }
+            for (let k = 0; k < len(natives); k++) {
+                call(f, replaced(good, at, natives[k]));   # anything but a crash
+                tried++;
+            }
+        }
+    }
+
+    # an array where a point or a link should be, and the reverse
+    check(!call(love.nav.newGraph, [[{}], []]).ok, "a map where a point should be");
+    check(!call(love.nav.newGraph, [[[0, 0]], [{}]]).ok, "a map where a link should be");
+    check(!call(love.nav.newGraph, [[[0, 0], [1, 1]], [[0, [1]]]]).ok, "an array where a node id should be");
+    check(!call(love.nav.newGraph, [[[0, 0], [1, 1]], [[0, 1, [2]]]]).ok, "an array where a cost should be");
+    check(!call(love.nav.newGraph, [[[[0], 0]], []]).ok, "an array where a coordinate should be");
+    check(!call(love.nav.newGraph, [{"0": [0, 0]}, []]).ok, "a map of points instead of an array");
+
+    # and through the method syntax, which hands the object over as argument 1
+    check(!pcall(fn() { return grid:step(10); }).ok, "a grid has no step");
+    check(!pcall(fn() { return query:setBlocked(0, 0, true); }).ok, "a query has no cells");
+    check(!pcall(fn() { return graph:getWidth(); }).ok, "a graph has no width");
+    check(!pcall(fn() { return grid:newGrid(); }).ok, "a grid is not a constructor");
+
+    # the objects are untouched by all of the above
+    check(query:getMap() == grid && grid:getWidth() == 4, "the query still has its grid");
+    while (query:getState() == "pending") { query:step(10); }
+    check(query:getState() == "found" || query:getState() == "invalidated" ||
+          query:getState() == "cancelled", "the query finishes");
+    check(graph:getLinkCount() == 2, "the graph keeps its links");
+
+    println("tried " + tried + " bad calls");
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

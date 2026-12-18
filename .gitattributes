@@ -1,3 +1,11 @@
 src/3rdparty/* linguist-vendored
 *.c linguist-language=C
 *.h linguist-language=C
+
+# Shell scripts run under bash on every platform, MSYS2 on Windows included,
+# and bash reads a carriage return as part of the command. Keep them LF on a
+# checkout with core.autocrlf=true too (Git for Windows' default). Vendored
+# scripts under src/3rdparty/ are left as upstream ships them.
+*.sh text eol=lf
+.githooks/* text eol=lf
+src/3rdparty/**/*.sh -text
