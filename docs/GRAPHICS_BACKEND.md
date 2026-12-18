@@ -1027,6 +1027,12 @@ And in phase 0c-1 (textures and buffers), with the goldens still bit-exact:
   changes below ends that in phase 0c-2).
 - A NaN anisotropy leaves the anisotropy as it was: master passed it to GL,
   where it depended on the driver (Mesa stored its largest).
+- **Web (`CLOVE_WEB`, WebGL 2): untested, not a gate.** Master's web branch
+  of `image.c` uploaded one- and two-channel images as LUMINANCE and
+  LUMINANCE_ALPHA; the backend's ALPHA8 and LUMINANCE_ALPHA8 are R8 and RG8
+  with swizzles, which WebGL 2 lacks, so the GL backend sets none there and
+  such images sample their raw channels. It compiles; whether the web stays
+  a target is the owner's to decide.
 - A glyph page starts from zeros, an empty glyph uploads nothing, and a
   page with a mip filter builds its chain again before the next draw after
   new glyphs (below).

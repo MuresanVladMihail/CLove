@@ -117,6 +117,15 @@ extern const clove_gfx_backend clove_gfx_gl;
 
 /* ---- what differs between GL 3.3 core and ES 3.0 ------------------------------- */
 
+/* The web (Emscripten, WebGL 2): no texture swizzle. Untested and not a
+ * gate (docs 5.14): it compiles, and one- and two-channel images sample
+ * their raw channels there. */
+#if defined(EMSCRIPTEN) || defined(__EMSCRIPTEN__)
+#define GLB_SWIZZLE 0
+#else
+#define GLB_SWIZZLE 1
+#endif
+
 /* iOS: SDL's UIKit driver, which has no swap interval. */
 #ifdef CLOVE_IOS
 #define GLB_IOS 1
@@ -1849,7 +1858,7 @@ static clove_gfx_texture *gl_texture_make(const clove_gfx_texture_desc *desc) {
     gl_check("before texture_new");
     gl_clear_errors(); /* a stale error is not this allocation's */
     glBindTexture(GL_TEXTURE_2D, texture->id);
-    for (int i = 0; format->swizzle[0] && i < GLB_SWIZZLE_CHANNELS; i++) {
+    for (int i = 0; GLB_SWIZZLE && format->swizzle[0] && i < GLB_SWIZZLE_CHANNELS; i++) {
         glTexParameteri(GL_TEXTURE_2D, GLB_SWIZZLE_NAMES[i], format->swizzle[i]);
     }
     if (!gl_texture_upload(desc, format) || gl_out_of_memory("texture_new")) {
