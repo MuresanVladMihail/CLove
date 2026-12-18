@@ -25,11 +25,20 @@ tests/golden/run_golden.sh --3d     # and the 3D one (builds with -DCLOVE_3D=ON)
   not 1, so that every buffer a backend keeps per frame in flight (3 on Metal)
   is being reused when the picture is taken.
 - `CLOVE_HIDDEN=0` on purpose: the pictures are drawn in a window (on Xvfb's
-  screen). A hidden run draws into another framebuffer, where an odd pixel on a
-  triangle's edge can fall the other way (see the hidden-window branch's
+  screen). A hidden run may draw into another framebuffer, where an odd pixel
+  on a triangle's edge can fall the other way (see the hidden-window branch's
   `offscreen.c`).
+- An `error_*` scene raises a script error in the photographed frame. The
+  error screen photographs itself (`CLOVE_ERROR_SCREENSHOT`; the harness
+  leaves `CLOVE_NO_ERROR_SCREEN` unset for it) and the engine then exits with
+  an error, which is expected. `golden.fh` learns the frame from
+  `CLOVE_GOLDEN_FRAME`.
 - Output: `build/golden/out/<scene>.png`, `.log`, and `<scene>-diff.png` for a
   scene that does not match (the expected picture in grey, differences in red).
+- Exit status: 0 every scene matched, 1 a scene failed, 2 a usage or setup
+  error, 3 a scene failed and the renderer is not the one in
+  `expected/RENDERER.txt` (a Mesa update: look, then re-record). The CI job
+  warns on 3 instead of failing.
 
 ## Modes
 
@@ -52,13 +61,24 @@ tests/golden/run_golden.sh --3d     # and the 3D one (builds with -DCLOVE_3D=ON)
 | `color_mask` | the colour mask on drawing, and an alpha-only mask punching holes in a canvas |
 | `fonts` | TrueType at two sizes, `printf` wrapping and alignment, rotated and scaled text, a bitmap font, glyphs added to an already-used page mid-frame |
 | `batch` | a sprite batch emptied and refilled three times in one frame; `set()` between two draws of a batch |
+| `buffer_lifetime` | a batch and a mesh filled in `love_load` and first drawn in the photographed frame; a batch and a mesh drawn three frames earlier (the same frame-in-flight slot) and not in between; a batch refilled three frames earlier and drawn only now |
 | `mesh` | fan, strip, triangles and points; vertex colours; new vertices between two draws |
 | `shapes` | rectangles, circles, polygons (convex, concave, self-intersecting), lines, points, under transforms |
-| `shader_hdr` | custom `effect()` shaders, vertex colours above 1.0 (batch, mesh, `setColor`), Idolbreakers' flash decode, externs, an extra texture, a shader into a canvas, a shape ignoring the shader |
+| `shader_hdr` | custom `effect()` shaders, vertex colours above 1.0 (batch, mesh, `setColor`), Idolbreakers' flash decode, externs, an extra texture, a shader into a canvas, a shape ignoring the shader, a canvas's REPEAT wrap bleeding at its edges when drawn scaled |
+| `shader_uniforms` | every uniform type as a colour patch (float, int, bool, vec2-4, mat2-4, float and vec3 arrays set through `"name[i]"`, bvec2, and an ivec2 no send reaches), a uniform changed between draws, two extra samplers in alphabetical unit order, and `sendTexture`'s call-order quirk |
 | `line_widths` | widths 1 to 8 on every outline (1 pixel on desktop core GL) |
 | `images` | 1-, 2-, 3- and 4-channel PNGs, nearest/linear, repeat, mipmaps, vector art re-rasterized mid-frame, `love.image.refresh()` between two draws |
 | `initial_state` | the state a game gets when it sets none, including today's initial blend quirk (alpha blended with SRC_ALPHA until the first `setBlendMode`) and a clear colour with alpha 0 |
+| `transforms_z` | `translate(x, y, z)` and `scale(x, y, z)` moving 2D drawing in depth: kept inside 0.1..100, gone past the far plane |
+| `ui_particles` | microui (`love.ui`): its scissor conversion, nearest-filtered atlas and font; a particle system (a stream batch refilled on every draw), plain and additive |
+| `error_screen` | the error screen after a script error in the photographed frame, with a canvas, a scissor and a colour still set |
 | `3d_world` | (`--3d`) the 3D pass: lit sky, water, world, a view model that clears depth mid-pass, 2D drawn after it |
+
+Not covered yet: mip sampling, anisotropy and a LOD bias (master's mipmapped
+image draws black), and reading the screen while a canvas is bound (master
+reads the canvas). Both are added when the set is re-recorded after
+`claude/ios-port` and `claude/hidden-window` land (docs/GRAPHICS_BACKEND.md,
+"Golden images").
 
 `assets/make_assets.py` (Pillow) says how the four channel-layout PNGs were
 made; `bitmapfont.png` and `vector.svg` are copies of `tests/fh/assets`.
@@ -73,7 +93,8 @@ only on purpose, and look at every changed picture before committing it:
 - after a change that is meant to change pixels (say what changed in the commit);
 - after `claude/ios-port` and `claude/hidden-window` land, before phase 0b
   starts: both change pixels (ios-port fixes mipmaps, so the mipmapped
-  checker in `images` turns from black to grey);
+  checker in `images` turns from black to grey), and the cases above are
+  added then;
 - when Mesa changes. The pictures are bit-exact only for the renderer in
   `RENDERER.txt` (Mesa 25.2.8, llvmpipe, LLVM 20, aarch64). When the CI job's
   Ubuntu updates Mesa, the harness prints both renderers next to the failure;

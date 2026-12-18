@@ -115,7 +115,9 @@ jobs:
   # job is arm64 and starts from the same image with the same packages. The
   # graphics backend refactor (docs/GRAPHICS_BACKEND.md) must keep every
   # picture identical. When they differ, the pictures and the differences are
-  # kept as an artifact.
+  # kept as an artifact. When the image's Mesa is no longer the one that drew
+  # the expected pictures (run_golden.sh exits 3), the job warns instead of
+  # failing: re-record after a look at the differences.
   golden:
     name: golden images (linux arm64, llvmpipe)
     runs-on: ubuntu-24.04-arm
@@ -130,9 +132,18 @@ jobs:
           apt-get install -y --no-install-recommends build-essential cmake clang xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth git ca-certificates
       - uses: actions/checkout@v6
       - run: sh tests/gfx_backend/check.sh
-      - run: tests/golden/run_golden.sh --3d
+      - name: Draw and compare
+        run: |
+          code=0
+          tests/golden/run_golden.sh --3d || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "::warning title=golden images::ubuntu:24.04's Mesa is not the one that drew tests/golden/expected; see the golden-out artifact and re-record (tests/golden/README.md)"
+            echo "GOLDEN_OTHER_RENDERER=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          exit "$code"
       - name: Keep the pictures that differ
-        if: failure()
+        if: failure() || env.GOLDEN_OTHER_RENDERER == '1'
         uses: actions/upload-artifact@v4
         with:
           name: golden-out

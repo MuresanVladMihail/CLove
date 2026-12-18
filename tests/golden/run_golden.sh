@@ -19,6 +19,11 @@
 #   --out DIR     where the pictures, logs and diffs go (default
 #                 build/golden/out)
 #
+# Exit status: 0 every scene matched; 1 a scene failed; 2 a usage or setup
+# error; 3 a scene differed and the pictures were drawn by another renderer
+# than the one that recorded them (expected/RENDERER.txt: a Mesa update), so
+# the difference may be Mesa's rather than CLove's.
+#
 # Everything runs on Linux, under Xvfb, with Mesa's llvmpipe: the expected
 # pictures are what that draws, bit for bit. Anywhere else (macOS, or with
 # GOLDEN_DOCKER=1) the script runs itself in Docker, in $GOLDEN_IMAGE
@@ -30,7 +35,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
 usage() {
-    sed -n '6,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '6,25p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 threed=0
@@ -153,11 +158,25 @@ for scene in "$here"/scenes/*.fh; do
     cp -R "$here/assets" "$dir/assets"
     case "$name" in 3d_*) cp "$root/opt/packages/orbit/examples/3d/harbor.glb" "$dir/" ;; esac
     shot="$out/$name.png"
-    rm -f "$shot" "$out/$name-diff.png"
+    rm -f "$shot" "$out/$name-diff.png" "$out/$name-noerror.png"
     code=0
-    (cd "$dir" && env SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
-        CLOVE_HIDDEN=0 CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT="$shot" \
-        CLOVE_SCREENSHOT_FRAME="$frame" timeout 180 "$clove") > "$out/$name.log" 2>&1 || code=$?
+    case "$name" in
+        error_*)
+            # The error screen photographs itself (CLOVE_ERROR_SCREENSHOT)
+            # and the engine then exits with an error. CLOVE_SCREENSHOT only
+            # ends a run whose script never fails.
+            (cd "$dir" && env -u CLOVE_NO_ERROR_SCREEN SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=x11 \
+                LIBGL_ALWAYS_SOFTWARE=1 CLOVE_HIDDEN=0 CLOVE_ERROR_SCREENSHOT="$shot" \
+                CLOVE_SCREENSHOT="$out/$name-noerror.png" CLOVE_SCREENSHOT_FRAME=$((frame + 30)) \
+                CLOVE_GOLDEN_FRAME="$frame" timeout 180 "$clove") > "$out/$name.log" 2>&1 || code=$?
+            if [ -s "$shot" ] && [ "$code" -ne 0 ] && [ "$code" -ne 124 ]; then code=0; fi
+            ;;
+        *)
+            (cd "$dir" && env SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+                CLOVE_HIDDEN=0 CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT="$shot" \
+                CLOVE_SCREENSHOT_FRAME="$frame" timeout 180 "$clove") > "$out/$name.log" 2>&1 || code=$?
+            ;;
+    esac
     if [ -z "$renderer" ]; then
         renderer=$(grep -E '^(OpenGL version|Renderer):' "$out/$name.log" || true)
     fi
@@ -189,9 +208,11 @@ done
 # 5. Which GL drew them. Bit-exact pictures hold only for the renderer they
 #    were recorded with; a different one is reported, not hidden.
 printf '%s\n%s\n' "$renderer" "Machine: $(uname -m)" > "$out/RENDERER.txt"
+other_renderer=0
 if [ "$update" = 1 ] && [ -z "$only" ]; then
     cp "$out/RENDERER.txt" "$here/expected/RENDERER.txt"
 elif [ -f "$here/expected/RENDERER.txt" ] && ! cmp -s "$out/RENDERER.txt" "$here/expected/RENDERER.txt"; then
+    other_renderer=1
     echo "note: the expected pictures were drawn by"
     sed 's/^/    /' "$here/expected/RENDERER.txt"
     echo "and these by"
@@ -203,5 +224,9 @@ if [ "$skipped" -gt 0 ]; then
     echo "run_golden: $passed passed, $failed failed, $skipped skipped (the 3d_* scenes need --3d)"
 else
     echo "run_golden: $passed passed, $failed failed"
+fi
+if [ "$failed" -gt 0 ] && [ "$other_renderer" = 1 ]; then
+    echo "run_golden: exit 3: the failures may be the other renderer's; look at the differences and re-record"
+    exit 3
 fi
 [ "$failed" -eq 0 ]

@@ -5,14 +5,18 @@ version 0.8.0 not yet released
 	iOS later; GL stays for Linux and Windows and as the fallback on Apple).
 	With it, a draft of the interface, src/graphics/backend/backend.h, which
 	the engine does not build yet (tests/gfx_backend/check.sh compiles it as
-	strict C99 in every tools/check.sh run), and golden images:
-	tests/golden/run_golden.sh draws 15 scenes (blend modes, canvases,
-	scissor on the screen and in a canvas, clears, the colour mask, fonts,
-	batches, meshes, shapes, custom shaders with colours above 1.0, line
-	widths, images, the initial state and, with --3d, the 3D world) on Linux
-	under Xvfb with Mesa's llvmpipe, through Docker on a Mac, and compares
-	them bit for bit with tests/golden/expected, recorded from master. A CI
-	job, "golden images", runs them. The engine itself is unchanged.
+	strict C99, C++11 and Objective-C with ARC in every tools/check.sh run),
+	and golden images: tests/golden/run_golden.sh draws 20 scenes (blend
+	modes, canvases, scissor on the screen and in a canvas, clears, the
+	colour mask, fonts, batches, buffers drawn frames after they were
+	written, meshes, shapes, custom shaders with colours above 1.0, every
+	uniform type, line widths, images, the initial state, 2D drawing moved
+	in z, microui and particles, the error screen and, with --3d, the 3D
+	world) on Linux under Xvfb with Mesa's llvmpipe, through Docker on a
+	Mac, and compares them bit for bit with tests/golden/expected. A CI job,
+	"golden images", runs them, and warns instead of failing when Ubuntu's
+	Mesa is no longer the one that drew them. The engine itself is
+	unchanged.
 * fixed: tests/audio_device failed now and then on a slow CI runner
 	(macOS Intel) with nothing wrong: SDL's dummy device keeps an uneven
 	pace, and the speed after the format change came out 1.42 times the

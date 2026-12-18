@@ -2,7 +2,8 @@
 # the scene, which it renames main.fh, with config.fh and assets/.
 #
 # A scene draws the same picture on every frame. The harness photographs one
-# of them (CLOVE_SCREENSHOT_FRAME, 4 by default): late enough that every
+# of them (CLOVE_GOLDEN_FRAME, else CLOVE_SCREENSHOT_FRAME; 4 by default; an
+# error_* scene raises its error in it): late enough that every
 # buffer a backend keeps per frame in flight has been used once and is being
 # reused, which is where a Metal backend that writes a buffer the GPU still
 # reads would show. A scene that also wants something done for the first time
@@ -14,7 +15,8 @@ let golden = {"frame": 0, "shot": 4};
 # Call first thing in love_draw. True on the frame the harness photographs.
 fn golden_frame() {
     if (golden.frame == 0) {
-        let wanted = os_getenv("CLOVE_SCREENSHOT_FRAME");
+        let wanted = os_getenv("CLOVE_GOLDEN_FRAME");
+        if (wanted == null) { wanted = os_getenv("CLOVE_SCREENSHOT_FRAME"); }
         if (wanted != null) { golden.shot = tonumber(wanted); }
     }
     golden.frame++;

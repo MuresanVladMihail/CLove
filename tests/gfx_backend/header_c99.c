@@ -26,7 +26,7 @@
 enum {
     MATRIX_FLOATS = 16,
     RGBA_FLOATS = 4,
-    FUNCTIONS = 33,
+    FUNCTIONS = 34,
     BUILTINS_BYTES = 240,
     TEXTURE_RECT_OFFSET = 192,
     SIZE_OFFSET = 208,
@@ -81,6 +81,7 @@ static void device_projection(const float projection[MATRIX_FLOATS], const clove
     (void)target;
     (void)out;
 }
+static void finish(void) {}
 
 /* Buffers */
 static clove_gfx_buffer *buffer_new(clove_gfx_buffer_kind kind, clove_gfx_usage usage, size_t size,
@@ -168,9 +169,11 @@ static clove_gfx_shader *shader_new(const clove_gfx_shader_desc *desc,
 }
 static void shader_free(clove_gfx_shader *shader) { (void)shader; }
 static void shader_use(clove_gfx_shader *shader) { (void)shader; }
-static void shader_uniform(clove_gfx_shader *shader, int index, int count, const void *data) {
+static void shader_uniform(clove_gfx_shader *shader, int index, int first, int count,
+                           const void *data) {
     (void)shader;
     (void)index;
+    (void)first;
     (void)count;
     (void)data;
 }
@@ -194,6 +197,7 @@ const clove_gfx_backend check_backend = {"check",
                                          end_frame,
                                          read_pixels,
                                          device_projection,
+                                         finish,
                                          buffer_new,
                                          buffer_write,
                                          buffer_free,

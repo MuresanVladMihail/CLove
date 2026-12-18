@@ -12,9 +12,10 @@
  * The binding contract is docs/GRAPHICS_BACKEND.md; this header is its C
  * half, and the two change together. Nothing in the engine includes it yet:
  * CMake globs only the .c files directly in src/graphics, and
- * tests/gfx_backend/check.sh compiles it on its own as strict C99. Phase
- * 0b-c puts the existing OpenGL code behind it (src/graphics/backend/gl/),
- * phase 1 adds Metal (src/graphics/backend/metal/).
+ * tests/gfx_backend/check.sh compiles it on its own as strict C99, C++11
+ * and Objective-C with ARC. Phase 0b-c puts the existing OpenGL code behind
+ * it (src/graphics/backend/gl/), phase 1 adds Metal
+ * (src/graphics/backend/metal/).
  *
  * Shape: shared code (the .c files in src/graphics, the API level) calls one
  * function table, `clove_gfx`, chosen at start by the registry in
@@ -56,7 +57,8 @@ struct SDL_Window;
 
 /* Offsets that stream_alloc() returns and that a Metal backend binds are
  * multiples of this: Metal's constant-buffer offset alignment on macOS and in
- * the iOS Simulator (16 on iOS devices; 256 everywhere keeps one rule). */
+ * the iOS Simulator (Apple: "generally, iOS requires an alignment of 4
+ * bytes" on devices; LÖVE uses 16 there). 256 everywhere keeps one rule. */
 #define CLOVE_GFX_RING_ALIGNMENT 256
 
 /* Frames a backend may have queued on the GPU while the CPU records the next
@@ -64,16 +66,23 @@ struct SDL_Window;
 #define CLOVE_GFX_FRAMES_IN_FLIGHT 3
 
 /* Texture slots a shader may sample: slot 0 is the draw's own texture, the
- * rest are the shader's extra samplers in alphabetical order of their names. */
+ * rest are the shader's extra samplers in alphabetical order of their names.
+ * 16 is Metal's sampler limit per stage. love.graphics.getMaxTextureUnits()
+ * reports caps.max_texture_slots from phase 0c on (GL's
+ * GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS before: a script-visible change). */
 #define CLOVE_GFX_MAX_TEXTURE_SLOTS 16
 
-/* The z of every 2D vertex, in the 2D projection's eye space (near 0.1, far
- * 100): the middle of the depth range, where it lands on z = 0 in OpenGL's
- * clip space and 0.5 in Metal's, instead of exactly on the near plane, where
- * 0.1 put it. Depth testing is off in 2D, so moving it changes no pixel. */
-#define CLOVE_GFX_2D_Z_NEAR 0.1f
+/* The 2D depth range. Every 2D vertex stays at z = 0.1 in eye space, as
+ * today, but the near plane moves from 0.1 to -100: 0.1 then lands at
+ * z = 0.001 in OpenGL's clip space and 0.5005 in Metal's, not exactly on
+ * the near plane (a rounding away from being clipped, and the iOS Simulator
+ * has no depth clamp). Only the z row of the projection changes, so x and y
+ * are bit for bit today's; whatever a script moves with translate(x, y, z)
+ * or scale(x, y, z) to an eye z from 0.1 to 100 is still drawn, and so is
+ * what it moves to an eye z from -100 to 0.1, which was clipped before. */
+#define CLOVE_GFX_2D_Z 0.1f
+#define CLOVE_GFX_2D_Z_NEAR (-100.0f)
 #define CLOVE_GFX_2D_Z_FAR 100.0f
-#define CLOVE_GFX_2D_Z ((CLOVE_GFX_2D_Z_NEAR + CLOVE_GFX_2D_Z_FAR) * 0.5f)
 
 /* ------------------------------------------------------------------------ */
 /* Opaque handles                                                            */
@@ -132,7 +141,10 @@ typedef enum {
 typedef enum { CLOVE_GFX_WRAP_CLAMP, CLOVE_GFX_WRAP_REPEAT } clove_gfx_wrap;
 
 /* The seven blend modes, in graphics_BlendMode's order. Factors per mode are
- * in docs/GRAPHICS_BACKEND.md and must match graphics.c's today. */
+ * in docs/GRAPHICS_BACKEND.md and must match graphics.c's today. A backend
+ * also has an eighth, internal state that no call selects: the one init()
+ * leaves (ALPHA, but SRC_ALPHA / ONE_MINUS_SRC_ALPHA for alpha too), which
+ * lasts until the first blend() call. A pipeline cache keys it apart. */
 typedef enum {
     CLOVE_GFX_BLEND_ADDITIVE,
     CLOVE_GFX_BLEND_ALPHA,
@@ -206,7 +218,10 @@ enum {
     CLOVE_GFX_WINDOW_RESIZABLE = 1u << 1,
     CLOVE_GFX_WINDOW_FULLSCREEN = 1u << 2,
     CLOVE_GFX_WINDOW_BORDERLESS = 1u << 3,
-    CLOVE_GFX_WINDOW_HIGH_DENSITY = 1u << 4 /* iOS: pixels, not points */
+    CLOVE_GFX_WINDOW_HIGH_DENSITY = 1u << 4, /* iOS: pixels, not points */
+    /* CLOVE_HIDDEN=offscreen, with WINDOW_HIDDEN: never draw into the hidden
+     * window's own framebuffer (GL; Metal never does). */
+    CLOVE_GFX_WINDOW_OFFSCREEN = 1u << 5
 };
 
 /* clove_gfx_caps.flags: capabilities shared code adapts to. */
@@ -293,8 +308,10 @@ typedef struct {
     int width; /* points on desktop, as SDL_CreateWindow takes them */
     int height;
     uint32_t flags; /* CLOVE_GFX_WINDOW_* */
-    /* Samples per pixel for the screen; the backend falls back to 0 when the
-     * system refuses, and reports what it got in caps.screen_samples. */
+    /* Samples per pixel for the screen; the backend falls back to fewer
+     * (down to 0) when the system refuses one (Metal: a count the device
+     * does not support, or 2 in the iOS Simulator), and reports what it got
+     * in caps.screen_samples. */
     int msaa_samples;
     int swap_interval; /* 1 = vsync, 0 = off */
 } clove_gfx_init_desc;
@@ -306,7 +323,7 @@ typedef struct {
     const char *vendor;
     const char *renderer;
     int max_texture_size;
-    int max_texture_slots; /* <= CLOVE_GFX_MAX_TEXTURE_SLOTS */
+    int max_texture_slots; /* <= CLOVE_GFX_MAX_TEXTURE_SLOTS; getMaxTextureUnits() */
     float max_anisotropy;  /* 1 without anisotropy */
     int screen_samples;    /* what the screen actually has */
     uint32_t flags;        /* CLOVE_GFX_CAP_* */
@@ -316,9 +333,14 @@ typedef struct {
     int width;
     int height;
     clove_gfx_format format;
-    bool mipmaps;       /* room for a mip chain; texture_mipmaps() fills it */
+    /* Room for a mip chain now. Only a hint: texture_mipmaps() gives any
+     * texture a chain when it first needs one, as GL does. */
+    bool mipmaps;
     bool render_target; /* a canvas's colour texture */
-    /* Tightly packed rows, top row first, or NULL for undefined contents. */
+    /* Tightly packed rows, top row first, or NULL for zeros (transparent
+     * black) on every backend: a glyph page's padding around each glyph is
+     * never written and is sampled at the glyph's edges, and a canvas may be
+     * drawn before anything clears it. */
     const void *pixels;
 } clove_gfx_texture_desc;
 
@@ -358,11 +380,22 @@ typedef struct {
 
 typedef struct {
     const char *name; /* without "[0]" */
+    /* The declared type. A bool is a 32-bit integer in a SPIR-V block, and
+     * SPIRV-Cross reports it as uint: CLove has no uint uniforms (no send
+     * reaches one on GL), so a backend that translates reports uint as BOOL
+     * (uvecN as BVECN). */
     clove_gfx_uniform_type type;
     int elements; /* array length, 1 for a scalar */
-    /* Byte offset in the shader's user block on backends that have one
-     * (Metal); -1 for samplers and on GL. */
+    /* Where it lives in the shader's user block on backends that have one
+     * (Metal): a std140 block, glslang's layout for a SPIR-V uniform block,
+     * so a bool takes 4 bytes, an array element of a scalar or vector 16, a
+     * mat3 column 16. Byte offset of element 0; bytes from one element to
+     * the next (0 unless an array); bytes from one matrix column to the next
+     * (0 unless a matrix). shader_uniform() scatters CLove's tightly packed
+     * values along these strides. All -1/0 for samplers and on GL. */
     int offset;
+    int array_stride;
+    int matrix_stride;
     /* Texture slot of a sampler (0 for the draw's own, 1.. for the others in
      * alphabetical order); -1 for everything else. */
     int slot;
@@ -371,7 +404,9 @@ typedef struct {
 
 /* What a shader takes, sorted by name (strcmp), so shared code can bsearch it
  * as graphics_Shader_getUniform() does today. Owned by the shader, valid
- * until shader_free(). */
+ * until shader_free(). GL lists the uniforms the driver keeps active, as
+ * glGetActiveUniform does; a translating backend lists every one declared,
+ * used or not. */
 typedef struct {
     int count;
     const clove_gfx_uniform *uniforms;
@@ -387,11 +422,18 @@ typedef struct {
     const char *main_sampler;
 } clove_gfx_shader_desc;
 
+/* What shader_new() says, on success too: love.graphics.getShaderWarnings()
+ * returns the three logs under "vertex shader:", "pixel shader:" and
+ * "program:". Each is malloc'd or NULL; the caller frees them. GL: each
+ * stage's compile log, and the program log empty, as shader.c keeps them
+ * today. A translating backend: the translator's log of each stage, and in
+ * the program log what linking, translation and the platform's compiler
+ * said. On failure the log of the step that failed says why. */
 typedef struct {
     clove_gfx_shader_status status;
-    /* The compiler's or translator's log, malloc'd, or NULL. The caller frees
-     * it. */
-    char *log;
+    char *vertex_log;
+    char *fragment_log;
+    char *program_log;
 } clove_gfx_shader_result;
 
 typedef struct {
@@ -402,9 +444,12 @@ typedef struct {
     clove_gfx_buffer *index_buffer; /* NULL with CLOVE_GFX_INDEX_NONE */
     size_t index_offset;            /* bytes */
     clove_gfx_index_type index_type;
-    uint32_t first;                     /* first vertex of a non-indexed draw */
-    uint32_t count;                     /* indices, or vertices when non-indexed */
-    clove_gfx_texture *texture;         /* slot 0; NULL: a 1x1 white texture */
+    uint32_t first; /* first vertex of a non-indexed draw */
+    uint32_t count; /* indices, or vertices when non-indexed */
+    /* Slot 0. NULL: a 1x1 white texture. (Today a textureless mesh drawn
+     * with a custom shader samples whatever GL texture unit 0 last had,
+     * which depends on unrelated uploads; that is not kept.) */
+    clove_gfx_texture *texture;
     const clove_gfx_builtins *builtins; /* NULL for a GLSL_330 shader */
     float line_width; /* LINES and LINE_STRIP; see CLOVE_GFX_CAP_WIDE_LINES_AS_TRIANGLES */
 } clove_gfx_draw;
@@ -419,14 +464,18 @@ typedef struct clove_gfx_backend {
 
     /* --- Device (5) ------------------------------------------------------ */
 
-    /* Creates the window (SDL_WINDOW_OPENGL or SDL_WINDOW_METAL, hidden when
-     * asked) and the context or device, and sets the state shared code
-     * expects: blending on with today's initial factors (ALPHA for colour,
-     * and SRC_ALPHA / ONE_MINUS_SRC_ALPHA for alpha too until the first
-     * blend() call: a quirk kept for parity, the spec's 5.14), no depth test
-     * and no depth writes, no scissor, full colour mask, the screen bound,
-     * the viewport the whole window. Falls back to fewer samples itself.
-     * Returns false, with nothing left behind and no window, when this
+    /* Creates the window (SDL_WINDOW_OPENGL or SDL_WINDOW_METAL) and the
+     * context or device, and sets the state shared code expects: blending on
+     * with today's initial factors (ALPHA for colour, and SRC_ALPHA /
+     * ONE_MINUS_SRC_ALPHA for alpha too until the first blend() call: a
+     * quirk kept for parity, the spec's 5.14), no depth test and no depth
+     * writes, no scissor, full colour mask, the screen bound, the viewport
+     * the whole window. Falls back to fewer samples itself. On success
+     * *window is always a window, also in a hidden run
+     * (CLOVE_GFX_WINDOW_HIDDEN): a window that is never shown, where Metal
+     * makes no CAMetalLayer and GL may draw into an offscreen framebuffer;
+     * shared code asks it for sizes, DPI, the safe area and events either
+     * way. Returns false, with nothing left behind and no window, when this
      * backend cannot run here (no Metal device, no GL 3.3): the registry
      * then tries the next one. Logs why. */
     bool (*init)(const clove_gfx_init_desc *desc, struct SDL_Window **window);
@@ -436,30 +485,42 @@ typedef struct clove_gfx_backend {
     void (*caps)(clove_gfx_caps *out);
     /* The window is now width x height points, pixel_width x pixel_height
      * pixels: resize the screen (a hidden offscreen framebuffer, a Metal
-     * screen texture and drawable size). Its contents are undefined after. */
+     * screen texture and drawable size). Its contents are undefined after.
+     * Shared code then sets the viewport and re-sends the scissor, whose
+     * top-left conversion depends on the screen's height. */
     void (*resize)(int width, int height, int pixel_width, int pixel_height);
-    /* 1 waits for the display at present, 0 does not. */
+    /* 1 waits for the display at present, 0 does not. Metal on iOS has no
+     * switch for it (CAMetalLayer.displaySyncEnabled is macOS only): 0 is
+     * ignored there, as presenting on iOS GL always waits too. */
     void (*set_vsync)(int interval);
 
-    /* --- Frame (4) ------------------------------------------------------- */
+    /* --- Frame (5) ------------------------------------------------------- */
 
     /* Opens a frame. Shared code calls it before the first state, clear,
      * draw or write of a frame (lazily, so love_update may draw). Metal waits
-     * here for a free frame slot and rewinds that slot's ring region. */
+     * here for a free frame slot and rewinds that slot's ring region: what a
+     * frame put in the ring is gone CLOVE_GFX_FRAMES_IN_FLIGHT frames later. */
     void (*begin_frame)(void);
     /* Closes the frame. PRESENT: a GL backend swaps; a Metal backend takes
-     * the drawable now, as late as it can, copies the screen into it and
-     * presents -- and when there is no drawable (window hidden by the system,
-     * minimised) it skips the copy and the present and still commits.
-     * OFFSCREEN: commits (glFlush) and shows nothing. Frees deferred until
-     * this frame completes on the GPU are queued here. */
+     * the drawable now, as late as it can, draws the screen texture into it
+     * in a render pass of its own (the drawable is framebuffer-only: no blit
+     * may touch it) and presents through the command buffer -- and when the
+     * window is minimised or occluded, or nextDrawable gives nothing, it
+     * skips that pass and the present and still commits. OFFSCREEN (a hidden
+     * run): finishes the frame and shows nothing (GL swaps the never-shown
+     * window with the swap interval at 0, where its own framebuffer follows
+     * a resize; Metal commits). Frees deferred until this frame completes on
+     * the GPU are queued here. */
     void (*end_frame)(clove_gfx_frame_end how);
     /* Copies rect of target into rgba, RGBA8, rows top-down, tightly packed:
      * the same bytes on every backend (GL flips the screen's rows; Metal
-     * converts BGRA). Reads the multisampled screen resolved. May be called
-     * mid-frame (a screenshot is taken after love_draw, before the swap): it
-     * finishes what was drawn, waits for it, reads, and lets drawing continue
-     * on top. False if rect is outside the target or memory runs out. */
+     * converts BGRA). Reads the multisampled screen resolved. Any target,
+     * whichever is bound (a screenshot reads the screen while a canvas may
+     * be bound). May be called mid-frame (a screenshot is taken after
+     * love_draw, before the swap): it finishes what was drawn, waits for it
+     * (Metal: commits the frame's upload work before its drawing, as finish()
+     * does), reads, and lets drawing continue on top. False if rect is
+     * outside the target or memory runs out. */
     bool (*read_pixels)(clove_gfx_target *target, const clove_gfx_rect *rect, unsigned char *rgba);
     /* Turns shared code's projection -- top-down for every target: ortho(0,
      * w, h, 0) -- into what this backend's shaders take for target. GL: a
@@ -468,6 +529,13 @@ typedef struct clove_gfx_backend {
      * Only the y flip lives here; the depth range does not (see the spec). */
     void (*device_projection)(const float projection[16], const clove_gfx_target *target,
                               float out[16]);
+    /* Submits everything recorded so far and waits until the GPU has done
+     * it (glFinish). Shared code calls it when an iOS app goes to the
+     * background, where iOS ends an app with GPU work in flight, and draws
+     * nothing until the app is back. Metal: commits the frame's upload
+     * command buffer, then its render command buffer, and waits for both;
+     * the frame stays open and later work goes to a new pair. */
+    void (*finish)(void);
 
     /* --- Buffers (4) ----------------------------------------------------- */
 
@@ -478,9 +546,15 @@ typedef struct clove_gfx_backend {
      * semantics: if the buffer was used by a draw this frame, or by a frame
      * still on the GPU, the backend renames it (new storage; with KEEP the
      * old contents are copied over first) instead of writing in place, so no
-     * draw already issued sees the new bytes and nothing waits. On Metal a
-     * DYNAMIC or STREAM buffer's new storage is a CLOVE_GFX_RING_ALIGNMENT-
-     * aligned region of the frame's ring. offset + size <= the buffer's size. */
+     * draw already issued sees the new bytes and nothing waits. A buffer
+     * keeps its contents for as long as it lives, whether it is drawn every
+     * frame, skipped for many or written outside any frame (love_load). On
+     * Metal a DYNAMIC or STREAM buffer's contents live in a CPU copy of the
+     * backend's; a draw uses a CLOVE_GFX_RING_ALIGNMENT-aligned region of
+     * the current frame's ring, filled from that copy (never from a region
+     * of an earlier frame, which begin_frame() may have recycled) when the
+     * buffer has none in this frame or was written since. offset + size <=
+     * the buffer's size; a bigger buffer is buffer_free() and buffer_new(). */
     void (*buffer_write)(clove_gfx_buffer *buffer, size_t offset, const void *data, size_t size,
                          uint32_t flags);
     /* Deferred until no frame on the GPU uses it. NULL is ignored. */
@@ -495,16 +569,31 @@ typedef struct clove_gfx_backend {
 
     /* --- Textures (5) ---------------------------------------------------- */
 
-    /* Sampler state starts as LINEAR/LINEAR, no mips, CLAMP/CLAMP, no
-     * anisotropy, bias 0. NULL on failure. */
+    /* Sampler state starts as GL leaves what CLove does not set:
+     * LINEAR/LINEAR (every creation site sets these), no mips, REPEAT/REPEAT,
+     * no anisotropy, bias 0. REPEAT matters: canvases and a font's first
+     * glyph page never set a wrap mode, so they sample with GL's default
+     * REPEAT, and a canvas drawn scaled shows it at its edges (shader_hdr:
+     * pixels (189, 250) and (100, 289) are 27,27,28 and 29,29,29 over a
+     * background of 32). Images set CLAMP themselves. NULL on failure. */
     clove_gfx_texture *(*texture_new)(const clove_gfx_texture_desc *desc);
     /* Replaces rect of level 0 with tightly packed rows, top row first, in
      * the texture's format. Ordered like glTexSubImage2D: draws issued before
      * it still sample the old texels (glyphs added to a page mid-frame, a
-     * vector image re-rasterized between two draws, love.image.refresh()). */
+     * vector image re-rasterized between two draws, love.image.refresh()).
+     * A new size or format is texture_free() and texture_new(), after which
+     * shared code sends the sampler state it keeps again. */
     void (*texture_write)(clove_gfx_texture *texture, const clove_gfx_rect *rect,
                           const void *pixels);
-    /* Rebuilds the mip chain from level 0, ordered like texture_write(). */
+    /* Rebuilds the mip chain from level 0, ordered like texture_write(), as
+     * glGenerateMipmap. A texture made without room for a chain gets one
+     * first, behind the same handle: Metal makes a new MTLTexture with every
+     * level, copies level 0 into it on the GPU and drops the old one
+     * (deferred); its sampler state, and any target drawing into it, stay.
+     * Shared code calls it after every texture_sampler() whose mip is not
+     * NONE (as setFilter does today) and after every write of level 0 while
+     * the texture's mip is not NONE; a mip filter never samples levels that
+     * were not built. */
     void (*texture_mipmaps)(clove_gfx_texture *texture);
     void (*texture_sampler)(clove_gfx_texture *texture, const clove_gfx_sampler *sampler);
     /* Deferred until no frame on the GPU uses it. NULL is ignored. */
@@ -519,14 +608,19 @@ typedef struct clove_gfx_backend {
     void (*target_free)(clove_gfx_target *target);
     /* Where the next draws and clears go: a canvas or CLOVE_GFX_SCREEN. Keeps
      * the viewport, scissor, blend, mask and depth state; shared code sets
-     * the viewport and re-sends the scissor converted for the new target. */
+     * the viewport and re-sends the scissor converted for the new target
+     * (and after resize(), for the screen). */
     void (*set_target)(clove_gfx_target *target);
-    /* Clears the bound target as glClear does: only inside the scissor box
-     * when one is set, only the channels the colour mask lets through, at
-     * any point in the frame. A Metal backend uses a load action only at the
-     * start of a pass with no scissor and a full mask, and otherwise draws a
-     * quad inside the pass (colour and/or depth, depth compare ALWAYS) -- the
-     * 3D view-model layer clears depth mid-pass. depth is 0..1 in GL's
+    /* Clears the bound target as glClear does: the whole target whatever the
+     * viewport, only inside the scissor box when one is set, only the
+     * channels the colour mask lets through, no blending, and the depth only
+     * while depth writes are on (glDepthMask: 2D keeps them off, so the main
+     * loop's clear of colour and depth clears no depth in 2D). At any point
+     * in the frame. A Metal backend uses a load action only at the start of
+     * a pass with no scissor and a full mask, and otherwise draws a quad
+     * inside the pass over the whole target, with blending off, depth compare
+     * ALWAYS and the current mask, scissor and depth writes -- the 3D
+     * view-model layer clears depth mid-pass. depth is 0..1 in GL's
      * window-space sense (1 = far). DEPTH on a target without depth is
      * ignored. */
     void (*clear)(uint32_t flags, const float rgba[4], float depth);
@@ -540,39 +634,48 @@ typedef struct clove_gfx_backend {
     void (*blend)(clove_gfx_blend mode);
     void (*color_mask)(bool r, bool g, bool b, bool a);
     /* Depth test, depth writes and the compare function. Ignored while the
-     * bound target has no depth buffer. */
+     * bound target has no depth buffer. As in GL, a draw writes depth only
+     * with the test on (Metal: test off is compare ALWAYS with writes off);
+     * clear() honours write alone. */
     void (*depth)(bool test, bool write, clove_gfx_compare compare);
 
     /* --- Shaders (5) ----------------------------------------------------- */
 
     /* Compiles (GL) or translates and compiles (Metal, through shaderxc) a
      * shader. On success fills *reflection and returns the shader; on
-     * failure returns NULL and says why in *result. result may be NULL. */
+     * failure returns NULL. Either way *result has the status and the logs.
+     * result may be NULL. */
     clove_gfx_shader *(*shader_new)(const clove_gfx_shader_desc *desc,
                                     clove_gfx_reflection *reflection,
                                     clove_gfx_shader_result *result);
     void (*shader_free)(clove_gfx_shader *shader);
     /* The shader the next draws use. */
     void (*shader_use)(clove_gfx_shader *shader);
-    /* Sets count elements of reflection.uniforms[index], starting at element
-     * 0, from CLove's packing: floats, int32 for ints and bools, matrices
-     * column-major and tightly packed (mat3 is 9 floats). The value lasts
-     * until it is set again, across draws and frames, as in a GL program; on
-     * Metal it goes into the shader's CPU copy of its user block, uploaded at
-     * the next draw that uses the shader, only if it changed (or if its last
-     * upload sits in a ring region of an earlier frame). */
-    void (*shader_uniform)(clove_gfx_shader *shader, int index, int count, const void *data);
-    /* The texture an extra sampler slot (1..) samples; NULL unbinds. Lasts
-     * until changed, like a uniform. */
+    /* Sets count elements of reflection.uniforms[index], from element first
+     * on (a script's "name[2]" is first = 2; shared code parses it, as
+     * glGetUniformLocation does today), as its declared type, from CLove's
+     * packing: floats, int32 for ints and bools, matrices column-major and
+     * tightly packed (mat3 is 9 floats). first + count <= elements. Which
+     * sends reach which types is shared code's rule (the spec's 5.10). The
+     * value lasts until it is set again, across draws and frames, as in a GL
+     * program; on Metal it goes into the shader's CPU copy of its user block,
+     * scattered along the reflected strides, and is uploaded at the next draw
+     * that uses the shader, only if it changed (or if its last upload sits in
+     * a ring region of an earlier frame). */
+    void (*shader_uniform)(clove_gfx_shader *shader, int index, int first, int count,
+                           const void *data);
+    /* The texture an extra sampler slot (1..) samples; NULL, or a slot never
+     * set, samples a 1x1 white texture. Lasts until changed, like a uniform.
+     * Shared code clears every slot that holds a texture it frees. */
     void (*shader_texture)(clove_gfx_shader *shader, int slot, clove_gfx_texture *texture);
 
     /* --- Draw (1) -------------------------------------------------------- */
 
     /* One draw with the current target, state and shader. On Metal it picks
-     * (or builds) the pipeline state for (shader, layout, blend, colour
-     * mask, target colour format, sample count, depth format) and the depth
-     * state for (test, write, compare), and every vertex function writes the
-     * point size (1.0). */
+     * (or builds) the pipeline state for (shader, layout, blend -- the seven
+     * modes or the initial state --, colour mask, target colour format,
+     * sample count, depth format) and the depth state for (test, write,
+     * compare), and every vertex function writes the point size (1.0). */
     void (*draw)(const clove_gfx_draw *draw);
 } clove_gfx_backend;
 
@@ -584,10 +687,13 @@ typedef struct clove_gfx_backend {
  * clove_gfx->draw(...) and so on. */
 extern const clove_gfx_backend *clove_gfx;
 
-/* Tries the registered backends in order -- Metal, then GL -- and keeps the
+/* Tries the backends built in, in order -- Metal, then GL -- and keeps the
  * first whose init() succeeds. CLOVE_GFX=gl or CLOVE_GFX=metal in the
  * environment tries only that one (and fails if it cannot run). Returns
- * false when none could start. */
+ * false when none could start. Metal is built in only with
+ * -DCLOVE_GFX_METAL=ON, which stays off by default until phase 2 makes it
+ * the macOS default; until then every build that does not ask for Metal runs
+ * GL. */
 bool clove_gfx_start(const clove_gfx_init_desc *desc, struct SDL_Window **window);
 
 /* shutdown() on the backend in use; clove_gfx is NULL afterwards. */
