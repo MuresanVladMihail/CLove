@@ -1224,6 +1224,63 @@ static bool test_free_after_shutdown(gfx_test *t) {
     return true;
 }
 
+/* Objects of an earlier init() (the ownership rule, GL's epochs): after a
+ * shutdown and a new init(), a draw with them, set_target() of their canvas
+ * and a write into their buffer are refused; their frees destroy at once. */
+static void across_inits_use(gfx_test *t, const owned *o, clove_gfx_target *fresh) {
+    enum { MID = FREE_SIDE / 2 };
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_builtins b;
+    frame_begin(t, fresh, FREE_SIDE, FREE_SIDE);
+    builtins(t, &b, 0, 0, 1.0f, 1.0f, 1.0f);
+    draw(t, o->shader, o->buffer, 0, o->texture, &b); /* the old red texture: refused */
+    quad(v, 0, 0, FREE_SIDE, FREE_SIDE, WHITE);
+    t->gfx->buffer_write(o->buffer, 0, v, sizeof v, 0);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (gt_read(t, fresh, FREE_SIDE, FREE_SIDE)) {
+        probe(t, MID, MID, BLACK, "a draw with an earlier init()'s objects is refused");
+    }
+    t->gfx->begin_frame();
+    t->gfx->set_target(o->target[0]); /* refused: the new canvas stays bound */
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, RED, 1.0f);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (gt_read(t, fresh, FREE_SIDE, FREE_SIDE)) {
+        probe(t, MID, MID, RED, "set_target of an earlier init()'s canvas is refused");
+    }
+}
+
+static bool test_objects_across_inits(gfx_test *t) {
+    clove_gfx_init_desc desc = {"gfx_test", GT_WIDTH, GT_HEIGHT, gt_hidden_flags(), 0, 0};
+    struct SDL_Window *window = NULL;
+    clove_gfx_texture *color = NULL;
+    owned o;
+    if (!owned_make(t, &o)) {
+        return false;
+    }
+    owned_draw(t, &o);
+    t->gfx->shutdown();
+    if (!gt_check(t, t->gfx->init(&desc, &window), "init again")) {
+        return false;
+    }
+    clove_gfx_target *fresh = canvas(t, FREE_SIDE, NULL, &color);
+    if (gt_check(t, fresh != NULL, "a canvas of the new init()")) {
+        across_inits_use(t, &o, fresh);
+    }
+    t->gfx->shader_free(o.shader);
+    t->gfx->buffer_free(o.buffer);
+    t->gfx->texture_free(o.texture);
+    for (int i = 0; i < 2; i++) {
+        t->gfx->target_free(o.target[i]);
+        t->gfx->texture_free(o.color[i]);
+    }
+    t->gfx->target_free(fresh);
+    t->gfx->texture_free(color);
+    t->gfx->begin_frame();
+    counter(t, "deferred_pending", 0); /* the reads waited; the old objects went at once */
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    return true;
+}
+
 const gt_case gt_cases_resources[] = {
     {"buffer_rename", "B", 0, test_buffer_rename, 0},
     {"ring_reuse", "B", 0, test_ring_reuse, GT_TRAIT_RING},
@@ -1237,6 +1294,7 @@ const gt_case gt_cases_resources[] = {
     {"samplers", "B", 0, test_samplers, 0},
     {"deferred_free", "B", 0, test_deferred_free, 0},
     {"free_after_shutdown", "B", 0, test_free_after_shutdown, 0},
+    {"objects_across_inits", "B", 0, test_objects_across_inits, 0},
 };
 const int gt_cases_resources_count =
     (int)(sizeof gt_cases_resources / sizeof gt_cases_resources[0]);

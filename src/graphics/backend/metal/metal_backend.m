@@ -886,9 +886,8 @@ int64_t clove_gfx_metal_stat(const char *name) {
 #include <SDL3/SDL_video.h>
 
 /* Section 4 helpers that this section calls (all worker A's). */
-static void metal_frame_finish(void);         /* ends an open frame, waits for the GPU */
-static void metal_frame_target_changed(void); /* the bound target's description is stale */
-static void metal_frame_suspend(void);        /* the app leaves the screen: see below */
+static void metal_frame_finish(void);  /* ends an open frame, waits for the GPU */
+static void metal_frame_suspend(void); /* the app leaves the screen: see below */
 
 /* Room for the strings caps() hands out; they live as long as the backend. */
 enum { METAL_NAME_LEN = 128 };
@@ -1526,8 +1525,8 @@ static void metal_api_set_target(clove_gfx_target *target) {
         if (!metal_g.up || target == metal_g.frame.target) {
             return;
         }
-        if (target && (!target->color || !target->color->mtl)) {
-            metal_log("set_target: the canvas has no colour texture; the target stays");
+        if (target && (!metal_owned(target->epoch) || !target->color || !target->color->mtl)) {
+            metal_log("set_target: not a canvas of this init(), or no colour; the target stays");
             return;
         }
         metal_pass_end();
@@ -2157,6 +2156,7 @@ static bool metal_ring_chunk_new(metal_ring_slot *r, size_t size) {
     if (!metal_storage_new(size, NULL, &chunk->storage)) {
         return false;
     }
+    chunk->epoch = metal_epoch;
     chunk->kind = CLOVE_GFX_BUFFER_VERTEX;
     chunk->usage = CLOVE_GFX_USAGE_STREAM;
     chunk->size = size;
@@ -4082,6 +4082,7 @@ static clove_gfx_shader *metal_shader_make(const clove_gfx_shader_desc *desc,
         }
         return NULL;
     }
+    shader->epoch = metal_epoch;
     shader->kind = desc->kind;
     shader->xc = *xc;
     memset(shader->xc.msl, 0, sizeof shader->xc.msl); /* the cache owns the strings */
@@ -4324,6 +4325,10 @@ static void metal_api_shader_free(clove_gfx_shader *shader) {
         metal_sh.current = metal_sh.current == shader ? NULL : metal_sh.current;
         metal_draw_forget_shader(shader);
         metal_shader_unlink(shader);
+        if (!metal_owned(shader->epoch)) {
+            metal_shader_destroy(shader); /* after shutdown or of an earlier init() */
+            return;
+        }
         metal_defer_destroy(metal_shader_destroy, shader, shader->last_used);
     }
 }
@@ -4348,7 +4353,8 @@ static const shaderxc_Uniform *metal_uniform_source(const clove_gfx_shader *shad
 
 static void metal_api_shader_uniform(clove_gfx_shader *shader, int index, int first, int count,
                                      const void *data) {
-    const shaderxc_Uniform *u = shader && data ? metal_uniform_source(shader, index) : NULL;
+    const shaderxc_Uniform *u =
+        shader && data && metal_owned(shader->epoch) ? metal_uniform_source(shader, index) : NULL;
     static bool logged;
     if (!u || u->builtin || !shader->user_block || count <= 0 || first < 0 ||
         metal_uniform_type(u) == CLOVE_GFX_UNIFORM_OTHER) {
@@ -4391,7 +4397,8 @@ static void metal_api_shader_uniform(clove_gfx_shader *shader, int index, int fi
 
 static void metal_api_shader_texture(clove_gfx_shader *shader, int slot,
                                      clove_gfx_texture *texture) {
-    if (shader && slot > 0 && slot < CLOVE_GFX_MAX_TEXTURE_SLOTS) {
+    if (shader && slot > 0 && slot < CLOVE_GFX_MAX_TEXTURE_SLOTS && metal_owned(shader->epoch) &&
+        (!texture || metal_owned(texture->epoch))) {
         shader->slots[slot] = texture;
     }
 }
@@ -4503,10 +4510,14 @@ static clove_gfx_shader *metal_draw_shader(const clove_gfx_draw *draw,
               draw->layout >= CLOVE_GFX_LAYOUT_2D && draw->layout <= CLOVE_GFX_LAYOUT_3D &&
               draw->index_type >= CLOVE_GFX_INDEX_NONE && draw->index_type <= CLOVE_GFX_INDEX_U32 &&
               (draw->index_type == CLOVE_GFX_INDEX_NONE || draw->index_buffer) &&
-              (shader->xc.builtinBlockSize == 0 || draw->builtins);
+              (shader->xc.builtinBlockSize == 0 || draw->builtins) && metal_owned(shader->epoch) &&
+              metal_owned(draw->vertex_buffer->epoch) &&
+              (!draw->index_buffer || metal_owned(draw->index_buffer->epoch)) &&
+              (!draw->texture || metal_owned(draw->texture->epoch));
     if (!ok) {
-        metal_draw_once(&bad_draw, "draws with a bad primitive, layout or index type, or a "
-                                   "LOVE_2D shader without built-ins, are skipped");
+        metal_draw_once(&bad_draw, "draws with a bad primitive, layout or index type, a LOVE_2D "
+                                   "shader without built-ins, or objects of an earlier init(), "
+                                   "are skipped");
     }
     return ok ? shader : NULL;
 }
