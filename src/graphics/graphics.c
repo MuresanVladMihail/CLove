@@ -194,6 +194,16 @@ static void graphics_warnIfBundled(void) {
 #endif
 }
 
+/* WGL reports the samples of a hidden window's framebuffer but does not resolve
+ * them: on Windows (Mesa llvmpipe in CI) a frame read back there has unsmoothed
+ * edges. So on Windows the offscreen framebuffer, with its explicit resolve,
+ * is always the screen of a hidden window. */
+#ifdef SDL_PLATFORM_WINDOWS
+static const bool OWN_SCREEN_ALLOWED = false;
+#else
+static const bool OWN_SCREEN_ALLOWED = true;
+#endif
+
 /* The screen a hidden window draws into: its own framebuffer when that keeps
  * what is drawn, else an offscreen one as deep in samples as the window's,
  * asked of framebuffer 0 while it is still the one bound. CLOVE_HIDDEN=offscreen
@@ -202,7 +212,8 @@ static void graphics_warnIfBundled(void) {
 static void graphics_initHiddenScreen(int width, int height) {
     GLint samples = 0;
     glGetIntegerv(GL_SAMPLES, &samples);
-    bool own = !moduleData.forceOffscreen && graphics_ownScreenKeeps(width, height);
+    bool own =
+        OWN_SCREEN_ALLOWED && !moduleData.forceOffscreen && graphics_ownScreenKeeps(width, height);
     if (!own && !offscreen_create(width, height, samples) && !offscreen_create(width, height, 0)) {
         clove_error("Error: could not create the screen of a hidden window\n");
     }

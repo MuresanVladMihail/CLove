@@ -402,8 +402,10 @@ How it works:
   start-up `graphics_initHiddenScreen()` clears the hidden window's framebuffer
   to two colours and reads each back. macOS and Mesa (X11, EGL) keep them, and
   there the frames are drawn and read exactly where a visible run draws them:
-  a hidden picture is the visible one byte for byte. Where the probe fails, or
-  with `CLOVE_HIDDEN=offscreen`, frames go to an offscreen framebuffer,
+  a hidden picture is the visible one byte for byte. Where the probe fails,
+  on Windows (WGL reports a hidden window's samples but never resolves them,
+  so its edges come back unsmoothed), or with `CLOVE_HIDDEN=offscreen`, frames
+  go to an offscreen framebuffer,
   `src/graphics/offscreen.c`: RGBA8, depth 24 and stencil 8, as many samples
   as the window's pixel format, following the size through
   `graphics_updateViewport()`. Its pictures can differ from the window's on
