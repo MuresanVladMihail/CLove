@@ -71,7 +71,7 @@ static void graphics_GlyphMap_newTexture(graphics_GlyphMap *map) {
     if (filters) {
         map->filters = filters;
     }
-    unsigned char *stale = filters ? realloc(map->mipmapsStale, (size_t) n + 1) : NULL;
+    unsigned char *stale = filters ? realloc(map->mipmapsStale, (size_t)n + 1) : NULL;
     if (stale) {
         map->mipmapsStale = stale;
     }
@@ -79,8 +79,8 @@ static void graphics_GlyphMap_newTexture(graphics_GlyphMap *map) {
         clove_error("Error, could not allocate memory for new glyph texture!\n");
         return;
     }
-    const clove_gfx_texture_desc desc = {map->textureWidth, map->textureHeight,
-                                         CLOVE_GFX_FORMAT_RGBA8, false, false, NULL};
+    const clove_gfx_texture_desc desc = {
+        map->textureWidth, map->textureHeight, CLOVE_GFX_FORMAT_RGBA8, false, false, NULL};
     struct clove_gfx_texture *page = clove_gfx ? clove_gfx->texture_new(&desc) : NULL;
     if (!page) {
         clove_error("Error, could not make a %dx%d glyph page!\n", map->textureWidth,
@@ -182,8 +182,8 @@ static graphics_Glyph const *graphics_Font_findGlyph(graphics_Font *font, unsign
     int page = font->glyphs.numTextures - 1;
     if (page >= 0 && b.width > 0 && b.rows > 0 && buf && clove_gfx &&
         font->glyphs.gfx == clove_gfx) {
-        const clove_gfx_rect rect = {font->glyphs.currentX, font->glyphs.currentY, (int) b.width,
-                                     (int) b.rows};
+        const clove_gfx_rect rect = {font->glyphs.currentX, font->glyphs.currentY, (int)b.width,
+                                     (int)b.rows};
         clove_gfx->texture_write(font->glyphs.textures[page], &rect, buf);
         font->glyphs.mipmapsStale[page] =
             font->glyphs.filters[page].mipmapMode != graphics_FilterMode_none;
@@ -372,11 +372,10 @@ void graphics_Font_render(graphics_Font *font, char const *text, int px, int py,
             continue;
         }
 
-        if (glyph->textureIdx >= 0) { /* a glyph without a page draws nothing */
-            if (glyph->textureIdx >= 0) { /* a glyph without a page draws nothing */
-                graphics_Batch_add(&moduleData.batches[glyph->textureIdx], &glyph->textureCoords,
-                                   x + glyph->bearingX, y - glyph->bearingY, 0, 1, 1, 0, 0, 0, 0);
-            }
+        /* A glyph without a page draws nothing. */
+        if (glyph->textureIdx >= 0) {
+            graphics_Batch_add(&moduleData.batches[glyph->textureIdx], &glyph->textureCoords,
+                               x + glyph->bearingX, y - glyph->bearingY, 0, 1, 1, 0, 0, 0, 0);
         }
 
         x += glyph->advance;
@@ -453,7 +452,8 @@ void graphics_Font_printf(graphics_Font *font, char const *text, int px, int py,
         uint32_t cp;
         while ((cp = utf8_scan(&p))) {
             graphics_Glyph const *glyph = graphics_Font_findGlyph(font, cp);
-            if (glyph->textureIdx >= 0) { /* a glyph without a page draws nothing */
+            /* A glyph without a page draws nothing. */
+            if (glyph->textureIdx >= 0) {
                 graphics_Batch_add(&moduleData.batches[glyph->textureIdx], &glyph->textureCoords,
                                    x + glyph->bearingX, y - glyph->bearingY, 0, 1, 1, 0, 0, 0, 0);
             }

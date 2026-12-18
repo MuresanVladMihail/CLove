@@ -103,7 +103,7 @@ static clove_gfx_format graphics_Image_format(int channels) {
 }
 
 static unsigned char *graphics_Image_expandRgb(const unsigned char *rgb, int w, int h) {
-    size_t count = (size_t) w * (size_t) h;
+    size_t count = (size_t)w * (size_t)h;
     unsigned char *rgba = malloc(count * 4);
     if (!rgba) {
         return NULL;
@@ -127,7 +127,7 @@ static void graphics_Image_freeTexture(graphics_Image *img) {
 }
 
 static bool texture_matches(const graphics_Image *img, int w, int h, clove_gfx_format format) {
-    return img->texWidth == w && img->texHeight == h && img->format == (int) format;
+    return img->texWidth == w && img->texHeight == h && img->format == (int)format;
 }
 
 /* Level 0 from `pixels`: written into the texture the image has when it is
@@ -159,7 +159,7 @@ static bool graphics_Image_upload(graphics_Image *img, int w, int h, int channel
         img->texture = clove_gfx->texture_new(&desc);
         img->gfx = img->texture ? clove_gfx : NULL;
         img->texID = clove_gfx_gl_texture_name(img->texture); /* bridge: until 0c step 8 */
-        img->format = (int) format;
+        img->format = (int)format;
         *made = img->texture != NULL;
     }
     free(expanded);
@@ -314,9 +314,9 @@ bool graphics_Image_refresh(graphics_Image *img, image_ImageData *data) {
      * a refresh starts the image over at linear filters and clamped edges.
      * setFilter() clamps the wrap itself, which is defaultWrap. */
     bool made = false;
-    bool uploaded = graphics_Image_upload(img, data->w, data->h,
-                                          image_ImageData_getChannels(data), data->surface, &made);
-    (void) made;
+    bool uploaded = graphics_Image_upload(img, data->w, data->h, image_ImageData_getChannels(data),
+                                          data->surface, &made);
+    (void)made;
 
     img->texWidth = uploaded ? data->w : 0;
     img->texHeight = uploaded ? data->h : 0;
@@ -357,13 +357,10 @@ void graphics_Image_setWrap(graphics_Image *img, graphics_Wrap const *wrap) {
     graphics_Texture_setWrap(img->texture, &img->filter, &img->wrap);
 }
 
-void graphics_Image_getWrap(graphics_Image *img, graphics_Wrap *wrap) {
-    *wrap = img->wrap;
-}
+void graphics_Image_getWrap(graphics_Image *img, graphics_Wrap *wrap) { *wrap = img->wrap; }
 
-void graphics_Image_draw(graphics_Image *image, graphics_Quad const *quadRect,
-                         float x, float y, float r, float sx, float sy,
-                         float ox, float oy, float kx, float ky) {
+void graphics_Image_draw(graphics_Image *image, graphics_Quad const *quadRect, float x, float y,
+                         float r, float sx, float sy, float ox, float oy, float kx, float ky) {
     graphics_Image_updateVectorScale(image, sx, sy);
 
     glBindVertexArray(quad.vao);
@@ -380,6 +377,7 @@ void graphics_Image_draw(graphics_Image *image, graphics_Quad const *quadRect,
     glBindTexture(GL_TEXTURE_2D, image->texID);
 
     graphics_drawArray(quadRect, &image->tr2d, quad.ibo, 4, GL_TRIANGLE_STRIP, GL_UNSIGNED_BYTE,
-                       graphics_getColor(), image->width * quadRect->w, image->height * quadRect->h);
+                       graphics_getColor(), image->width * quadRect->w,
+                       image->height * quadRect->h);
     glBindVertexArray(0);
 }

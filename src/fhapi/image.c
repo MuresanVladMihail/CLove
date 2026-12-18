@@ -422,8 +422,8 @@ static int fn_love_image_setWrap(struct fh_program *prog,
         } else if (strcmp(modes[i], "repeat") == 0) {
             *fields[i] = graphics_WrapMode_repeat;
         } else {
-            return fh_set_error(prog, "love.image.setWrap(): unknown wrap mode '%s' (clamp or repeat)",
-                                modes[i]);
+            return fh_set_error(
+                prog, "love.image.setWrap(): unknown wrap mode '%s' (clamp or repeat)", modes[i]);
         }
     }
 

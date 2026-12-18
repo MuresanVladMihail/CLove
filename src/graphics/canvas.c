@@ -34,7 +34,7 @@ bool graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
      * and repeating, GL's own wrap, which no setFilter() ever clamped. */
     c->image.texture = c->color;
     c->image.gfx = NULL;
-    c->image.format = (int) CLOVE_GFX_FORMAT_RGBA8;
+    c->image.format = (int)CLOVE_GFX_FORMAT_RGBA8;
     c->image.filter = graphics_Texture_newFilter;
     c->image.wrap = (graphics_Wrap){graphics_WrapMode_repeat, graphics_WrapMode_repeat};
     c->image.width = width;

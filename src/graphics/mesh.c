@@ -65,13 +65,13 @@ void graphics_Mesh_setTexture(graphics_Mesh *mesh, graphics_Image *image) {
 
 void graphics_Mesh_setVertices(graphics_Mesh *mesh, graphics_Vertex *vertices, int vertexCount) {
     graphics_Mesh_upload(&mesh->vertices, &mesh->vbo, CLOVE_GFX_BUFFER_VERTEX, vertices,
-                         (size_t) vertexCount * sizeof(*vertices), &mesh->vertexBytes);
+                         (size_t)vertexCount * sizeof(*vertices), &mesh->vertexBytes);
     mesh->vertexCount = vertexCount;
 }
 
 void graphics_Mesh_setIndices(graphics_Mesh *mesh, unsigned int *indices, int indexCount) {
     graphics_Mesh_upload(&mesh->indices, &mesh->ibo, CLOVE_GFX_BUFFER_INDEX, indices,
-                         (size_t) indexCount * sizeof(*indices), &mesh->indexBytes);
+                         (size_t)indexCount * sizeof(*indices), &mesh->indexBytes);
     mesh->indexCount = indexCount;
     mesh->maxIndex = 0;
     for (int i = 0; i < indexCount; i++) {

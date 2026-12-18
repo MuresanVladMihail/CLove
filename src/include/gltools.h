@@ -28,14 +28,11 @@ typedef struct {
 } graphics_Filter;
 
 /* CLove's own values (master's were GL's enums). */
-typedef enum {
-  graphics_WrapMode_clamp = 0,
-  graphics_WrapMode_repeat = 1
-} graphics_WrapMode;
+typedef enum { graphics_WrapMode_clamp = 0, graphics_WrapMode_repeat = 1 } graphics_WrapMode;
 
 typedef struct {
-  graphics_WrapMode verMode;
-  graphics_WrapMode horMode;
+    graphics_WrapMode verMode;
+    graphics_WrapMode horMode;
 } graphics_Wrap;
 
 struct clove_gfx_texture;
