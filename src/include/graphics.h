@@ -216,9 +216,11 @@ void graphics_set_look_at(float px, float py, float pz, float tx, float ty, floa
 
 void graphics_set_camera_3d(float fov, float ratio, float zNear, float zFar);
 
-/* The depth range of every 2D projection: the window's and a canvas's. */
-#define GRAPHICS_2D_Z_NEAR 0.1f
-#define GRAPHICS_2D_Z_FAR 100.0f
+/* The depth range of every 2D projection, the window's and a canvas's: the
+ * backend's (docs 5.3), so 2D drawn at an eye z from -100 to 0.1 is drawn,
+ * where master's 0.1 clipped it. Only the projection's z row depends on it. */
+#define GRAPHICS_2D_Z_NEAR CLOVE_GFX_2D_Z_NEAR
+#define GRAPHICS_2D_Z_FAR CLOVE_GFX_2D_Z_FAR
 void graphics_set_camera_2d(float left, float right, float bottom, float top, float zNear, float zFar);
 
 void graphics_setColorMask(bool r, bool g, bool b, bool a);
