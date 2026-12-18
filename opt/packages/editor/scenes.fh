@@ -4,11 +4,18 @@
 #  A scene file is a level. The editor works on one at a time and switches
 #  between them from the Scene menu in the toolbar.
 #
-#  The list is not stored anywhere: it is every *.json in the game directory
-#  that is not the preferences file, read fresh each time the menu opens. Drop
-#  a level in the folder and it is there; delete one and it is gone. What *is*
+#  The list is not stored anywhere: it is every *.json in the levels folder
+#  that reads as a scene document, read fresh each time the menu opens. Drop a
+#  level in the folder and it is there; delete one and it is gone. What *is*
 #  remembered, in editor.json, is which level you were on -- so reopening the
 #  editor puts you back where you left off.
+#
+#  The levels folder is the game directory unless editor_new() was given a
+#  "levels" folder, relative to it. Either way a level is named by its bare
+#  file name (app.scene_path); level_file() in prefs.fh adds the folder at the
+#  io_* boundary, so nothing here can reach outside it. A game's own JSON --
+#  highscore.json, settings.json -- is not a scene document and is never
+#  listed, and so never offered for Delete.
 #
 #  Switching with unsaved work goes through a modal first. Losing an hour of
 #  level building to a menu click is not a trade anyone wants.
@@ -20,20 +27,92 @@
 
 fn scenes_is_scene_file(name) {
 	if (!path_has_suffix(name, ".json")) { return false; }
-	return name != PREFS_PATH;
+	return name != EDITOR_DOC.prefs_path;
+}
+
+# Does the file hold a level? A scene document is a map with a version and at
+# least one of the fields the editor writes. A file that does not parse at all
+# is not one either -- listing it would only make the menu fail on a click.
+fn scenes_is_scene_doc(path) {
+	if (io_filetype(path) != "file") { return false; }
+	let file = io_open(path, "r");
+	let text = io_read(file);
+	io_close(file);
+
+	# most other JSON never says "version", and that is cheaper than parsing
+	if (string_find(text, "\"version\"") < 0) { return false; }
+	let r = pcall(json_parse, text);
+	if (!r.ok || type(r.value) != "map") { return false; }
+	let doc = r.value;
+	if (!contains_key(doc, "version") || type(doc.version) == "string") { return false; }
+	return contains_key(doc, "entities") || contains_key(doc, "tilemap") ||
+		contains_key(doc, "tilesets");
+}
+
+# A level name the dialogs accept: a bare file name, so New, Save as and
+# Rename cannot write outside the levels folder.
+fn scenes_valid_name(name) {
+	if (len(name) == 0 || name == "." || name == "..") { return false; }
+	for (let i = 0; i < len(name); i++) {
+		if (path_is_sep(string_substr(name, i, 1))) { return false; }
+	}
+	return name != EDITOR_DOC.prefs_path;
+}
+
+# The folder the levels are listed from, as a real path for
+# love.filesystem.list().
+fn scenes_dir(app) {
+	if (len(app.levels_dir) == 0) { return app.game_dir; }
+	if (path_is_absolute(app.levels_dir)) { return app.levels_dir; }
+	return path_join(app.game_dir, app.levels_dir);
+}
+
+# Creates the levels folder, a component at a time, when it is not there yet:
+# each prefix that ends at a separator, then the whole path. Either separator
+# counts, so a nested Windows folder written with backslashes is made too; a
+# prefix that is only a drive ("C:") or the root already exists or fails
+# harmlessly.
+#
+# A folder that still is not there afterwards -- the name is taken by a file,
+# the parent is read-only -- would make the first save, and the first settings
+# write, fail. So the levels go to the game directory instead, which always
+# exists, and the console says so.
+fn scenes_make_dir(app) {
+	let dir = app.levels_dir;
+	if (len(dir) == 0) { return 0; }
+	for (let i = 1; i <= len(dir); i++) {
+		if (i == len(dir) || path_is_sep(string_substr(dir, i, 1))) {
+			let part = string_substr(dir, 0, i);
+			if (io_filetype(part) != "directory") { io_mkdir(part); }
+		}
+	}
+	if (io_filetype(dir) != "directory") {
+		log_line(app, "could not create " + dir +
+			" -- the levels go in the game directory instead");
+		app.levels_dir = "";
+	}
+	return 0;
 }
 
 fn scenes_list(app) {
-	let entries = love.filesystem.list(app.game_dir);
+	let entries = love.filesystem.list(scenes_dir(app));
 	if (entries == null) { return []; }
 
 	let out = [];
 	for (let i = 0; i < len(entries); i++) {
 		let entry = entries[i];
-		if (!entry.dir && scenes_is_scene_file(entry.name)) { append(out, entry.name); }
+		if (!entry.dir && scenes_is_scene_file(entry.name) &&
+		    scenes_is_scene_doc(level_file(app, entry.name))) {
+			append(out, entry.name);
+		}
 	}
 	return out;
 }
+
+# The level that is open, written to or read back from its file.
+fn scenes_save(app) { return doc_save(app, level_file(app, app.scene_path)); }
+fn scenes_reload(app) { return doc_load(app, level_file(app, app.scene_path)); }
+fn scenes_on_disk(app) { return io_filetype(level_file(app, app.scene_path)) == "file"; }
 
 fn scenes_refresh(app) {
 	let files = scenes_list(app);
@@ -92,9 +171,10 @@ fn scenes_restore_camera(app) {
 
 fn scenes_open(app, path) {
 	scenes_remember_camera(app);
+	let old_sets = tiles_sets(app);
 
-	if (io_filetype(path) == "file") {
-		if (!doc_load(app, path)) { return false; }
+	if (io_filetype(level_file(app, path)) == "file") {
+		if (!doc_load(app, level_file(app, path))) { return false; }
 	} else {
 		# a level that has not been written yet: start it empty
 		app.doc_data = doc_empty(app);
@@ -112,6 +192,9 @@ fn scenes_open(app, path) {
 	app.sprite_cache = {};
 	app.trace_cache = {};
 	app.piece_cache = {};
+
+	# the brush and the palette's sheet carry over, by file rather than by id
+	tiles_follow_level(app, old_sets);
 
 	prefs_touch(app);          # editor.json remembers the level you are on
 	scenes_restore_camera(app);
@@ -133,10 +216,11 @@ fn scenes_request(app, path) {
 # --- the toolbar menu -------------------------------------------------------
 
 fn scenes_menu(app) {
+	let ui = EDITOR_UI;
 	let label = app.scene_path;
 	if (app.dirty) { label = app.scene_path + " *"; }
 
-	if (love.ui.button(label, ALIGN_CENTER)) {
+	if (love.ui.button(label, ui.align_center)) {
 		scenes_refresh(app);
 		love.ui.open_popup("scenes");
 	}
@@ -159,7 +243,7 @@ fn scenes_menu(app) {
 			# two levels never share a name, but the id stack costs nothing and
 			# keeps this honest if one ever does
 			love.ui.pushId(i);
-			if (love.ui.button(row, ALIGN_LEFT)) {
+			if (love.ui.button(row, ui.align_left)) {
 				scenes_request(app, name);
 				close_menu = true;
 			}
@@ -169,19 +253,19 @@ fn scenes_menu(app) {
 		if (len(app.scene_files) == 0) { love.ui.label("no levels yet"); }
 
 		love.ui.label("");
-		if (love.ui.button("New level...", ALIGN_LEFT)) {
+		if (love.ui.button("New level...", ui.align_left)) {
 			scenes_ask_name(app, "new", scenes_suggest_name(app));
 			close_menu = true;
 		}
-		if (love.ui.button("Save as...", ALIGN_LEFT)) {
+		if (love.ui.button("Save as...", ui.align_left)) {
 			scenes_ask_name(app, "copy", scenes_suggest_name(app));
 			close_menu = true;
 		}
-		if (love.ui.button("Rename...", ALIGN_LEFT)) {
+		if (love.ui.button("Rename...", ui.align_left)) {
 			scenes_ask_name(app, "rename", app.scene_path);
 			close_menu = true;
 		}
-		if (love.ui.button("Delete level...", ALIGN_LEFT)) {
+		if (love.ui.button("Delete level...", ui.align_left)) {
 			app.delete_scene = app.scene_path;
 			close_menu = true;
 		}
@@ -199,29 +283,30 @@ fn scenes_menu(app) {
 # --- the two modals ---------------------------------------------------------
 
 fn scenes_unsaved_dialog(app) {
+	let ui = EDITOR_UI;
 	if (app.scene_pending == null) { return 0; }
 
 	let h = dialog_height(3);   # two wrapped lines of text, then the buttons
-	if (love.ui.begin_window("Unsaved changes", dialog_x(app, DIALOG_W), dialog_y(app, h),
-	                         DIALOG_W, h,
+	if (love.ui.begin_window("Unsaved changes", dialog_x(app, ui.dialog_w), dialog_y(app, h),
+	                         ui.dialog_w, h,
 	                         love.ui.opt("noresize") + love.ui.opt("noclose"))) {
 		love.ui.layout_row(1, [-1], 0);
 		love.ui.text(app.scene_path + " has unsaved changes. Opening " +
 			app.scene_pending + " will drop them.");
 
 		love.ui.layout_row(3, [-190, -95, -1], 0);
-		if (love.ui.button("Save first", ALIGN_CENTER)) {
-			doc_save(app, app.scene_path);
+		# a save that failed keeps the level open: switching would drop it
+		if (love.ui.button("Save first", ui.align_center) && scenes_save(app)) {
 			let next = app.scene_pending;
 			app.scene_pending = null;
 			scenes_open(app, next);
 		}
-		if (love.ui.button("Discard", ALIGN_CENTER)) {
+		if (love.ui.button("Discard", ui.align_center)) {
 			let next = app.scene_pending;
 			app.scene_pending = null;
 			scenes_open(app, next);
 		}
-		if (love.ui.button("Cancel", ALIGN_CENTER)) { app.scene_pending = null; }
+		if (love.ui.button("Cancel", ui.align_center)) { app.scene_pending = null; }
 
 		love.ui.end_window();
 	}
@@ -233,7 +318,7 @@ fn scenes_unsaved_dialog(app) {
 # justify three near-identical modals -- or three text box ids, and microui
 # only has so many.
 fn scenes_ask_name(app, mode, suggestion) {
-	love.ui.clear_textbox(NEW_SCENE_BOX);
+	love.ui.clear_textbox(EDITOR_IDS.new_scene_box);
 	app.name_dialog = { "mode": mode, "name": suggestion };
 	return 0;
 }
@@ -252,17 +337,21 @@ fn scenes_apply_name(app, mode, name) {
 
 	if (mode == "copy") {
 		# the document as it stands, written under the new name, and the
-		# editor carries on there -- nothing is lost, so nothing to ask
-		doc_save(app, name);
+		# editor carries on there -- nothing is lost, so nothing to ask. A
+		# write that failed leaves it where it was.
+		if (!doc_save(app, level_file(app, name))) { return 0; }
 		scenes_remember_camera(app);
 		app.scene_path = name;
 		prefs_touch(app);
 		return 0;
 	}
 
-	# rename: a level that has never been written has no file to move
-	if (io_filetype(app.scene_path) == "file") {
-		io_rename(app.scene_path, name);
+	# rename: a level that has never been written has no file to move, and
+	# one that could not be moved keeps its name
+	if (io_filetype(level_file(app, app.scene_path)) == "file" &&
+	    !io_rename(level_file(app, app.scene_path), level_file(app, name))) {
+		log_line(app, "could not rename " + app.scene_path + " to " + name);
+		return 0;
 	}
 	log_line(app, app.scene_path + " -> " + name);
 	app.scene_path = name;
@@ -271,26 +360,29 @@ fn scenes_apply_name(app, mode, name) {
 }
 
 fn scenes_name_dialog(app) {
+	let ui = EDITOR_UI;
 	if (app.name_dialog == null) { return 0; }
 
 	let mode = app.name_dialog.mode;
 	let h = dialog_height(3);   # label, text box, buttons
 	if (love.ui.begin_window(scenes_dialog_title(mode),
-	                         dialog_x(app, DIALOG_W), dialog_y(app, h), DIALOG_W, h,
+	                         dialog_x(app, ui.dialog_w), dialog_y(app, h), ui.dialog_w, h,
 	                         love.ui.opt("noresize") + love.ui.opt("noclose"))) {
 		love.ui.layout_row(1, [-1], 0);
-		love.ui.label("File name, next to " + PREFS_PATH + ":");
+		love.ui.label("File name, next to " + level_file(app, EDITOR_DOC.prefs_path) + ":");
 
-		let box = love.ui.textbox(NEW_SCENE_BOX, app.name_dialog.name);
+		let box = love.ui.textbox(EDITOR_IDS.new_scene_box, app.name_dialog.name);
 		let name = string_trim(box[1]);
 
 		love.ui.layout_row(2, [-95, -1], 0);
-		if (love.ui.button("OK", ALIGN_CENTER)) {
+		if (love.ui.button("OK", ui.align_center)) {
 			if (len(name) > 0) {
 				if (!path_has_suffix(name, ".json")) { name = name + ".json"; }
-				if (name == app.scene_path) {
+				if (!scenes_valid_name(name)) {
+					log_line(app, name + ": a level is a file name, not a path");
+				} else if (name == app.scene_path) {
 					app.name_dialog = null;          # nothing to do
-				} else if (io_filetype(name) == "file") {
+				} else if (io_filetype(level_file(app, name)) == "file") {
 					log_line(app, name + " already exists");
 				} else {
 					app.name_dialog = null;
@@ -298,7 +390,7 @@ fn scenes_name_dialog(app) {
 				}
 			}
 		}
-		if (love.ui.button("Cancel", ALIGN_CENTER)) { app.name_dialog = null; }
+		if (love.ui.button("Cancel", ui.align_center)) { app.name_dialog = null; }
 
 		love.ui.end_window();
 	}
@@ -308,23 +400,24 @@ fn scenes_name_dialog(app) {
 # Removing a level takes the file with it, so it asks first and names the file
 # it is about to remove.
 fn scenes_delete_dialog(app) {
+	let ui = EDITOR_UI;
 	if (app.delete_scene == null) { return 0; }
 
 	let h = dialog_height(3);
-	if (love.ui.begin_window("Delete level", dialog_x(app, DIALOG_W), dialog_y(app, h),
-	                         DIALOG_W, h,
+	if (love.ui.begin_window("Delete level", dialog_x(app, ui.dialog_w), dialog_y(app, h),
+	                         ui.dialog_w, h,
 	                         love.ui.opt("noresize") + love.ui.opt("noclose"))) {
 		love.ui.layout_row(1, [-1], 0);
 		love.ui.text("Delete " + app.delete_scene +
 			"? The file is removed from disk and this cannot be undone.");
 
 		love.ui.layout_row(2, [-95, -1], 0);
-		if (love.ui.button("Delete", ALIGN_CENTER)) {
+		if (love.ui.button("Delete", ui.align_center)) {
 			let gone = app.delete_scene;
 			app.delete_scene = null;
 			scenes_delete(app, gone);
 		}
-		if (love.ui.button("Cancel", ALIGN_CENTER)) { app.delete_scene = null; }
+		if (love.ui.button("Cancel", ui.align_center)) { app.delete_scene = null; }
 
 		love.ui.end_window();
 	}
@@ -332,7 +425,17 @@ fn scenes_delete_dialog(app) {
 }
 
 fn scenes_delete(app, path) {
-	if (io_filetype(path) == "file") { io_remove(path); }
+	# a bare name inside the levels folder, and only a level: nothing else
+	# reaches io_remove() from here
+	if (!scenes_valid_name(path)) { return 0; }
+	let file = level_file(app, path);
+	if (io_filetype(file) == "file" && scenes_is_scene_doc(file) &&
+	    !pcall(io_remove, file).ok) {
+		# io_remove() raises rather than answering; a read-only folder is
+		# no reason to end the session
+		log_line(app, "could not delete " + path);
+		return 0;
+	}
 	log_line(app, "deleted " + path);
 
 	if (path != app.scene_path) { return 0; }
@@ -346,7 +449,7 @@ fn scenes_delete(app, path) {
 		scenes_request(app, left[0]);
 	} else {
 		app.scene_path = "";
-		scenes_request(app, SCENE_PATH);
+		scenes_request(app, EDITOR_DOC.scene_path);
 	}
 	return 0;
 }
@@ -354,28 +457,29 @@ fn scenes_delete(app, path) {
 # Closing with unsaved work. Reached from Esc and, thanks to love_quit()
 # answering true, from the window's close button too.
 fn scenes_quit_dialog(app) {
+	let ui = EDITOR_UI;
 	if (!app.quitting) { return 0; }
 
 	let h = dialog_height(2);   # one line of text, then the buttons
-	if (love.ui.begin_window("Quit", dialog_x(app, DIALOG_W), dialog_y(app, h),
-	                         DIALOG_W, h,
+	if (love.ui.begin_window("Quit", dialog_x(app, ui.dialog_w), dialog_y(app, h),
+	                         ui.dialog_w, h,
 	                         love.ui.opt("noresize") + love.ui.opt("noclose"))) {
 		love.ui.layout_row(1, [-1], 0);
 		love.ui.text(app.scene_path + " has unsaved changes.");
 
 		love.ui.layout_row(3, [-190, -95, -1], 0);
-		if (love.ui.button("Save and quit", ALIGN_CENTER)) {
-			doc_save(app, app.scene_path);
+		# a save that failed does not quit: the work is still only here
+		if (love.ui.button("Save and quit", ui.align_center) && scenes_save(app)) {
 			app.force_quit = true;
 			love.mouse.setVisible(true);
 			love.event.quit();
 		}
-		if (love.ui.button("Quit anyway", ALIGN_CENTER)) {
+		if (love.ui.button("Quit anyway", ui.align_center)) {
 			app.force_quit = true;
 			love.mouse.setVisible(true);
 			love.event.quit();
 		}
-		if (love.ui.button("Cancel", ALIGN_CENTER)) { app.quitting = false; }
+		if (love.ui.button("Cancel", ui.align_center)) { app.quitting = false; }
 
 		love.ui.end_window();
 	}

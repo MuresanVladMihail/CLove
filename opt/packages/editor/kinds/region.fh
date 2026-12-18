@@ -1,0 +1,36 @@
+# ============================================================================
+#  kinds/region.fh -- RegionKind: a rectangle with a name
+# ----------------------------------------------------------------------------
+#  An arena trigger, a foothold, a sanctum, a camera bound: an area of the
+#  level that means something to the game. It gets no body in Play, and the
+#  scene package hands it back through regions(group) and regions_at(x, y).
+#
+#  Drawn as a translucent fill in its colour with an outline and its name, so
+#  it marks the floor it covers without hiding it. It does not rotate: the
+#  scene package reads it axis-aligned, so it is drawn and edited that way.
+# ============================================================================
+
+fn RegionKind() {
+	let kind = EntityKind({ "id": "region", "label": "Region", "has_body": false,
+		"rotates": false, "sections": [], "w": 160, "h": 120,
+		"tip": "An area: a trigger, a foothold, a camera bound. No body in " +
+			"Play; a game reads it with scene.regions() and scene.regions_at()." });
+
+	kind.draw = fn(app, e, pose) {
+		if (!e.visible) { return 0; }
+		let f = doc_shape(app, e);
+		let x = e.transform.x;
+		let y = e.transform.y;
+		love.graphics.setColor(e.color[0], e.color[1], e.color[2], 45);
+		love.geometry.rectangle("fill", x, y, f.w, f.h);
+		love.graphics.setColor(e.color[0], e.color[1], e.color[2], 220);
+		love.geometry.rectangle("line", x, y, f.w, f.h);
+
+		let z = app.cam.zoom;
+		love.graphics.setColor(235, 238, 245, 230);
+		love.graphics.print(e.name, x + 4 / z, y + 3 / z, 0, 1 / z, 1 / z);
+		love.graphics.setColor(255, 255, 255, 255);
+		return 0;
+	};
+	return kind;
+}

@@ -1,0 +1,22 @@
+# ============================================================================
+#  tools/tile_mode_fill.fh -- Fill: replace a run of identical tiles
+# ----------------------------------------------------------------------------
+#  Four-connected, and never into empty space: a map is unbounded, and filling
+#  the sky would be filling forever -- Rect is for that. It lays one tile, the
+#  brush's first, whatever the block is, so the outline is one cell.
+# ============================================================================
+
+fn TileFillMode() {
+	let mode = TileMode({ "id": "fill", "label": "Fill", "key": "g",
+		"paint_verb": "fill", "erase_verb": "erase run",
+		"tip": "Replaces the run of identical tiles you click on; never " +
+			"spreads into empty space. G." });
+
+	mode.press = fn(app, wx, wy, erase) {
+		tiles_fill_from(app, wx, wy, erase);
+		return 0;
+	};
+
+	mode.footprint = fn(app) { return [1, 1]; };
+	return mode;
+}

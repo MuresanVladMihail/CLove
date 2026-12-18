@@ -1,0 +1,9 @@
+# ============================================================================
+#  tools/rect.fh -- RectTool: a click drops a box
+# ============================================================================
+
+fn RectTool() {
+	return PlaceTool({ "id": "rect", "label": "Rect", "group": "primitives",
+		"shape": "rect", "w": 80, "h": 80, "prefix": "Rect",
+		"tip": "A click drops an 80x80 static box, snapped." });
+}

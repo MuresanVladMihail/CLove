@@ -1,0 +1,14 @@
+# ============================================================================
+#  tools/marker.fh -- MarkerTool: a click drops a marker
+# ----------------------------------------------------------------------------
+#  A point with a name -- a spawn, a grave, a lever's spot -- one snap step a
+#  side, so on the tile grid it covers the cell clicked and its point is the
+#  cell's centre. See kinds/marker.fh.
+# ============================================================================
+
+fn MarkerTool() {
+	return PlaceTool({ "id": "marker", "label": "Marker", "group": "primitives",
+		"shape": "rect", "kind": "marker", "prefix": "Marker",
+		"tip": "A click drops a marker: a named point with no body -- a " +
+			"spawn, a grave, a lever's spot. Groups and properties say what." });
+}
