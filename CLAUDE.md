@@ -309,14 +309,15 @@ UBSan against a Dijkstra oracle (the CI job `nav`). `src/fhapi/nav.c` is
   `love.nav.update(budget)` runs it. A collected query unlinks itself.
 
 The editor's Navigation tool is `opt/packages/editor/nav.fh` plus `nav/`, and
-the scene package reads its data back (`scene.nav_*`). Two FH limits shaped
-that code and bite any large FH package, not just this one:
+the scene package reads its data back (`scene.nav_*`). Two former FH limits
+shaped that code:
 
-- Every global initializer of a program compiles into one function with a
-  255-entry constant pool (names included), and the editor's globals come
-  within a few entries of it. Adding globals to the editor fails with "too
-  many constants in function" at whatever global comes last; keep new
-  settings in functions or on the app map.
+- Every global initializer of a program compiles into one function, and a
+  function used to hold at most 255 constants (names included), which the
+  editor's globals nearly filled. FH PR #33 lifted that: a function's pool
+  now holds 262,144 constants, and constants past the first 255 are loaded
+  into a register first. Settings kept in functions or on the app map
+  because of it are still fine.
 - FH's compiler used to merge inner functions with identical code and
   constants without comparing their upvalues, so `t.a = fn() { return a; };
   t.b = fn() { return b; };` made `t.b()` return `a`. Fixed upstream (FH
