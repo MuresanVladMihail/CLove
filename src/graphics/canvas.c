@@ -71,8 +71,7 @@ bool graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
     c->target = c->color ? clove_gfx->target_new(c->color, false) : NULL;
     graphics_bindScreen();
     graphics_checkGLError("graphics_Canvas_new");
-    if (!c->target) {
-        clove_error("Error: could not make a %dx%d canvas\n", width, height);
+    if (!c->target) { /* the backend said why; the caller reports it */
         clove_gfx->texture_free(c->color);
         c->color = NULL;
         free_quad(c);
