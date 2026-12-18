@@ -367,7 +367,20 @@ What every change has to respect:
 - On iOS sizes and pointer positions are pixels (high-density window).
 - The game lives in `<App>.app/game/` (read-only on a device; the simulator
   does not enforce it). `platform_init()` chdirs there.
-- Build/run: `platform/ios/build_ios.sh` (CMake, Xcode generator).
+- Build/run: `platform/ios/build_ios.sh` (CMake, Xcode generator;
+  `--sdk iphoneos` for an unsigned device build). The iOS half of the target
+  is `platform/ios/ios.cmake`: names (`CLOVE_IOS_APP_NAME` has no spaces,
+  `CLOVE_IOS_DISPLAY_NAME` may), icon (`CLOVE_IOS_ICON`, nearest-neighbour
+  for pixel art), launch colour (a generated storyboard), signing
+  (`CLOVE_IOS_TEAM_ID`, off when empty). A game's `.cloveignore` keeps files
+  out of the app (`platform/ios/bundle_game.sh`).
+- Tests on the simulator: `platform/ios/run_tests_sim.sh --device <UDID>`.
+  The app does not exit when the script ends, and simctl hides its exit
+  code, so it judges by the console (`CLOVE_TEST_OK`, `ERROR:`). CI:
+  `.github/workflows/ios.yml`.
+- SDL3's configure checks are preseeded on iOS (`platform/ios/sdl_preseed.cmake`,
+  ~4 minutes -> seconds). After an Xcode/SDK upgrade, or when SDL is
+  re-vendored, run `platform/ios/update_sdl_preseed.sh` and review the diff.
 
 ## Platform gotchas
 

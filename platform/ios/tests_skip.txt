@@ -1,0 +1,5 @@
+# Tests platform/ios/run_tests_sim.sh does not run on iOS, one per line:
+#   <test name> <why it cannot run on iOS>
+# Only for tests that cannot work there by design. A test that fails because
+# of an engine bug stays OUT of this list (it fails, visibly) and goes into
+# docs/IOS_PORT.md "#### ios-build" for whoever owns the engine file.
