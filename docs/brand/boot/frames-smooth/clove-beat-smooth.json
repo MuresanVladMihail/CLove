@@ -1,0 +1,31 @@
+{
+ "note": "Smooth CLove heartbeat for calm games and READMEs. Same timing as the pixel sheet. A game may show the 4 frames as they are, or tween the heart's scale and the dots' lift between the keys (ease in-out), from this table. lift is in design units (cap height 170).",
+ "ms": [
+  700,
+  100,
+  100,
+  100
+ ],
+ "keys": [
+  {
+   "frame": "clove-beat-0",
+   "heart_scale": 1.0,
+   "dot_lift": 0.0
+  },
+  {
+   "frame": "clove-beat-1",
+   "heart_scale": 1.08,
+   "dot_lift": 9.0
+  },
+  {
+   "frame": "clove-beat-2",
+   "heart_scale": 1.0,
+   "dot_lift": 9.0
+  },
+  {
+   "frame": "clove-beat-3",
+   "heart_scale": 1.08,
+   "dot_lift": 9.0
+  }
+ ]
+}
