@@ -1,5 +1,22 @@
 version 0.8.0 not yet released
 ========================
+* fixed: a Linux clove did not start on a system with libGL but without
+	GLVND's libOpenGL.so.0 (Ubuntu 22.04 with libgl1 and no libopengl0, for
+	one): "error while loading shared libraries: libOpenGL.so.0". CMake
+	linked libOpenGL.so.0 + libGLX.so.0 wherever they were installed at
+	build time, and glew's own CMake did so whatever it was asked to. Linux
+	builds now take OpenGL from libGL.so.1 alone (OpenGL_GL_PREFERENCE
+	LEGACY in CMakeLists.txt, and glew_s linked to it), which every desktop
+	Linux with OpenGL has; GLX, EGL and Wayland contexts work through it as
+	before. A Clang build also needed libGLX.so.0, libGLU.so.1, libSM,
+	libICE, libXext, libXxf86vm, libXrandr and libXi, with or without
+	libOpenGL.so on the build machine, none of which CLove calls (SDL
+	opens X11 itself); CMakeLists.txt no longer links them.
+	tests/linux_libs/check.sh reads the built clove's NEEDED entries and
+	fails on any library but libGL.so.1, the C library and its parts, zlib
+	and the C++ runtime, or without libGL.so.1. It runs on every Linux
+	build tools/check.sh and tests/golden/run_golden.sh make, and on the
+	lua CI job's build. Windows and macOS link as before.
 * changed: the CLove logo. The o of "Clöve" is now a pink heart under the
 	umlaut (the heart-ö), drawn on a pixel grid and as smooth vectors; the
 	owner chose it. README.md shows it in a light and a dark version.
