@@ -38,8 +38,14 @@ if [ "$mode" = ON ]; then
 fi
 cmake -S . -B "$build" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCLOVE_3D="$mode" -DUSE_FH=ON -DUSE_LUA=OFF -DSTATIC_LIB=OFF \
   -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release -DCLOVE_TEST_INPUT=ON \
-  -DCLOVE_STRICT_PORTABILITY=ON
+  -DCLOVE_STRICT_PORTABILITY=ON -DCLOVE_SHADERXC=ON
 cmake --build "$build" --target clove -j "${JOBS:-4}"
+# The run-time shader translator (src/graphics/shaderxc), which a Metal build
+# uses, is built and tested on every OS; on a Mac it also compiles each
+# translation with Metal. No window.
+cmake --build "$build" --target shaderxc_test -j "${JOBS:-4}"
+"$build/shaderxc_test" > "$build/shaderxc.log" || { cat "$build/shaderxc.log"; exit 1; }
+grep SHADERXC_TEST_OK "$build/shaderxc.log"
 if [ "$mode" = ON ]; then
     python3 -B tests/aurelia/test_native_gates.py "$build"
     python3 -B tools/check_native.py "$build"
