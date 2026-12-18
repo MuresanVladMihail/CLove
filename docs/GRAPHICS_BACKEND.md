@@ -105,7 +105,7 @@ The owner approved the plan. These are fixed:
 src/graphics/*.c                 shared, API level: no GL, no Objective-C, no CLOVE_ES
 src/graphics/backend/backend.h   the interface: handles, CLove enums, function table
 src/graphics/backend/backend.c   the registry and selection
-src/graphics/backend/gl/         GL 3.3 core + GLES 3.0 (GLEW / EAGL / SDL_GL), *.c
+src/graphics/backend/gl/gl_backend.c   GL 3.3 core + GLES 3.0 (GLEW / EAGL / SDL_GL): the whole backend, one C file
 src/graphics/backend/metal/metal_backend.m   Metal: the whole backend, one Objective-C file with ARC, under 5,000 lines
 src/graphics/shaderxc/           GLSL -> SPIR-V -> MSL, and reflection (C over glslang's and SPIRV-Cross's C APIs)
 src/3rdparty/{glslang,SPIRV-Cross}   pinned, unpatched; built only where something links shaderxc
@@ -126,9 +126,13 @@ What shared code may do:
 
 What shared code must not do:
 
-- Include `gl.h` or any GL, EAGL or Metal header.
+- Include `gl.h` or any GL, EAGL or Metal header. The one exception until
+  W3 is `src/scene3d/render.c`, which draws the 3D world with raw GL (§12).
 - Use `CLOVE_ES` (it means "the GL backend is GLES": backend business). The
-  one exception is `utils.h`, which defines it with the platform macros.
+  exceptions are `utils.h`, which defines it with the platform macros,
+  `gl.h`, and `render.c` until W3. `tests/gfx_backend/check.sh` checks it,
+  and that nothing includes phase 0b-c's bridge (`gl_bridge.h`, gone since
+  0c-2).
 - Compare a backend's name, or switch on which backend runs. A difference
   between backends is a capability in `clove_gfx_caps` or lives behind the
   table.
@@ -1027,6 +1031,27 @@ And in phase 0c-1 (textures and buffers), with the goldens still bit-exact:
   changes below ends that in phase 0c-2).
 - A NaN anisotropy leaves the anisotropy as it was: master passed it to GL,
   where it depended on the driver (Mesa stored its largest).
+
+And in phase 0c-2 (shaders and draws), the goldens again bit-exact:
+
+- Every draw is the backend's `draw()`: it binds its one vertex array and
+  points the attributes at the draw's buffer itself, so the per-object
+  vertex arrays (images', batches', the shapes') and the
+  `GL_VERTEX_ARRAY_BINDING` query before each draw are gone.
+- No fans and no loops reach GL: a filled circle or rectangle and a fan
+  mesh are triangle lists (0, i, i + 1), an outline a strip that repeats
+  its first vertex. The image quad's indices are 16-bit (master's were
+  bytes). Parity review round 1 measured each pixel-identical.
+- A draw's textures are bound by the backend at the draw: unit 0 the
+  draw's texture, the white one for a shape; the extra samplers' units in
+  slot order.
+- `glLineWidth` is set around line draws only (master set it around every
+  shape).
+- The 2D projection's z row uses -100..100 (§5.3); x and y are untouched.
+- A shader is made in the backend's order and a failed one is deleted
+  whole; shared code no longer sweeps `glGetError` (the backend checks
+  after its own calls under `CLOVE_GL_DEBUG`).
+
 - **Web (`CLOVE_WEB`, WebGL 2): untested, not a gate.** Master's web branch
   of `image.c` uploaded one- and two-channel images as LUMINANCE and
   LUMINANCE_ALPHA; the backend's ALPHA8 and LUMINANCE_ALPHA8 are R8 and RG8
@@ -1156,8 +1181,8 @@ type or constant, and 71 sources stop including GLEW's header through
 | `src/include/batch.h` | `graphics_BatchUsage` = `GL_STATIC/DYNAMIC/STREAM_DRAW`; `GLuint vbo`, `vao` | usage values are CLove's (names unchanged); `clove_gfx_buffer *buffer` |
 | `src/include/mesh.h` | `graphics_MeshDrawMode` = `GL_TRIANGLE_FAN/STRIP/TRIANGLES/POINTS`; `GLuint vbo`, `ibo` | modes are CLove's (names unchanged); buffers; the fan is converted on `setIndices` |
 | `src/include/shader.h` | `GLenum type`, `GLint location`, `GLuint boundTexture`, the built-in locations, `GLuint program`; `send*` take `GLint`/`GLfloat`; `compileAndAttachShader*(GLenum)` | `clove_gfx_uniform_type type`, `int index`, `clove_gfx_texture *boundTexture` (cleared when that texture is freed, §5.10), `clove_gfx_shader *shader`; `send*` take `int`/`float` and an element offset; the compile helpers go into the GL backend |
-| `src/include/gltools.h` | `GLuint texID` | the filter types stay shared; the GL part (`gltools.c`) moves to `backend/gl/gl_texture.c`; the functions take a `graphics_Image *` or `clove_gfx_texture *` |
-| `src/include/list_shaders.h` | `GLchar` arrays, `#version 330 core` | the GL dialect's header and footer (and the ES preamble) move into section 9 of `src/graphics/backend/gl/gl_backend.c`, the one-file GL backend; the default `position()`/`effect()` bodies stay shared |
+| `src/include/gltools.h` | `GLuint texID` | the filter types stay shared; the GL part is section 7 of `backend/gl/gl_backend.c`; `gltools.c` keeps the CPU copies of what master's `glGetTexParameter` calls returned and sends them with `texture_sampler()` (phase 0c-1) |
+| `src/include/list_shaders.h` | `GLchar` arrays, `#version 330 core` | the GL dialect's header and footer (and the ES preamble) move into section 9 of `src/graphics/backend/gl/gl_backend.c`, the one-file GL backend; the default bodies went with them; the header is gone since phase 0c-2 |
 | `src/include/offscreen.h` (CLOVE_HIDDEN, #65) | `GLuint` | gone in phase 0b: the offscreen screen and its probe are section 4 of `backend/gl/gl_backend.c` |
 
 Sources that use GL types outside `src/graphics/` and change with them:
@@ -1182,26 +1207,26 @@ ios-port's (cd9a8d35).
 | `graphics.c:27` CoreFoundation include | for `ios_highRefreshAllowed` | shared `graphics.c` (pacing) |
 | `graphics.c:40-44` `CLOVE_WINDOW_MSAA`, `CLOVE_IOS_MSAA` | samples asked for the screen | shared: fills `init_desc.msaa_samples`; the backend clamps to what the device takes (Metal: never 2 in the Simulator, §10) |
 | `graphics.c:64` `nextSwapNS` | pacing state | shared pacing |
-| `graphics.c:145-160` `printGLLimits`, refresh print | GL debug output | GL limits: `backend/gl/gl_debug.c`; refresh line: shared |
-| `graphics.c:172` `#ifndef CLOVE_ES` around GLEW | GLEW only on desktop | `backend/gl/gl_device.c` |
-| `graphics.c:189` UIKit framebuffer and resolve FBO properties | the screen is SDL's FBO on iOS | `backend/gl/gl_device.c`: the GL backend's `CLOVE_GFX_SCREEN` |
-| `graphics.c:252` ES 3.0 context attributes | `SDL_GL_SetAttribute` | `backend/gl/gl_device.c` |
+| `graphics.c:145-160` `printGLLimits`, refresh print | GL debug output | GL limits: `backend/gl/gl_backend.c` (section 3); refresh line: shared |
+| `graphics.c:172` `#ifndef CLOVE_ES` around GLEW | GLEW only on desktop | `backend/gl/gl_backend.c` (section 3) |
+| `graphics.c:189` UIKit framebuffer and resolve FBO properties | the screen is SDL's FBO on iOS | `backend/gl/gl_backend.c` (section 4): the GL backend's `CLOVE_GFX_SCREEN` |
+| `graphics.c:252` ES 3.0 context attributes | `SDL_GL_SetAttribute` | `backend/gl/gl_backend.c` (section 3) |
 | `graphics.c:308-330` full screen, borderless, high density, `CLOVE_IOS_LOW_DPI` | window flags | shared: fills `init_desc.flags`; the backend applies them |
 | `graphics.c:339` no `SDL_SetWindowPosition` | window | shared |
 | `graphics.c:384` size in pixels before init | window | shared |
 | `graphics.c:426-490` `ios_highRefreshAllowed`, `ios_refreshRate`, `ios_pace` | CPU vsync | shared pacing, used when `!CAP_PRESENT_PACES` (§5.7) |
-| `graphics.c:503` skip the per-draw VAO query on ES | draw path | `backend/gl/gl_draw.c` |
+| `graphics.c:503` skip the per-draw VAO query on ES | draw path | gone: the backend binds its own vertex array at every draw (section 9) |
 | `graphics.c:584, :765, :786, :851, :882, :1060, :1080` | desktop size in pixels, setWindowSize, setMode, sizes in pixels, fullscreen, DPI, safe area | shared (`graphics.c`, window) |
 | `graphics.c:728` `CLOVE_MOBILE` icon | window | shared |
-| `graphics.c:1128-1144` resolve before `glReadPixels` on ES | readback | `backend/gl/gl_frame.c` `read_pixels` |
-| `graphics_checkGLError`/`graphics_isGLDebug` (`CLOVE_GL_DEBUG`), their calls in `font.c`, `image.c`, `canvas.c`, `shader.c` | GL error checks | `backend/gl/gl_debug.c`; the calls move into the backend functions they guarded |
+| `graphics.c:1128-1144` resolve before `glReadPixels` on ES | readback | `backend/gl/gl_backend.c` (section 5) `read_pixels` |
+| `graphics_checkGLError`/`graphics_isGLDebug` (`CLOVE_GL_DEBUG`), their calls in `font.c`, `image.c`, `canvas.c`, `shader.c` | GL error checks | `backend/gl/gl_backend.c` (`gl_check`, after its own calls); shared code's sweep is gone since phase 0c-2 |
 | `graphics.h` `GRAPHICS_2D_Z_NEAR/FAR` | 2D depth range | `CLOVE_GFX_2D_Z_NEAR/FAR` in `backend.h`, near now -100 (§5.3) |
 | `canvas.c:95, :101` | z constants; canvas VAO | constants shared; the VAO is the GL backend's |
-| `gltools.c:21` anisotropy via `glGetStringi` | ES extension check | `backend/gl/gl_texture.c` (`caps.flags`) |
+| `gltools.c:21` anisotropy via `glGetStringi` | ES extension check | `backend/gl/gl_backend.c` (section 3, `caps.flags`) |
 | `gltools.c:50` level-0 size passed in on ES | ES 3.0 cannot query it | gone: the backend's texture handle knows its size |
-| `gltools.c:140, :195, :199` no LOD bias on ES | sampler | `backend/gl/gl_texture.c`; `CAP_LOD_BIAS` unset on ES |
+| `gltools.c:140, :195, :199` no LOD bias on ES | sampler | `backend/gl/gl_backend.c` (section 7); `CAP_LOD_BIAS` unset on ES |
 | `geometry.c:109, :242` `buildWideLine` | wide lines on ES | shared `geometry.c`, under `CAP_WIDE_LINES_AS_TRIANGLES` (§5.12) |
-| `shader.c:62` int-to-float hint on an ES compile error | compile log | `backend/gl/gl_shader.c` |
+| `shader.c:62` int-to-float hint on an ES compile error | compile log | `backend/gl/gl_backend.c` (section 9) |
 | `gl.h:31` OpenGLES headers | headers | `backend/gl/gl.h` |
 | `list_shaders.h:13` ES preamble, `gl_PointSize` | dialect | `backend/gl/gl_shader_source.h` |
 | `fh_mainactivity.c:194-200` `glFinish()` under `#ifdef CLOVE_ES` when the app enters the background | drain the GPU before iOS takes it | shared `fh_mainactivity.c`: `clove_gfx->finish()` under `CLOVE_ES`, as master's (§5.7); no GL there |
@@ -1561,9 +1586,8 @@ One owner per file per phase; no file is owned twice within a phase. A worker
 who needs a change in a file they do not own asks its owner. Files nobody
 owns in a phase (the rest of the tree) are not edited in that phase.
 
-**W1 — the Metal session, from now to phase 2** (on `claude/metal-backend`;
-it started before phase 0b and works alongside the architect's pre-0b and
-phase 0b-c):
+**W1 — the Metal session, to phase 2** (on master since #80; it worked
+alongside the architect's pre-0b and phase 0b-c):
 
 | Files |
 |---|
@@ -1587,9 +1611,9 @@ architect edits.
 | `src/graphics/*.c` (all shared graphics code) |
 | `src/graphics/backend/backend.h`, `src/graphics/backend/backend.c` |
 | `src/graphics/backend/gl/**` |
-| `src/include/{graphics,image,canvas,font,batch,mesh,shader,gltools,list_shaders,gl,vertex,geometry,offscreen}.h` |
+| `src/include/{graphics,image,canvas,font,batch,mesh,shader,gltools,gl,vertex,geometry}.h` (`list_shaders.h`, `offscreen.h` and `backend/gl/gl_bridge.h` are gone) |
 | `src/fhapi/graphics_shader.c`, `src/fhapi/graphics_mesh.c`, `src/luaapi/graphics_shader.c`, `src/luaapi/graphics_mesh.c`, `src/luaapi/graphics.c` (the camera defaults) |
-| `src/scene3d/render.c` (its include line only) |
+| `src/scene3d/render.c` (its include lines only) |
 | `src/error/error_screen.c`, `src/ui/ui.c`, `src/fh_mainactivity.c`, `src/lua_mainactivity.c` (only where they call graphics internals that change) |
 | `CMakeLists.txt` (the Metal guard of §4 included; it creates neither `cmake/gfx_metal.cmake` nor `cmake/shaderxc.cmake`) |
 | `tests/golden/**`, `tests/gfx_backend/**`, `tools/check.sh`, `tools/check_native.py` |

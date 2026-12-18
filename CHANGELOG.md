@@ -1,5 +1,33 @@
 version 0.8.0 not yet released
 ========================
+* changed: the engine draws through a graphics backend interface
+	(docs/GRAPHICS_BACKEND.md), with OpenGL as its first backend: the
+	window, frames, canvases, textures, buffers, shaders and every draw
+	go through src/graphics/backend/backend.h, and every golden picture
+	is the same bit for bit. What a game can notice (the spec's 5.14):
+	a mesh drawn without a texture through a game's shader samples
+	white, where it sampled whatever texture GL had bound last; an extra
+	shader sampler never sent samples white;
+	love.graphics.getMaxTextureUnits() is the backend's slot count; 2D
+	drawn at an eye z from -100 to 0.1 is drawn, where it was clipped;
+	sendInteger and sendBool to a
+	sampler are ignored; a struct array's members keep their names in a
+	shader's reflection; and a glyph page with a mip filter builds its
+	chain again after new glyphs.
+* fixed: love.shader.sendTexture past a shader's last extra sampler
+	wrote past the end of its texture units (a heap write); it is
+	ignored now. A shader that was sent an image follows the image when
+	it gets a new texture (a refresh at another size, vector art drawn at
+	a new scale).
+* fixed: love.image.getFilter() returns the anisotropy as its third
+	item; it was written past the array's end and a script read null.
+	love.image.setWrap() with a mode other than "clamp" or "repeat" is a
+	script error; it sent an uninitialised value to OpenGL.
+* fixed: love.graphics.newCanvas() raises a script error when the canvas
+	cannot be made (bigger than the GPU's largest texture), instead of
+	handing back a canvas that drew nothing. A negative index in
+	love.spritebatch.set wrote before the batch's vertices; it is
+	ignored. A failed shader no longer leaks its program and logs.
 * changed: sound on iOS plays in Silent mode by default; config.fh's
 	audio_category chooses. The audio session is now Playback mixed
 	with other audio: the game is heard with Silent mode on, and the
