@@ -4193,8 +4193,9 @@ static void metal_api_shader_texture(clove_gfx_shader *shader, int slot,
  *      and setFragmentBytes at [[buffer(1)]], skipped when the encoder already
  *      has the same bytes.
  *   8. User block: metal_shader_user_binding() at [[buffer(2)]], both stages.
- *   9. Textures: slot 0 draw->texture, slots 1.. the shader's (NULL:
- *      white); the bound canvas's own texture: white, logged once
+ *   9. Textures: slot 0 draw->texture (NULL: white), slots 1.. the shader's
+ *      (unset: black (0, 0, 0, 1), as an unbound GL unit); the bound canvas's
+ *      own texture: white, logged once
  *      (Metal forbids sampling an attachment; GL leaves it undefined).
  *      metal_texture_binding() per slot (it marks the texture used).
  *  10. Primitive: POINTS, LINES, LINE_STRIP, TRIANGLES, TRIANGLE_STRIP map
@@ -4364,7 +4365,8 @@ static bool metal_draw_textures(id<MTLRenderCommandEncoder> enc, const clove_gfx
                                        "white instead");
             texture = metal_white_texture();
         }
-        metal_texture_binding(texture, &mtl, &sampler);
+        metal_texture_binding(texture || slot == 0 ? texture : metal_black_texture(), &mtl,
+                              &sampler);
         if (!mtl || !sampler) {
             return false;
         }
