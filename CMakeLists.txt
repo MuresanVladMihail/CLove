@@ -47,6 +47,7 @@ if(IOS)
         "Apple developer team ID (DEVELOPMENT_TEAM). Empty: no code signing (simulator, or a device build that only has to compile)")
     set(CLOVE_IOS_CODE_SIGN_IDENTITY "Apple Development" CACHE STRING
         "Code signing identity, used only with CLOVE_IOS_TEAM_ID")
+    option(CLOVE_IOS_FILES "Show the app's Documents folder in the Files app (UIFileSharingEnabled)" OFF)
 
     if(NOT CLOVE_IOS_APP_NAME MATCHES "^[A-Za-z0-9._-]+$")
         message(FATAL_ERROR "CLOVE_IOS_APP_NAME '${CLOVE_IOS_APP_NAME}' must be letters, digits, '.', '_' or '-' "
@@ -471,11 +472,12 @@ if(CLOVE_TEST_INPUT)
     target_compile_definitions(clove PRIVATE CLOVE_TEST_INPUT)
 endif()
 
-# Optional desktop 3D demo. Box3D builds only its C17 core as a subproject.
+# Optional 3D scenes (desktop GL 3.3, or OpenGL ES 3.0 on iOS: build_ios.sh
+# --3d). Box3D builds only its C17 core as a subproject.
 option(CLOVE_3D "Enable FH 3D scenes, GLB and native Box3D physics" OFF)
 if(CLOVE_3D)
     if(NOT USE_FH OR EMSCRIPTEN)
-        message(FATAL_ERROR "CLOVE_3D requires desktop OpenGL and USE_FH")
+        message(FATAL_ERROR "CLOVE_3D requires USE_FH and OpenGL 3.3 or OpenGL ES 3.0 (iOS)")
     endif()
     add_subdirectory(src/3rdparty/box3d EXCLUDE_FROM_ALL)
     file(GLOB DUEL_SOURCES CONFIGURE_DEPENDS native/aurelia/*.c)

@@ -1,5 +1,15 @@
 version 0.8.0 not yet released
 ========================
+* added: the 3D scenes on iOS. platform/ios/build_ios.sh --3d builds the
+	app with CLOVE_3D (love.scene, love.model, GLB models, Box3D); the
+	scene shaders take the GLSL ES 3.00 version line and highp precision
+	on OpenGL ES, and the scene sources build under Xcode's 64-to-32-bit
+	warnings. tests/ios_3d/run.sh draws a GLB from above in the iOS
+	Simulator and checks the screen; CI runs it and an unsigned device
+	build with 3D.
+* added: platform/ios/build_ios.sh --files (CLOVE_IOS_FILES): the app's
+	Documents folder shows in the Files app, for what a game writes there
+	for the player to keep.
 * fixed: on iOS, a signed device build that only changed the game's files
 	(an incremental build) left the app with a broken signature ("a sealed
 	resource is missing or invalid"), and the phone refused to launch it.
