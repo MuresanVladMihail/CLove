@@ -9,7 +9,9 @@ iOS difference in the engine is behind `CLOVE_IOS` / `CLOVE_ES` /
 `CLOVE_MOBILE` or `if(IOS)` in CMake, and the desktop test suite runs on
 every commit (pre-commit hook).
 
-Base branch for all iOS work: **`claude/ios-port`**.
+Base branch for all iOS work: **`claude/ios-port`**. The three engine
+branches (ios-build, ios-render, ios-runtime) and master 81edb3ec are merged
+into it; see "Integration" under Status (section 5).
 
 ---
 
@@ -68,15 +70,19 @@ makes one.
 - The `clove` target becomes `MACOSX_BUNDLE`; `OUTPUT_NAME` is
   `CLOVE_IOS_APP_NAME` (default `CLove`).
 - `platform/ios/Info.plist.in`: landscape only, `UIRequiresFullScreen`,
-  status bar hidden, `UILaunchScreen` (an empty dict -- without a launch
-  screen iOS runs the app letterboxed), device family iPhone + iPad.
-- The game: `CLOVE_IOS_GAME_DIR` (default `platform/ios/demo`) is rsynced
-  into `<App>.app/game/` after every build. A `.cloveignore` in the game
-  (rsync exclude patterns, e.g. `/dist/`) keeps junk out.
+  status bar hidden, a generated `LaunchScreen.storyboard` in the launch
+  colour (without a launch screen iOS runs the app letterboxed; the empty
+  `UILaunchScreen` dict of the spike rendered black), device family iPhone +
+  iPad. The iOS half of the target lives in `platform/ios/ios.cmake`.
+- The game: `CLOVE_IOS_GAME_DIR` (default `platform/ios/demo`) is mirrored
+  into `<App>.app/game/` after every build (`platform/ios/bundle_game.sh`).
+  A `.cloveignore` in the game (rsync exclude patterns, e.g. `/dist/`) keeps
+  junk out.
 - No GLEW on iOS. `-DSTATIC_LIB=OFF` (the `love` library is a desktop thing).
 - Cache variables: `CLOVE_IOS_GAME_DIR`, `CLOVE_IOS_APP_NAME`,
-  `CLOVE_IOS_BUNDLE_ID` (default `org.clove.app`), `CLOVE_IOS_VERSION`,
-  `CLOVE_IOS_BUILD`.
+  `CLOVE_IOS_DISPLAY_NAME`, `CLOVE_IOS_BUNDLE_ID` (default `org.clove.app`),
+  `CLOVE_IOS_VERSION`, `CLOVE_IOS_BUILD`, `CLOVE_IOS_ICON`,
+  `CLOVE_IOS_LAUNCH_COLOR`, `CLOVE_IOS_TEAM_ID` (see ios-build below).
 - `platform/ios/build_ios.sh` drives it all: configure, build, install,
   launch (see section 4).
 
@@ -137,9 +143,11 @@ reporting window sizes exactly as before.
 - **The app bundle is read-only on a device.** The simulator does *not*
   enforce that, so a game that writes next to itself works in the simulator
   and fails on a phone. Writes go to the save directory:
-  `love.filesystem.getSaveDirectory(org, app)` (exists; SDL_GetPrefPath)
-  -> `<container>/Library/Application Support/<org>/<app>/`, created on
-  demand, trailing `/`. Check with
+  `love.filesystem.getSaveDirectory()` (SDL_GetPrefPath of config.fh's
+  `c.organization` / `c.identity`, default `CLove` / `myGame`)
+  -> `<container>/Library/Application Support/<org>/<identity>/`, created on
+  demand, trailing `/`. On iOS the engine makes it PhysFS's write directory
+  before `main.fh` runs. Check with
   `xcrun simctl get_app_container <udid> <bundle id> data`.
 
 ### 2.6 App lifecycle
@@ -153,8 +161,15 @@ warning. So (runtime worker):
 - background -> stop calling `love_update`/`love_draw`/swap, pause audio,
   call `love_visible(false)`; foreground -> resume, `love_visible(true)`,
   and the first `dt` must not be the whole time spent away.
-- `love_focus(false/true)` on resign/become active (already dispatched from
-  SDL window focus events -- verify on iOS).
+- `love_focus(false/true)` on resign/become active.
+- Done (ios-runtime): SDL3 hands these events only to event watchers, and
+  twice each on iOS; `src/platform/lifecycle.c` watches, drops the repeats
+  and runs the callbacks. Audio pauses with `alcSuspendContext` (mojoAL's
+  mixer stops, every source keeps its sample) and resumes with
+  `alcProcessContext`. That sits above `src/audio/device.c` and the limiter
+  (`src/audio/output.c`): a suspended context mixes nothing, the limiter's
+  stream gets nothing and SDL plays silence, and a device format change
+  while away is handled by device.c as at any other time.
 - `love_lowmemory()`, and `love_quit()` on `TERMINATING`.
 - A game saves on `love_visible(false)`; it may never get another chance.
 
@@ -186,21 +201,22 @@ worker's.
 
 ### 2.9 Frame pacing
 
-`SDL_GL_SwapWindow` does not wait for the display on iOS, so the loop spins
-(240 fps in the simulator: battery and heat on a phone). To do (renderer
-worker): with vsync on, `graphics_swap()` paces to the display's refresh
-rate on iOS (60 Hz; no `CADisableMinimumFrameDurationOnPhone`, so no
+`SDL_GL_SwapWindow` does not wait for the display on iOS, so the loop spun
+(240 fps in the simulator: battery and heat on a phone). Done (ios-render):
+with vsync on, `graphics_swap()` paces to the display's refresh rate on iOS
+(60 Hz on an iPhone; no `CADisableMinimumFrameDurationOnPhone`, so no
 120 Hz for now).
 
 ### 2.10 FH
 
-FH's `os_command()` calls `system()`, which the iOS SDK declares
-unavailable, so FH does not compile for iOS. The vendored copy stays
-unpatched: CMake force-includes `src/platform/fh_ios_compat.h` into
-`c_funcs.c` on iOS only, redirecting `system()` to a stub that fails. The
-real fix is an FH upstream PR (guard `os_command` with `TARGET_OS_IPHONE`,
-and `FH_OS` "iOS"); after it merges and CLove re-syncs FH, delete the shim
-and its `-include`.
+FH's `os_command()` called `system()`, which the iOS SDK declares
+unavailable, so FH did not compile for iOS. Fixed upstream (FH PR #28,
+merged at 1df81790): on iOS `os_command()` runs nothing and returns false,
+and `os_getOS()` is `"iOS"`. CLove's vendored FH is re-synced to it, and the
+spike's force-included `system()` shim (`src/platform/fh_ios_compat.h`) is
+gone. Two follow-ups for FH upstream are in the vendored copy already (see
+"Integration"): the editor support regenerated from PR #28's doc change,
+and one comment in `fh.h` re-indented for CLove's clang-format check.
 
 ### 2.11 New engine API (all in `claude/ios-port` or contracted here)
 
@@ -209,10 +225,11 @@ and its `-include`.
 | `love.window.getSafeArea()` -> `[x, y, w, h]` | **done** | area no system UI covers, pixels on iOS; whole window on desktop |
 | `love.graphics.getDPIScale()` | **fixed for iOS** | pixels per point (3) |
 | `love.system.getOS()` | works | `"iOS"` (SDL_GetPlatform) |
-| `love.filesystem.getSaveDirectory(org, app)` | works | writable dir, trailing `/` |
-| `love_touchpressed/moved/released(t)` | runtime worker | section 2.7 |
-| mouse callbacks' `m[3]` = `istouch` | runtime worker | section 2.7 |
-| `love_visible(bool)`, `love_lowmemory()` | runtime worker | section 2.6 |
+| `love.filesystem.getSaveDirectory([org, app])` | **done** | writable dir, trailing `/`; no arguments: the game's own (config.fh `c.identity`, `c.organization`) |
+| `love_touchpressed/moved/released(t)` | **done** | section 2.7 |
+| `love.touch.getTouches()`, `love.touch.getPosition(id)` | **done** | polling, section 2.7 |
+| mouse callbacks' `m[3]` = `istouch` | **done** | section 2.7 |
+| `love_visible(bool)`, `love_lowmemory()` | **done** | section 2.6 |
 | `love.window.setMode/setFullscreen/setPosition/...` | done | harmless no-ops on iOS |
 | `love.event.quit()` | works | ends the app (tests use it); a shipped game must not offer "quit" on iOS (App Review) |
 
@@ -229,7 +246,8 @@ and its `-include`.
 3. **Simulator speed**: the game runs ~12 fps at 3x in the simulator. Use
    `CLOVE_IOS_LOW_DPI=1` (one pixel per point, ~90 fps) for gameplay tests
    in the simulator, full density for screenshots of the look.
-4. **Frame pacing** missing until the renderer worker lands it.
+4. **Frame pacing**: done (60 Hz on an iPhone, 2.9); 120 Hz on ProMotion
+   phones would need `CADisableMinimumFrameDurationOnPhone`.
 5. **MSAA off** on iOS (aliased polygon edges, mostly invisible at 3x).
    Turn it on if the game's look needs it; then screenshots via
    `glReadPixels` need a resolve first.
@@ -241,7 +259,8 @@ and its `-include`.
    `dlopen` path (unused, but present).
 8. **Lua** is not ported to iOS (`lua_mainactivity.c` does not call
    `platform_init`); only the FH backend is.
-9. The FH `system()` shim (2.10) stays until FH upstream and a re-sync.
+9. The vendored FH is FH main 1df81790 plus two small commits not yet
+   upstream (2.10); until FH takes them, a plain re-sync undoes them.
 10. Simulator quirk: SDL logs "Unbalanced calls to begin/end appearance
     transitions" at launch; harmless.
 
@@ -268,8 +287,9 @@ xcrun simctl io <UDID> screenshot out.png
 xcrun simctl get_app_container <UDID> org.clove.app data
 ```
 
-The first configure takes ~3.5 minutes (Xcode generator); later builds are
-incremental and the game is re-copied every time. Build directory default:
+The first configure takes ~10 seconds (SDL3's configure checks are
+preseeded, `platform/ios/sdl_preseed.cmake`); a fresh build ~25 s on an M3
+Max. Later builds are incremental and the game is re-copied every time. Build directory default:
 `build-ios-sim/` (gitignored). By hand:
 
 ```sh
@@ -327,6 +347,104 @@ on every one of those branches.
 
 ### Status
 
+#### Integration (claude/ios-port)
+
+Done on 2026-12-18 by the integrator. `claude/ios-port` is the spike plus,
+in this order: master 81edb3ec (#38 to #49), `claude/ios-build` 7dc38123,
+`claude/ios-render` 9ae8880a, `claude/ios-runtime` 62296d20, then the
+integration commits below. Not yet a PR.
+
+**Conflicts and how they were resolved**
+
+- master into the spike: `graphics_window.c`, `test_window_safearea.fh`,
+  SKILLS.md took master's dotted spelling (the safe-area code was the same).
+  The merge also left `graphics_getSafeArea()` defined twice in
+  graphics.c (both sides added it, in different places); one copy went.
+- ios-render: SKILLS.md only (the worker's graphics notes kept).
+- ios-runtime, `src/fh_mainactivity.c`: the worker's event pump
+  (`handle_event` / `pump_events` / `wait_while_in_background`) kept, with
+  master's `CLOVE_FRAME_TRACE` (`PHASE_NS`) and the 3D frame pacing
+  threaded through it (`poll_event()` inside the pump, the swap timed in
+  `draw_frame()`).
+- ios-runtime, `love.filesystem.read()` of a missing file: master (#28) makes
+  it a script error naming the file (catchable with `pcall`,
+  `test_filesystem.fh`); the worker had made it `null`. Master's contract is
+  kept; `test_save_directory.fh` and SKILLS.md now use `exists()` / `pcall`.
+- ios-runtime, `src/main.c`: master's CLOVE_3D bundle `chdir` and the
+  worker's `exit()` on iOS both kept. `tests/input/events.c`: master's
+  audio-format and reload/editor fixtures and the worker's touch, lifecycle
+  and terminate ones both kept.
+
+**Added at integration**
+
+- Follow-ups the workers left uncommitted in their worktrees: touch
+  coordinates kept in `double` all the way to the script (ios-runtime), and
+  `CFBundleSupportedPlatforms` left to Xcode (ios-build, ITMS-90542).
+- One API spelling: `tools/migrate_dotted_api.py --apply .` (261 names in 22
+  files: the demo, the new tests, the test runner's stub game, docs, C
+  comments and error strings). Editor catalogs regenerated with a new
+  `touch` area, the touch/visible/lowmemory callbacks, `m[3] = istouch` and
+  config.fh's `identity` / `organization`.
+- FH re-synced to FH main 1df81790 (FH PR #28: no `system()` on iOS,
+  `FH_OS` "iOS"); `src/platform/fh_ios_compat.h` and its `-include` are
+  gone. The vendored copy is FH main **plus two small commits that are not
+  upstream yet**: (1) the editor support regenerated, because PR #28 changed
+  `docs/doc.mkd` without it and `gen_editor_support.py --check` fails on FH
+  main itself; (2) one comment in `fh.h` re-indented, because
+  `tools/check_native.py` checks the FH lines PR #28 added and clang-format
+  reflows that comment with them. Both are prepared as patches against FH
+  main (`0001-Regenerate-the-editor-support-...patch`,
+  `0002-fh.h-indent-the-mt19937-comment-...patch`, scratchpad
+  `integ/fh-upstream/`); once FH takes them, a plain re-sync is a no-op.
+- `tools/check_native.py` (clang-format + clang-tidy on changed lines) passes
+  against master and against the push baseline 4d6b14f. Long functions are
+  split (`handle_event`, `graphics_Texture_setFilter`, the error screen's
+  `draw`, `touch_handleEvent`, `filesystem_useSaveDirectory`, the
+  lifecycle's `push_transition`, `platform_init`) and magic numbers named.
+  The error screen's capture is byte-identical before and after.
+- `audio_init()` / `audio_close()` survive a missing device or context (the
+  ios-build worker's report): no dangling device, no double close, the
+  stream list always exists; the game runs silent.
+- `tools/check.sh` runs the touch, lifecycle and terminate fixtures;
+  tests/README.md lists the new tests.
+
+**Verified**
+
+- Desktop, macOS: `tools/check.sh` and `tools/check.sh --2d` pass with
+  nothing skipped (108/108 FH tests, the buttons/touch/lifecycle/terminate
+  and audio-format fixtures, FH's sanitized suite, the native checks, the
+  3D/Aurelia checks in the first). `tests/check_api.py`: 615 functions.
+- Stuck in the Box on desktop (`tools/shot.sh`, seed 1): title 120,
+  training 300, arena autoplay 600 and 3600, shop 120, game over 120 --
+  every PNG byte-identical to master 81edb3ec's engine. A 36000-frame
+  autoplay (seed 7, box 13, score 507480) exits 0, also byte-identical.
+- iPhone 17 Pro simulator (iOS 26.2), the game bundled (126 files, 9.1 MB:
+  main.fh, config.fh, icon.png, src/, assets/): title, the start menu,
+  TRAINING, PLAY with the stick, JUMP, FIRE and DASH tapped and held (two
+  fingers at once), pause and resume, the options menu, HOME and back
+  (same pid, 0% CPU while away, the game paused itself), the FPS meter in
+  its corner, every control inside the safe area (186 px insets), a turn
+  to the other landscape. A 10-minute `STUCK_AUTOPLAY=1` run at
+  `CLOVE_IOS_LOW_DPI=1`: 59-60 fps paced, box 14, no errors, RSS 293 ->
+  303 MB. One 4-second launch with real audio: the device opened, no errors.
+  `platform/ios/run_tests_sim.sh`: **108/108**, none skipped, every test
+  ending by itself.
+
+**Known gaps**
+
+- No device run, no signing (as before).
+- `tools/check_native.py` sees only what the desktop build compiles: code
+  under `CLOVE_IOS` / `CLOVE_ES` (the pacer, the ES line path, platform.c's
+  iOS half) is formatted but not clang-tidied.
+- The app is ended by the OS only (no quit on iOS, by design); "no crash on
+  exit" was checked as `simctl terminate` plus no crash report, and by every
+  simulator test ending through `love.event.quit()` -> `exit()`.
+- `love.audio.newSource` with no audio context reports "file does not
+  exist" (pre-existing message), and `CLOVE_IOS_LOW_DPI=0` still turns low
+  DPI on (ios-runtime's notes).
+- At `CLOVE_IOS_LOW_DPI=1` the game's FPS meter overlaps its score (game
+  layout; fine at 3x).
+
 #### ios-build
 Branch `claude/ios-build` (from `claude/ios-port`). Owns CMakeLists.txt,
 platform/ios/**, .github/workflows/ios.yml, .gitignore.
@@ -356,6 +474,10 @@ platform/ios/**, .github/workflows/ios.yml, .gitignore.
   md5 hashing, src/net has no TLS), landscape only, full screen, status bar
   hidden, no `CADisableMinimumFrameDurationOnPhone`. `UIDeviceFamily` now
   comes only from `TARGETED_DEVICE_FAMILY` (Xcode warned about both).
+  `CFBundleSupportedPlatforms` is no longer in the template (it listed
+  iPhoneSimulator and iPhoneOS in every build, which App Store Connect
+  rejects as ITMS-90542); Xcode writes the build's own platform: `[iPhoneOS]`
+  in a device build, `[iPhoneSimulator]` in a simulator build.
 - Game bundling: `platform/ios/bundle_game.sh` (post-build) mirrors the game
   into `<App>.app/game/`, reads `.cloveignore` at build time, always leaves
   out `.git*`, `.svn`, `.hg`, `.DS_Store`, `.cloveignore`, and removes from
@@ -389,14 +511,19 @@ platform/ios/**, .github/workflows/ios.yml, .gitignore.
   `ios-simulator` artifact. The runner has Xcode 16.4 (iOS 18.5 SDK) and an
   iOS 26.2 simulator: both builds pass there with the preseed recorded on
   Xcode 27.3, and the suite passed 80/80 (~7 s a test: ~10 min; the
-  simulator's first boot ~1.5 min). Run
-  https://github.com/MuresanVladMihail/CLove/actions/runs/50140076380 got
-  that far before a newer push cancelled it; the run on the final commit is
-  in the ios-build report.
+  simulator's first boot ~1.5 min). Green on 7dc38123:
+  https://github.com/MuresanVladMihail/CLove/actions/runs/50144630457
+  (smoke 2/2, suite 80/80, 24 min).
 - Stuck in the Box (a scratch copy, the game folder untouched) built with
   `--name StuckInTheBox --display-name "Stuck in the Box"`: 109 files, 14 MB
   in the app with the .cloveignore below (67 MB folder); home screen shows
-  the crisp pixel-art box icon; title and arena autoplay run.
+  the crisp pixel-art box icon; title and arena autoplay run. Re-checked on
+  2026-12-18 with the game's own .cloveignore (now in the game folder) and
+  without the .wav music: 124 files, 9.1 MB in the app, nothing from
+  dist/, docs/, shots/, tools/ or the desktop saves; arena autoplay with the
+  game's touch controls runs, icon on the home screen
+  (`ib_shots/v2_home_screen_icon.png`, `ib_shots/v2_stuck_arena.png` under
+  `/private/tmp/claude-501/s/365729466569/scratchpad/ios/`).
 
 **How to**
 
@@ -478,15 +605,30 @@ and no marker. A run stops 0.5 s after its first marker, at the timeout
   `Warning: Could not load window icon: icon.png` (`graphics_loadAndSetIcon`
   in `fh_mainactivity.c`); iOS windows have no icon (the app icon is set at
   build time), so it could be skipped on `CLOVE_IOS`.
-- No test failed because of an engine bug, so nothing else to hand over.
+- ios-runtime, `src/audio/audio.c`, `src/audio/staticsource.c`,
+  `src/fhapi/audio.c`: when OpenAL gets no context (seen on the simulator
+  while this Mac was in maintenance sleep, where CoreAudio times out twice
+  at 15 s and `alcCreateContext` fails with ALC_OUT_OF_MEMORY; on a phone a
+  launch during an audio interruption could do the same), the engine starts
+  ~30 s late with no sound, which is fine, but:
+  (1) `audio_init()` closes the device and returns, leaving
+  `moduleData.device` dangling and `audio_StreamInit()` never run
+  (`playingStreams` stays NULL); `audio_close()` then destroys a NULL context
+  and closes the device a second time. `test_audio_ogg_stream` ended with
+  `malloc: *** error for object 0x47: pointer being freed was not allocated`.
+  (2) `audio_loadStatic()` returns 0 when `alGenBuffers` fails, so the script
+  gets "Could not load sound file assets/tone_stereo.ogg, file does not
+  exist" for a file that exists. Suggest: a "no audio" state that
+  `audio_close()`, the stream list and newSource respect (silent sources, or
+  a clear "audio unavailable" error).
+- No test failed because of an engine bug when audio works (80/80 here and
+  on CI).
 
 **Game worker (game-mobile)**
 
-- Put the `.cloveignore` above in the game folder.
-- `assets/music_arena.wav`, `music_shop.wav`, `music_title.wav` (5.2 MB) are
-  referenced only by `tools/check_atlas.py`, not by the game (it streams the
-  .ogg files): if they are leftovers, `/assets/music_*.wav` in .cloveignore
-  takes the app from 14 MB to ~9 MB.
+- Done by the game worker: the `.cloveignore` above (plus `/.gitignore`) is
+  in the game folder, and the unused `assets/music_*.wav` are gone (app
+  14 MB -> 9.1 MB).
 - The home screen squeezes "Stuck in the Box" (it fits, with tight letter
   spacing, on the iPhone Air); a shorter display name would read better.
 - `icon.png` at the game's root is what the app icon is made from (scaled
@@ -682,7 +824,9 @@ numbers sets a vec4, glyphs of fonts above ~90 px draw.
 
 #### ios-runtime
 Done, on branch `claude/ios-runtime`. FH upstream PR:
-https://github.com/MuresanVladMihail/FH/pull/28 (open, not merged).
+https://github.com/MuresanVladMihail/FH/pull/28, **merged** into FH `main`
+(2026-12-17, merge commit 1df81790). CLove's vendored FH is not re-synced yet,
+so the `fh_ios_compat.h` shim stays for now (see the last item below).
 
 **Contract (2.6, 2.7, 2.11): implemented as written.** The additions and the
 places where behaviour goes beyond the contract are listed under
@@ -760,6 +904,11 @@ unless noted:
    platform. Before, it passed a NULL buffer to `fh_new_string()` and
    crashed, which is what any game reading its save on the first run would
    hit. This is a desktop change, but only to a path that used to crash.
+   **Superseded at integration:** master (#28) had fixed the same crash the
+   other way -- a missing file is a script error naming the file, which
+   `pcall` catches, locked in by `test_filesystem.fh` -- and that contract
+   is kept. `test_save_directory.fh` now checks `exists()` and a pcall'd
+   read.
 4. **`love_focus` on iOS comes from the lifecycle** (scene resigns or
    becomes active), not only from SDL's window focus events. SDL does send
    those on iOS (through `SDL_SetKeyboardFocus`, verified), but they are
@@ -832,7 +981,11 @@ needing a decision):
 - `CLOVE_IOS_LOW_DPI` is checked for presence, so `=0` also turns it on
   (graphics.c, ios-render).
 
-Changes needed in files this worker does not own:
+Changes needed in files this worker does not own (state after the
+integration: the error screen has its own lifecycle watch from ios-render
+and waits in the background; check.sh runs the three fixture scenarios;
+tests/README.md lists the tests; FH is re-synced and the shim is gone;
+`platform/ios/run_tests_sim.sh` is the simulator runner, in CI):
 
 - **src/error/error_screen.c** (ios-render): its loop draws every 16 ms,
   so it would draw in the background and a device would kill the app.
@@ -854,8 +1007,12 @@ Changes needed in files this worker does not own:
   `SIMCTL_CHILD_CLOVE_IOS_GAME=<test>` and `--stdout=<container>/tmp/x.log`,
   wait for the pid to leave `launchctl list`, grep `CLOVE_TEST_OK`) gives
   CI a real iOS test run now that the process ends.
-- After FH PR #28 merges and CLove re-syncs FH: delete
-  `src/platform/fh_ios_compat.h` and its `-include` in CMakeLists.txt.
+- FH PR #28 is merged; once CLove re-syncs FH (an FH re-sync PR, as in
+  CLAUDE.md), delete `src/platform/fh_ios_compat.h` and its `-include` in
+  CMakeLists.txt. The re-synced `c_funcs.c` compiles for iOS by itself, and
+  `os_getOS()` then says "iOS".
 
 #### game-mobile
-Not started.
+Done in the game's own repository (Stuck in the Box 28c659e: the iOS touch
+layer in src/touch, src/platforms, the safe-area layout, the FPS meter, the
+.cloveignore). It runs on the integrated engine unchanged; see "Integration".

@@ -375,12 +375,22 @@ What every change has to respect:
   (`CLOVE_IOS_TEAM_ID`, off when empty). A game's `.cloveignore` keeps files
   out of the app (`platform/ios/bundle_game.sh`).
 - Tests on the simulator: `platform/ios/run_tests_sim.sh --device <UDID>`.
-  The app does not exit when the script ends, and simctl hides its exit
-  code, so it judges by the console (`CLOVE_TEST_OK`, `ERROR:`). CI:
+  `main()` calls `exit()` on iOS when the game ends (SDL's UIKit glue
+  would keep an empty app alive), but simctl hides the exit code, so the
+  runner judges by the console (`CLOVE_TEST_OK`, `ERROR:`). CI:
   `.github/workflows/ios.yml`.
+- The app lifecycle (`src/platform/lifecycle.c`): SDL3 gives background /
+  foreground / terminate / low-memory only to event watchers, twice each on
+  iOS. In the background nothing may touch GL (a device kills the app), so
+  the main loop waits in `SDL_WaitEventTimeout` and audio is suspended with
+  `alcSuspendContext` (mojoAL and `src/audio/device.c` stay as they are).
+- Touch: `src/touch.c` turns SDL's fingers into `love_touchpressed/moved/
+  released` with small stable ids, in pixels; `love.touch.*` polls.
 - SDL3's configure checks are preseeded on iOS (`platform/ios/sdl_preseed.cmake`,
   ~4 minutes -> seconds). After an Xcode/SDK upgrade, or when SDL is
   re-vendored, run `platform/ios/update_sdl_preseed.sh` and review the diff.
+- FH compiles for iOS as vendored (FH PR #28: no `system()` there); there is
+  no shim any more.
 
 ## Platform gotchas
 
