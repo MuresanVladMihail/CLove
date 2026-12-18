@@ -5,6 +5,8 @@
 # CLOVE_IOS_SDL_PRESEED is ON. A check whose variable is already defined
 # is skipped, so this replaces ~180 one-off Xcode builds.
 foreach(clove_pair
+    "COMPILER_HAS_SEM_CLOCKWAIT_NP="
+    "COMPILER_HAS_SEM_CLOCKWAIT="
     "COMPILER_HAS_SEM_TIMEDWAIT="
     "COMPILER_SUPPORTS_ARMNEON=1"
     "COMPILER_SUPPORTS_FCOLOR_DIAGNOSTICS=1"
@@ -46,6 +48,7 @@ foreach(clove_pair
     "HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR="
     "HAVE_POSIX_SPAWN=1"
     "HAVE_PPOLL="
+    "HAVE_PTHREAD_CONDATTR_SETCLOCK="
     "HAVE_PTHREAD_H=1"
     "HAVE_PTHREAD_NP_H="
     "HAVE_PTHREAD_SETNAME_NP=1"

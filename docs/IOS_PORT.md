@@ -212,8 +212,8 @@ with vsync on, `graphics_swap()` paces to the display's refresh rate on iOS
 FH's `os_command()` called `system()`, which the iOS SDK declares
 unavailable, so FH did not compile for iOS. Fixed upstream (FH PR #28,
 merged at 1df81790): on iOS `os_command()` runs nothing and returns false,
-and `os_getOS()` is `"iOS"`. CLove's vendored FH is FH main 144e6b1 (master
-re-synced it for the networking, #48, and that includes PR #28), and the
+and `os_getOS()` is `"iOS"`. CLove's vendored FH is master's (FH main
+deab27c since #63; every re-sync since #48 includes PR #28), and the
 spike's force-included `system()` shim (`src/platform/fh_ios_compat.h`) is
 gone. FH's networking (ENet) compiles for iOS too.
 
@@ -352,7 +352,8 @@ Done on 2026-12-18 by the integrator. `claude/ios-port` is the spike plus,
 in this order: master 81edb3ec (#38 to #49), `claude/ios-build` 7dc38123,
 `claude/ios-render` 9ae8880a, `claude/ios-runtime` 62296d20, the
 integration commits below, and then master 62998c79 (#48, FH networking),
-which landed meanwhile. Not yet a PR.
+which landed meanwhile, and later master 7abf282f and 0f1ac85c (#51 to #66,
+see "Third master merge" below). Not yet a PR.
 
 **Conflicts and how they were resolved**
 
@@ -435,6 +436,53 @@ noted)
   `platform/ios/run_tests_sim.sh`: **110/110** on the final tree (108/108
   before the merge), none skipped, every test ending by itself, `test_net`
   included.
+
+**Third master merge** (7abf282f, then 0f1ac85c: #51 to #66)
+
+Master brought SDL 3.4.22, the Wayland/EGL GLEW fix, the 2D editor, FH
+re-syncs (now FH main deab27c), Orbit, Lua deprecated, Chipmunk/zlib
+removed, stb_image 2.34, audio fixes, the shader translator and hidden runs
+(`CLOVE_HIDDEN=1`). Conflicts in graphics.c/.h, canvas.c, main.c and
+SKILLS.md; fh_mainactivity.c, CMakeLists.txt, error_screen.c, mouse.c,
+tests/input/events.c and tools/check.sh merged by themselves.
+
+- The screen: master binds it only through `graphics_bindScreen()`, and
+  `graphics_screenFramebuffer()` is the one place that knows which
+  framebuffer it is: a hidden run's offscreen one, else the window's own,
+  0 on desktop and SDL's UIKit framebuffer on iOS. Reading it with
+  `CLOVE_IOS_MSAA` resolves into SDL's resolve framebuffer first
+  (`graphics_resolveWindow()`). `graphics_getDefaultFramebuffer()` is gone;
+  canvas.c calls `graphics_bindScreen()`. Screenshots are master's
+  `graphics_readScreen()` (the screen even while a canvas is bound) with the
+  iOS Documents path.
+- GL loading: master's `graphics_loadGL()` (`glewContextInit()`) and
+  `graphics_setDefaultState()`; on `CLOVE_ES` `graphics_loadGL()` does
+  nothing (no GLEW). master's "needs OpenGL 3.3" message says OpenGL ES 3.0
+  there.
+- Vsync: the iOS pacer reads master's `swapInterval`; `graphics_swap()`
+  checks GL errors, presents a hidden window master's way, else paces (iOS)
+  and swaps.
+- Hidden runs: `graphics_setHidden()` ignores `CLOVE_HIDDEN` on
+  `CLOVE_MOBILE` and says so in the log (a phone's window is the screen;
+  the Simulator shows nothing unless Simulator.app is open). main.c keeps
+  both `hide_if_asked()` and the iOS `finish()`.
+- `CLOVE_SHADERXC` defaults OFF on iOS (cmake/shaderxc.cmake): GLES takes the
+  game's GLSL as it is and nothing in the app links the translator.
+- `platform/ios/sdl_preseed.cmake` regenerated for SDL 3.4.22: three new
+  answers (`COMPILER_HAS_SEM_CLOCKWAIT`, `..._NP`,
+  `HAVE_PTHREAD_CONDATTR_SETCLOCK`), the rest unchanged; a fresh iOS
+  configure runs no check again (10 s).
+
+Verified on the merged tree: `tools/check.sh` and `tools/check.sh --2d` on
+macOS, hidden (120/120 FH tests, the hidden-window, input, touch,
+lifecycle, terminate, audio and shaderxc checks, the native gate against
+4d6b14f and against master); `tests/check_api.py` 615 functions; the 2D
+check on Linux in Docker (gcc 14, arm64, Xvfb, EGL and no-GL-3.3 included).
+iPhone Air simulator (iOS 26.2), headless: `run_tests_sim.sh` **120/120**,
+none skipped; Stuck in the Box bundled (126 files, 9.1 MB): title and
+TRAINING at 3x, `STUCK_START=arena STUCK_AUTOPLAY=1` at `CLOVE_IOS_LOW_DPI=1`
+(box 2 after 40 s, ~57 fps), `CLOVE_GL_DEBUG=1` with no GL error (window
+framebuffer 1), `CLOVE_HIDDEN=1` ignored as above. No crash report.
 
 **Known gaps**
 
