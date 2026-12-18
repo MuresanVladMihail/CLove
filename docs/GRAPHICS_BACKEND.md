@@ -9,8 +9,8 @@ built now** by the Metal session on `claude/metal-backend`, against this
 draft header (§10, §15); W3 (3D) has not started. A change to the spec, or to
 `backend.h`, goes through the architect, and the two change together.
 
-Base: `origin/master` 7abf282f, which has the shader translator (PR #64,
-d713aa1d; §11) and CLOVE_HIDDEN (PR #65; §9). Branch read for this design:
+Base: `origin/master` 0f1ac85c, which has the shader translator (PR #64,
+d713aa1d; §11) and CLOVE_HIDDEN (PR #65, 7abf282f; §9). Branch read for this design:
 `origin/claude/ios-port` cd9a8d35.
 
 Updated on 2026-12-18 with what the coordinator, the owner and the Metal
@@ -1362,7 +1362,7 @@ What is left, and who does it:
 - Recorded on Mesa 25.2.8 llvmpipe (LLVM 20), aarch64
   (`expected/RENDERER.txt`): the first 15 from master 38b64791, the other 5
   on 04bb54c2 (no engine change for Linux in between: the first 15 are still
-  identical there). The CI job runs on `ubuntu-24.04-arm` in an
+  identical there); `error_screen` again on 0f1ac85c (below). The CI job runs on `ubuntu-24.04-arm` in an
   `ubuntu:24.04` container with the image's packages, so it matches.
 - **Unchanged by CLOVE_HIDDEN** (master 7abf282f, PR #65): all 20 identical,
   twice with `--3d` and once in a 2D-only build. Nothing to re-record: the
@@ -1370,6 +1370,13 @@ What is left, and who does it:
   FBO 0, which `graphics_bindScreen()` binds as before), and the change #65
   makes to what a windowed run photographs, `captureScreenshot()` reading
   the screen while a canvas is bound, is in no scene yet (below).
+- **`error_screen` re-recorded on 0f1ac85c** (PR #63, the FH re-sync): FH
+  now reports an error at the failing instruction's own place
+  (`fh_get_addr_src_loc()`, FH #34; it took the instruction before's), so
+  the scene's message reads `main.fh:21:9` (the `error(` call) instead of
+  `main.fh:21:15` (its string argument), and the shorter line wraps
+  differently. The other 19 are identical, twice with `--3d` and once
+  2D-only, before and after.
 - **Not covered yet, on purpose**:
   - mip sampling, anisotropy and a non-zero LOD bias: master's mipmapped
     image draws black (it builds the chain while `GL_TEXTURE_MAX_LEVEL` is 0).
