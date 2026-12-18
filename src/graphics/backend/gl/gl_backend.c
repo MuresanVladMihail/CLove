@@ -1894,44 +1894,169 @@ static void gl_target_size(const clove_gfx_target *target, int *width, int *heig
 
 /* ==== SECTION 8: state and clears (worker C) ================================================== */
 
-/* Skeleton. Reproduces graphics.c:454-456 (glClear), 887-970 (mask, blend,
- * scissor) and render.c:397-400 (depth). */
+/* Master's state calls, each issued as master issues it and every time (no
+ * state is cached, section 1): glClear with the clear colour that master
+ * sets in graphics_setBackgroundColor() (graphics.c:444, :454-456), the
+ * colour mask (graphics.c:887-894), the blend table (graphics.c:907-955),
+ * the scissor (graphics.c:957-970) and render.c's depth state
+ * (render.c:397-399). Each does nothing while the backend is down: there is
+ * no context to call. */
 
+/* The colour channels of an rgba array. */
+enum { GLB_R, GLB_G, GLB_B, GLB_A };
+
+/* A blend mode as graphics_setBlendMode() leaves it: glBlendFuncSeparate's
+ * four factors, then glBlendEquation's equation. */
+typedef struct {
+    GLenum src_rgb;
+    GLenum dst_rgb;
+    GLenum src_alpha;
+    GLenum dst_alpha;
+    GLenum equation;
+} gl_blend_state;
+
+/* graphics.c:907-955, by clove_gfx_blend (docs 5.9). ALPHA's alpha source
+ * is ONE, not SRC_ALPHA; SUBTRACTIVE is ADDITIVE's factors with
+ * REVERSE_SUBTRACT (master's fallthrough); REPLACE keeps blending on with
+ * ONE/ZERO, which is also master's `default:` and so what an unknown mode
+ * gets. The eighth, initial state (SRC_ALPHA/ONE_MINUS_SRC_ALPHA for alpha
+ * too) is no entry: init's default state (section 3) leaves it, and it lasts
+ * until the first blend() call, as master's quirk does (docs 5.14). */
+static const gl_blend_state GLB_BLENDS[] = {
+    [CLOVE_GFX_BLEND_ADDITIVE] = {GL_SRC_ALPHA, GL_ONE, GL_SRC_ALPHA, GL_ONE, GL_FUNC_ADD},
+    [CLOVE_GFX_BLEND_ALPHA] = {GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA,
+                               GL_FUNC_ADD},
+    [CLOVE_GFX_BLEND_SUBTRACTIVE] = {GL_SRC_ALPHA, GL_ONE, GL_SRC_ALPHA, GL_ONE,
+                                     GL_FUNC_REVERSE_SUBTRACT},
+    [CLOVE_GFX_BLEND_MULTIPLICATIVE] = {GL_DST_COLOR, GL_ZERO, GL_DST_COLOR, GL_ZERO, GL_FUNC_ADD},
+    [CLOVE_GFX_BLEND_PREMULTIPLIED] = {GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
+                                       GL_ONE_MINUS_SRC_ALPHA, GL_FUNC_ADD},
+    [CLOVE_GFX_BLEND_REPLACE] = {GL_ONE, GL_ZERO, GL_ONE, GL_ZERO, GL_FUNC_ADD},
+    [CLOVE_GFX_BLEND_SCREEN] = {GL_ONE, GL_ONE_MINUS_SRC_COLOR, GL_ONE, GL_ONE_MINUS_SRC_COLOR,
+                                GL_FUNC_ADD},
+};
+
+/* glDepthFunc's names, by clove_gfx_compare. */
+static const GLenum GLB_COMPARES[] = {
+    [CLOVE_GFX_COMPARE_NEVER] = GL_NEVER,     [CLOVE_GFX_COMPARE_LESS] = GL_LESS,
+    [CLOVE_GFX_COMPARE_EQUAL] = GL_EQUAL,     [CLOVE_GFX_COMPARE_LEQUAL] = GL_LEQUAL,
+    [CLOVE_GFX_COMPARE_GREATER] = GL_GREATER, [CLOVE_GFX_COMPARE_NOTEQUAL] = GL_NOTEQUAL,
+    [CLOVE_GFX_COMPARE_GEQUAL] = GL_GEQUAL,   [CLOVE_GFX_COMPARE_ALWAYS] = GL_ALWAYS,
+};
+
+/* The depth glClear writes. glClearDepth clamps to [0, 1] itself but leaves
+ * NaN to the driver; NaN clears to 1, the far plane and GL's default, as on
+ * Metal (docs 5.8). A value in range reaches GL unchanged: master never
+ * calls glClearDepth, so its clears use that default 1. */
+static float gl_clear_depth_value(float depth) {
+    if (!(depth <= 1.0f)) {
+        return 1.0f;
+    }
+    return depth < 0 ? 0 : depth;
+}
+
+/* glClear semantics (docs 5.8): the whole target whatever the viewport,
+ * inside the scissor, through the colour mask; depth only while glDepthMask
+ * lets it (the DEPTH bit is passed with writes off too: glClear honours the
+ * mask itself, so the main loop's 2D clear clears no depth, as today). A
+ * COLOR flag without rgba clears no colour. */
 static void gl_api_clear(uint32_t flags, const float rgba[CLOVE_GFX_VEC4_FLOATS], float depth) {
-    (void)flags;
-    (void)rgba;
-    (void)depth;
-    gl_not_implemented("clear");
+    GLbitfield mask = 0;
+    if (!gl.up) {
+        return;
+    }
+    if ((flags & CLOVE_GFX_CLEAR_COLOR) && rgba) {
+        glClearColor(rgba[GLB_R], rgba[GLB_G], rgba[GLB_B], rgba[GLB_A]);
+        mask |= GL_COLOR_BUFFER_BIT;
+    }
+    if (flags & CLOVE_GFX_CLEAR_DEPTH) {
+        GLB_CLEAR_DEPTH(gl_clear_depth_value(depth));
+        mask |= GL_DEPTH_BUFFER_BIT;
+    }
+    if (mask) {
+        glClear(mask);
+    }
+    gl_check("clear");
 }
 
+/* A rectangle as GL takes it for the bound target: a negative size becomes
+ * 0 (GL refuses it with GL_INVALID_VALUE and keeps the old box, which master
+ * then enabled: an empty box instead), then the screen's flip. */
+static void gl_state_rect(const clove_gfx_rect *rect, clove_gfx_rect *out) {
+    clove_gfx_rect sized = *rect;
+    sized.w = sized.w < 0 ? 0 : sized.w;
+    sized.h = sized.h < 0 ? 0 : sized.h;
+    gl_flip_rect(gl.bound, &sized, out);
+}
+
+/* The full target is master's glViewport(0, 0, w, h) (graphics.c:282,
+ * canvas.c:80/85); the flip leaves a full rectangle as it is. */
 static void gl_api_viewport(const clove_gfx_rect *rect) {
-    (void)rect;
-    gl_not_implemented("viewport");
+    clove_gfx_rect box;
+    if (!gl.up || !rect) {
+        return;
+    }
+    gl_state_rect(rect, &box);
+    glViewport(box.x, box.y, box.w, box.h);
 }
 
+/* graphics_clearScissor() and graphics_setScissor(): glScissor, then
+ * glEnable, in that order. On the screen the flip turns shared code's
+ * top-left y back into the script's bottom-up y, so GL gets exactly the box
+ * it gets today (docs 5.1); a canvas's box is passed as it is. A box partly
+ * outside the target is left to GL, which clips it. */
 static void gl_api_scissor(const clove_gfx_rect *rect) {
-    (void)rect;
-    gl_not_implemented("scissor");
+    clove_gfx_rect box;
+    if (!gl.up) {
+        return;
+    }
+    if (!rect) {
+        glDisable(GL_SCISSOR_TEST);
+        return;
+    }
+    gl_state_rect(rect, &box);
+    glScissor(box.x, box.y, box.w, box.h);
+    glEnable(GL_SCISSOR_TEST);
 }
 
 static void gl_api_blend(clove_gfx_blend mode) {
-    (void)mode;
-    gl_not_implemented("blend");
+    const gl_blend_state *b = &GLB_BLENDS[CLOVE_GFX_BLEND_REPLACE];
+    if (!gl.up) {
+        return;
+    }
+    if ((unsigned)mode < sizeof GLB_BLENDS / sizeof GLB_BLENDS[0]) {
+        b = &GLB_BLENDS[mode];
+    }
+    glBlendFuncSeparate(b->src_rgb, b->dst_rgb, b->src_alpha, b->dst_alpha);
+    glBlendEquation(b->equation);
 }
 
 static void gl_api_color_mask(bool r, bool g, bool b, bool a) {
-    (void)r;
-    (void)g;
-    (void)b;
-    (void)a;
-    gl_not_implemented("color_mask");
+    if (gl.up) {
+        glColorMask(r ? GL_TRUE : GL_FALSE, g ? GL_TRUE : GL_FALSE, b ? GL_TRUE : GL_FALSE,
+                    a ? GL_TRUE : GL_FALSE);
+    }
 }
 
+/* render.c:397-399's order: the test, the writes, the function. As in GL,
+ * the test off also stops depth writes; on a target without depth GL
+ * passes every fragment and writes nothing. An unknown compare changes
+ * nothing. */
 static void gl_api_depth(bool test, bool write, clove_gfx_compare compare) {
-    (void)test;
-    (void)write;
-    (void)compare;
-    gl_not_implemented("depth");
+    if (!gl.up) {
+        return;
+    }
+    if ((unsigned)compare >= sizeof GLB_COMPARES / sizeof GLB_COMPARES[0]) {
+        gl_log("depth: unknown compare %d ignored", (int)compare);
+        return;
+    }
+    if (test) {
+        glEnable(GL_DEPTH_TEST);
+    } else {
+        glDisable(GL_DEPTH_TEST);
+    }
+    glDepthMask(write ? GL_TRUE : GL_FALSE);
+    glDepthFunc(GLB_COMPARES[compare]);
 }
 
 static void gl_flip_rect(const clove_gfx_target *target, const clove_gfx_rect *in,
@@ -1949,64 +2074,621 @@ static void gl_flip_rect(const clove_gfx_target *target, const clove_gfx_rect *i
 
 /* ==== SECTION 9: shaders, uniforms, draw (worker C) =========================================== */
 
-/* Skeleton. Reproduces shader.c whole, list_shaders.h's wrapping (and
- * ios-port's ES preamble and gl_PointSize), graphics.c:491-565 (the draw)
- * and geometry.c:118-121 (the line width). */
+/* Master's shader.c, list_shaders.h and graphics_drawArray(). Nothing is
+ * printed: the logs go back in the result and shared code prints them. */
+
+/* ---- the LOVE_2D wrapping: list_shaders.h:4-57 byte for byte (these bytes
+ * reach the compiler). CLOVE_ES: ios-port's GLSL ES 3.00 preamble (highp,
+ * guaranteed in ES 3.0 fragment shaders) and gl_PointSize = 1.0 (ES takes a
+ * point's size only from the vertex shader; desktop from glPointSize, 1). */
+#ifdef CLOVE_ES
+#define GLB_GLSL_VERTEX_PREAMBLE "#version 300 es\nprecision highp float;\n"
+#define GLB_GLSL_FRAGMENT_PREAMBLE "#version 300 es\nprecision highp float;\nprecision highp int;\n"
+#define GLB_GLSL_POINT_SIZE "  gl_PointSize = 1.0;\n"
+#else
+#define GLB_GLSL_VERTEX_PREAMBLE "#version 330 core\n"
+#define GLB_GLSL_FRAGMENT_PREAMBLE "#version 330 core\n"
+#define GLB_GLSL_POINT_SIZE ""
+#endif
+
+#define GLB_DEFAULT_SAMPLER "tex" /* LOVE_2D's main sampler */
+
+/* The bodies a NULL source stands for. */
+static const char GLB_DEFAULT_POSITION[] =
+    "vec4 position(mat4 transform_projection, vec4 vertex_position) {\n"
+    "  return transform_projection * vertex_position;\n"
+    "}\n";
+static const char GLB_DEFAULT_EFFECT[] =
+    "vec4 effect( vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords ) {\n"
+    "  return Texel(tex, texture_coords) * color;\n"
+    "}\n";
+
+/* `extern` (LOVE's uniform) is reserved in GLSL: mapped to uniform. */
+static const char GLB_VERTEX_HEADER[] =
+    GLB_GLSL_VERTEX_PREAMBLE "#define extern uniform\n"
+                             "uniform mat4 projection;\n"
+                             "uniform mat4 view;\n"
+                             "uniform mat4 model;\n"
+                             "uniform mat2 textureRect;\n"
+                             "uniform vec2 size;\n"
+                             "layout(location = 0) in vec2 vPos;\n"
+                             "layout(location = 1) in vec2 vUV;\n"
+                             "layout(location = 2) in vec4 vColor;\n"
+                             "out vec2 fUV;\n"
+                             "out vec4 fColor;\n";
+
+/* Quirk kept (docs 5.14): position() is never called. textureRect: column 0
+ * the offset, column 1 the scale; 0.1 is CLOVE_GFX_2D_Z. */
+static const char GLB_VERTEX_FOOTER[] =
+    "void main() {\n"
+    "gl_Position = projection * view * model * vec4(vPos * size, 0.1, 1.0);\n"
+    "  fUV = textureRect[0] + vUV * textureRect[1];\n"
+    "  fColor = vColor;\n" GLB_GLSL_POINT_SIZE "}\n";
+
+static const char GLB_FRAGMENT_HEADER[] =
+    GLB_GLSL_FRAGMENT_PREAMBLE "#define extern uniform\n"
+                               "#define Image sampler2D\n"
+                               "#define Texel(s, c) texture((s), (c))\n"
+                               "in vec2 fUV;\n"
+                               "in vec4 fColor;\n"
+                               "uniform Image " GLB_DEFAULT_SAMPLER ";\n"
+                               "uniform vec4 color;\n"
+                               "out vec4 FragColor;\n";
+
+/* Quirk kept (docs 5.14): screen_coords is always (0, 0). */
+static const char GLB_FRAGMENT_FOOTER[] =
+    "void main() {\n"
+    "  FragColor = effect(color * fColor, " GLB_DEFAULT_SAMPLER ", fUV,vec2(0.0, 0.0));\n"
+    "}\n";
+
+/* ---- logs and the live shaders --------------------------------------------------------------- */
+
+/* A malloc'd copy: the caller of shader_new frees the logs with free(). */
+static char *gl_shader_text(const char *text) {
+    size_t size = strlen(text) + 1;
+    char *copy = malloc(size);
+    return copy ? memcpy(copy, text, size) : NULL;
+}
+
+/* A stage's or the program's info log, malloc'd, "" when empty; a stage's
+ * is kept on success too (warnings, shader.c:33-40). */
+static char *gl_shader_info_log(GLuint object, bool program) {
+    GLint length = 0;
+    (program ? glGetProgramiv : glGetShaderiv)(object, GL_INFO_LOG_LENGTH, &length);
+    char *log = calloc(length > 0 ? (size_t)length : 1, 1);
+    if (log && length > 0) {
+        (program ? glGetProgramInfoLog : glGetShaderInfoLog)(object, length, NULL, log);
+    }
+    return log;
+}
+
+/* Fails shader_new with `status`, `why` in the program log. */
+static bool gl_shader_fail(clove_gfx_shader_result *out, clove_gfx_shader_status status,
+                           const char *why) {
+    out->status = status;
+    free(out->program_log);
+    out->program_log = gl_shader_text(why);
+    return false;
+}
+
+/* Every shader not yet freed, for gl_shader_forget_texture(); kept across
+ * shutdown(), which the game's shaders outlive. */
+static struct {
+    clove_gfx_shader **list;
+    int count;
+} gl_live_shaders;
+
+static bool gl_shader_remember(clove_gfx_shader *shader) {
+    size_t size = ((size_t)gl_live_shaders.count + 1) * sizeof *gl_live_shaders.list;
+    clove_gfx_shader **list = realloc(gl_live_shaders.list, size);
+    if (list) {
+        gl_live_shaders.list = list;
+        list[gl_live_shaders.count++] = shader;
+    }
+    return list != NULL;
+}
+
+static void gl_shader_forget_texture(const clove_gfx_texture *texture) {
+    for (int i = 0; texture && i < gl_live_shaders.count; i++) {
+        clove_gfx_shader *shader = gl_live_shaders.list[i];
+        for (int slot = 0; slot < shader->slot_count; slot++) {
+            shader->slots[slot] = shader->slots[slot] == texture ? NULL : shader->slots[slot];
+        }
+    }
+}
+
+/* ---- compile and link ------------------------------------------------------------------------ */
+
+/* LOVE_2D: header, body (or the default), footer in one string, as
+ * shader.c:70-102 joins them. GLSL_330: the source as it is. */
+static char *gl_shader_source(const clove_gfx_shader_desc *desc, bool vertex) {
+    const char *body = vertex ? desc->vertex : desc->fragment;
+    if (desc->kind == CLOVE_GFX_SHADER_GLSL_330) {
+        return gl_shader_text(body);
+    }
+    const char *parts[] = {vertex ? GLB_VERTEX_HEADER : GLB_FRAGMENT_HEADER,
+                           body     ? body
+                           : vertex ? GLB_DEFAULT_POSITION
+                                    : GLB_DEFAULT_EFFECT,
+                           vertex ? GLB_VERTEX_FOOTER : GLB_FRAGMENT_FOOTER};
+    size_t lengths[] = {strlen(parts[0]), strlen(parts[1]), strlen(parts[2])};
+    char *source = malloc(lengths[0] + lengths[1] + lengths[2] + 1);
+    for (size_t i = 0, at = 0; source && i <= 2; at += lengths[i++]) {
+        memcpy(source + at, parts[i], lengths[i] + (i == 2));
+    }
+    return source;
+}
+
+/* Compiles one stage into *log and attaches it (shader.c:25-68): the stage
+ * object is deleted either way. ES adds ios-port's hint to a failure's log
+ * (its shader.c:62-66): what most often breaks a desktop shader there. */
+static bool gl_shader_stage(GLuint program, GLenum stage, const char *source, char **log) {
+    GLint status = GL_FALSE;
+    GLuint id = glCreateShader(stage);
+    glShaderSource(id, 1, &source, NULL);
+    glCompileShader(id);
+    glGetShaderiv(id, GL_COMPILE_STATUS, &status);
+    *log = gl_shader_info_log(id, false);
+#ifdef CLOVE_ES
+    static const char HINT[] = "\n(GLSL ES 3.00 has no implicit int -> float conversion: "
+                               "write 1.0, not 1, where a float is meant)";
+    char *longer = status == GL_TRUE || !*log ? NULL : realloc(*log, strlen(*log) + sizeof HINT);
+    *log = longer ? strcat(longer, HINT) : *log;
+#endif
+    if (status == GL_TRUE) {
+        glAttachShader(program, id);
+    }
+    glDeleteShader(id);
+    return status == GL_TRUE;
+}
+
+/* shader.c:236-283: vertex, then fragment, a failure returned at once;
+ * LOVE_2D binds the attributes by name before linking (GLSL_330 has its own
+ * layout qualifiers); the program log is the link error, or "" as master's. */
+static bool gl_shader_compile_link(clove_gfx_shader *shader, const clove_gfx_shader_desc *desc,
+                                   clove_gfx_shader_result *out) {
+    GLint linked = GL_FALSE;
+    for (int i = 0; i < 2; i++) {
+        char *source = gl_shader_source(desc, i == 0);
+        char **log = i == 0 ? &out->vertex_log : &out->fragment_log;
+        bool ok =
+            source && gl_shader_stage(shader->program,
+                                      i == 0 ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER, source, log);
+        *log = *log ? *log : gl_shader_text("out of memory");
+        free(source);
+        if (!ok) {
+            out->status = i == 0 ? CLOVE_GFX_SHADER_VERTEX_ERROR : CLOVE_GFX_SHADER_FRAGMENT_ERROR;
+            return false;
+        }
+    }
+    if (shader->kind == CLOVE_GFX_SHADER_LOVE_2D) {
+        glBindAttribLocation(shader->program, 0, "vPos");
+        glBindAttribLocation(shader->program, 1, "vUV");
+        glBindAttribLocation(shader->program, 2, "vColor");
+    }
+    glLinkProgram(shader->program);
+    glGetProgramiv(shader->program, GL_LINK_STATUS, &linked);
+    out->program_log =
+        linked == GL_TRUE ? gl_shader_text("") : gl_shader_info_log(shader->program, true);
+    out->status = linked == GL_TRUE ? CLOVE_GFX_SHADER_OK : CLOVE_GFX_SHADER_LINK_ERROR;
+    return linked == GL_TRUE;
+}
+
+/* ---- reflection: readShaderUniforms() and allocateTextureUnits() ----------------------------- */
+
+/* GL's uniform types as clove's; anything else is OTHER (backend.h). */
+static const struct {
+    GLenum gl;
+    clove_gfx_uniform_type type;
+} GLB_UNIFORM_TYPES[] = {
+    {GL_FLOAT, CLOVE_GFX_UNIFORM_FLOAT},     {GL_FLOAT_VEC2, CLOVE_GFX_UNIFORM_VEC2},
+    {GL_FLOAT_VEC3, CLOVE_GFX_UNIFORM_VEC3}, {GL_FLOAT_VEC4, CLOVE_GFX_UNIFORM_VEC4},
+    {GL_INT, CLOVE_GFX_UNIFORM_INT},         {GL_INT_VEC2, CLOVE_GFX_UNIFORM_IVEC2},
+    {GL_INT_VEC3, CLOVE_GFX_UNIFORM_IVEC3},  {GL_INT_VEC4, CLOVE_GFX_UNIFORM_IVEC4},
+    {GL_BOOL, CLOVE_GFX_UNIFORM_BOOL},       {GL_BOOL_VEC2, CLOVE_GFX_UNIFORM_BVEC2},
+    {GL_BOOL_VEC3, CLOVE_GFX_UNIFORM_BVEC3}, {GL_BOOL_VEC4, CLOVE_GFX_UNIFORM_BVEC4},
+    {GL_FLOAT_MAT2, CLOVE_GFX_UNIFORM_MAT2}, {GL_FLOAT_MAT3, CLOVE_GFX_UNIFORM_MAT3},
+    {GL_FLOAT_MAT4, CLOVE_GFX_UNIFORM_MAT4}, {GL_SAMPLER_2D, CLOVE_GFX_UNIFORM_SAMPLER_2D},
+};
+
+/* In gl_builtin's order. */
+static const char *const GLB_BUILTIN_NAMES[GLB_BUILTIN_COUNT] = {
+    GLB_DEFAULT_SAMPLER, "projection", "view", "model", "textureRect", "color", "size"};
+
+/* Clove's type, and whether a LOVE_2D shader's name is a built-in. */
+static void gl_uniform_describe(const clove_gfx_shader *shader, GLenum type, clove_gfx_uniform *u) {
+    u->type = CLOVE_GFX_UNIFORM_OTHER;
+    for (size_t i = 0; i < sizeof GLB_UNIFORM_TYPES / sizeof GLB_UNIFORM_TYPES[0]; i++) {
+        u->type = GLB_UNIFORM_TYPES[i].gl == type ? GLB_UNIFORM_TYPES[i].type : u->type;
+    }
+    for (int i = 0; shader->kind == CLOVE_GFX_SHADER_LOVE_2D && i < GLB_BUILTIN_COUNT; i++) {
+        u->flags |= strcmp(u->name, GLB_BUILTIN_NAMES[i]) == 0 ? CLOVE_GFX_UNIFORM_BUILTIN : 0;
+    }
+}
+
+/* shader.c:184-196: the location of GL's name (an array's element 0), then
+ * "[0]" cut off. It waits in `offset` until the sort; then offset is -1. */
+static bool gl_reflect_uniform(clove_gfx_shader *shader, GLuint i, GLint longest) {
+    clove_gfx_uniform *u = &shader->uniforms[i];
+    GLenum type = 0;
+    char *name = calloc(longest > 0 ? (size_t)longest : 1, 1);
+    if (!name) {
+        return false;
+    }
+    glGetActiveUniform(shader->program, i, longest, NULL, &u->elements, &type, name);
+    u->offset = glGetUniformLocation(shader->program, name);
+    char *suffix = strstr(name, "[0]");
+    if (suffix) {
+        *suffix = 0;
+    }
+    u->name = name;
+    u->slot = -1;
+    gl_uniform_describe(shader, type, u);
+    return true;
+}
+
+static int gl_uniform_compare(const void *a, const void *b) {
+    return strcmp(((const clove_gfx_uniform *)a)->name, ((const clove_gfx_uniform *)b)->name);
+}
+
+/* allocateTextureUnits() (shader.c:204-232): the program in use, every
+ * sampler2D but the main one (slot 0; a GLSL_330 one set to 0, its default)
+ * glUniform1i'd to units 1, 2, ... in sorted order. Units past the slot
+ * limit are set as master sets them but get no slot (docs 5.13). */
+static void gl_reflect_slots(clove_gfx_shader *shader, const char *main_sampler) {
+    int unit = 0;
+    glUseProgram(shader->program);
+    for (int i = 0; i < shader->count; i++) {
+        clove_gfx_uniform *u = &shader->uniforms[i];
+        bool main = u->type == CLOVE_GFX_UNIFORM_SAMPLER_2D && strcmp(u->name, main_sampler) == 0;
+        if (main && shader->kind == CLOVE_GFX_SHADER_GLSL_330) {
+            glUniform1i(shader->locations[i], 0);
+        }
+        if (u->type == CLOVE_GFX_UNIFORM_SAMPLER_2D && !main) {
+            glUniform1i(shader->locations[i], ++unit);
+        }
+        if (u->type == CLOVE_GFX_UNIFORM_SAMPLER_2D) {
+            u->slot = main ? 0 : unit < CLOVE_GFX_MAX_TEXTURE_SLOTS ? unit : -1;
+        }
+    }
+    shader->slot_count =
+        unit < CLOVE_GFX_MAX_TEXTURE_SLOTS ? unit : CLOVE_GFX_MAX_TEXTURE_SLOTS - 1;
+}
+
+/* The seven built-in locations (LOVE_2D; -1 for GLSL_330), every active
+ * uniform sorted by strcmp (shader.c:199: shared code bsearches it), then the
+ * texture units. */
+static bool gl_reflect(clove_gfx_shader *shader, const clove_gfx_shader_desc *desc) {
+    GLint count = 0;
+    GLint longest = 0;
+    for (int i = 0; i < GLB_BUILTIN_COUNT; i++) {
+        shader->builtins[i] = shader->kind == CLOVE_GFX_SHADER_LOVE_2D
+                                  ? glGetUniformLocation(shader->program, GLB_BUILTIN_NAMES[i])
+                                  : -1;
+    }
+    glGetProgramiv(shader->program, GL_ACTIVE_UNIFORMS, &count);
+    glGetProgramiv(shader->program, GL_ACTIVE_UNIFORM_MAX_LENGTH, &longest);
+    count = count > 0 ? count : 0;
+    shader->uniforms = calloc((size_t)count + 1, sizeof *shader->uniforms);
+    shader->locations = calloc((size_t)count + 1, sizeof *shader->locations);
+    bool ok = shader->uniforms && shader->locations;
+    for (GLint i = 0; ok && i < count; i++) {
+        ok = gl_reflect_uniform(shader, (GLuint)i, longest);
+        shader->count = ok ? i + 1 : shader->count;
+    }
+    if (!ok) {
+        return false;
+    }
+    qsort(shader->uniforms, (size_t)count, sizeof *shader->uniforms, gl_uniform_compare);
+    for (int i = 0; i < count; i++) {
+        shader->locations[i] = shader->uniforms[i].offset;
+        shader->uniforms[i].offset = -1;
+    }
+    gl_reflect_slots(shader, desc->main_sampler ? desc->main_sampler : GLB_DEFAULT_SAMPLER);
+    return true;
+}
+
+/* ---- shader_new, shader_free, shader_use ----------------------------------------------------- */
+
+/* The program (if this context's), the reflection, the struct. */
+static void gl_shader_destroy(clove_gfx_shader *shader) {
+    if (shader->program && gl_owned(shader->epoch)) {
+        glDeleteProgram(shader->program);
+    }
+    for (int i = 0; i < shader->count; i++) {
+        free((void *)shader->uniforms[i].name);
+    }
+    free(shader->uniforms);
+    free(shader->locations);
+    free(shader);
+}
+
+/* What is refused before any GL call; on ES, GLSL_330 (3D is desktop-only). */
+static bool gl_shader_refused(const clove_gfx_shader_desc *desc, clove_gfx_shader_result *out) {
+    bool glsl_330 = desc && desc->kind == CLOVE_GFX_SHADER_GLSL_330;
+    const char *why =
+        !gl.up ? "the GL backend is not running"
+        : !desc || (!glsl_330 && desc->kind != CLOVE_GFX_SHADER_LOVE_2D) ? "no shader description"
+        : glsl_330 && (!desc->vertex || !desc->fragment) ? "GLSL_330 needs both sources"
+                                                         : NULL;
+#ifdef CLOVE_ES
+    if (!why && glsl_330) {
+        return !gl_shader_fail(out, CLOVE_GFX_SHADER_UNSUPPORTED,
+                               "3D shaders are desktop-only (GLSL_330 on GL ES)");
+    }
+#endif
+    return why && !gl_shader_fail(out, CLOVE_GFX_SHADER_LINK_ERROR, why);
+}
+
+/* graphics_Shader_new(): program, stages, link, reflection. On failure all
+ * of it is deleted (master leaked the program); the reflection stays 0. */
+static clove_gfx_shader *gl_shader_build(const clove_gfx_shader_desc *desc,
+                                         clove_gfx_shader_result *out) {
+    clove_gfx_shader *shader = calloc(1, sizeof *shader);
+    if (!shader) {
+        gl_shader_fail(out, CLOVE_GFX_SHADER_LINK_ERROR, "out of memory");
+        return NULL;
+    }
+    shader->kind = desc->kind;
+    shader->epoch = gl.epoch;
+    shader->program = glCreateProgram();
+    bool ok = gl_shader_compile_link(shader, desc, out);
+    if (ok && !(gl_reflect(shader, desc) && gl_shader_remember(shader))) {
+        ok = gl_shader_fail(out, CLOVE_GFX_SHADER_LINK_ERROR, "out of memory");
+    }
+    if (!ok) {
+        gl_shader_destroy(shader);
+    }
+    return ok ? shader : NULL;
+}
 
 static clove_gfx_shader *gl_api_shader_new(const clove_gfx_shader_desc *desc,
                                            clove_gfx_reflection *reflection,
                                            clove_gfx_shader_result *result) {
-    (void)desc;
+    clove_gfx_shader_result scratch;
+    clove_gfx_shader_result *out = result ? result : &scratch;
+    clove_gfx_shader *shader = NULL;
+    memset(out, 0, sizeof *out);
     if (reflection) {
         memset(reflection, 0, sizeof *reflection);
     }
-    if (result) {
-        memset(result, 0, sizeof *result);
-        result->status = CLOVE_GFX_SHADER_LINK_ERROR;
+    if (!gl_shader_refused(desc, out)) {
+        shader = gl_shader_build(desc, out);
+        gl_check("shader_new");
     }
-    gl_not_implemented("shader_new");
-    return NULL;
+    if (shader && reflection) {
+        reflection->count = shader->count;
+        reflection->uniforms = shader->uniforms;
+    }
+    if (!result) {
+        free(scratch.vertex_log);
+        free(scratch.fragment_log);
+        free(scratch.program_log);
+    }
+    return shader;
 }
 
-static void gl_api_shader_free(clove_gfx_shader *shader) { free(shader); }
+static void gl_api_shader_free(clove_gfx_shader *shader) {
+    for (int i = 0; shader && i < gl_live_shaders.count; i++) {
+        gl_live_shaders.list[i] = gl_live_shaders.list[i] == shader
+                                      ? gl_live_shaders.list[--gl_live_shaders.count]
+                                      : gl_live_shaders.list[i];
+    }
+    gl.shader = gl.shader == shader ? NULL : gl.shader;
+    if (shader) {
+        gl_shader_destroy(shader);
+    }
+}
 
+/* The program is bound at the draw, as graphics_Shader_activate() does. */
 static void gl_api_shader_use(clove_gfx_shader *shader) { gl.shader = shader; }
 
+/* ---- uniforms -------------------------------------------------------------------------------- */
+
+/* One glUniform per declared type, as shader.c:340-391: fv, iv for ints
+ * and bools (a float sent to a bool arrives as int32 f != 0, what
+ * glUniform1fv stored), matrices column-major, untransposed. */
+typedef void (*gl_uniform_sender)(GLint location, GLsizei count, const void *data);
+
+static void gl_send_1f(GLint at, GLsizei n, const void *v) { glUniform1fv(at, n, v); }
+static void gl_send_2f(GLint at, GLsizei n, const void *v) { glUniform2fv(at, n, v); }
+static void gl_send_3f(GLint at, GLsizei n, const void *v) { glUniform3fv(at, n, v); }
+static void gl_send_4f(GLint at, GLsizei n, const void *v) { glUniform4fv(at, n, v); }
+static void gl_send_1i(GLint at, GLsizei n, const void *v) { glUniform1iv(at, n, v); }
+static void gl_send_2i(GLint at, GLsizei n, const void *v) { glUniform2iv(at, n, v); }
+static void gl_send_3i(GLint at, GLsizei n, const void *v) { glUniform3iv(at, n, v); }
+static void gl_send_4i(GLint at, GLsizei n, const void *v) { glUniform4iv(at, n, v); }
+static void gl_send_m2(GLint at, GLsizei n, const void *v) { glUniformMatrix2fv(at, n, 0, v); }
+static void gl_send_m3(GLint at, GLsizei n, const void *v) { glUniformMatrix3fv(at, n, 0, v); }
+static void gl_send_m4(GLint at, GLsizei n, const void *v) { glUniformMatrix4fv(at, n, 0, v); }
+
+/* By clove_gfx_uniform_type. None for SAMPLER_2D (its unit is set at
+ * creation; a send to it is ignored, docs 5.14) and OTHER (accepted, does
+ * nothing, as such sends did nothing before). */
+static const gl_uniform_sender GLB_SENDERS[] = {
+    [CLOVE_GFX_UNIFORM_FLOAT] = gl_send_1f, [CLOVE_GFX_UNIFORM_VEC2] = gl_send_2f,
+    [CLOVE_GFX_UNIFORM_VEC3] = gl_send_3f,  [CLOVE_GFX_UNIFORM_VEC4] = gl_send_4f,
+    [CLOVE_GFX_UNIFORM_INT] = gl_send_1i,   [CLOVE_GFX_UNIFORM_IVEC2] = gl_send_2i,
+    [CLOVE_GFX_UNIFORM_IVEC3] = gl_send_3i, [CLOVE_GFX_UNIFORM_IVEC4] = gl_send_4i,
+    [CLOVE_GFX_UNIFORM_BOOL] = gl_send_1i,  [CLOVE_GFX_UNIFORM_BVEC2] = gl_send_2i,
+    [CLOVE_GFX_UNIFORM_BVEC3] = gl_send_3i, [CLOVE_GFX_UNIFORM_BVEC4] = gl_send_4i,
+    [CLOVE_GFX_UNIFORM_MAT2] = gl_send_m2,  [CLOVE_GFX_UNIFORM_MAT3] = gl_send_m3,
+    [CLOVE_GFX_UNIFORM_MAT4] = gl_send_m4,  [CLOVE_GFX_UNIFORM_OTHER] = NULL,
+};
+
+/* glUseProgram, then the glUniform (shader.c:370), at element 0's location
+ * or at "name[first]"'s, the string fhapi passes today. Counts are GL's:
+ * past an array's end the rest is dropped, more than one on a non-array
+ * writes nothing (GL's error), as today. */
 static void gl_api_shader_uniform(clove_gfx_shader *shader, int index, int first, int count,
                                   const void *data) {
-    (void)shader;
-    (void)index;
-    (void)first;
-    (void)count;
-    (void)data;
-    gl_not_implemented("shader_uniform");
+    enum { INDEX_ROOM = 16 }; /* "[", an int, "]", NUL */
+    if (!shader || !gl_owned(shader->epoch) || index < 0 || index >= shader->count || first < 0 ||
+        count <= 0 || !data || !GLB_SENDERS[shader->uniforms[index].type]) {
+        return;
+    }
+    GLint location = shader->locations[index];
+    if (first > 0) {
+        size_t size = strlen(shader->uniforms[index].name) + INDEX_ROOM;
+        char *element = malloc(size);
+        location = -1;
+        if (element) {
+            snprintf(element, size, "%s[%d]", shader->uniforms[index].name, first);
+            location = glGetUniformLocation(shader->program, element);
+            free(element);
+        }
+    }
+    glUseProgram(shader->program);
+    GLB_SENDERS[shader->uniforms[index].type](location, count, data);
 }
 
+/* graphics_Shader_sendTexture(): kept until changed, bound at the draw.
+ * Slot 0 and slots the shader lacks are ignored. */
 static void gl_api_shader_texture(clove_gfx_shader *shader, int slot, clove_gfx_texture *texture) {
-    (void)shader;
-    (void)slot;
-    (void)texture;
-    gl_not_implemented("shader_texture");
+    if (shader && slot >= 1 && slot <= shader->slot_count) {
+        shader->slots[slot - 1] = texture;
+    }
 }
 
-static void gl_api_draw(const clove_gfx_draw *draw) {
-    (void)draw;
-    gl_not_implemented("draw");
+/* ---- draw ------------------------------------------------------------------------------------ */
+
+/* By clove_gfx_primitive. */
+static const GLenum GLB_PRIMITIVES[] = {GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES,
+                                        GL_TRIANGLE_STRIP};
+
+/* A skipped draw is logged once per reason. */
+static bool gl_draw_skipped(bool *logged, const char *why) {
+    if (!*logged) {
+        gl_log("draw skipped (logged once): %s", why);
+    }
+    *logged = true;
+    return false;
 }
 
+static bool gl_draw_valid(const clove_gfx_draw *d) {
+    const clove_gfx_shader *s = gl.shader;
+    bool indexed = d->index_type != CLOVE_GFX_INDEX_NONE;
+    bool ok = s && gl_owned(s->epoch) && d->vertex_buffer && gl_owned(d->vertex_buffer->epoch) &&
+              (s->kind != CLOVE_GFX_SHADER_LOVE_2D || d->builtins) &&
+              (unsigned)d->primitive <= CLOVE_GFX_TRIANGLE_STRIP &&
+              (unsigned)d->layout <= CLOVE_GFX_LAYOUT_3D &&
+              (unsigned)d->index_type <= CLOVE_GFX_INDEX_U32 &&
+              (!indexed || (d->index_buffer && gl_owned(d->index_buffer->epoch)));
+    static bool logged;
+    return ok || gl_draw_skipped(&logged, "no shader or vertex buffer of this init(), no "
+                                          "built-ins, no index buffer, or an unknown enum");
+}
+
+/* Vertices (non-indexed) or indices inside their buffer, after the upload.
+ * False only where master's GL read out of bounds: parity is untouched. */
+static bool gl_draw_in_range(const clove_gfx_draw *d) {
+    uint64_t stride = d->layout == CLOVE_GFX_LAYOUT_3D ? sizeof(clove_gfx_vertex_3d)
+                                                       : sizeof(clove_gfx_vertex_2d);
+    uint64_t index = d->index_type == CLOVE_GFX_INDEX_U16 ? sizeof(uint16_t) : sizeof(uint32_t);
+    bool ok =
+        d->index_type == CLOVE_GFX_INDEX_NONE
+            ? d->vertex_offset + ((uint64_t)d->first + d->count) * stride <= d->vertex_buffer->size
+            : d->vertex_offset <= d->vertex_buffer->size &&
+                  d->index_offset + d->count * index <= d->index_buffer->size;
+    static bool logged;
+    return ok || gl_draw_skipped(&logged, "past the end of its vertex or index buffer");
+}
+
+/* A byte offset as glVertexAttribPointer and glDrawElements take it. */
+static const void *gl_draw_offset(size_t bytes) { return (const void *)(uintptr_t)bytes; }
+
+/* graphics.c:506-511: enable, then point, each; render.c:317-321 points all
+ * three first, the same state. Floats, not normalised (docs 5.4). */
 static void gl_draw_attributes(clove_gfx_layout layout, size_t offset) {
-    (void)layout;
-    (void)offset;
+    bool d3 = layout == CLOVE_GFX_LAYOUT_3D;
+    const GLint sizes[] = {d3 ? CLOVE_GFX_VEC3_FLOATS : 2, 2, CLOVE_GFX_VEC4_FLOATS};
+    const size_t at[] = {
+        d3 ? offsetof(clove_gfx_vertex_3d, pos) : offsetof(clove_gfx_vertex_2d, pos),
+        d3 ? offsetof(clove_gfx_vertex_3d, uv) : offsetof(clove_gfx_vertex_2d, uv),
+        d3 ? offsetof(clove_gfx_vertex_3d, color) : offsetof(clove_gfx_vertex_2d, color)};
+    GLsizei stride = (GLsizei)(d3 ? sizeof(clove_gfx_vertex_3d) : sizeof(clove_gfx_vertex_2d));
+    for (GLuint i = 0; i <= 2; i++) {
+        glEnableVertexAttribArray(i);
+        glVertexAttribPointer(i, sizes[i], GL_FLOAT, GL_FALSE, stride,
+                              gl_draw_offset(offset + at[i]));
+    }
 }
 
+/* shader.c:306-323, in its order; textureRect as master's rectMat, a mat2 of
+ * the vec4 (column 0 offset, 1 scale). GL ignores location -1, as today. */
 static void gl_set_builtins(const clove_gfx_shader *shader, const clove_gfx_builtins *b) {
-    (void)shader;
-    (void)b;
+    const GLint *at = shader->builtins;
+    glUniform1i(at[GLB_BUILTIN_TEX], 0);
+    glUniformMatrix4fv(at[GLB_BUILTIN_PROJECTION], 1, GL_FALSE, b->projection);
+    glUniformMatrix4fv(at[GLB_BUILTIN_VIEW], 1, GL_FALSE, b->view);
+    glUniformMatrix4fv(at[GLB_BUILTIN_MODEL], 1, GL_FALSE, b->model);
+    glUniformMatrix2fv(at[GLB_BUILTIN_TEXTURE_RECT], 1, GL_FALSE, b->texture_rect);
+    glUniform4fv(at[GLB_BUILTIN_COLOR], 1, b->color);
+    glUniform2fv(at[GLB_BUILTIN_SIZE], 1, b->size);
+}
+
+/* shader.c:325-336's units, but every slot, white where none is set (docs
+ * 5.14: master left what the unit had); then unit 0, the draw's texture
+ * (master's caller bound it; white for NULL, docs 5.14). */
+static clove_gfx_texture *gl_live_texture(clove_gfx_texture *texture) {
+    return texture && gl_owned(texture->epoch) ? texture : NULL;
 }
 
 static void gl_bind_slots(const clove_gfx_shader *shader, clove_gfx_texture *texture) {
-    (void)shader;
-    (void)texture;
+    for (int slot = 1; slot <= shader->slot_count; slot++) {
+        glActiveTexture(GL_TEXTURE0 + (GLenum)slot);
+        gl_texture_bind(gl_live_texture(shader->slots[slot - 1]));
+    }
+    glActiveTexture(GL_TEXTURE0);
+    gl_texture_bind(gl_live_texture(texture));
+}
+
+/* Lines get their width around the call as geometry.c:118-121 (core GL
+ * refuses above 1: 1 pixel, as today). The index buffer goes into gl.vao. */
+static void gl_draw_call(const clove_gfx_draw *d) {
+    GLenum mode = GLB_PRIMITIVES[d->primitive];
+    bool line = d->primitive == CLOVE_GFX_LINES || d->primitive == CLOVE_GFX_LINE_STRIP;
+    if (line) {
+        glLineWidth(d->line_width);
+    }
+    if (d->index_type == CLOVE_GFX_INDEX_NONE) {
+        glDrawArrays(mode, (GLint)d->first, (GLsizei)d->count);
+    } else {
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, d->index_buffer->id);
+        glDrawElements(mode, (GLsizei)d->count,
+                       d->index_type == CLOVE_GFX_INDEX_U16 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT,
+                       gl_draw_offset(d->index_offset));
+    }
+    if (line) {
+        glLineWidth(1.0f);
+    }
+}
+
+/* graphics_drawArray() and graphics_Shader_activate(): our vertex array
+ * (master bound its default one when none was bound), the stream uploads,
+ * the attributes, the program and built-ins, the textures, the call. */
+static void gl_api_draw(const clove_gfx_draw *draw) {
+    if (!gl.up || !draw || !gl_draw_valid(draw)) {
+        return;
+    }
+    const clove_gfx_shader *shader = gl.shader;
+    glBindVertexArray(gl.vao);
+    gl_stream_flush(draw->vertex_buffer);
+    if (draw->index_type != CLOVE_GFX_INDEX_NONE) {
+        gl_stream_flush(draw->index_buffer);
+    }
+    if (!gl_draw_in_range(draw)) {
+        return;
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, draw->vertex_buffer->id);
+    gl_draw_attributes(draw->layout, draw->vertex_offset);
+    glUseProgram(shader->program);
+    if (shader->kind == CLOVE_GFX_SHADER_LOVE_2D) {
+        gl_set_builtins(shader, draw->builtins);
+    }
+    gl_bind_slots(shader, draw->texture);
+    gl_draw_call(draw);
+    gl_check("draw");
 }
 
 /* ==== END SECTION 9 =========================================================================== */
