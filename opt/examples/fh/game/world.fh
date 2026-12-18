@@ -59,11 +59,29 @@ fn GameWorld(scene) {
 		return body;
 	};
 
+	# A marker is where the level says something goes. Drop one in the editor
+	# (Primitives > Marker), put it in the group "spawn", and the crate starts
+	# there instead of where it was placed -- the level designer moves the
+	# start without touching the crate. With no spawn marker nothing moves.
+	self.place_at_spawn = fn() {
+		let spawns = scene.markers("spawn");
+		if (len(spawns) == 0) { return 0; }
+		let p = scene.point(spawns[0]);
+		for (let i = 0; i < len(self.bodies); i++) {
+			let e = scene.get(self.bodies[i][0]);
+			if (e != null && scene.has_group(e, "props")) {
+				love.body.setPosition(self.bodies[i][1], p[0], p[1]);
+			}
+		}
+		return 0;
+	};
+
 	# Bodies only: a marker (a spawn point) or a region (a trigger) is for
 	# the game's own rules, not something to collide with.
 	self.build = fn() {
 		let entities = scene.bodies();
 		for (let i = 0; i < len(entities); i++) { self.add_entity(entities[i]); }
+		self.place_at_spawn();
 
 		let runs = scene.solid_tile_rects();
 		for (let i = 0; i < len(runs); i++) { self.add_tile_run(runs[i]); }

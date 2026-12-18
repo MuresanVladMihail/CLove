@@ -1,5 +1,53 @@
 version 0.8.0 not yet released
 ========================
+* fixed: keys and clicks a game received while its 2D editor was switched
+	off were parked anyway and replayed on the first frame after F1, so a
+	player's E flipped the Tiles tool's erase switch, T / N / V changed the
+	tool, R and G the tile mode, [ and ] the layer, a click painted a tile
+	and an Esc closed the editor again. Input is now dropped while it is
+	off and the queue is emptied when it is switched on; an Esc that
+	switches it off ends what that frame's keys do.
+	tests/fh/test_editor_host_input.fh.
+* fixed: a "levels" folder that could not be made was only logged, and
+	the first settings write or Ctrl+S then raised io_open()'s error and
+	ended the game with the level unsaved. The levels now fall back to the
+	game directory; doc_save() and prefs_save() open through pcall, log
+	"could not save <path>" and leave the level dirty; Save first and Save
+	and quit do not switch or quit after a failed save, Save as stays put,
+	and a failed Rename or Delete is logged rather than fatal. A nested
+	folder written with backslashes is made component by component.
+	tests/fh/test_editor_hosting.fh.
+* fixed: a tile copied off the map (Alt+drag) or picked on the palette
+	kept its sheet ids across a level switch, and ids are per level, so it
+	was stamped from whichever sheet had the same id there. The brush now
+	moves to the new level's sheet of the same file (brush.for_level), the
+	palette follows, and cells of a sheet the level does not have are
+	holes, counted in the console. tests/fh/test_editor_brush.fh.
+* fixed: a tile that is not solid itself but has settings collides as them
+	wherever a solid layer makes its cell collide -- a sensor there is a gap
+	in the wall -- yet the Tilemap panel hid them. They now show whenever
+	the tile has settings, under "In a solid layer it collides as:".
+	tests/fh/test_editor_tiles.fh.
+* changed: markers and regions do not rotate. The gizmo had a rotate knob
+	and the inspector an Angle for them, but a region was drawn and read
+	(scene.regions_at) axis-aligned. kind.rotates says which kinds turn;
+	switching an entity to a kind that does not squares it up, and a level
+	written by hand with a turned region loads squared up. kind.shows()
+	lists only the optional sections; kind_common_sections() and
+	PlaceTool's unread tool.shape are gone. tests/fh/test_editor_kinds.fh.
+* changed: the Region tool lays out an area by dragging, corners snapped
+	(to the cells with Snap to tile cells on), with a live outline; a click
+	still drops a default-sized one. tests/fh/test_editor_kinds.fh.
+* changed: pasted and duplicated entities get names of their own: a name
+	the level already has becomes "<name> copy", then "<name> copy 2", and
+	an editor-given "Marker 2" takes the new id. Duplicate no longer
+	appends " copy" itself. tests/fh/test_editor_clipboard.fh.
+* added: editor_scene_file(ed), the open level as a path from the game
+	directory (editor_scene_path() is the bare name inside the levels
+	folder). The package README lists the Marker and Region tools; the
+	game example reads a "spawn" marker for the crate and shows the
+	top-down editor_new() options; scene.regions_at() is at_point() kept
+	to regions, and the Tiles tool's two span previews share one helper.
 * added: pick from the map in the 2D editor's Tiles tool. Alt+click (or I
 	over the scene) takes the topmost visible tile under the pointer as the
 	brush and makes its layer the current one; Alt+drag copies a rectangle
@@ -43,8 +91,8 @@ version 0.8.0 not yet released
 * added: any tile can carry a name in the 2D editor, solid or not --
 	quicksand, a pit, a gate -- where only a solid tile could before. The
 	solid flag flips on the tile's entry and keeps its name and settings;
-	the entry is dropped only when it says nothing; the physics fields show
-	only while the tile is solid; a named tile gets an amber corner on the
+	the entry is dropped only when it says nothing; a named tile gets an
+	amber corner on the
 	palette. The scene package answers per cell, for games that do their
 	own tile collision: cell_is_solid(cx, cy) across layers (sensors let a
 	mover through, as navigation does; nav_is_blocked() now uses it),

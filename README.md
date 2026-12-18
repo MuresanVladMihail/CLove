@@ -450,7 +450,11 @@ A 2D level editor written in FH on top of [`opt/packages/editor`](opt/packages/e
 hierarchy, inspector, undo/redo, physics bodies and fixtures, tile maps painted
 from a spritesheet, JSON scenes, and a console.
 [`opt/examples/fh/game`](opt/examples/fh/game) embeds it behind F1 and reloads
-the level live.
+the level live. For a top-down game, `editor_new()` takes a levels folder, the
+gravity and cell size a new level starts with, and snapping to the tile cells;
+spawn points and trigger areas are markers and regions, and named tiles say
+what a cell means — see the
+[package README](opt/packages/editor/README.md#hosting-it-in-a-game-folder).
 
 ![The CLove editor](opt/data/example_editor.png?raw=true "opt/examples/fh/editor")
 
