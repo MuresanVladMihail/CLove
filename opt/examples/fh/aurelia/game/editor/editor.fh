@@ -1,0 +1,145 @@
+include "editor_view.fh"
+include "editor_move.fh"
+include "editor_paths.fh"
+include "editor_paths_hud.fh"
+include "editor_hud.fh"
+
+fn editorSettings() {
+    let path = "data/editor.json";
+    let settings = parseSceneJson(love.filesystem.read(path), path);
+    let minHistory = 100;
+    let maxHistory = 256;
+    let maxRangeM = 1000;
+    let maxSpeedMps = 100;
+    let maxBoost = 10;
+    let minStepM = 0.01;
+    let maxThresholdPx = 32;
+    checkTuningField(path, settings, {
+        "version":[1,1,true], "heightAboveSpawnM":[1,maxRangeM], "pitchRad":[-math_pi()/2,0],
+        "flightMps":[1,maxSpeedMps], "boostFactor":[1,maxBoost], "pickRangeM":[1,maxRangeM],
+        "nudgeM":[minStepM,1], "dragThresholdPx":[1,maxThresholdPx,true],
+        "historyLimit":[minHistory,maxHistory,true],
+        "routePitchRad":[-math_pi()/2,-math_pi()/2/2],
+        "routeMinHeightM":[1,maxRangeM], "routeMargin":[1,maxBoost]
+    });
+    return settings;
+}
+
+fn createEditor(g) {
+    let settings = editorSettings();
+    let document = json_parse(g.layout.source);
+    let boxes = {};
+    for (let i=0; i<len(document.entities); i++) {
+        let item = document.entities[i];
+        boxes[item.id] = editorBox(item,g.layout.prefabs[item.prefab]);
+    }
+    let p = g.layout.start;
+    let camera = {"x":p[0], "y":p[1]+settings.heightAboveSpawnM, "z":p[2],
+                  "yaw":g.layout.yaw, "pitch":settings.pitchRad};
+    return {"active":false, "settings":settings, "camera":camera, "boxes":boxes,
+            "doc_data":document, "saved":sceneText(document), "selected":g.layout.rover.id,
+            "undo":[], "redo":[], "dirty":false, "moving":false, "drag":null,
+            "path":null, "node":0, "sceneCamera":null, "lane":null,
+            "looking":false, "message":"", "quitPrompt":false};
+}
+
+fn editorBlur(g) {
+    editorEndGesture(g.edit);
+    g.edit.looking = false;
+    love.scene.capture(0);
+}
+
+fn toggleEditor(g) {
+    let ed = g.edit;
+    editorEndGesture(ed);
+    ed.quitPrompt = false;
+    if (ed.active) {
+        if (ed.path!=null) { editorClosePath(ed); }
+        g.layout.document.paths = json_parse(json_stringify(ed.doc_data.paths));
+        g.lanes = serviceLanes(g.plan,g.rules.service,g.layout.document.paths);
+    }
+    ed.active = !ed.active;
+    # Reset physics to the current authored positions. Saving always reads
+    # the editor's separate snapshot, never the positions of moving bodies.
+    reset(g);
+    if (ed.active) {
+        editorBlur(g);
+        print("AURELIA_EDITOR_OPEN\n");
+    }
+}
+
+fn saveEditedScene(g) {
+    let ed = g.edit;
+    let text = sceneText(ed.doc_data);
+    layoutFromDocument(ed.doc_data, g.layout.prefabs, text);
+    serviceLanes(g.plan,g.rules.service,ed.doc_data.paths);
+    love.filesystem.saveDocument(scenePath(), g.layout.source, text);
+    g.layout.source = text;
+    ed.saved = text;
+    ed.dirty = false;
+}
+
+fn editorSave(g) {
+    let ed = g.edit;
+    ed.quitPrompt = false;
+    let result = pcall(saveEditedScene,g);
+    ed.message = "Saved    /    " + scenePath();
+    if (!result.ok) { ed.message = "Save failed    /    " + result.error; }
+    print(ed.message,"\n");
+}
+
+fn editorQuit(g) {
+    let ed = g.edit;
+    if (ed == null || !ed.dirty) { return false; }
+    if (!ed.active) { toggleEditor(g); }
+    editorBlur(g);
+    ed.quitPrompt = true;
+    return true;
+}
+
+fn editorKey(g, key) {
+    if (key[2]) { return; }
+    let ed = g.edit;
+    let name = key[0];
+    editorEndGesture(ed);
+    if (name == "f10" && ed.quitPrompt) { love.event.quit(); return; }
+    ed.quitPrompt = false;
+    let modifier = love.keyboard.isDown("lctrl","rctrl","lgui","rgui");
+    let shift = love.keyboard.isDown("lshift","rshift");
+    if (name == "f6" || (name == "s" && modifier)) { editorSave(g); }
+    elif (name == "y" || (name == "z" && shift)) { editorRestore(g,ed.redo,ed.undo,"redo"); }
+    elif (name == "z") { editorRestore(g,ed.undo,ed.redo,"undo"); }
+    elif (name == "p") { editorTogglePath(g); }
+    elif (ed.path!=null && name=="tab") { editorCyclePath(g); }
+    elif (ed.path!=null && (name=="backspace" || name=="delete")) { editorRemovePoint(g); }
+    elif (name == "left") { editorNudge(g,-1,0); }
+    elif (name == "right") { editorNudge(g,1,0); }
+    elif (name == "up") { editorNudge(g,0,-1); }
+    elif (name == "down") { editorNudge(g,0,1); }
+}
+
+fn editorPress(g, mouse) {
+    let ed = g.edit;
+    ed.quitPrompt = false;
+    if (ed.looking || ed.drag != null || editorOverHud(g,mouse[1])) { return; }
+    if (mouse[2] == "r") { ed.looking = true; love.scene.capture(1); return; }
+    if (mouse[2] != "l") { return; }
+    ed.message = "";
+    if (ed.path!=null) { editorPickPoint(g,mouse[0],mouse[1]); }
+    else { editorPick(g,mouse[0],mouse[1]); }
+}
+
+fn editorRelease(g, mouse) {
+    if (mouse[2] == "r") {
+        g.edit.looking = false;
+        love.scene.capture(0);
+    } elif (mouse[2] == "l") {
+        editorDrag(g,mouse[0],mouse[1]);
+        editorEndGesture(g.edit);
+    }
+}
+
+fn updateEditor(g, dt) {
+    if (g.edit.drag == null) { editorAim(g,dt); }
+    else { editorDrag(g,love.mouse.getX(),love.mouse.getY()); }
+}

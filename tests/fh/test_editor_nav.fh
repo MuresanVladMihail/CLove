@@ -1,0 +1,293 @@
+# The editor's Navigation tool: cells marked blocked with a stroke, a route's
+# waypoints laid down, dragged and removed, and the A* preview between them --
+# a detour round a wall, a walled-in waypoint with no path, diagonals that
+# will not cut a corner, solid tiles that block and sensor tiles that do not.
+# Then what is saved: only the authored fields, never a path, a cost or a
+# query, surviving the same JSON round trip doc_save()/doc_load() make; and
+# the scene package reading the routes and building, game-side, the very grid
+# the editor previewed. Last, a few frames of the real editor with the tool
+# up, so every overlay and the panel are drawn.
+#
+# The input is driven through nav_press/nav_drag/nav_release, which is where
+# viewport_input() sends a click on the scene while the tool is up.
+
+include "packages/editor/editor.fh"
+include "packages/scene/scene.fh"
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn close(a, b) { return math_abs(a - b) < 0.000001; }
+
+# the middle of a cell, in world units: the map's cells are 16 across
+fn wx(cx) { return cx * 16 + 8; }
+
+fn click(ed, cx, cy, shift) {
+    nav_press(ed, wx(cx), wx(cy), shift);
+    nav_release(ed);
+    doc_end_edit(ed);
+    return 0;
+}
+
+fn drag(ed, from, to, shift) {
+    nav_press(ed, wx(from[0]), wx(from[1]), shift);
+    nav_drag(ed, wx(to[0]), wx(to[1]));
+    nav_release(ed);
+    doc_end_edit(ed);
+    return 0;
+}
+
+fn route_cost(ed, route) {
+    let preview = nav_preview_finish(ed);
+    return preview.summary(route.id);
+}
+
+fn keys_of(m) {
+    let out = [];
+    let k = next_key(m, null);
+    while (k != null) { append(out, k); k = next_key(m, k); }
+    sort(out);
+    return out;
+}
+
+fn same_strings(a, b) {
+    if (len(a) != len(b)) { return false; }
+    for (let i = 0; i < len(a); i++) { if (a[i] != b[i]) { return false; } }
+    return true;
+}
+
+fn cell_keys(cells) {
+    let out = [];
+    for (let i = 0; i < len(cells); i++) { append(out, "" + cells[i][0] + "," + cells[i][1]); }
+    sort(out);
+    return out;
+}
+
+fn run(ed) {
+    let m = tiles_map(ed);
+    m.tile_w = 16;
+    m.tile_h = 16;
+
+    # --- a level has the field before anything is authored --------------
+    let nav = nav_doc(ed);
+    check(same_strings(keys_of(nav), ["blocked", "diagonal", "routes", "solid"]),
+          "a new level carries the four navigation fields");
+    check(!nav.diagonal && nav.solid, "four neighbours, solid tiles block");
+    check(same_strings(ed.nav_mode_kinds.ids(), ["block", "route"]), "two edit modes, in order");
+    check(len(ed.nav_overlay_kinds.ids()) == 4, "four overlays");
+    check(!pcall(fn() { return ed.nav_mode_kinds.make("lasso"); }).ok, "an unknown mode is an error");
+
+    # --- Block: a stroke, a clear, undo ----------------------------------
+    nav_select_tool(ed);
+    check(ed.tool == "nav" && ed.nav_mode == "block", "the tool starts in Block");
+    let r0 = editor_revision(ed);
+    drag(ed, [5, 0], [5, 6], false);
+    check(editor_revision(ed) > r0, "marking cells is a change to the level");
+    for (let y = 0; y <= 6; y++) { check(nav_is_marked(ed, 5, y), "the stroke marks 5," + y); }
+    check(len(nav_doc(ed).blocked) == 7, "and nothing else: " + len(nav_doc(ed).blocked));
+
+    let r1 = editor_revision(ed);
+    drag(ed, [5, 0], [5, 6], false);
+    check(editor_revision(ed) == r1, "marking marked cells again is not a change");
+
+    click(ed, 5, 6, true);
+    check(!nav_is_marked(ed, 5, 6), "Shift clears a cell");
+    doc_undo(ed);
+    check(nav_is_marked(ed, 5, 6), "and undo marks it again");
+
+    # --- Route: add, drag, remove ----------------------------------------
+    ed.nav_mode = "route";
+    check(nav_current_route(ed) == null, "no route yet");
+    click(ed, 2, 3, false);
+    let route = nav_current_route(ed);
+    check(route != null && route.name == "Route 1", "the first click starts a route");
+    click(ed, 8, 3, false);
+    check(len(route.points) == 2, "two waypoints");
+
+    drag(ed, [8, 3], [8, 5], false);
+    route = nav_current_route(ed);
+    check(len(route.points) == 2 && route.points[1][1] == 5, "a press on a waypoint drags it");
+    drag(ed, [8, 5], [8, 3], false);
+
+    click(ed, 4, 8, false);
+    check(len(nav_current_route(ed).points) == 3, "a third");
+    click(ed, 4, 8, true);
+    route = nav_current_route(ed);
+    check(len(route.points) == 2, "Shift+click removes it again");
+    check(route.points[0][0] == 2 && route.points[1][0] == 8, "leaving the first two in order");
+
+    # --- the preview: round the wall -------------------------------------
+    let level = NavLevel(ed);
+    let area = level.area();
+    check(area[0] == 0 && area[1] == -2 && area[2] == 10 && area[3] == 8,
+          "the area is everything authored and two cells around it: " +
+          area[0] + "," + area[1] + "," + area[2] + "," + area[3]);
+    let before = json_stringify(ed.doc_data);
+    let rev = editor_revision(ed);
+    let s = route_cost(ed, route);
+    check(s.legs == 1 && s.found == 1, "one leg, found");
+    check(s.cost == 14, "round the wall: 6 across and 4 out and back, got " + s.cost);
+    check(editor_revision(ed) == rev, "previewing is not an edit");
+    check(json_stringify(ed.doc_data) == before, "and leaves the document as it was");
+
+    # walled in: no path, reported as such
+    ed.nav_mode = "block";
+    click(ed, 7, 3, false);
+    click(ed, 9, 3, false);
+    click(ed, 8, 2, false);
+    click(ed, 8, 4, false);
+    s = route_cost(ed, route);
+    check(s.unreachable == 1 && s.found == 0, "a walled-in waypoint has no path");
+
+    # diagonals do not squeeze between two blocked cells that touch corners
+    doc_begin_edit(ed);
+    nav_doc(ed).diagonal = true;
+    doc_end_edit(ed);
+    s = route_cost(ed, route);
+    check(s.unreachable == 1, "nor with diagonals: no cutting corners");
+
+    click(ed, 8, 2, true);
+    s = route_cost(ed, route);
+    check(s.found == 1, "an opening, and it is found");
+    let leg = ed.nav_preview.legs()[0];
+    check(leg.query:getHeuristic() == "octile", "searched with diagonals");
+    let path = leg.query:getPath();
+    let last = ed.nav_preview.level().from_grid(path[len(path) - 1]);
+    check(len(path) >= 2 && last[0] == 8 && last[1] == 3, "ending on the waypoint");
+    check(s.cost < 14 + 2, "diagonals make it shorter than the 4-way detour plus the gap");
+
+    # put it back: four neighbours, no enclosure
+    doc_begin_edit(ed);
+    nav_doc(ed).diagonal = false;
+    doc_end_edit(ed);
+    click(ed, 7, 3, true);
+    click(ed, 9, 3, true);
+    click(ed, 8, 4, true);
+    check(route_cost(ed, route).cost == 14, "back to the detour");
+
+    # --- a looping route --------------------------------------------------
+    ed.nav_mode = "route";
+    click(ed, 8, 7, false);
+    doc_begin_edit(ed);
+    nav_current_route(ed).loop = true;
+    doc_end_edit(ed);
+    s = route_cost(ed, nav_current_route(ed));
+    check(s.legs == 3 && s.found == 3, "a loop of three waypoints is three legs");
+
+    # --- solid tiles block, sensors do not ---------------------------------
+    let ts = tiles_add_set(ed, "assets/sheet.png");
+    ts.tile_w = 16;
+    ts.tile_h = 16;
+    let ground = tiles_current_layer(ed);
+    ground.solid = true;
+    tiles_put(ed, ground, 3, 5, [ts.id, 0, 0]);
+    let deco = tiles_add_layer(ed);
+    tiles_put(ed, deco, 3, 6, [ts.id, 1, 1]);              # not solid at all
+    tiles_toggle_tile_solid(ed, ts, 2, 2);
+    ts.tiles["2,2"].sensor = true;
+    tiles_put(ed, deco, 3, 7, [ts.id, 2, 2]);              # solid, but a sensor
+    doc_end_edit(ed);
+
+    level = NavLevel(ed);
+    check(level.is_blocked(3, 5), "a cell of a solid layer blocks");
+    check(level.is_wall(3, 5) && !level.is_marked(3, 5), "without being marked");
+    check(!level.is_blocked(3, 6), "a plain tile does not");
+    check(!level.is_blocked(3, 7), "nor does a sensor, which lets a walker through");
+    doc_begin_edit(ed);
+    nav_doc(ed).solid = false;
+    doc_end_edit(ed);
+    check(!NavLevel(ed).is_blocked(3, 5), "with 'solid tiles block' off, it does not either");
+    doc_begin_edit(ed);
+    nav_doc(ed).solid = true;
+    doc_end_edit(ed);
+
+    # --- what is saved ------------------------------------------------------
+    nav_preview_finish(ed);
+    let text = json_stringify(ed.doc_data, true);          # what doc_save() writes
+    check(string_find(text, "query") < 0 && string_find(text, "expansions") < 0 &&
+          string_find(text, "\"state\"") < 0 && string_find(text, "\"cost\"") < 0,
+          "no search result is ever written into the level");
+    let saved = json_parse(text).nav;
+    check(same_strings(keys_of(saved), ["blocked", "diagonal", "routes", "solid"]),
+          "the saved field is the four authored ones");
+    for (let i = 0; i < len(saved.routes); i++) {
+        check(same_strings(keys_of(saved.routes[i]), ["id", "loop", "name", "points"]),
+              "a saved route is its id, name, loop flag and waypoints");
+    }
+
+    # the round trip doc_load() makes: parse, migrate, use
+    let back = doc_migrate(ed, json_parse(text));
+    check(back != null && len(back.nav.routes) == len(nav_routes(ed)), "the routes come back");
+    let a = back.nav.routes[0];
+    let b = nav_routes(ed)[0];
+    check(a.name == b.name && a.loop == b.loop && len(a.points) == len(b.points), "whole");
+    for (let i = 0; i < len(a.points); i++) {
+        check(a.points[i][0] == b.points[i][0] && a.points[i][1] == b.points[i][1],
+              "waypoint " + i + " in its place");
+    }
+    check(same_strings(keys_of(back.nav.blocked), keys_of(nav_doc(ed).blocked)),
+          "and so do the marked cells");
+
+    # a level from before navigation, and a hand-written one with junk in it
+    let old = doc_migrate(ed, json_parse("{\"version\": 2, \"entities\": []}"));
+    check(len(old.nav.routes) == 0 && len(old.nav.blocked) == 0 && old.nav.solid,
+          "a level with no nav field gets an empty one");
+    let messy = doc_migrate(ed, json_parse("{\"version\": 2, \"entities\": [], " +
+        "\"nav\": {\"routes\": [{\"points\": [[1, 2], \"x\", [3], [4, 5]]}]}}"));
+    check(len(messy.nav.routes[0].points) == 2 && messy.nav.routes[0].name == "Route 1",
+          "what cannot be a waypoint is dropped, what is missing filled in");
+    let wrong = doc_migrate(ed, json_parse("{\"version\": 2, \"entities\": [], " +
+        "\"nav\": {\"blocked\": [1, 2], \"routes\": 7, \"diagonal\": \"yes\"}}"));
+    check(type(wrong.nav.blocked) == "map" && type(wrong.nav.routes) == "array" &&
+          wrong.nav.diagonal == false, "and fields of the wrong kind are reset");
+
+    # --- what a game reads -------------------------------------------------
+    let scene = Scene(editor_document(ed));
+    level = NavLevel(ed);
+    let sa = scene.nav_area();
+    let la = level.area();
+    check(sa[0] == la[0] && sa[1] == la[1] && sa[2] == la[2] && sa[3] == la[3],
+          "the scene package works out the editor's area");
+    check(same_strings(cell_keys(scene.nav_blocked_cells()), cell_keys(level.blocked_cells())),
+          "and the same blocked cells");
+    check(scene.nav_is_blocked(3, 5) && !scene.nav_is_blocked(3, 7), "solid yes, sensor no");
+    let patrol = scene.nav_route("Route 1");
+    check(patrol != null && len(patrol.points) == 3 && patrol.loop, "the route, by name");
+
+    # the grid a game would build from it, as scene.fh's comment shows
+    let grid = love_nav_newGrid(sa[2] - sa[0] + 1, sa[3] - sa[1] + 1, scene.nav_diagonal());
+    let cells = scene.nav_blocked_cells();
+    for (let i = 0; i < len(cells); i++) { grid:setBlocked(cells[i][0] - sa[0], cells[i][1] - sa[1], true); }
+    let p = patrol.points;
+    let q = grid:request(p[0][0] - sa[0], p[0][1] - sa[1], p[1][0] - sa[0], p[1][1] - sa[1]);
+    while (q:getState() == "pending") { q:step(500); }
+    let editor_leg = nav_preview_finish(ed).legs()[0];
+    check(q:getState() == "found" && q:getCost() == editor_leg.query:getCost(),
+          "and finds the path the editor previewed: " + q:getCost());
+    check(len(q:getPath()) == len(editor_leg.query:getPath()), "cell for cell");
+    return 0;
+}
+
+fn love_load() {
+    let ed = editor_new({ "scene": "no_such_level.json", "standalone": false, "active": true });
+    run(ed);
+    # every overlay on, Route mode, the panel open: drawn for real below
+    ed.nav_mode = "route";
+    ed.cam.x = -40;
+    ed.cam.y = -60;
+    ed.cam.zoom = 2;
+    return { "ed": ed, "frames": 0 };
+}
+
+fn love_update(dt, g) {
+    editor_update(g.ed, dt);
+    g.frames = g.frames + 1;
+    if (g.frames == 4) {
+        check(g.ed.nav_preview.pending() == 0, "the preview finished within a few frames");
+        println("CLOVE_TEST_OK");
+        love_event_quit();
+    }
+}
+
+fn love_draw(g) { editor_draw(g.ed); }
+
+fn main() {}

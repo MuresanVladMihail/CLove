@@ -36,6 +36,34 @@ version 0.8.0 not yet released
 	that way: OpenAL Soft, which LOVE uses, has it at -4.5 dB. See SKILLS.md.
 * changed: tests/run_tests.sh uses SDL's dummy audio driver unless
 	SDL_AUDIO_DRIVER names another, so the suite makes no sound.
+* added: love.nav, A* path search written for CLove in portable C99
+	(src/nav/nav.c, FH bindings in src/fhapi/nav.c). It searches a 2D grid
+	(4 neighbours, or diagonals that never cut past a blocked cell; a cost
+	per cell; Manhattan or octile distance scaled by the cheapest cell) or a
+	3D graph of points with directed links, so a ramp can be one way
+	(Euclidean distance while every link costs at least its length, no
+	heuristic once one costs less). A query is resumable: query:step(n)
+	expands at most n nodes and returns "pending", "found", "unreachable",
+	"invalidated" (the map changed under it; every real change moves the
+	map's revision) or "cancelled". love.nav.update(budget) shares one
+	budget between every pending query, round robin. Ties break on f, h and
+	node id, so a search sliced into steps finds what a one-shot one does;
+	search storage is reused between queries; a query keeps its map alive;
+	bad arguments are script errors. docs/astar/README.md replaces the
+	design note of #39 with what ships, including numbers.
+	tests/nav/test_nav.c checks the core against a Dijkstra oracle under
+	ASan and UBSan (a new CI job, gcc-14 and clang);
+	tests/fh/test_nav_{grid,graph,gc,errors,bad_handles}.fh and three
+	xfail_nav_* tests cover the FH side.
+* added: the editor's Navigation tool (Inspector > Navigation). Block mode
+	marks cells a walker may not enter (solid tiles block on their own,
+	sensors do not); Route mode lays down, drags and removes a route's
+	waypoints; the preview searches the A* path of every leg a frame's
+	budget at a time and draws it. The level saves only what was authored
+	(a "nav" field: diagonal, solid, blocked, routes), never a path, and
+	opt/packages/scene reads it back (scene.nav_area(), nav_blocked_cells(),
+	nav_route(), ...) so a game builds the grid the editor previewed.
+	tests/fh/test_editor_nav.fh.
 * added: love_window_getSafeArea() -> [x, y, w, h], the part of the window
 	no system UI covers (a phone's notch / Dynamic Island and home
 	indicator), as LOVE's love.window.getSafeArea. On desktop it is the whole

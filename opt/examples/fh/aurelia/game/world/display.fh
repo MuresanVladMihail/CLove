@@ -1,0 +1,91 @@
+fn drawWeather(t,x,y,z,art) {
+    love.scene.draw("sky",x,y,z,0,0,1,art.layer.backdrop);
+    love.scene.draw("ocean",0,0,0,0,0,1,art.layer.water);
+    let rain = t.sky.rain;
+    let frame = tointeger(math_floor(t.clock*rain.fps))%rain.frames;
+    love.scene.draw("rain"+frame,0,0,0,0,0,1,art.layer.world);
+}
+
+include "service_view.fh"
+
+fn axle(g,car,yaw,base,z,roll) {
+    let c = math_cos(yaw);
+    let s = math_sin(yaw);
+    let rig = g.art.hauler;
+    let x = rig.wheelOffsetM;
+    let y = base+rig.tyreRadiusM;
+    for (let side=-1;side<=1;side=side+2) {
+        let px = car[0]+side*x*c-z*s;
+        let pz = car[2]+side*x*s+z*c;
+        g.wheel:setPosition(px,y,pz):setRotation(roll,yaw,0):draw();
+    }
+}
+
+fn drawHauler(g,car,yaw,roll) {
+    let rig = g.art.hauler;
+    let base = car[1]-g.layout.prefabs.rover.half_extents[1];
+    love.scene.draw("roverShadow",car[0],0,car[2],yaw,0,rig.shadowScale,g.art.layer.world);
+    g.hauler:setPosition(car[0],base,car[2]):setRotation(0,yaw,0):draw();
+    axle(g,car,yaw,base,rig.frontM,roll);
+    axle(g,car,yaw,base,rig.middleM,roll);
+    axle(g,car,yaw,base,rig.rearM,roll);
+}
+
+fn drawObjects(g, car) {
+    let layer = g.art.layer.world;
+    let draw = love.scene.draw;
+    g.buildings.draw();
+    g.stationWear:draw();
+    drawHauler(g,car,g.heading,g.wheelRoll);
+    for (let i=0; i<len(g.stations); i++) {
+        let s = g.stations[i];
+        let mesh = "offline";
+        if (s.lit) { mesh = "online"; }
+        draw(mesh, s.pos[0], s.pos[1], s.pos[2], 0, 0, 1, layer);
+        draw("contact", s.pos[0], 0, s.pos[2], 0, 0, 1, layer);
+    }
+    for (let i=0; i<len(g.cargo); i++) {
+        let id = g.cargo[i].id;
+        let p = love.scene.position(id);
+        love.scene.drawBody(id, "cargo");
+        if (p[1] < g.art.shadowLimitM) { draw("contact", p[0], 0, p[2], 0, 0, 1, layer); }
+    }
+    for (let i=0; i<len(g.bots); i++) { drawRobot(g,g.bots[i]); }
+}
+
+fn drawScanner(g, x, y, z) {
+    let tool = g.art.scanner;
+    let elapsed = g.rules.rechargeSeconds - g.cool;
+    if (g.cool > 0 && elapsed < tool.flashSeconds) {
+        let t = math_min(1, elapsed / tool.flightSeconds);
+        love.scene.draw("spark", x+(g.impactX-x)*t, y+(g.impactY-y)*t, z+(g.impactZ-z)*t,
+                        0, 0, tool.flashScale, g.art.layer.world);
+    }
+    let bob = tool.walkM*math_sin(g.walk) + tool.idleM*math_sin(g.clock*tool.idleRate);
+    love.scene.draw("scanner", tool.x, tool.y+bob, tool.z+tool.travelRate*g.cool,
+                    tool.yaw, tool.pitch+tool.liftRate*g.cool, tool.scale, g.art.layer.tool);
+}
+
+fn drawWorld(g, player, car) {
+    let x = player[0];
+    let y = player[1] + g.rules.eyeHeightM + g.rig.walkBobM*math_sin(g.walk);
+    let z = player[2];
+    if (g.driving) {
+        let dx = -g.rig.followM*math_sin(g.yaw);
+        let dz = g.rig.followM*math_cos(g.yaw);
+        let dy = g.rig.liftM - g.rig.pitchTravelM*math_sin(g.pitch);
+        let pivot = car[1] + g.rig.pivotM;
+        let hit = love.scene.trace(car[0], pivot, car[2], dx, dy, dz, g.skipRiders, 0);
+        let t = math_max(0, hit[1] - g.rig.clearanceFraction);
+        x = car[0] + dx*t;
+        y = pivot + dy*t;
+        z = car[2] + dz*t;
+    }
+    love.scene.begin(x, y, z, g.yaw, g.pitch, g.clock);
+    lightTerrace(g);
+    drawWeather(g,x,y,z,g.art);
+    drawObjects(g, car);
+    drawLife(g,null);
+    if (!g.driving) { drawScanner(g, x, y, z); }
+    love.scene.finish();
+}

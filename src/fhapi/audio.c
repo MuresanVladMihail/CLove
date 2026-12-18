@@ -483,10 +483,11 @@ static int fn_love_audio_seek(struct fh_program *prog,
  *
  * Sounds that add up to more than full scale are turned down, all together,
  * for as long as they do, rather than clipped by the device. */
-static int fn_love_audio_setLimiterEnabled(struct fh_program *prog,
-                                           struct fh_value *ret, struct fh_value *args, int n_args) {
+static int fn_love_audio_setLimiterEnabled(struct fh_program *prog, struct fh_value *ret,
+                                           struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_setLimiterEnabled(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love_audio_setLimiterEnabled(): expected 1 argument, got %d",
+                            n_args);
     if (!fh_is_bool(&args[0]))
         return fh_set_error(prog, "love_audio_setLimiterEnabled(): expected a bool");
 
@@ -495,11 +496,12 @@ static int fn_love_audio_setLimiterEnabled(struct fh_program *prog,
     return 0;
 }
 
-static int fn_love_audio_isLimiterEnabled(struct fh_program *prog,
-                                          struct fh_value *ret, struct fh_value *args, int n_args) {
-    (void) args;
+static int fn_love_audio_isLimiterEnabled(struct fh_program *prog, struct fh_value *ret,
+                                          struct fh_value *args, int n_args) {
+    (void)args;
     if (n_args != 0)
-        return fh_set_error(prog, "love_audio_isLimiterEnabled(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love_audio_isLimiterEnabled(): expected no arguments, got %d",
+                            n_args);
 
     *ret = fh_new_bool(audio_isLimiterEnabled());
     return 0;
@@ -510,9 +512,9 @@ static int fn_love_audio_isLimiterEnabled(struct fh_program *prog,
  * The loudest sample since the last call, 1 being full scale: as the sources
  * added up, and as it went to the device. Above 1 the first one says how far
  * over the mix goes; the second is what a level meter shows. */
-static int fn_love_audio_getPeaks(struct fh_program *prog,
-                                  struct fh_value *ret, struct fh_value *args, int n_args) {
-    (void) args;
+static int fn_love_audio_getPeaks(struct fh_program *prog, struct fh_value *ret,
+                                  struct fh_value *args, int n_args) {
+    (void)args;
     if (n_args != 0)
         return fh_set_error(prog, "love_audio_getPeaks(): expected no arguments, got %d", n_args);
 
@@ -523,8 +525,8 @@ static int fn_love_audio_getPeaks(struct fh_program *prog,
 
     float mixed, output;
     audio_takePeaks(&mixed, &output);
-    arr->items[0] = fh_new_number((double) mixed);
-    arr->items[1] = fh_new_number((double) output);
+    arr->items[0] = fh_new_number((double)mixed);
+    arr->items[1] = fh_new_number((double)output);
 
     struct fh_value peaks = fh_new_array(prog);
     fh_restore_pin_state(prog, pin_state);

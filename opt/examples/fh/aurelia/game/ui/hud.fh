@@ -1,0 +1,110 @@
+fn hudFont(fontPx) {
+    let font = pcall(love.graphics.newFont, "/System/Library/Fonts/Supplemental/Arial Bold.ttf", fontPx);
+    if (font.ok) { return font.value; }
+    return love.graphics.newFont(fontPx);
+}
+
+fn loadHud(g) {
+    g.font = hudFont(g.ui.fontPx);
+    love.graphics.setFont(g.font);
+}
+
+fn ink(color) {
+    let alphaIndex = 3;
+    love.graphics.setColor(color[0], color[1], color[2], color[alphaIndex]);
+}
+
+fn rect(x, y, width, height, color) {
+    ink(color);
+    love.geometry.rectangle("fill", x, y, width, height);
+}
+
+fn label(ui, str, x, y) {
+    ink(ui.shade);
+    love.graphics.print(str, x+1, y+1);
+    ink(ui.ink);
+    love.graphics.print(str, x, y);
+}
+
+include "radar.fh"
+include "visor.fh"
+
+fn missionPanel(g) {
+    let ui = g.ui;
+    let m = ui.mission;
+    let subtitle = "BEACONS   "+g.online+"   /   "+len(g.stations);
+    visorTitle(ui,m.x,m.y,m.row,m.gap,m.barWidth,m.arm,m.width,subtitle);
+}
+
+fn scannerPanel(g) {
+    let ui = g.ui;
+    let s = ui.scanner;
+    let m = ui.mission;
+    visorSight(ui,s.gap,s.armLength,null,m.barWidth);
+    let available = ui.cells*(1 - g.cool/g.rules.rechargeSeconds);
+    let x = m.x;
+    let y = ui.height-m.y;
+    label(ui,"SCANNER",x,y-m.row-ui.fontPx);
+    for (let i=0;i<ui.cells;i++) {
+        let left = x+s.cellPitch*i;
+        rect(left,y-s.cellHeight,s.cellWidth,s.cellHeight,ui.shade);
+        let fraction = math_max(0,math_min(1,available-i));
+        if (fraction>0) {
+            rect(left+1,y-s.cellHeight+1,(s.cellWidth-2)*fraction,s.cellHeight-2,ui.powered);
+        }
+    }
+}
+
+fn roverPanel(g) {
+    let ui = g.ui;
+    let m = ui.mission;
+    let kmhPerMps = 3.6;
+    let speed = math_abs(g.speed);
+    let value = ""+tointeger(math_floor(speed*kmhPerMps));
+    let x = ui.width-m.x;
+    let y = ui.height-m.y;
+    visorValue(ui,x,y,m.row,value,"KM/H","ROVER");
+    visorMeter(ui,x,y,m.width,m.barWidth,speed/g.rules.boostMps,ui.accent);
+}
+
+fn promptFor(g, player, car) {
+    if (g.driving) { return "E    Exit rover"; }
+    if (g.online == len(g.stations)) { return "Station 07 online    /    R to restart"; }
+    if (g.clock < g.noticeEnd) { return g.notice; }
+    if (distance(player, car) < g.rules.entryRangeM) { return "E    Enter rover"; }
+    if (g.clock < g.rules.introSeconds) { return "Click or F    Scan the orange beacons"; }
+    return null;
+}
+
+fn pausePanel(ui) {
+    rect(0, 0, ui.width, ui.height, ui.veil);
+    let p = ui.pause;
+    rect(p.x, p.y, p.width, p.height, ui.menu);
+    rect(p.x,p.y,p.width,1,ui.accent);
+    rect(p.x,p.y,ui.mission.width,p.barHeight,ui.accent);
+    label(ui, "A U R E L I A      /      PAUSED", p.textX, p.titleY);
+    let y = p.controlsY;
+    label(ui, "WASD    Move or drive       Shift    Sprint or boost", p.textX, y);
+    y = y+p.lineHeight;
+    label(ui, "Mouse or arrow keys    Look around", p.textX, y);
+    y = y+p.lineHeight;
+    label(ui, "Space    Jump                E    Enter or exit rover", p.textX, y);
+    label(ui, "Click or F    Scan a beacon or push a crate", p.textX, y+p.lineHeight);
+    label(ui, "Find beacons on the shore, in the hangar", p.textX, p.hintY);
+    label(ui, "and by the tower.       F9    Station duel", p.textX, p.hintY+p.hintLineHeight);
+    label(ui, "R    Restart mission       Esc    Quit game", p.textX, p.restartY);
+    label(ui, "Press P or click to resume", p.textX, p.resumeY);
+}
+
+fn hud(g, player, car) {
+    if (g.paused) { pausePanel(g.ui); return; }
+    if (g.driving) { radar(g, car, car); roverPanel(g); }
+    else { radar(g, player, car); scannerPanel(g); }
+    missionPanel(g);
+    let prompt = g.ui.prompt;
+    let text = promptFor(g,player,car);
+    if (g.tuningStatus != null && os_monotonic() < g.tuningStatus.expires) {
+        text = g.tuningStatus.text;
+    }
+    if (text!=null) { visorHint(g.ui,prompt.textY,text,g.ui.empty); }
+}

@@ -47,18 +47,18 @@ static void decode(audio_StreamSource *source, int frames) {
     }
 
     while (frames > 0) {
-        int got = audio_vorbis_readFrames(source->decoderData,
-                                          source->staging + source->staged * source->channels, frames);
+        int got = audio_vorbis_readFrames(
+            source->decoderData, source->staging + source->staged * source->channels, frames);
         if (got > 0) {
-            source->staged  += got;
+            source->staged += got;
             source->decoded += got;
             frames -= got;
         } else if (source->loop && source->decoded > 0) {
-            source->length  = source->decoded;
+            source->length = source->decoded;
             source->decoded = 0;
             audio_vorbis_rewindStream(source->decoderData);
         } else {
-            return;     /* the end */
+            return; /* the end */
         }
     }
 }
@@ -73,12 +73,11 @@ static void fillQueue(audio_StreamSource *source) {
 
         int i = (source->first + source->queued) % AUDIO_STREAM_BUFFERS;
         alBufferData(source->buffers[i],
-                     source->channels == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16,
-                     source->staging,
-                     source->staged * source->channels * (ALsizei) sizeof(short),
+                     source->channels == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16, source->staging,
+                     source->staged * source->channels * (ALsizei)sizeof(short),
                      source->sampleRate);
         alSourceQueueBuffers(source->source, 1, &source->buffers[i]);
-        source->chunks[i].start  = source->stagedStart;
+        source->chunks[i].start = source->stagedStart;
         source->chunks[i].frames = source->staged;
         source->queued++;
         source->staged = 0;
@@ -102,10 +101,10 @@ static void primeQueue(audio_StreamSource *source) {
 static void dropQueue(audio_StreamSource *source) {
     audio_lockMixer();
     alSourceStop(source->source);
-    alSourcei(source->source, AL_BUFFER, AL_NONE);  /* unqueues everything */
+    alSourcei(source->source, AL_BUFFER, AL_NONE); /* unqueues everything */
     audio_unlockMixer();
 
-    source->first  = 0;
+    source->first = 0;
     source->queued = 0;
     source->staged = 0;
     source->primerQueued = false;
@@ -132,10 +131,10 @@ int audio_loadStream(audio_StreamSource *source, char const * filename) {
         return 0;
     }
 
-    source->channels      = audio_vorbis_getChannelCount(source->decoderData);
-    source->sampleRate    = audio_vorbis_getSampleRate(source->decoderData);
+    source->channels = audio_vorbis_getChannelCount(source->decoderData);
+    source->sampleRate = audio_vorbis_getSampleRate(source->decoderData);
     source->stagingFrames = source->sampleRate / 2;
-    source->staging       = malloc((size_t) source->stagingFrames * source->channels * sizeof(short));
+    source->staging = malloc((size_t)source->stagingFrames * source->channels * sizeof(short));
 
     alGenSources(1, &source->source);
     alSourcef( source->source, AL_PITCH,    1.0f);
@@ -145,11 +144,10 @@ int audio_loadStream(audio_StreamSource *source, char const * filename) {
     alSourcei( source->source, AL_LOOPING,  AL_FALSE);
     alGenBuffers(AUDIO_STREAM_BUFFERS, source->buffers);
     alGenBuffers(1, &source->primer);
-    alBufferData(source->primer,
-                 source->channels == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16,
+    alBufferData(source->primer, source->channels == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16,
                  source->staging, 0, source->sampleRate);
 
-    primeQueue(source);     /* now, so that play() has no decoding to do */
+    primeQueue(source); /* now, so that play() has no decoding to do */
     return 1;
 }
 
@@ -193,7 +191,7 @@ void audio_updateStreams() {
     for (int i = 0; i < moduleData.playingStreamCount; ++i) {
         audio_StreamSource *source = moduleData.playingStreams[i];
         if (source->state != audio_SourceState_playing) {
-            continue;   /* paused or stopped: play() lists it again */
+            continue; /* paused or stopped: play() lists it again */
         }
         if (!updateStream(source)) {
             stopAndRewind(source);
@@ -234,7 +232,7 @@ void audio_StreamSource_play(audio_StreamSource *source) {
     if (source->state == audio_SourceState_playing || !listPlaying(source)) {
         return;
     }
-    if (source->queued == 0) {      /* it was stopped, or sought while it was not playing */
+    if (source->queued == 0) { /* it was stopped, or sought while it was not playing */
         primeQueue(source);
     }
     source->state = audio_SourceState_playing;
@@ -369,15 +367,16 @@ float audio_StreamSource_tell(audio_StreamSource *source) {
         /* Nothing left in the queue: what comes next is what was decoded next. */
         frame = source->staged > 0 ? source->stagedStart : source->decoded;
     } else {
-        const audio_StreamChunk *chunk = &source->chunks[(source->first + played) % AUDIO_STREAM_BUFFERS];
+        const audio_StreamChunk *chunk =
+            &source->chunks[(source->first + played) % AUDIO_STREAM_BUFFERS];
         /* mojoAL counts from the start of the queue and takes every buffer
          * already played for as long as this one, so that much comes off. In
          * bytes, because its AL_SAMPLE_OFFSET divides by the size of a float32
          * frame, and these are 16-bit: it would run at half speed. */
-        const int frameSize = source->channels * (int) sizeof(short);
+        const int frameSize = source->channels * (int)sizeof(short);
         int offset = bytes / frameSize - processed * chunk->frames;
         if (offset < 0) {
-            offset = 0;     /* the mixer has not got to the queue yet */
+            offset = 0; /* the mixer has not got to the queue yet */
         } else if (offset > chunk->frames) {
             offset = chunk->frames;
         }
@@ -387,7 +386,7 @@ float audio_StreamSource_tell(audio_StreamSource *source) {
     if (source->length > 0) {
         frame %= source->length;
     }
-    return (float) ((double) frame / source->sampleRate);
+    return (float)((double)frame / source->sampleRate);
 }
 
 void audio_StreamSource_seek(audio_StreamSource *source, float seconds) {
@@ -401,7 +400,7 @@ void audio_StreamSource_seek(audio_StreamSource *source, float seconds) {
     /* Everything queued and decoded belongs to the old position. */
     dropQueue(source);
     source->decoded = audio_vorbis_seekFrame(source->decoderData,
-                                             (long long) ((double) seconds * source->sampleRate));
+                                             (long long)((double)seconds * source->sampleRate));
 
     /* A source that isn't playing gets its queue when it is played. */
     if (source->state == audio_SourceState_playing) {

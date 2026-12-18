@@ -1,0 +1,170 @@
+include "packages/orbit/orbit.fh"
+include "game/tuning.fh"
+include "game/world/level.fh"
+include "game/world/motion.fh"
+include "game/world/actions.fh"
+include "game/world/display.fh"
+include "game/ui/hud.fh"
+include "packages/editor/history.fh"
+include "game/editor/editor.fh"
+include "game/world/terrace.fh"
+include "game/arena/arena.fh"
+include "game/checks.fh"
+
+# FH event callbacks do not receive the game state. Keep the reference here
+# and pass the state explicitly into simulation and presentation functions.
+let game = {};
+
+fn controls() {
+    return OrbitInput()
+        .bind("forward", "w").bind("back", "s")
+        .bind("left", "a").bind("right", "d")
+        .bind("turnLeft", "left").bind("turnRight", "right")
+        .bind("lookUp", "up").bind("lookDown", "down")
+        .bind("boost", ["lshift", "rshift"]);
+}
+
+fn love_load() {
+    love.audio.setGlobalVolume(1);
+    love.window.setVsync(false);
+    let g = game;
+    g.windowTitle = love.window.getTitle()+"     •     ";
+    g.lastFps = 0;
+    love.window.setTitle(g.windowTitle+"-- FPS");
+    # Finder runs from signed Resources. Edits live outside the bundle.
+    let fs = love.filesystem;
+    if (string_find(fs.getWorkingDirectory(), ".app/Contents/Resources") >= 0) {
+        assert(fs.setIdentity("Aurelia", "CLove"), "Cannot open the Aurelia preferences folder");
+        assert(fs.mkDir("data/scenes"), "Cannot create the scene folder");
+    }
+    loadTuning(g);
+    g.sky = readSky();
+    g.view = readTerrace();
+    g.layout = demoLayout();
+    g.input = controls();
+    buildLevel(g);
+    loadHud(g);
+    g.scan = love.audio.newSource("audio/scan.wav", "static");
+    g.link = love.audio.newSource("audio/link.wav", "static");
+    g.test = os_getenv("AURELIA_TEST");
+    g.tested = false;
+    reset(g);
+    g.edit = createEditor(g);
+    g.arena = null;
+    terraceCapture(g);
+    if (g.terrace==null && g.test==null && os_getenv("AURELIA_ARENA")=="1") { arenaOpen(g); }
+    g.simulate = fn(dt) { tick(g, g.forward, g.strafe, g.boost); };
+    return g;
+}
+
+fn lookAround(g, dt) {
+    let mouse = love.scene.mouse();
+    let r = g.rules;
+    g.yaw = g.yaw + mouse[0]*r.sensitivity + g.input.axis("turnLeft","turnRight")*r.turnRate*dt;
+    let pitch = g.pitch - mouse[1]*r.sensitivity + g.input.axis("lookDown","lookUp")*r.lookRate*dt;
+    g.pitch = math_max(-r.pitchLimit, math_min(r.pitchLimit, pitch));
+    if (g.driving) {
+        g.pitch = math_max(r.drivePitchMin, math_min(r.drivePitchMax, g.pitch));
+        if (mouse[0] == 0) { g.yaw = g.yaw + (g.heading-g.yaw)*math_min(1, dt*r.recentreRate); }
+    }
+}
+
+fn love_update(dt, g) {
+    if (g.arena!=null) { arenaUpdate(g.arena,dt); return; }
+    if (g.terrace != null) { updateTerrace(g.terrace,dt); return; }
+    if (g.edit.active) { updateEditor(g,dt); return; }
+    if (g.test != null) {
+        if (!g.tested) { check_scene(g, g.test); g.tested = true; }
+        return;
+    }
+    if (g.paused) { return; }
+    g.input.update();
+    lookAround(g, dt);
+    g.forward = g.input.axis("back","forward");
+    g.strafe = g.input.axis("left","right");
+    g.boost = g.input.down("boost");
+    g.timer.update(dt, g.simulate);
+}
+
+# The engine publishes a measured rate once a second. Only touch the
+# native window title when that reading changes, including in paused views.
+fn updateFrameTitle(g) {
+    let fps = tointeger(love.timer.getFPS());
+    if (fps<=0 || fps==g.lastFps) { return; }
+    g.lastFps = fps;
+    love.window.setTitle(g.windowTitle+fps+" FPS");
+}
+
+fn love_draw(g) {
+    updateFrameTitle(g);
+    if (g.arena!=null) { drawArena(g.arena); return; }
+    if (g.terrace != null) { drawTerrace(g); return; }
+    if (g.edit.active) { drawEditor(g); return; }
+    let p = love.scene.position(g.player);
+    let car = g.rover.position();
+    drawWorld(g, p, car);
+    love.graphics.push();
+    love.graphics.scale(love.graphics.getWidth()*1.0/g.ui.width, love.graphics.getHeight()*1.0/g.ui.height);
+    hud(g, p, car);
+    love.graphics.pop();
+}
+
+fn pause_game(g, paused) {
+    g.paused = paused;
+    if (paused) { love.scene.capture(0); }
+    else { love.scene.capture(1); }
+}
+
+fn love_quit() {
+    if (!editorQuit(game)) { return false; }
+    # A quit from the terrace must reveal the unsaved editor prompt.
+    game.terrace = null;
+    return true;
+}
+
+fn love_focus(active) {
+    if (game.arena!=null) {
+        if (!active && !game.arena.done && os_getenv("CLOVE_SCREENSHOT")==null) { pause_game(game.arena,true); }
+        return;
+    }
+    if (!active && game.edit != null && game.edit.active) { editorBlur(game); return; }
+    if (!active && os_getenv("CLOVE_SCREENSHOT") == null) { pause_game(game, true); }
+}
+fn love_mousereleased(mouse) {
+    if (game.edit.active) { editorRelease(game,mouse); }
+}
+fn love_mousepressed(mouse) {
+    if (game.arena!=null) {
+        if (mouse[2]=="l" && !game.arena.done) {
+            if (game.arena.paused) { pause_game(game.arena,false); }
+            else { game.arena.key.tap = true; }
+        }
+        return;
+    }
+    if (game.terrace != null) { return; }
+    if (game.edit.active) { editorPress(game,mouse); return; }
+    if (mouse[2] != "l") { return; }
+    if (game.paused) { pause_game(game, false); }
+    else { pulse(game); }
+}
+fn love_keypressed(key) {
+    let name = key[0];
+    if (name == "escape" || name == "esc") {
+        if (!love_quit()) { love.event.quit(); }
+    }
+    elif (game.terrace != null) { if (!key[2]) { terraceKey(game,name); } }
+    elif (game.arena!=null) { if (!key[2]) { arenaKey(game,name); } }
+    elif (name=="f9" && !game.edit.active && !game.edit.dirty && !key[2]) { arenaOpen(game); }
+    elif (name == "f7" && !game.edit.active && !key[2]) { openTerrace(game,game.online,true,false); }
+    elif (name == "f8" && !key[2]) { toggleEditor(game); }
+    elif (game.edit.active) { editorKey(game,key); }
+    elif (name == "f5" && !key[2]) { reloadTuning(game); }
+    elif (name == "p") { pause_game(game, !game.paused); }
+    elif (name == "r") { reset(game); }
+    elif (!game.paused) {
+        if (name == "e") { car_toggle(game); }
+        elif (name == "space" && !game.driving) { game.jump = game.rules.jumpMps; }
+        elif (name == "f") { pulse(game); }
+    }
+}
+fn main() {}

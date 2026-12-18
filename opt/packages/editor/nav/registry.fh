@@ -1,0 +1,44 @@
+# ============================================================================
+#  nav/registry.fh -- id -> constructor, in the order they were added
+# ----------------------------------------------------------------------------
+#  The navigation side has two families of things -- the edit modes and the
+#  overlays drawn over the scene -- and each member of a family is its own
+#  constructor in its own file. A registry is how the rest of the editor finds
+#  them: it asks for every id (to draw one button or one checkbox per member)
+#  or makes one by id, and never tests which one it is holding. Adding a mode
+#  is a new file and one add() in nav.fh.
+#
+#      let kinds = NavRegistry().add("block", NavBlockMode)
+#                               .add("route", NavRouteMode);
+#      kinds.ids();          # ["block", "route"], the order they were added
+#      kinds.make_all();     # { "block": <mode>, "route": <mode> }
+# ============================================================================
+
+fn NavRegistry() {
+	let registry = {};
+	let ids = [];
+	let makers = {};
+
+	registry.add = fn(id, make) {
+		if (!contains_key(makers, id)) { append(ids, id); }
+		makers[id] = make;
+		return registry;
+	};
+
+	registry.ids = fn() { return ids; };
+	registry.has = fn(id) { return contains_key(makers, id); };
+
+	registry.make = fn(id) {
+		if (!contains_key(makers, id)) { error("NavRegistry: nothing registered as '" + id + "'"); }
+		return makers[id]();
+	};
+
+	# One fresh instance of every member, keyed by id.
+	registry.make_all = fn() {
+		let out = {};
+		for (let i = 0; i < len(ids); i++) { out[ids[i]] = registry.make(ids[i]); }
+		return out;
+	};
+
+	return registry;
+}

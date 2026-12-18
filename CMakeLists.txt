@@ -112,7 +112,8 @@ elseif(UNIX)
     # without _DEFAULT_SOURCE, glibc declares no strdup (src/system.c), lstat
     # or readlink (PhysFS). An undeclared strdup is implicitly `int` and cuts
     # the pointer it returns to 32 bits; GCC 14 refuses all three outright.
-    set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} -std=c99 -D_DEFAULT_SOURCE -g -Wall -Wvla -static-libgcc -fPIC -DLINUX")
+    set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} -std=c99 -D_DEFAULT_SOURCE -g -Wall -Wvla -fPIC -DLINUX")
+    add_link_options(-static-libgcc)
     set(CMAKE_C_FLAGS_DEBUG   "${CMAKE_C_FLAGS_DEBUG} -D__Debug__")
     set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -O3")
     set(CMAKE_CXX_FLAGS         "${CMAKE_CXX_FLAGS} -fPIC -DLINUX")
@@ -148,6 +149,7 @@ file(GLOB SOURCE_FILES CONFIGURE_DEPENDS
     src/svg/*.c           src/svg/*.h
     src/tools/*.c         src/tools/*.h
     src/math/*.c          src/math/*.h
+    src/nav/*.c           src/nav/*.h
     src/timer/*.c         src/timer/*.h
     src/tween/*.c         src/tween/*.h
     src/net/*.c           src/net/*.h
@@ -322,6 +324,28 @@ option(CLOVE_TEST_INPUT "Enable the SDL input regression fixture" OFF)
 if(CLOVE_TEST_INPUT)
     target_sources(clove PRIVATE tests/input/events.c)
     target_compile_definitions(clove PRIVATE CLOVE_TEST_INPUT)
+endif()
+
+# Optional desktop 3D demo. Box3D builds only its C17 core as a subproject.
+option(CLOVE_3D "Enable FH 3D scenes, GLB and native Box3D physics" OFF)
+if(CLOVE_3D)
+    if(NOT USE_FH OR EMSCRIPTEN)
+        message(FATAL_ERROR "CLOVE_3D requires desktop OpenGL and USE_FH")
+    endif()
+    add_subdirectory(src/3rdparty/box3d EXCLUDE_FROM_ALL)
+    file(GLOB DUEL_SOURCES CONFIGURE_DEPENDS native/aurelia/*.c)
+    target_include_directories(clove PRIVATE src/3rdparty/FH/src native/aurelia)
+    set(CLOVE_SCENE_SOURCES ${DUEL_SOURCES} src/scene3d/arena.c src/scene3d/scene.c src/scene3d/render.c src/scene3d/model.c)
+    target_sources(clove PRIVATE ${CLOVE_SCENE_SOURCES})
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+        # Box3D public headers require C17 in the calling translation units too.
+        set_property(SOURCE ${CLOVE_SCENE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -std=gnu17)
+        # Apply strict diagnostics to the game and its document bridge only.
+        set_property(SOURCE ${CLOVE_SCENE_SOURCES} src/fhapi/document.c
+                     APPEND PROPERTY COMPILE_OPTIONS -Wall -Wextra -Werror)
+    endif()
+    target_compile_definitions(clove PRIVATE CLOVE_3D)
+    target_link_libraries(clove box3d)
 endif()
 
 # ----------------------------------------------------------------------------

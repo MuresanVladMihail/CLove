@@ -1,0 +1,294 @@
+# The document and prefab library contain authored data only. Construct live
+# physics bodies after validation so a failed load cannot destroy the world.
+fn sceneKeys() { return ["version", "id", "terrain", "entities", "triggers", "paths", "cover"]; }
+fn scenePath() { return "data/scenes/nivel_01.json"; }
+fn prefabPath() { return "data/prefabs/station.json"; }
+
+fn parseSceneJson(source, path) {
+    let result = pcall(json_parse, source);
+    if (!result.ok) { error(path + " " + result.error); }
+    let doc = result.value;
+    assert(type(doc) == "map" && contains_key(doc, "version") && doc.version == 1,
+           path + " expected version 1");
+    return doc;
+}
+
+fn sceneField(record, key, expected, path) {
+    assert(type(record) == "map" && contains_key(record, key) && type(record[key]) == expected,
+           path + "." + key + " expected " + expected);
+    if (expected == "string") { assert(len(record[key]) > 0, path + "." + key + " is empty"); }
+    return record[key];
+}
+
+fn sceneOnlyKeys(record, keys, path) {
+    for (let key=next_key(record,null); key!=null; key=next_key(record,key)) {
+        let known = false;
+        for (let i=0; i<len(keys); i++) {
+            if (keys[i] == key) { known = true; break; }
+        }
+        assert(known, path + " unknown field " + key);
+    }
+}
+
+fn sceneNumber(value, low, high, path) {
+    assert((type(value) == "number" || type(value) == "integer") && value >= low && value <= high,
+           path + " expected a number in [" + low + ", " + high + "]");
+}
+
+fn sceneVector(v, low, high, path) {
+    let dimensions = 3;
+    assert(type(v) == "array" && len(v) == dimensions, path + " expected [x,y,z]");
+    for (let i=0; i<dimensions; i++) { sceneNumber(v[i], low, high, path + "[" + i + "]"); }
+}
+
+# These bounds mirror the scene.body API in src/scene3d/scene.c.
+fn sceneLimits() {
+    let maxPositionM = 1000000;
+    let minExtentM = 0.01;
+    let maxBodies = 384;
+    return {"limitM":maxPositionM, "minExtentM":minExtentM, "bodies":maxBodies};
+}
+
+fn sceneProperty(spec, value, path) {
+    if (spec.type == "vec3") { sceneVector(value, spec.min, spec.max, path); }
+    else { sceneNumber(value, spec.min, spec.max, path); }
+}
+
+fn checkPrefabProps(def, path, limits) {
+    let fields = sceneField(def, "props", "map", path);
+    let known = {};
+    if (def.id == "player") { known.pitch_rad = "number"; }
+    if (def.id == "wall") { known.half_extents = "vec3"; }
+    for (let key=next_key(known, null); key!=null; key=next_key(known, key)) {
+        let field = path + ".props." + key;
+        let spec = sceneField(fields, key, "map", path + ".props");
+        sceneOnlyKeys(spec, ["type","default","min","max"], field);
+        assert(sceneField(spec,"type","string",field) == known[key], field + ".type");
+        let min = -math_pi()/2;
+        let max = math_pi()/2;
+        if (key == "half_extents") { min = limits.minExtentM; max = limits.limitM; }
+        assert(contains_key(spec,"min") && contains_key(spec,"max"), field + " missing bounds");
+        sceneNumber(spec.min, min, max, field + ".min");
+        sceneNumber(spec.max, spec.min, max, field + ".max");
+        assert(contains_key(spec,"default"), field + " missing default");
+        sceneProperty(spec, spec.default, field + ".default");
+    }
+    for (let key=next_key(fields,null); key!=null; key=next_key(fields,key)) {
+        assert(contains_key(known,key), path + ".props unknown field " + key);
+    }
+}
+
+fn parsePrefabs(source) {
+    let path = prefabPath();
+    let data = parseSceneJson(source, path);
+    sceneOnlyKeys(data, ["version","prefabs"], path);
+    let list = sceneField(data, "prefabs", "array", path);
+    let limits = sceneLimits();
+    let models = {"wall":null, "player":null, "rover":"rover", "cargo":"cargo",
+                  "beacon":"offline", "patrol":"bot"};
+    let prefabs = {};
+    for (let i=0; i<len(list); i++) {
+        let def = list[i];
+        let id = sceneField(def, "id", "string", path + ".prefabs[" + i + "]");
+        let field = path + " " + id;
+        assert(contains_key(models,id) && !contains_key(prefabs,id), field + " invalid or duplicate id");
+        let keys = ["id","kind","model","origin","props"];
+        if (id != "wall") { append(keys,"half_extents"); }
+        sceneOnlyKeys(def, keys, field);
+        let kind = id;
+        if (id == "beacon") { kind = "wall"; }
+        assert(sceneField(def,"kind","string",field) == kind, field + ".kind");
+        assert(contains_key(def,"model") && def.model == models[id], field + ".model");
+        let offset = sceneField(def,"origin","array",field);
+        sceneVector(offset, -limits.limitM, limits.limitM, field + ".origin");
+        if (id == "rover") {
+            assert(offset[0]==0 && offset[2]==0, field + ".origin must stay on the axle centreline");
+        }
+        elif (id != "beacon") {
+            assert(offset[0]==0 && offset[1]==0 && offset[2]==0, field + ".origin must be centred");
+        }
+        checkPrefabProps(def, field, limits);
+        if (id != "wall") {
+            let half = sceneField(def,"half_extents","array",field);
+            sceneVector(half, limits.minExtentM, limits.limitM, field + ".half_extents");
+            if (id == "player") {
+                assert(half[0] < half[1] && half[0] == half[2], field + " invalid capsule dimensions");
+            }
+        }
+        prefabs[id] = def;
+    }
+    return prefabs;
+}
+
+fn sceneYaw(entity) {
+    if (!contains_key(entity,"rotation")) { return 0; }
+    # Box3D takes a right-handed quaternion. Positive gameplay yaw turns right.
+    let q = entity.rotation;
+    let wIndex = 3;
+    return -2*math_atan2(1.0*q[1], 1.0*q[wIndex]);
+}
+
+fn checkTransform(entity, path, limits) {
+    let position = sceneField(entity,"position","array",path);
+    sceneVector(position, -limits.limitM, limits.limitM, path + ".position");
+    # V0 exposes translation. Refuse transforms our current body API would drop.
+    if (contains_key(entity,"scale")) { sceneVector(entity.scale, 1, 1, path + ".scale"); }
+    if (contains_key(entity,"rotation")) {
+        let q = entity.rotation;
+        let components = 4;
+        let wIndex = components-1;
+        let unitTolerance = 0.000001;
+        let field = path + ".rotation";
+        assert(type(q)=="array" && len(q)==components, field + " expected [x,y,z,w]");
+        for (let i=0; i<components; i++) { sceneNumber(q[i], -1, 1, field); }
+        assert(q[0]==0 && q[2]==0 && math_abs(q[1]*q[1]+q[wIndex]*q[wIndex]-1) <= unitTolerance,
+               field + " expected a unit yaw quaternion");
+        if (entity.prefab == "beacon") { assert(q[1]==0, field + " beacon must face forward"); }
+    }
+}
+
+fn entityProperty(entity, prefab, key) {
+    if (contains_key(entity,"props") && contains_key(entity.props,key)) { return entity.props[key]; }
+    return prefab.props[key].default;
+}
+
+fn checkEntity(entity, index, layout, limits) {
+    let id = sceneField(entity, "id", "string", scenePath() + ".entities[" + index + "]");
+    let path = scenePath() + " " + id;
+    sceneOnlyKeys(entity, ["id","name","prefab","position","rotation","scale","props"], path);
+    let name = sceneField(entity, "name", "string", path);
+    let key = sceneField(entity, "prefab", "string", path);
+    assert(!contains_key(layout.byId,id), path + " duplicate id");
+    assert(!contains_key(layout.byName,name), path + " ambiguous name " + name);
+    assert(contains_key(layout.prefabs,key), path + " missing prefab " + key);
+    checkTransform(entity, path, limits);
+    let prefab = layout.prefabs[key];
+    if (contains_key(entity,"props")) {
+        let props = sceneField(entity, "props", "map", path);
+        for (let k=next_key(props,null); k!=null; k=next_key(props,k)) {
+            assert(contains_key(prefab.props,k), path + ".props unknown field " + k);
+            sceneProperty(prefab.props[k], props[k], path + ".props." + k);
+        }
+    }
+    layout.byId[id] = entity;
+    layout.byName[name] = entity;
+    if (key == "player" || key == "rover") {
+        assert(!contains_key(layout,key), path + " duplicate " + key);
+        layout[key] = entity;
+    }
+}
+
+fn checkZoneBody(zone, layout, path, limits) {
+    let offset = sceneField(zone,"position","array",path);
+    let half = sceneField(zone,"half_extents","array",path);
+    sceneVector(offset, -limits.limitM, limits.limitM, path + ".position");
+    sceneVector(half, limits.minExtentM, limits.limitM, path + ".half_extents");
+    # The scanner uses the static body as its activation zone.
+    let prefab = layout.prefabs.beacon;
+    for (let j=0; j<len(half); j++) {
+        assert(offset[j]==prefab.origin[j] && half[j]==prefab.half_extents[j],
+               path + " zone must match beacon body");
+        let centre = layout.byId[zone.target].position[j] + offset[j];
+        sceneNumber(centre, -limits.limitM, limits.limitM, path + ".position");
+    }
+}
+
+# Beacon zones are in the target's local space. Moving a beacon moves its
+# activation zone as part of the same editor operation.
+fn checkZones(layout, limits) {
+    let zones = sceneField(layout.document, "triggers", "array", scenePath());
+    let targets = {};
+    let ids = {};
+    for (let i=0; i<len(zones); i++) {
+        let zone = zones[i];
+        let id = sceneField(zone,"id","string",scenePath() + ".triggers[" + i + "]");
+        let path = scenePath() + " " + id;
+        assert(!contains_key(layout.byId,id) && !contains_key(ids,id), path + " duplicate id");
+        ids[id] = true;
+        sceneOnlyKeys(zone, ["id","target","space","event","shape","position","half_extents"], path);
+        let target = sceneField(zone,"target","string",path);
+        assert(contains_key(layout.byId,target) && layout.byId[target].prefab == "beacon",
+               path + " invalid target " + target);
+        assert(!contains_key(targets,target), path + " duplicate zone for " + target);
+        targets[target] = true;
+        assert(sceneField(zone,"event","string",path) == "beacon_lit", path + ".event");
+        assert(sceneField(zone,"space","string",path) == "target", path + ".space");
+        assert(sceneField(zone,"shape","string",path) == "box", path + ".shape");
+        checkZoneBody(zone, layout, path, limits);
+    }
+    let list = layout.document.entities;
+    for (let i=0; i<len(list); i++) {
+        if (list[i].prefab == "beacon") {
+            assert(contains_key(targets,list[i].id), scenePath() + " missing zone for " + list[i].id);
+        }
+    }
+}
+
+fn scenePathLimit() {
+    let maxPathPoints = 128;
+    return maxPathPoints;
+}
+
+fn checkPaths(layout,limits) {
+    let list = sceneField(layout.document,"paths","array",scenePath());
+    let taken = {};
+    let ids = {};
+    let zones = layout.document.triggers;
+    for (let k=0;k<len(zones);k++) { ids[zones[k].id] = true; }
+    for (let i=0;i<len(list);i++) {
+        let lane = list[i];
+        let field = scenePath()+".paths["+i+"]";
+        let id = sceneField(lane,"id","string",field);
+        assert(!contains_key(layout.byId,id) && !contains_key(ids,id),field+" duplicate id "+id);
+        ids[id] = true;
+        sceneOnlyKeys(lane,["id","robot","points","loop","clearance_m"],field);
+        let key = sceneField(lane,"robot","string",field);
+        assert(contains_key(layout.byId,key) && layout.byId[key].prefab=="patrol",field+" invalid robot "+key);
+        assert(!contains_key(taken,key),field+" duplicate route for "+key);
+        taken[key] = true;
+        assert(!sceneField(lane,"loop","bool",field),field+" service paths cannot loop");
+        sceneNumber(lane.clearance_m,limits.minExtentM,limits.limitM,field+".clearance_m");
+        let points = sceneField(lane,"points","array",field);
+        assert(len(points)>=2 && len(points)<=scenePathLimit(),field+" invalid point count");
+        for (let j=0;j<len(points);j++) {
+            let p = points[j];
+            let name = field+".points["+j+"]";
+            sceneVector(p,-limits.limitM,limits.limitM,name);
+            assert(p[1]==0,name+" must be on the yard floor");
+            if (j==0) { continue; }
+            let prev = points[j-1];
+            assert(p[0]!=prev[0] || p[2]!=prev[2],name+" repeated point");
+        }
+    }
+}
+
+fn layoutFromDocument(document, prefabs, source) {
+    let path = scenePath();
+    let limits = sceneLimits();
+    assert(sceneField(document,"version","integer",path) == 1, path + " unsupported version");
+    sceneOnlyKeys(document, sceneKeys(), path);
+    assert(sceneField(document,"id","string",path) == "nivel_01", path + " unexpected id");
+    assert(sceneField(document,"terrain","string",path) == "aurelia.glb", path + ".terrain");
+    let entities = sceneField(document,"entities","array",path);
+    assert(len(entities) <= limits.bodies, path + " too many entities");
+    assert(len(sceneField(document,"cover","array",path)) == 0, path + " unsupported cover");
+    let layout = {"document":document, "prefabs":prefabs, "source":source,
+                  "byId":{}, "byName":{}, "bodies":{}};
+    for (let i=0; i<len(entities); i++) { checkEntity(entities[i], i, layout, limits); }
+    assert(contains_key(layout,"player"), path + " missing player");
+    assert(contains_key(layout,"rover"), path + " missing rover");
+    checkZones(layout, limits);
+    checkPaths(layout, limits);
+    layout.start = layout.player.position;
+    layout.yaw = sceneYaw(layout.player);
+    layout.pitch = entityProperty(layout.player, prefabs.player, "pitch_rad");
+    layout.car = layout.rover.position;
+    layout.heading = sceneYaw(layout.rover);
+    return layout;
+}
+
+fn demoLayout() {
+    let source = love.filesystem.read(scenePath());
+    let prefabs = parsePrefabs(love.filesystem.read(prefabPath()));
+    return layoutFromDocument(parseSceneJson(source, scenePath()), prefabs, source);
+}

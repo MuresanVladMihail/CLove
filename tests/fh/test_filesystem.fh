@@ -43,6 +43,9 @@ fn test_read_and_info() {
     check(info[0] == "file", "and calls it a file");
     check(info[1] > 0, "with a size");
 
+    let missing = pcall(love.filesystem.read, "missing-document-07.json");
+    check(!missing.ok, "missing document raises a recoverable error");
+    check(string_find(missing.error, "missing-document-07.json") >= 0, "read reports the file");
     let text = love_filesystem_read("main.fh");
     check(len(text) > 0, "and read gives its contents back");
 }

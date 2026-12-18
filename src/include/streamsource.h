@@ -28,34 +28,34 @@ typedef struct {
  * In a looping stream it may run past the loop point. */
 typedef struct {
     long long start;
-    int       frames;
+    int frames;
 } audio_StreamChunk;
 
 typedef struct {
     audio_vorbis_DecoderData *decoderData;
     audio_SourceState state;
-    bool   loop;
-    int    channels;        /* 1 or 2: what the decoder hands out */
-    int    sampleRate;
+    bool loop;
+    int channels; /* 1 or 2: what the decoder hands out */
+    int sampleRate;
     ALuint source;
 
     /* OpenAL's queue: `queued` buffers from buffers[first] on, going round.
      * chunks[i] describes buffers[i]. */
     ALuint buffers[AUDIO_STREAM_BUFFERS];
     audio_StreamChunk chunks[AUDIO_STREAM_BUFFERS];
-    int    first;
-    int    queued;
-    ALuint primer;          /* empty, and first in every queue: see primeQueue() */
-    bool   primerQueued;
+    int first;
+    int queued;
+    ALuint primer; /* empty, and first in every queue: see primeQueue() */
+    bool primerQueued;
 
     /* Decoded and not yet in a buffer. Filled a little per frame. */
-    short    *staging;
-    int       stagingFrames;  /* its size, which is the size of a full buffer */
-    int       staged;
+    short *staging;
+    int stagingFrames; /* its size, which is the size of a full buffer */
+    int staged;
     long long stagedStart;
 
-    long long decoded;      /* the decoder's position, in frames of the file */
-    long long length;       /* frames in the file; 0 until a loop has reached its end */
+    long long decoded; /* the decoder's position, in frames of the file */
+    long long length;  /* frames in the file; 0 until a loop has reached its end */
 } audio_StreamSource;
 
 void audio_updateStreams(void);
