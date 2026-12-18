@@ -6,7 +6,7 @@ the optional desktop modules in `src/scene3d/`. A script calls every engine func
 as `love.area.name(...)` (`love.graphics.draw`, `love.ui.begin_window`,
 `love.graphics.batch.add`), or as a method on the resource it returns
 (`image:draw(x, y)`). The tables register internal names such as
-`love_graphics_draw`, which no script can call: writing one is the error
+`love_graphics_draw`, which no script can call: writing one is the error <!-- dotted-convert: keep -->
 "unknown variable or function".
 
 ## Reusing the 3D guide
@@ -538,7 +538,7 @@ only their own arguments — so anything they touch has to live in a
 module-level map. See `opt/examples/fh/input`.
 
 Poll state with `love.keyboard.isDown(key)`, `love.mouse.getX/getY`,
-`love.mouse.isDown(button)`, `love_joystick_*`, or react via the callbacks above.
+`love.mouse.isDown(button)`, `love.joystick.*`, or react via the callbacks above.
 
 ## Math — `src/fhapi/math.c`
 
@@ -627,10 +627,10 @@ world; keep your bodies in a variable.
   `getRadius`, `getPoint` (circle centre), `getPoints`, `getChildCount`.
 - **Joint:** `getType`, `getBodies`, `getAnchors`, `getReactionForce`,
   `getReactionTorque`, `getCollideConnected`, `destroy`, `isDestroyed`, plus
-  per-kind methods under `love_distancejoint_*`, `love_revolutejoint_*`,
-  `love_prismaticjoint_*`, `love_wheeljoint_*`, `love_weldjoint_*`,
-  `love_mousejoint_*`, `love_motorjoint_*`, `love_frictionjoint_*` and
-  `love_ropejoint_*`.
+  per-kind methods under `love.distancejoint.*`, `love.revolutejoint.*`,
+  `love.prismaticjoint.*`, `love.wheeljoint.*`, `love.weldjoint.*`,
+  `love.mousejoint.*`, `love.motorjoint.*`, `love.frictionjoint.*` and
+  `love.ropejoint.*` (also as methods: `joint:setLength(...)`).
 - **Contact** (the third argument to a collision callback):
   `getNormal`, `getPositions`, `getFriction`, `getRestitution`, `isTouching`,
   `getFixtures`.
@@ -665,7 +665,7 @@ drag around with a mouse joint).
 
 CLove's own A* (`src/nav/nav.c`, plain C99): a **grid** of cells or a **graph**
 of 3D points joined by **directed** links, searched in slices. LÖVE has no
-`love.nav`. Every function is `love_nav_*` / `love.nav.*`, and grids, graphs and
+`love.nav`. Every function is `love.nav.*`, and grids, graphs and
 queries take their methods from `love.nav`, so `grid:setBlocked(x, y, true)` is
 `love.nav.setBlocked(grid, x, y, true)`. Indices are zero-based.
 
@@ -844,7 +844,7 @@ read the top of one of microui's stacks, and only `love.ui.begin_window`,
 top level — from `love_draw`, say, to put a label next to the cursor — used to
 abort the process on an assertion inside microui; it now raises an ordinary
 script error, but the call still does nothing. Draw outside the UI with
-`love_geometry_*` and `love.graphics.print` instead.
+`love.geometry.*` and `love.graphics.print` instead.
 
 ## Two transform gotchas
 

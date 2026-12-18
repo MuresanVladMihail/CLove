@@ -180,7 +180,7 @@ Units are metres, seconds and radians. Y is up. At zero yaw and pitch, the camer
 
 ### Model instances and Orbit
 
-All `love_scene_*` calls also work through `love.scene.*`. Create a model once in
+Scene calls are `love.scene.*`. Create a model once in
 `love_load`. Position and scale belong to the instance, mesh data to the scene.
 Use a GLB path alone for a single named mesh, or specify both the path and the
 mesh name. After loading a library, a bare mesh name selects the primary GLB.

@@ -8,10 +8,13 @@ version 0.8.0 not yet released
 	test, example, package, document and editor file in the repository uses
 	love.graphics.draw (or image:draw) instead; callbacks keep their names
 	(fn love_load, love_update, love_draw, ...). Error messages from the
-	bindings name the dotted function. The Sublime, VS Code and vim support
-	lists only love.* names, tests/check_api.py checks that none offers the
-	flat ones, and tests/fh/xfail_api_flat_name.fh that a script using one
-	fails to load. tests/bench_api times the three remaining call styles. A
+	bindings name the dotted function, and tests/check_api.py fails if a C
+	string names a flat one. The Sublime, VS Code and vim support lists only
+	love.* names; Sublime completes them one level at a time through a small
+	plugin (tools/Sublime/CLove/clove_api.py), since "." ends a word there.
+	tests/fh/xfail_api_flat_name.fh checks that a script using a flat name
+	fails to load. tools/migrate_dotted_api.py rewrites a game, a package or
+	a branch being merged (dry run by default; --apply to write). tests/bench_api times the three remaining call styles. A
 	love.area.name call looks two names up in a map, about 20-25 ns more than
 	a direct call on an M3; in a hot loop, copy the function to a local.
 * added: love.nav, A* path search written for CLove in portable C99

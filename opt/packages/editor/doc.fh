@@ -588,7 +588,7 @@ fn doc_delete_selected(app) {
 # --- save / load ---------------------------------------------------
 #
 #  io_* writes straight to the path given, next to the project. The
-#  love_filesystem_* calls go through PhysFS and land in the application's
+#  love.filesystem.* calls go through PhysFS and land in the application's
 #  save directory instead -- right for a game's save games, wrong for a
 #  level file that belongs in the repository beside its assets.
 

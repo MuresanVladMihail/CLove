@@ -47,7 +47,7 @@ player. The three examples below are included in [`opt/examples/fh`](opt/example
 [Orbit](opt/packages/orbit/README.md) brings sprites, animation, input, groups,
 fixed steps and 3D models into one FH package. The [offline guide](opt/packages/orbit/index.html)
 pairs each runnable example with a screenshot and a short code sample.
-The [scripting guide](SKILLS.md) covers flat calls, `love.*` and native methods.
+The [scripting guide](SKILLS.md) covers the `love.*` API and native methods.
 Run `tools/check.sh` for the interpreter, rendering and game integration tests.
 
 How to build
@@ -164,11 +164,12 @@ The state returned by `love_load` is passed back to `love_update` and
 `love_draw`. Callbacks like `love_keypressed`, `love_focus` or `love_quit`
 are optional — define only the ones you need.
 
-`love.graphics.draw(...)` and `love.graphics.draw(...)` are the same function.
-A resource also takes its module's functions as methods, so `image:draw(x, y)`
-is `love.graphics.draw(image, x, y)`. In a hot loop, copy the function into a
-local first (`let draw = love.graphics.draw;`). That is as fast as the flat
-name; looking `love.graphics.draw` up on every call costs more.
+The engine API has one spelling, `love.graphics.draw(...)`. A resource also
+takes its module's functions as methods, so `image:draw(x, y)` is
+`love.graphics.draw(image, x, y)`. In a hot loop, copy the function into a
+local first (`let draw = love.graphics.draw;`): a call through the local is
+one call, while writing `love.graphics.draw` looks the name up in two maps
+every time.
 
 ~~~php
 # Example of drawing an image
@@ -368,8 +369,8 @@ fn main() {}
 #### A sunflower head — [`sunflower`](opt/examples/fh/sunflower)
 
 1500 seeds, each turned by the golden angle from the one before, redrawn every
-frame. The functions are copied into locals before the loop, which makes each
-call as cheap as the flat `love.geometry.circle`.
+frame. The functions are copied into locals before the loop, so each call in
+it is one plain call instead of a lookup in the `love` maps.
 
 ~~~php
 # A sunflower head: 1500 seeds, each turned by the golden angle from the one
@@ -417,7 +418,7 @@ Editor support
 --------------
 
 Install the [FH editor package](src/3rdparty/FH/tools) for your editor first.
-CLove provides additional highlighting for flat bindings, dotted calls, resource methods and Orbit.
+CLove provides additional highlighting for `love.*` calls, resource methods and Orbit.
 
 - **Sublime Text** uses [the CLove package](tools/Sublime/CLove/README.md)
   for syntax, completions, config keys and a build command.

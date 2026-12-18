@@ -5,10 +5,10 @@
 # that used to take the process with it. A game can now lose one texture
 # instead of the session.
 #
-# This is also the test that CLove's ~680 registered bindings are all still
-# reachable by name: FH's c_funcs table used to hold pointers into an array
-# that reallocs as it grows, so the ones registered first stopped resolving
-# once the table crossed 512 entries.
+# It also checks that functions registered early and late in FH's c_funcs
+# table both still answer: that table used to hold pointers into an array that
+# reallocs as it grows, so the ones registered first stopped resolving once it
+# crossed 512 entries. tests/check_api.py covers every love.* name.
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
 

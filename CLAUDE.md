@@ -145,8 +145,9 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
   CLove global under one of those names.
 - `pcall(f [, args...])` works on CLove's bindings, not only on script
   functions, so a failed `love.graphics.newImage()` is recoverable rather
-  than fatal. See SKILLS.md; `tests/fh/test_pcall.fh` locks it in and doubles
-  as the check that all ~680 bindings still resolve by name.
+  than fatal. See SKILLS.md; `tests/fh/test_pcall.fh` locks it in.
+  `tests/check_api.py` checks that every registered function is reachable as
+  `love.area.name` and that no flat `love_area_name` is.
 
 ## Physics (Box2D)
 

@@ -298,7 +298,7 @@ fn cursor_draw(app) {
 		cursor_draw_glyph(app, app.cursor_kind, x - w * 0.5, y - h * 0.5);
 	}
 
-	# The label is painted with plain geometry, not with love_ui_*: microui's
+	# The label is painted with plain geometry, not with love.ui.*: microui's
 	# draw commands read the top of its clip stack, which only a window, a
 	# panel or a popup fills in, and love_draw() runs outside all three. That
 	# used to abort the process the moment the cursor picked up a label --
