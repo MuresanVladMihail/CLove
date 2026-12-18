@@ -162,6 +162,18 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
   `tests/check_api.py` checks that every registered function is reachable as
   `love.area.name` and that no flat `love_area_name` is.
 
+## The Lua backend
+
+`-DUSE_LUA=ON` builds the Lua backend (`src/lua_mainactivity.c`, `src/luaapi/`)
+on Lua 5.5. `src/3rdparty/lua` is Lua's `src/` from the release tarball,
+unmodified, plus its `doc/` and `README`. To upgrade, copy those over it again.
+CLove's own `CMakeLists.txt` there leaves out `lua.c` and `luac.c`, which have
+a `main()` each. The bindings read integer arguments with `l_tools_toInteger()`
+and `l_tools_optInteger()` (`src/luaapi/tools.h`), which truncate as Lua 5.1
+did; Lua's `lua_tointeger()` gives 0 for 127.5. Only the CI job
+"lua backend (linux)" builds this backend, and it runs `tests/lua/run.sh` on
+it. Run that after changing engine code the backend calls.
+
 ## Physics (Box2D)
 
 `src/3rdparty/box2d` is Box2D **3.1.1**, vendored as plain sources

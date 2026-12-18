@@ -21,9 +21,8 @@ static struct {
     int joystickDataMT;
 } moduleData;
 
-
 static int l_joystick_isDown(lua_State *state) {
-    int id = lua_tointeger(state, 1);
+    int id = l_tools_toInteger(state, 1);
     int top = lua_gettop(state);
     bool any = false;
     for (int i = 1; i < top; i++) {
@@ -56,19 +55,19 @@ void l_joystick_released(int id, int button) {
 }
 
 static int l_joystick_getNumAxes(lua_State *state) {
-    int id = lua_tointeger(state, 1);
+    int id = l_tools_toInteger(state, 1);
     joystick_Joystick *js = joystick_get(id);
     lua_pushnumber(state, joystick_getNumAxes(js));
     return 1;
 }
 
 static int l_joystick_getAxis(lua_State *state) {
-    int id = lua_tointeger(state, 1);
+    int id = l_tools_toInteger(state, 1);
     int axis = 0;
     int size = 0;
     joystick_Joystick *js = joystick_get(id);
 
-    axis = lua_tointeger(state, 2);
+    axis = l_tools_toInteger(state, 2);
     lua_pushnumber(state, joystick_getAxis(js, axis));
 
     return 1;
@@ -80,7 +79,7 @@ static int l_joystick_getJoystickCount(lua_State *state) {
 }
 
 static int l_joystick_getHatCount(lua_State *state) {
-    int id = lua_tointeger(state, 1);
+    int id = l_tools_toInteger(state, 1);
     joystick_Joystick *js = joystick_get(id);
     lua_pushinteger(state, joystick_getHatCount(js));
     return 1;
@@ -119,28 +118,28 @@ static int l_joystick_getHat(lua_State *state) {
 }
 
 static int l_joystick_getName(lua_State *state) {
-    int id = lua_tointeger(state, 1);
+    int id = l_tools_toInteger(state, 1);
     joystick_Joystick *js = joystick_get(id);
     lua_pushstring(state, joystick_getName(js));
     return 1;
 }
 
 static int l_joystick_isConnected(lua_State *state) {
-    int id = lua_tointeger(state, 1);
+    int id = l_tools_toInteger(state, 1);
     joystick_Joystick *js = joystick_get(id);
     lua_pushboolean(state, joystick_isConnected(js));
     return 1;
 }
 
 static int l_joystick_isGamepad(lua_State *state) {
-    int id = lua_tointeger(state, 1);
+    int id = l_tools_toInteger(state, 1);
     joystick_Joystick *js = joystick_get(id);
     lua_pushboolean(state, joystick_isGamepad(js));
     return 1;
 }
 
 static int l_joystick_getBallsCount(lua_State *state) {
-    int id = lua_tointeger(state, 1);
+    int id = l_tools_toInteger(state, 1);
     joystick_Joystick *js = joystick_get(id);
     lua_pushinteger(state, joystick_getNumButtons(js));
     return 1;
@@ -163,7 +162,7 @@ static float returnGamepadAxis(const char *v) {
 }
 
 static int l_joystick_getGamepadAxis(lua_State *state) {
-    int id = lua_tointeger(state, 1);
+    int id = l_tools_toInteger(state, 1);
     float get_axis = returnGamepadAxis(lua_tostring(state, 2));
     joystick_Joystick *js = joystick_get(id);
 

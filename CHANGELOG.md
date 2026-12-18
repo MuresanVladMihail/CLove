@@ -1,5 +1,21 @@
 version 0.8.0 not yet released
 ========================
+* changed: the Lua backend (-DUSE_LUA=ON) embeds Lua 5.5.1 (August 2026); it
+	was Lua 5.1.5, from 2012. src/3rdparty/lua is Lua's src/ unmodified,
+	plus its doc/ and README. The 5.1 copy had one real local change: main()
+	commented out in lua.c and luac.c. CMake now leaves those two files out
+	of the library instead. Scripts get what Lua 5.2 to 5.5 brought
+	(integers, utf8, goto, integer division, the "global" declaration) and
+	lose what they removed: setfenv, module, unpack (now table.unpack),
+	loadstring (now load). Numbers keep working as they did: a binding
+	that takes an integer truncates 127.5 to 127, as on 5.1, instead of
+	reading 0 or raising "number has no integer representation".
+* fixed: the Lua backend did not build. lua_mainactivity.c still used SDL 2's
+	window and key events, GCC 10 and later refused event.h's two variables
+	(each file got its own definition), and at exit SDL_Quit() closed the
+	audio devices before audio_close(), which then crashed. tests/lua is a
+	smoke test for it, and the CI job "lua backend (linux)" builds the
+	backend and runs it.
 * added: networking for games with friends. It is part of FH, not of the
 	engine (the vendored FH is re-synced for it): net_host(), net_client(),
 	net_poll(), net_send() ..., packets packed to the bit (net_packet_*) and

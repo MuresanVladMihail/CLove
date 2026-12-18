@@ -17,7 +17,9 @@
 int l_event_register(lua_State* state);
 bool l_event_running();
 
-bool l_running;
-float swap_At;
+/* Defined in event.c. A definition here gave every file that includes this
+ * header its own, which GCC 10 and later refuse to link (-fno-common). */
+extern bool l_running;
+extern float swap_At;
 
 #endif

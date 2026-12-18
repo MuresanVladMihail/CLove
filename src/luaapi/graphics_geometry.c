@@ -23,23 +23,23 @@ static struct {
 } moduleData;
 
 static int l_geometry_circle(lua_State *state) {
-  const char *type = l_tools_toStringOrError(state, 1);
-  float x = l_tools_toNumberOrError(state, 2);
-  float y = l_tools_toNumberOrError(state, 3);
-  float radius = l_tools_toNumberOrError(state, 4);
-  float segments = luaL_optinteger(state, 5, 12);
-  float rotation = luaL_optinteger(state, 6, 0);
-  float sx = luaL_optinteger(state, 7, 1);
-  float sy = luaL_optinteger(state, 8, sx);
-  float ox = luaL_optinteger(state, 9, 0);
-  float oy = luaL_optinteger(state, 10, ox);
+    const char *type = l_tools_toStringOrError(state, 1);
+    float x = l_tools_toNumberOrError(state, 2);
+    float y = l_tools_toNumberOrError(state, 3);
+    float radius = l_tools_toNumberOrError(state, 4);
+    float segments = l_tools_optInteger(state, 5, 12);
+    float rotation = l_tools_optInteger(state, 6, 0);
+    float sx = l_tools_optInteger(state, 7, 1);
+    float sy = l_tools_optInteger(state, 8, sx);
+    float ox = l_tools_optInteger(state, 9, 0);
+    float oy = l_tools_optInteger(state, 10, ox);
 
-  if (strcmp(type, "line") == 0)
-    graphics_geometry_lineCircle(x, y, radius, segments, rotation, sx, sy, ox, oy);
-  else if (strcmp(type, "fill") == 0)
-    graphics_geometry_fillCircle(x, y, radius, segments, rotation, sx, sy, ox, oy);
+    if (strcmp(type, "line") == 0)
+        graphics_geometry_lineCircle(x, y, radius, segments, rotation, sx, sy, ox, oy);
+    else if (strcmp(type, "fill") == 0)
+        graphics_geometry_fillCircle(x, y, radius, segments, rotation, sx, sy, ox, oy);
 
-  return 1;
+    return 1;
 }
 
 static int l_geometry_rectangle(lua_State *state) {

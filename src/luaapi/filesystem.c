@@ -37,18 +37,18 @@ static int l_filesystem_read(lua_State *state) {
 }
 
 static int l_filesystem_require(lua_State *state) {
-	const char *file = l_tools_toStringOrError(state, 1);
-	int args = luaL_optinteger(state, 2, 0);
-	int returns = luaL_optinteger(state, 3, 0);
+    const char *file = l_tools_toStringOrError(state, 1);
+    int args = l_tools_optInteger(state, 2, 0);
+    int returns = l_tools_optInteger(state, 3, 0);
 
 #ifndef CLOVE_TAR
-int err = luaL_loadfile(state, file);
-	if (err== LUA_ERRSYNTAX)
-l_tools_trowError(state, lua_tostring(state, -1));
+    int err = luaL_loadfile(state, file);
+    if (err == LUA_ERRSYNTAX)
+        l_tools_trowError(state, lua_tostring(state, -1));
 
-lua_pcall(state, args, returns, 0);
+    lua_pcall(state, args, returns, 0);
 #endif
-return 1;
+    return 1;
 }
 
 static int l_filesystem_getSaveDirectory(lua_State *state) {
@@ -114,16 +114,16 @@ static int l_filesystem_contain(lua_State *state) {
 }
 
 static int l_filesystem_equals(lua_State *state) {
-	const char *a = l_tools_toStringOrError(state, 1);
-	const char *b = l_tools_toStringOrError(state, 2);
-	int l = luaL_optinteger(state, 3, -1);
+    const char *a = l_tools_toStringOrError(state, 1);
+    const char *b = l_tools_toStringOrError(state, 2);
+    int l = l_tools_optInteger(state, 3, -1);
 
-	if (filesystem_equals(a, b, l))
-		lua_pushboolean(state, 1);
-	else
-		lua_pushboolean(state, 0);
+    if (filesystem_equals(a, b, l))
+        lua_pushboolean(state, 1);
+    else
+        lua_pushboolean(state, 0);
 
-	return 1;
+    return 1;
 }
 
 static int l_filesystem_getCurrentDirectory(lua_State *state) {
@@ -164,11 +164,11 @@ static int l_filesystem_lines(lua_State *state) {
 }
 
 static int l_filesystem_mount(lua_State *state) {
-	const char *path = l_tools_toStringOrError(state, 1);
-	const char *mountPoint = l_tools_toStringOrError(state, 2);
-	int append = luaL_optinteger(state, 3, 1);
+    const char *path = l_tools_toStringOrError(state, 1);
+    const char *mountPoint = l_tools_toStringOrError(state, 2);
+    int append = l_tools_optInteger(state, 3, 1);
 
-	return filesystem_mount(path, mountPoint, append);
+    return filesystem_mount(path, mountPoint, append);
 }
 
 static int l_filesystem_unmount(lua_State *state) {

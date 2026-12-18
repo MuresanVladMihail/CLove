@@ -1,6 +1,6 @@
 # CLove examples (Lua)
 
-The Lua backend is **off by default**. Build with it enabled first:
+The Lua backend (Lua 5.5) is **off by default**. Build with it enabled first:
 
 ```sh
 mkdir -p build-lua && cd build-lua
