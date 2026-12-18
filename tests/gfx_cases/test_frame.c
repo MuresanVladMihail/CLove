@@ -594,8 +594,8 @@ static bool test_show_later(gfx_test *t) {
     printf("  skipped: iOS never makes a window to show later\n");
     return true;
 #else
-    clove_gfx_init_desc desc = {
-        "gfx_test show_later", GT_WIDTH, GT_HEIGHT, CLOVE_GFX_WINDOW_SHOW_LATER, 0, 1};
+    clove_gfx_init_desc desc = {"gfx_test show_later",       GT_WIDTH, GT_HEIGHT,
+                                CLOVE_GFX_WINDOW_SHOW_LATER, 0,        1};
     struct SDL_Window *window = NULL;
     if (!SDL_WasInit(SDL_INIT_VIDEO)) {
         printf("  skipped: SDL's video is not up (GFX_TEST_VIDEO=1 runs it)\n");
