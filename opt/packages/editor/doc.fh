@@ -540,28 +540,160 @@ fn doc_clone_entity(app, e) {
 	return json_parse(json_stringify(e));
 }
 
-fn doc_duplicate(app) {
-	let originals = doc_selected_entities(app);
-	if (len(originals) == 0) { return 0; }
+# --- copy and paste ------------------------------------------------
+#
+# The clipboard is the selection as JSON text: its entities in document order,
+# the joints whose two ends are both in it, the top-left corner of the lot, and
+# the level it came from. It lives on the editor state rather than in the
+# document, so it outlasts a switch of level -- keep a "prefabs" level and
+# paste from it -- and text, so nothing done to the level afterwards reaches
+# into it.
+#
+# Pasting gives every entity and joint a fresh id from the level's counter
+# (the two share it) and points the copies' links and joints at each other. A
+# link to something that was not copied is kept only when pasting into the
+# level it came from and the thing is still there: in another level that id is
+# another entity, or none.
+
+fn doc_clip_of_selection(app) {
+	let entities = doc_entities(app);
+	let picked = [];
+	let ids = {};
+	for (let i = 0; i < len(entities); i++) {
+		if (doc_is_selected(app, entities[i].id)) {
+			append(picked, entities[i]);
+			ids["" + entities[i].id] = true;
+		}
+	}
+	if (len(picked) == 0) { return null; }
+
+	let joints = [];
+	let all = doc_joints(app);
+	for (let i = 0; i < len(all); i++) {
+		if (contains_key(ids, "" + all[i].a) && contains_key(ids, "" + all[i].b)) {
+			append(joints, all[i]);
+		}
+	}
+
+	let first = doc_bounds(app, picked[0]);
+	let x = first[0];
+	let y = first[1];
+	for (let i = 1; i < len(picked); i++) {
+		let b = doc_bounds(app, picked[i]);
+		x = math_min(x, b[0]);
+		y = math_min(y, b[1]);
+	}
+	return json_stringify({ "entities": picked, "joints": joints, "x": x, "y": y,
+	                        "level": app.scene_path });
+}
+
+# Copy the selection; answers how many entities went onto the clipboard.
+fn doc_copy(app) {
+	let clip = doc_clip_of_selection(app);
+	if (clip == null) { return 0; }
+	app.clipboard = clip;
+	let n = len(json_parse(clip).entities);
+	log_line(app, "copied " + n);
+	return n;
+}
+
+# Where the clipboard's group was, [x, y], or null when it is empty.
+fn doc_clip_origin(app) {
+	if (app?.["clipboard"] == null) { return null; }
+	let clip = json_parse(app.clipboard);
+	return [clip.x, clip.y];
+}
+
+# Puts a clipboard's contents into the level with its top-left corner at x, y,
+# as one undo step, and selects what it made. Answers a map from each copied
+# id (as text) to its new one -- empty when there was nothing to paste.
+fn doc_paste_clip(app, clip_text, x, y) {
+	if (clip_text == null) { return {}; }
+	let clip = json_parse(clip_text);
+	if (len(clip.entities) == 0) { return {}; }
+
+	doc_end_edit(app);
 	doc_begin_edit(app);
 
-	let made = [];
-	for (let i = 0; i < len(originals); i++) {
-		let e = originals[i];
-		let copy = doc_clone_entity(app, e);
-		copy.id = app.doc_data.next_id;
-		app.doc_data.next_id = copy.id + 1;
-		copy.name = e.name + " copy";
-		copy.transform.x = e.transform.x + snap_step_x(app);
-		copy.transform.y = e.transform.y + snap_step_y(app);
+	let dx = x - clip.x;
+	let dy = y - clip.y;
+	let same_level = clip?.["level"] == app.scene_path;
 
-		append(app.doc_data.entities, copy);
-		append(made, copy.id);
+	let remap = {};
+	for (let i = 0; i < len(clip.entities); i++) {
+		remap["" + clip.entities[i].id] = app.doc_data.next_id;
+		app.doc_data.next_id = app.doc_data.next_id + 1;
+	}
+
+	let made = [];
+	for (let i = 0; i < len(clip.entities); i++) {
+		let e = clip.entities[i];
+		e.id = remap["" + e.id];
+		e.transform.x = round_to(e.transform.x + dx, 2);
+		e.transform.y = round_to(e.transform.y + dy, 2);
+
+		let links = doc_links(app, e);
+		let dead = [];
+		let k = next_key(links, null);
+		while (k != null) {
+			let target = "" + links[k];
+			if (contains_key(remap, target)) {
+				links[k] = remap[target];
+			} else if (!same_level || doc_find(app, links[k]) == null) {
+				append(dead, k);
+			}
+			k = next_key(links, k);
+		}
+		for (let d = 0; d < len(dead); d++) { delete(links, dead[d]); }
+
+		append(app.doc_data.entities, e);
+		append(made, e.id);
+	}
+
+	for (let i = 0; i < len(clip.joints); i++) {
+		let j = clip.joints[i];
+		j.id = app.doc_data.next_id;
+		app.doc_data.next_id = j.id + 1;
+		j.a = remap["" + j.a];
+		j.b = remap["" + j.b];
+		j.anchor = [round_to(j.anchor[0] + dx, 2), round_to(j.anchor[1] + dy, 2)];
+		append(doc_joints(app), j);
 	}
 
 	# the copies become the selection, so dragging straight away moves them
 	app.selection = made;
 	app.selected_id = made[len(made) - 1];
+	doc_end_edit(app);
+	return remap;
+}
+
+# Paste the clipboard with its top-left corner at x, y.
+fn doc_paste(app, x, y) {
+	let remap = doc_paste_clip(app, app?.["clipboard"], x, y);
+	if (len(remap) == 0) {
+		log_line(app, "nothing to paste");
+		return 0;
+	}
+	log_line(app, "pasted " + len(remap));
+	return len(remap);
+}
+
+# Copy and paste one grid step across, without touching the clipboard -- so
+# the copies' links and joints point at each other, the way a paste's do.
+fn doc_duplicate(app) {
+	let clip = doc_clip_of_selection(app);
+	if (clip == null) { return 0; }
+	let primary = app.selected_id;
+	let at = json_parse(clip);
+	let remap = doc_paste_clip(app, clip, at.x + snap_step_x(app), at.y + snap_step_y(app));
+
+	let made = app.selection;
+	for (let i = 0; i < len(made); i++) {
+		let copy = doc_find(app, made[i]);
+		copy.name = copy.name + " copy";
+	}
+	# the primary is the copy of the one that was primary
+	if (contains_key(remap, "" + primary)) { app.selected_id = remap["" + primary]; }
 	log_line(app, "duplicated " + len(made));
 	return 0;
 }

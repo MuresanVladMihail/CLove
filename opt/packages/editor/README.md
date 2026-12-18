@@ -104,6 +104,27 @@ own, which `tests/fh/test_editor_headroom.fh` checks. Keep new code that way: a
 tunable goes into its module's map, a lone value or a literal table becomes a
 function.
 
+## Copy and paste
+
+`Ctrl+C` copies the selection — its entities, and the joints whose two ends are
+both in it. `Ctrl+V` pastes it with the group's top-left corner on the snapped
+cursor while the pointer is over the scene, or one grid step from where it was
+copied otherwise. `Ctrl+X` copies and then opens the usual Delete confirmation:
+a keystroke never takes something out of a level without asking.
+
+The clipboard lives on the editor, not in the level, so it outlasts a switch of
+level: keep a `prefabs` level of doors, spawners and rooms, and paste from it.
+A paste is one undo step. Every pasted entity and joint gets a fresh id, and
+links and joints between pasted things are pointed at the copies. A link to
+something that was not copied is kept only when pasting back into the level it
+came from and the thing is still there — in another level that id would be a
+different entity, or none.
+
+**Duplicate** (`Ctrl+D`) is a paste one grid step across that leaves the
+clipboard alone, so a duplicated door leads to the duplicated exit and the
+hinge between them is duplicated too. From a script: `doc_copy(ed)`,
+`doc_paste(ed, x, y)`, `doc_duplicate(ed)`.
+
 ## Tiles
 
 A map is painted, not placed. **Inspector > Tilemap** adds a spritesheet and

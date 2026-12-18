@@ -746,6 +746,20 @@ fn viewport_input(app, dt) {
 	return 0;
 }
 
+# Ctrl+V: the group's top-left corner on the snapped cursor while the pointer
+# is over the scene, or one grid step from where the group was copied.
+fn editor_paste(app) {
+	let origin = doc_clip_origin(app);
+	if (origin == null) {
+		log_line(app, "nothing to paste");
+		return 0;
+	}
+	if (app.hover_viewport) {
+		return doc_paste(app, snap_x(app, app.wx), snap_y(app, app.wy));
+	}
+	return doc_paste(app, origin[0] + snap_step_x(app), origin[1] + snap_step_y(app));
+}
+
 fn shortcut(app, name, ctrl) {
 	# Esc backs out of whatever is open, one layer at a time. It used to be
 	# polled with love.keyboard.isDown(), which meant a quick tap between two
@@ -783,6 +797,14 @@ fn shortcut(app, name, ctrl) {
 		if (name == "y") { doc_redo(app); return 0; }
 		if (name == "s") { scenes_save(app); return 0; }
 		if (name == "d") { doc_duplicate(app); return 0; }
+		if (name == "c") { doc_copy(app); return 0; }
+		if (name == "v") { editor_paste(app); return 0; }
+		# Cut is Copy and then the Delete confirmation: a keystroke does not
+		# take something out of the level without asking
+		if (name == "x") {
+			if (doc_copy(app) > 0) { app.confirm = true; }
+			return 0;
+		}
 		if (name == "n") {
 			scenes_ask_name(app, "new", scenes_suggest_name(app));
 			return 0;
@@ -881,6 +903,7 @@ fn editor_new(opts) {
 	app.undo = [];
 	app.redo = [];
 	app.edit_pushed = false;
+	app.clipboard = null;     # Ctrl+C's copy, as JSON; outlasts a level switch
 
 	app.mode = "edit";
 	app.world = null;

@@ -1,0 +1,160 @@
+# Copy, cut and paste, across levels, and Duplicate on the same footing.
+#
+# The clipboard carries the selection's entities and the joints between them,
+# and outlasts a switch of level -- so a door and its exit, hinged together,
+# can be built once in a "prefabs" level and pasted into every level that
+# wants one. A paste gives everything fresh ids and points the copies' links
+# and joints at each other rather than at the originals; Duplicate used to
+# clone entities verbatim, so a copied door still led to the original exit and
+# the hinge between the two was left behind.
+
+include "packages/editor/editor.fh"
+include "packages/scene/scene.fh"
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn quiet(scene) {
+    return editor_new({ "scene": scene, "standalone": false, "active": false });
+}
+
+fn by_name(ed, name) {
+    let all = doc_entities(ed);
+    let out = [];
+    for (let i = 0; i < len(all); i++) { if (all[i].name == name) { append(out, all[i]); } }
+    return out;
+}
+
+fn love_load() {
+    let ed = quiet("clip_prefabs.json");
+
+    # --- a door, its exit, a lever outside the pair, and a hinge ---
+    let door = doc_add(ed, "Door", "rect", 100, 100, 32, 64, 200, 160, 90);
+    let exit = doc_add(ed, "Exit", "rect", 300, 100, 32, 64, 90, 160, 200);
+    let lever = doc_add(ed, "Lever", "rect", 500, 100, 16, 16, 220, 220, 90);
+    doc_select_only(ed, door.id);
+    links_set(ed, door, "exit", exit.id);
+    links_set(ed, door, "opened_by", lever.id);
+    doc_end_edit(ed);
+    let hinge = doc_add_joint(ed, "revolute", door.id, exit.id);
+    doc_end_edit(ed);
+    check(hinge != null, "the pair is hinged");
+
+    doc_select_only(ed, door.id);
+    doc_select_toggle(ed, exit.id);
+    check(doc_copy(ed) == 2, "copy takes the two selected");
+    check(doc_count(ed) == 3, "and leaves the level alone");
+
+    # --- into another level ---
+    scenes_open(ed, "clip_level.json");
+    check(doc_count(ed) == 0, "a fresh level");
+    let before = len(ed.undo);
+    check(doc_paste(ed, 400, 200) == 2, "paste makes two");
+    check(len(ed.undo) == before + 1, "as one undo step");
+    check(doc_count(ed) == 2, "two entities in the new level");
+
+    let new_door = by_name(ed, "Door")[0];
+    let new_exit = by_name(ed, "Exit")[0];
+    check(new_door.transform.x == 400 && new_door.transform.y == 200,
+          "the group's top-left lands where it was asked: " +
+          new_door.transform.x + ", " + new_door.transform.y);
+    check(new_exit.transform.x == 600, "and the rest keep their offset");
+    check(len(ed.selection) == 2, "the pasted pair is the selection");
+
+    let scene = Scene(editor_document(ed));
+    let led = scene.link(new_door, "exit");
+    check(led != null && led.id == new_exit.id, "the door leads to the pasted exit");
+    check(!contains_key(doc_links(ed, new_door), "opened_by"),
+          "a link to an entity this level does not have is dropped");
+    check(len(doc_joints(ed)) == 1, "the hinge came along");
+    let j = doc_joints(ed)[0];
+    check((j.a == new_door.id && j.b == new_exit.id) || (j.a == new_exit.id && j.b == new_door.id),
+          "and joins the two copies");
+    check(j.anchor[0] == hinge.anchor[0] + 300 && j.anchor[1] == hinge.anchor[1] + 100,
+          "with its anchor moved by the same offset");
+
+    # ids: fresh, and never shared between an entity and a joint
+    let ids = {};
+    let all = doc_entities(ed);
+    for (let i = 0; i < len(all); i++) { ids["" + all[i].id] = true; }
+    check(!contains_key(ids, "" + j.id), "the joint's id is its own");
+    check(editor_document(ed).next_id > j.id, "and the counter moved past it");
+
+    # --- undo takes the paste back ---
+    doc_undo(ed);
+    check(doc_count(ed) == 0 && len(doc_joints(ed)) == 0, "undo removes the paste");
+    doc_redo(ed);
+    check(doc_count(ed) == 2, "redo puts it back");
+
+    # --- a paste at the cursor lands on the snapped point ---
+    ed.snap = true;
+    ed.grid = 20;
+    ed.hover_viewport = true;
+    ed.wx = 233;
+    ed.wy = 47;
+    editor_paste(ed);
+    let third = by_name(ed, "Door");
+    check(len(third) == 2, "pasted a second time");
+    check(third[1].transform.x == 240 && third[1].transform.y == 40,
+          "on the snapped cursor: " + third[1].transform.x + ", " + third[1].transform.y);
+    # away from the viewport, one grid step from where it was copied
+    ed.hover_viewport = false;
+    editor_paste(ed);
+    let fourth = by_name(ed, "Door");
+    check(fourth[2].transform.x == 120 && fourth[2].transform.y == 120,
+          "one step from the copied spot: " + fourth[2].transform.x + ", " + fourth[2].transform.y);
+
+    # --- back in the level it came from, an outside link survives ---
+    scenes_open(ed, "clip_prefabs.json");
+    doc_end_edit(ed);
+    ed.doc_data = doc_empty(ed);
+    let d2 = doc_add(ed, "Door", "rect", 100, 100, 32, 64, 200, 160, 90);
+    let e2 = doc_add(ed, "Exit", "rect", 300, 100, 32, 64, 90, 160, 200);
+    let l2 = doc_add(ed, "Lever", "rect", 500, 100, 16, 16, 220, 220, 90);
+    doc_select_only(ed, d2.id);          # links_set edits the selected entity
+    links_set(ed, d2, "exit", e2.id);
+    links_set(ed, d2, "opened_by", l2.id);
+    doc_add_joint(ed, "distance", d2.id, e2.id);
+    doc_end_edit(ed);
+
+    # --- Duplicate remaps the same way ---
+    doc_select_only(ed, d2.id);
+    doc_select_toggle(ed, e2.id);
+    doc_duplicate(ed);
+    check(doc_count(ed) == 5, "two copies made");
+    let dup_door = by_name(ed, "Door copy")[0];
+    let dup_exit = by_name(ed, "Exit copy")[0];
+    check(dup_door.transform.x == 120 && dup_door.transform.y == 120, "one grid step across");
+    check(doc_links(ed, dup_door).exit == dup_exit.id, "the copied door leads to the copied exit");
+    check(doc_links(ed, dup_door).opened_by == l2.id,
+          "the lever it was not copied with is still its lever, in this level");
+    check(len(doc_joints(ed)) == 2, "the joint between them was copied too");
+    check(len(doc_joints_of(ed, dup_door.id)) == 1 && len(doc_joints_of(ed, d2.id)) == 1,
+          "one joint each: originals to originals, copies to copies");
+    check(ed.selected_id == dup_exit.id, "the primary is the copy of the primary");
+    check(doc_derive_ok(ed), "the document still saves and loads");
+
+    # --- cut: copy, then the Delete confirmation ---
+    doc_select_only(ed, l2.id);
+    shortcut(ed, "x", true);
+    check(ed.confirm, "Cut asks before removing");
+    check(doc_count(ed) == 5, "and has not removed anything yet");
+    check(len(json_parse(ed.clipboard).entities) == 1, "the lever is on the clipboard");
+    ed.confirm = false;
+
+    # --- nothing selected: nothing copied, the clipboard kept ---
+    doc_select_none(ed);
+    check(doc_copy(ed) == 0, "copying nothing copies nothing");
+    check(ed.clipboard != null, "and keeps what was there");
+
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+# a save and load round trip of the live document, the way doc_save/doc_load do
+fn doc_derive_ok(ed) {
+    let text = json_stringify(ed.doc_data, true);
+    let back = doc_migrate(ed, json_parse(text));
+    return back != null && len(back.entities) == len(ed.doc_data.entities);
+}
+
+fn main() {}

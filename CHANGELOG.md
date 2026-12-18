@@ -1,5 +1,17 @@
 version 0.8.0 not yet released
 ========================
+* added: copy, cut and paste in the 2D editor. Ctrl+C copies the
+	selection and the joints between its entities; Ctrl+V pastes it with
+	its top-left corner on the snapped cursor (or one grid step from where
+	it was); Ctrl+X copies, then opens the Delete confirmation. The
+	clipboard outlasts a switch of level, so a "prefabs" level works as a
+	library. A paste is one undo step; every entity and joint gets a fresh
+	id, links and joints inside the pasted set point at the copies, and a
+	link to something left behind survives only in its own level.
+* fixed: Duplicate cloned entities verbatim, so a duplicated door still led
+	to the original exit and the joint between two duplicated bodies was
+	not copied. It is now a paste one grid step across and remaps both.
+	tests/fh/test_editor_clipboard.fh.
 * added: the 2D editor can live in a real game folder. editor_new() takes
 	"levels", a folder relative to the game directory (created when
 	missing) where the Scene menu lists, makes, renames and deletes levels

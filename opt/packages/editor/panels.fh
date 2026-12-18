@@ -264,7 +264,9 @@ fn panels_toolbar(app) {
 		if (ui_button_enabled("Duplicate", has_selection, ui.align_center)) {
 			doc_duplicate(app);
 		}
-		tip(app, "Copy everything selected, one grid step across. Ctrl+D.");
+		tip(app, "Copy everything selected, one grid step across, with the " +
+			"joints between them; the copies' links point at each other. " +
+			"Ctrl+D. Ctrl+C / Ctrl+V copy and paste, across levels too.");
 		if (ui_button_enabled("Delete", has_selection, ui.align_center)) {
 			app.confirm = true;
 		}
@@ -453,8 +455,17 @@ fn panels_hierarchy(app) {
 				"is remembered in " + EDITOR_DOC.prefs_path + ", and the Theme editor's " +
 				"Revert puts the colours back to the one the editor ships " +
 				"with.");
+			love.ui.text("Copy and paste: Ctrl+C copies the selection and the " +
+				"joints between its entities; Ctrl+V pastes it with its " +
+				"top-left corner on the cursor (or one grid step from where " +
+				"it was, with the pointer off the scene); Ctrl+X copies and " +
+				"then asks to delete. The clipboard outlasts a switch of " +
+				"level, so a 'prefabs' level is a library. Pasted and " +
+				"duplicated copies get fresh ids, and their links and joints " +
+				"point at each other, not at the originals.");
 			love.ui.text("Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+D " +
-				"duplicate, Ctrl+N new level, Delete removes the selection. " +
+				"duplicate, Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste, " +
+				"Ctrl+N new level, Delete removes the selection. " +
 				"Esc closes a dialog, or asks before quitting.");
 			love.ui.end_popup();
 		}
