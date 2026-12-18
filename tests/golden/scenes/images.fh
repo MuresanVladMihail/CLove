@@ -37,9 +37,9 @@ fn love_load() {
     s.svg = love.graphics.newImage("assets/vector.svg");
     s.red = solid(220, 40, 40);
     s.green = solid(40, 200, 80);
-    # newImage() takes over the ImageData it is given and empties its handle
-    # (love.image.refresh() with that handle then crashes the engine), so the
-    # image starts from an ImageData of its own and is refreshed from others.
+    # The image starts from an ImageData of its own and is refreshed from
+    # others. (Before #67 newImage() emptied the handle it was given and a
+    # refresh with that handle crashed; the image shares the pixels now.)
     s.live = love.graphics.newImage(solid(220, 40, 40));
     return s;
 }

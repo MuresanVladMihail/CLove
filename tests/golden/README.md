@@ -74,8 +74,9 @@ tests/golden/run_golden.sh --3d     # and the 3D one (builds with -DCLOVE_3D=ON)
 | `error_screen` | the error screen after a script error in the photographed frame, with a canvas, a scissor and a colour still set |
 | `3d_world` | (`--3d`) the 3D pass: lit sky, water, world, a view model that clears depth mid-pass, 2D drawn after it |
 
-Not covered yet: mip sampling, anisotropy and a LOD bias (master's mipmapped
-image draws black; a separate PR is fixing it), and reading the screen while
+Mip sampling is covered since #67 made mipmapped images draw their colours
+(`images` re-recorded then: the mipmapped checker turned from black to grey).
+Not covered yet: anisotropy and a LOD bias, and reading the screen while
 a canvas is bound (master reads the screen since `claude/hidden-window`
 landed, PR #65; it read the canvas before). Both are added when the set is
 re-recorded before phase 0b (docs/GRAPHICS_BACKEND.md, "Golden images").
@@ -91,9 +92,8 @@ made; `bitmapfont.png` and `vector.svg` are copies of `tests/fh/assets`.
 only on purpose, and look at every changed picture before committing it:
 
 - after a change that is meant to change pixels (say what changed in the commit);
-- before phase 0b starts, after `claude/ios-port` and the mipmap fix land:
-  the fix turns the mipmapped checker in `images` from black to grey, and
-  the cases above are added then. `claude/hidden-window` (PR #65) landed
+- before phase 0b starts, after `claude/ios-port` lands: the cases above
+  are added then. (The mipmap fix, #67, already re-recorded `images`.) `claude/hidden-window` (PR #65) landed
   without changing a picture: the harness pins `CLOVE_HIDDEN=0`;
 - when Mesa changes. The pictures are bit-exact only for the renderer in
   `RENDERER.txt` (Mesa 25.2.8, llvmpipe, LLVM 20, aarch64). When the CI job's
