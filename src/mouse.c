@@ -24,6 +24,7 @@
 #endif
 
 extern SDL_Window* graphics_getWindow(void);
+extern bool graphics_isHidden(void);
 
 static struct {
     int x, y;
@@ -161,9 +162,18 @@ int mouse_getY(void) {
     return moduleData.y;
 }
 
-void mouse_setPosition(int x, int y) {
-    SDL_WarpMouseInWindow(graphics_getWindow(), x, y);
+/* SDL moves the real pointer, even for a window that is not on screen: on
+ * macOS it warps the pointer of whoever is at the computer. A hidden window
+ * (CLOVE_HIDDEN=1) only moves the game's idea of where the mouse is. */
+static void warp(int x, int y) {
+    if (graphics_isHidden()) {
+        mouse_mousemoved(x, y);
+    } else {
+        SDL_WarpMouseInWindow(graphics_getWindow(), x, y);
+    }
 }
+
+void mouse_setPosition(int x, int y) { warp(x, y); }
 
 void mouse_setVisible(int b) {
     moduleData.visible = !!b;
@@ -171,10 +181,6 @@ void mouse_setVisible(int b) {
     if (b) { SDL_ShowCursor(); } else { SDL_HideCursor(); }
 }
 
-void mouse_setX(int x) {
-    SDL_WarpMouseInWindow(graphics_getWindow(), x, moduleData.y);
-}
+void mouse_setX(int x) { warp(x, moduleData.y); }
 
-void mouse_setY(int y) {
-    SDL_WarpMouseInWindow(graphics_getWindow(), moduleData.x, y);
-}
+void mouse_setY(int y) { warp(moduleData.x, y); }

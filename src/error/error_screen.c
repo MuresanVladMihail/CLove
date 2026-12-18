@@ -129,6 +129,12 @@ bool error_screen_show(const char *message) {
         return false;
     }
 
+    /* Nobody can see a hidden window (CLOVE_HIDDEN=1), or press the key that
+     * closes this screen: it is drawn only to be photographed. */
+    if (graphics_isHidden() && !SDL_getenv("CLOVE_ERROR_SCREENSHOT")) {
+        return false;
+    }
+
     /* Whatever the game was in the middle of -- a canvas, a shader, a scissor,
      * a transform, a colour -- is none of our business and all of it would
      * stop this from drawing. */
