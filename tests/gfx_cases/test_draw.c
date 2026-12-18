@@ -1542,6 +1542,180 @@ static bool test_unknown_enums(gfx_test *t) {
     return true;
 }
 
+/* ---- gl_paths --------------------------------------------------------------------- */
+
+/* The 3D world's path (docs 12): a GLSL_330 shader whose main sampler is
+ * "atlas", with a user mat3, vec3[4] and bool; non-indexed LAYOUT_3D draws
+ * with the depth test on; a depth-only clear mid-pass; read_pixels. GL ES
+ * refuses GLSL_330 until W3 (docs 12): skipped there. Depths stay in 0..1,
+ * where GL's and Metal's clip-space z keep the same order. */
+static const char PATHS_VERTEX[] = "#version 330 core\n"
+                                   "layout(location = 0) in vec3 vPos;\n"
+                                   "layout(location = 1) in vec2 vUV;\n"
+                                   "layout(location = 2) in vec4 vColor;\n"
+                                   "uniform mat3 basis;\n"
+                                   "out vec2 uv;\n"
+                                   "out vec4 tint;\n"
+                                   "void main() {\n"
+                                   "    uv = vUV;\n"
+                                   "    tint = vColor;\n"
+                                   "    gl_Position = vec4(basis * vPos, 1.0);\n"
+                                   "}\n";
+static const char PATHS_FRAGMENT[] = "#version 330 core\n"
+                                     "in vec2 uv;\n"
+                                     "in vec4 tint;\n"
+                                     "uniform sampler2D atlas;\n"
+                                     "uniform vec3 sky[4];\n"
+                                     "uniform bool lit;\n"
+                                     "out vec4 color;\n"
+                                     "void main() {\n"
+                                     "    vec3 c = lit ? texture(atlas, uv).rgb * tint.rgb : sky[2];\n"
+                                     "    color = vec4(c, 1.0);\n"
+                                     "}\n";
+
+/* Rectangles in clip space, each two triangles: A (far, lit: the atlas's
+ * green), B (nearer, unlit: sky[2], blue), C (farthest, unlit, drawn twice:
+ * hidden, then red after the depth clear). */
+enum { PATHS_QUAD = 6, PATHS_RECTS = 3, PATHS_SKY = 4, PATHS_SKY_FLOATS = 12, PATHS_MAT3 = 9 };
+enum { PATHS_A = 0, PATHS_B = 1, PATHS_C = 2 };
+static const float PATHS_BOX[PATHS_RECTS][5] = {
+    /* x0, x1, y0, y1, z */
+    {-0.8f, 0.2f, -0.5f, 0.5f, 0.5f},
+    {-0.2f, 0.8f, -0.5f, 0.5f, 0.3f},
+    {-0.5f, 0.5f, -0.2f, 0.2f, 0.7f},
+};
+static const float PATHS_IDENTITY[PATHS_MAT3] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+static const float PATHS_SKY_BLUE[PATHS_SKY_FLOATS] = {0, 0, 0, 0, 0, 0, 0, 0, 1.0f, 0, 0, 0};
+static const float PATHS_SKY_RED[PATHS_SKY_FLOATS] = {0, 0, 0, 0, 0, 0, 1.0f, 0, 0, 0, 0, 0};
+
+static void paths_vertices(clove_gfx_vertex_3d *v) {
+    static const int CORNER[PATHS_QUAD][2] = {{0, 2}, {1, 2}, {0, 3}, {0, 3}, {1, 2}, {1, 3}};
+    memset(v, 0, sizeof(clove_gfx_vertex_3d) * PATHS_QUAD * PATHS_RECTS);
+    for (int r = 0; r < PATHS_RECTS; r++) {
+        for (int k = 0; k < PATHS_QUAD; k++) {
+            clove_gfx_vertex_3d *p = &v[r * PATHS_QUAD + k];
+            p->pos[0] = PATHS_BOX[r][CORNER[k][0]];
+            p->pos[1] = PATHS_BOX[r][CORNER[k][1]];
+            p->pos[2] = PATHS_BOX[r][4];
+            p->uv[0] = (float)(CORNER[k][0] & 1);
+            p->uv[1] = (float)(CORNER[k][1] & 1);
+            memcpy(p->color, WHITE, sizeof(p->color));
+        }
+    }
+}
+
+/* The uniform `name`'s index in the reflection, -1 without it. */
+static int paths_uniform(const clove_gfx_reflection *r, const char *name) {
+    for (int i = 0; i < r->count; i++) {
+        if (strcmp(r->uniforms[i].name, name) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void paths_draw(gfx_test *t, clove_gfx_buffer *vertices, clove_gfx_texture *atlas,
+                       int rect) {
+    const clove_gfx_draw draw = {.primitive = CLOVE_GFX_TRIANGLES,
+                                 .layout = CLOVE_GFX_LAYOUT_3D,
+                                 .vertex_buffer = vertices,
+                                 .index_type = CLOVE_GFX_INDEX_NONE,
+                                 .first = (uint32_t)(rect * PATHS_QUAD),
+                                 .count = PATHS_QUAD,
+                                 .texture = atlas,
+                                 .line_width = 1.0f};
+    t->gfx->draw(&draw);
+}
+
+/* A clip-space point as the pixel a top-down read holds. */
+static void paths_pixel(const gfx_test *t, float x, float y, int *px, int *py) {
+    *px = (int)((x + 1.0f) * 0.5f * (float)t->width);
+    *py = (int)((1.0f - y) * 0.5f * (float)t->height);
+}
+
+static void paths_frame(gfx_test *t, clove_gfx_shader *s, const clove_gfx_reflection *r,
+                        clove_gfx_buffer *vertices, clove_gfx_texture *atlas) {
+    int basis = paths_uniform(r, "basis");
+    int sky = paths_uniform(r, "sky");
+    int lit = paths_uniform(r, "lit");
+    const int32_t on = 1;
+    const int32_t off = 0;
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->shader_use(s);
+    t->gfx->shader_uniform(s, basis, 0, 1, PATHS_IDENTITY);
+    t->gfx->shader_uniform(s, sky, 0, PATHS_SKY, PATHS_SKY_BLUE);
+    t->gfx->depth(true, true, CLOVE_GFX_COMPARE_LESS);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR | CLOVE_GFX_CLEAR_DEPTH, BLACK, 1.0f);
+    t->gfx->shader_uniform(s, lit, 0, 1, &on);
+    paths_draw(t, vertices, atlas, PATHS_A);
+    t->gfx->shader_uniform(s, lit, 0, 1, &off);
+    paths_draw(t, vertices, atlas, PATHS_B);
+    t->gfx->shader_uniform(s, sky, 0, PATHS_SKY, PATHS_SKY_RED);
+    paths_draw(t, vertices, atlas, PATHS_C); /* behind A and B: hidden */
+    t->gfx->clear(CLOVE_GFX_CLEAR_DEPTH, NULL, 1.0f);
+    paths_draw(t, vertices, atlas, PATHS_C); /* the depth cleared: drawn */
+    t->gfx->depth(false, false, CLOVE_GFX_COMPARE_LESS);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+}
+
+static void paths_expect(gfx_test *t, float x, float y, const float rgba[GT_RGBA],
+                         const char *what) {
+    unsigned char bytes[GT_RGBA];
+    int px = 0;
+    int py = 0;
+    paths_pixel(t, x, y, &px, &py);
+    gt_bytes(rgba, bytes);
+    gt_expect(t, px, py, bytes, GT_EXACT, what);
+}
+
+static bool test_gl_paths(gfx_test *t) {
+    enum { ATLAS = 2 };
+    static const unsigned char GREEN_TEXELS[ATLAS * ATLAS * GT_RGBA] = {
+        0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255};
+    const clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_GLSL_330, PATHS_VERTEX, PATHS_FRAGMENT,
+                                        "atlas"};
+    clove_gfx_reflection r;
+    clove_gfx_shader_result result;
+    memset(&result, 0, sizeof result);
+    clove_gfx_shader *s = t->gfx->shader_new(&desc, &r, &result);
+    if (!s && result.status == CLOVE_GFX_SHADER_UNSUPPORTED) {
+        printf("  skipped: this backend runs no GLSL_330 shader (GL ES until W3)\n");
+        gt_result_free(&result);
+        return true;
+    }
+    gt_check(t, s != NULL, gt_result_log(&result, "the 3D shader compiles"));
+    gt_result_free(&result);
+    if (!s) {
+        return false;
+    }
+    gt_check(t, paths_uniform(&r, "basis") >= 0 && paths_uniform(&r, "sky") >= 0 &&
+                    paths_uniform(&r, "lit") >= 0,
+             "the mat3, the vec3[4] and the bool are reflected");
+    clove_gfx_vertex_3d v[PATHS_QUAD * PATHS_RECTS];
+    paths_vertices(v);
+    clove_gfx_buffer *vertices =
+        t->gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, CLOVE_GFX_USAGE_STATIC, sizeof v, v);
+    const clove_gfx_texture_desc atlas_desc = {ATLAS, ATLAS, CLOVE_GFX_FORMAT_RGBA8, false, false,
+                                               GREEN_TEXELS};
+    clove_gfx_texture *atlas = t->gfx->texture_new(&atlas_desc);
+    if (gt_check(t, vertices && atlas, "the vertices and the atlas")) {
+        paths_frame(t, s, &r, vertices, atlas);
+        if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+            paths_expect(t, -0.7f, 0.0f, GREEN, "A, lit: the atlas through the main sampler");
+            paths_expect(t, 0.7f, 0.0f, BLUE, "B, unlit: sky[2]");
+            paths_expect(t, 0.0f, 0.4f, BLUE, "where A and B overlap, the nearer B");
+            paths_expect(t, 0.0f, 0.0f, RED, "C after the mid-pass depth clear");
+            paths_expect(t, 0.9f, 0.9f, BLACK, "nothing drawn: the clear");
+            gt_png(t, NULL);
+        }
+    }
+    t->gfx->texture_free(atlas);
+    t->gfx->buffer_free(vertices);
+    t->gfx->shader_free(s);
+    return true;
+}
+
 const gt_case gt_cases_draw[] = {
     {"blend_modes", "C", 0, test_blend_modes, 0},
     {"clear_scissor_mask", "C", 0, test_clear_scissor_mask, 0},
@@ -1559,5 +1733,6 @@ const gt_case gt_cases_draw[] = {
     {"clear_null_rgba", "C", 0, test_clear_null_rgba, 0},
     {"state_across_targets", "C", 0, test_state_across_targets, 0},
     {"unknown_enums", "C", 0, test_unknown_enums, 0},
+    {"gl_paths", "C", 0, test_gl_paths, 0},
 };
 const int gt_cases_draw_count = (int)(sizeof gt_cases_draw / sizeof gt_cases_draw[0]);
