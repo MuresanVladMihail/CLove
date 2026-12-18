@@ -1640,6 +1640,7 @@ static void metal_pass_set_pending_clear(uint32_t flags, const float rgba[4], fl
         metal_frame_log_once(&open_logged, "a load-action clear with a pass open is dropped");
         return;
     }
+    metal_pass_close(); /* a later in-stream write opens a new blit after the clear */
     if ((flags & CLOVE_GFX_CLEAR_COLOR) && rgba) {
         memcpy(f->pending_rgba, rgba, sizeof f->pending_rgba);
     }
