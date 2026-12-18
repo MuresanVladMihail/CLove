@@ -41,6 +41,8 @@ fn sim_build(app) {
 	let entities = doc_entities(app);
 	for (let i = 0; i < len(entities); i++) {
 		let e = entities[i];
+		# a marker or a region is data for the game, not something to collide
+		if (!doc_kind(app, e).has_body) { continue; }
 		let f = doc_shape(app, e);
 
 		# the document stores a top-left corner, Box2D wants the centre
@@ -72,10 +74,12 @@ fn sim_build(app) {
 		}
 
 		for (let k = 0; k < len(shapes); k++) {
-			let fixture = love.physics.newFixture(body, shapes[k], f.density);
+			# Box2D 3 makes a shape a sensor when it is created or never, so
+			# the flag goes in here rather than through setSensor() after.
+			# A sensor reports no beginContact, so it leaves no contact mark.
+			let fixture = love.physics.newFixture(body, shapes[k], f.density, f.sensor);
 			love.fixture.setFriction(fixture, f.friction);
 			love.fixture.setRestitution(fixture, f.restitution);
-			love.fixture.setSensor(fixture, f.sensor);
 			love.fixture.setFilterData(fixture, f.category, f.mask, f.group);
 
 			# The entity's id, on every fixture. A collision callback is handed
@@ -120,10 +124,9 @@ fn sim_tile_bodies(app) {
 		let body = love.physics.newBody(app.world,
 			r.x + r.w * 0.5, r.y + r.h * 0.5, "static");
 		let shape = love.physics.newRectangleShape(r.w, r.h);
-		let fixture = love.physics.newFixture(body, shape, 1);
+		let fixture = love.physics.newFixture(body, shape, 1, r.sensor);
 		love.fixture.setFriction(fixture, r.friction);
 		love.fixture.setRestitution(fixture, r.restitution);
-		love.fixture.setSensor(fixture, r.sensor);
 		love.fixture.setFilterData(fixture, r.category, r.mask, r.group);
 		if (len(r.name) > 0) { love.fixture.setUserData(fixture, r.name); }
 	}
@@ -167,7 +170,7 @@ fn sim_build_joints(app) {
 # The points are kept for a moment and drawn fading, because a contact that
 # lasts one step is exactly the one you are trying to see.
 
-let CONTACT_LIFE = 0.6;   # seconds a contact mark stays on screen
+fn sim_contact_life() { return 0.6; }   # seconds a contact mark stays on screen
 
 fn sim_begin_contact(a, b, contact) {
 	let app = EDITOR_INPUT.app;
@@ -181,7 +184,7 @@ fn sim_begin_contact(a, b, contact) {
 		append(app.contacts, {
 			"x": points[i], "y": points[i + 1],
 			"a": ida, "b": idb,
-			"life": CONTACT_LIFE
+			"life": sim_contact_life()
 		});
 	}
 	return 0;

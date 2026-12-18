@@ -1,0 +1,31 @@
+# ============================================================================
+#  tools/tile_mode_rect.fh -- Rect: drag out a rectangle, filled on release
+# ----------------------------------------------------------------------------
+#  Nothing lands until the button comes up: what is being dragged out is a
+#  rectangle, and half of one is not an edit. A block brush is tiled across
+#  it, so a wall comes out in the pattern the block is.
+# ============================================================================
+
+fn TileRectMode() {
+	let mode = TileMode({ "id": "rect", "label": "Rect", "key": "r",
+		"paint_verb": "rectangle", "erase_verb": "erase rectangle",
+		"tip": "Fills the rectangle you drag out, tiling a block brush " +
+			"across it. R." });
+
+	mode.press = fn(app, wx, wy, erase) {
+		app.tile_rect = tiles_cell_of(app, wx, wy);
+		app.paint = { "erase": erase };
+		return 0;
+	};
+
+	# the rectangle is filled where it was let go, not where it started
+	mode.release = fn(app, wx, wy) {
+		if (app.tile_rect == null) { return 0; }
+		let erase = false;
+		if (app.paint != null) { erase = app.paint.erase; }
+		tiles_fill_rect(app, app.tile_rect, tiles_cell_of(app, wx, wy), erase);
+		app.tile_rect = null;
+		return 0;
+	};
+	return mode;
+}

@@ -34,6 +34,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      - name: Orbit copy is its repository at the pinned commit, and an edit is caught
+        run: |
+          python3 -B tools/sync_orbit.py --check
+          echo "# probe" >> opt/packages/orbit/core.fh
+          if python3 -B tools/sync_orbit.py --check; then echo "an edited copy passed"; exit 1; fi
+          git checkout -- opt/packages/orbit/core.fh
       - name: Rebuild Sculta reference geometry and previews
         run: sh art/sculta/check.sh
       - name: Test offline terrace comparison
@@ -41,7 +47,7 @@ jobs:
       - name: Install desktop and software OpenGL dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth python3-pil clang-format clang-tidy
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libegl1 libegl-mesa0 libasound2-dev xvfb xauth python3-pil clang-format clang-tidy
       - name: Verify the Sculta vehicle, industrial robots and weathering
         run: python3 -B art/sculta/build.py --check
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
@@ -64,7 +70,9 @@ jobs:
   # with a current GCC (Fedora, Arch, ...) build it. arm64 with GCC too, as a
   # Raspberry Pi or an ARM server builds it: GCC on ARM refuses things Clang
   # (and so macOS, iOS and Android) lets through, mojoAL's target("neon") for
-  # one.
+  # one. tools/check.sh runs every game hidden (CLOVE_HIDDEN=1), as agents do
+  # on a developer's computer; the clang job runs them in windows instead, so
+  # that path stays tested too.
   desktop:
     name: desktop (${{ matrix.platform }}, ${{ matrix.cc }})
     runs-on: ${{ matrix.os }}
@@ -77,17 +85,43 @@ jobs:
             os: ubuntu-24.04
             cc: gcc-14
             cxx: g++-14
+            hidden: "1"
           - platform: linux
             os: ubuntu-24.04
             cc: clang
             cxx: clang++
+            hidden: "0"
           - platform: linux arm64
             os: ubuntu-24.04-arm
             cc: gcc-14
             cxx: g++-14
+            hidden: "1"
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
+      CLOVE_HIDDEN: ${{ matrix.hidden }}
+      SDL_AUDIODRIVER: dummy
+      SDL_VIDEODRIVER: x11
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install desktop and software OpenGL dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libegl1 libegl-mesa0 libasound2-dev xvfb xauth
+      - name: Install ${{ matrix.cc }} if the image lacks it
+        run: command -v "$CC" || sudo apt-get install -y --no-install-recommends "$CC" "$CXX"
+      - run: $CC --version
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh --2d
+
+  # The Lua backend (-DUSE_LUA=ON; FH is the default). No other job builds it,
+  # and it stopped compiling when SDL went to 3 without anyone noticing. This
+  # builds it on its own and runs tests/lua, a smoke test, under Xvfb.
+  lua:
+    name: lua backend (linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
       SDL_AUDIODRIVER: dummy
       SDL_VIDEODRIVER: x11
       LIBGL_ALWAYS_SOFTWARE: "1"
@@ -97,13 +131,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
-      - name: Install ${{ matrix.cc }} if the image lacks it
-        run: command -v "$CC" || sudo apt-get install -y --no-install-recommends "$CC" "$CXX"
-      - run: $CC --version
-      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh --2d
+      - run: cmake -S . -B build/lua -DUSE_LUA=ON -DUSE_FH=OFF -DCLOVE_3D=OFF -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/lua --target clove -j 4
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tests/lua/run.sh build/lua/clove
 
   # macOS on Apple Silicon and on Intel: Apple clang, Cocoa and the system
-  # OpenGL framework, the whole suite in a real window.
+  # OpenGL framework. Apple Silicon runs the suite hidden, as on a developer's
+  # Mac, and checks that nothing reaches the screen; Intel runs it in windows.
   macos:
     name: macos (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -111,9 +145,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        include:
+          - os: macos-15
+            hidden: "1"
+          - os: macos-15-intel
+            hidden: "0"
     env:
       SDL_AUDIODRIVER: dummy
+      CLOVE_HIDDEN: ${{ matrix.hidden }}
     steps:
       - uses: actions/checkout@v6
       - run: tools/check.sh --2d

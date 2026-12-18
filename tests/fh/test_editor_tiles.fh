@@ -15,7 +15,7 @@ fn run() {
     # --- a level has a map before anything is painted -----------------
     check(len(tiles_sets(ed)) == 0, "a new level has no sheets");
     check(len(tiles_layers(ed)) == 1, "and exactly one layer to paint into");
-    check(tiles_map(ed).tile_w == TILE_DEFAULT, "with the default cell size");
+    check(tiles_map(ed).tile_w == EDITOR_DOC.tile_default, "with the default cell size");
 
     # --- the sheet ----------------------------------------------------
     let ts = tiles_add_set(ed, "assets/sheet.png");
@@ -97,7 +97,7 @@ fn run() {
     doc_end_edit(ed);
     let block_layer = tiles_add_layer(ed);
     ed.brush = [ts.id, 0, 0, 2, 2];
-    check(brush_cols(ed.brush) == 2 && brush_rows(ed.brush) == 2,
+    check(tiles_brush(ed).w == 2 && tiles_brush(ed).h == 2,
           "a block brush is two tiles across and down");
 
     tiles_paint(ed, 8 + 16 * 30, 8 + 16 * 30, false);   # anchored at 30,30
@@ -175,7 +175,7 @@ fn run() {
         if (rects[i].w > widest) { widest = rects[i].w; }
     }
     check(widest == 16 * 5, "five touching cells merge into one rectangle");
-    check(rects[0].friction == TILE_FRICTION, "a run collides as its tile says");
+    check(rects[0].friction == EDITOR_DOC.tile_friction, "a run collides as its tile says");
 
     # --- collision per tile, not only per layer -------------------------
     # A layer that is not solid, holding a tile that is: the cell still
@@ -217,7 +217,7 @@ fn run() {
     # rather than a special case somewhere in a game.
     let settings = tile_settings(ts, 3, 3);
     check(settings != null, "a solid tile has settings");
-    check(settings.friction == TILE_FRICTION, "friction, to start with");
+    check(settings.friction == EDITOR_DOC.tile_friction, "friction, to start with");
     check(settings.name == "", "and no name until it is given one");
 
     settings.friction = 0.05;
@@ -254,24 +254,24 @@ fn run() {
         stone_run = row[0];
     }
     check(ice_run.w == 16 * 2, "the two ice cells still merge with each other");
-    check(stone_run.friction == TILE_FRICTION, "and the stone keeps its own");
+    check(stone_run.friction == EDITOR_DOC.tile_friction, "and the stone keeps its own");
 
     # tidy the extra cells away again
     doc_end_edit(ed);
     tiles_erase(ed, decor, 21, 20);
     tiles_erase(ed, decor, 22, 20);
     tiles_toggle_tile_solid(ed, ts, 2, 2);
-    settings.friction = TILE_FRICTION;
+    settings.friction = EDITOR_DOC.tile_friction;
     settings.name = "";
 
     # the scene package reads the same answer
     let live = Scene(editor_document(ed));
     check(live.tile_is_solid(live.tileset(ts.id), 3, 3), "the flag reaches a game");
-    check(live.tile_props(live.tileset(ts.id), 3, 3).friction == TILE_FRICTION,
+    check(live.tile_props(live.tileset(ts.id), 3, 3).friction == EDITOR_DOC.tile_friction,
           "and what the tile collides as with it");
     check(len(live.solid_tile_rects()) == len(tiles_solid_runs(ed)),
           "and it collides the same way there");
-    check(live.solid_tile_rects()[0].friction == TILE_FRICTION,
+    check(live.solid_tile_rects()[0].friction == EDITOR_DOC.tile_friction,
           "with the physics on every run");
 
     # tidy up: the decor layer has done its work
@@ -345,7 +345,8 @@ fn run() {
 
     # --- what a game reads ---------------------------------------------
     let scene = Scene(editor_document(ed));
-    check(scene.version() == DOC_VERSION, "the document is version " + DOC_VERSION);
+    check(scene.version() == EDITOR_DOC.version,
+          "the document is version " + EDITOR_DOC.version);
     check(len(scene.tilesets()) == 1, "the scene package sees the sheet");
     check(scene.tileset(ts.id).path == "assets/sheet.png", "and where it lives");
 
@@ -378,7 +379,8 @@ fn run() {
         "\"next_id\": 1, \"entities\": [], \"joints\": []}");
     let migrated = doc_migrate(ed, old);
     check(migrated != null, "a version 1 level still loads");
-    check(migrated.version == DOC_VERSION, "and is version " + DOC_VERSION + " afterwards");
+    check(migrated.version == EDITOR_DOC.version,
+          "and is version " + EDITOR_DOC.version + " afterwards");
     check(len(migrated.tilesets) == 0, "with no sheets");
     check(len(migrated.tilemap.layers) == 1, "and one empty layer");
     check(len(Scene(migrated).tile_cells(migrated.tilemap.layers[0])) == 0,
@@ -387,10 +389,139 @@ fn run() {
     io_remove("tiles_level.json");
 }
 
+# A tile can carry a name without colliding: quicksand, a pit, a gate a game
+# opens and shuts. It used to be that only a solid tile had a settings entry,
+# so naming meant making it a wall.
+fn named_tiles() {
+    let ed = editor_new({ "scene": "no_such_level.json",
+                          "standalone": false, "active": false });
+    let ts = tiles_add_set(ed, "assets/sheet.png");
+    ts.tile_w = 16;
+    ts.tile_h = 16;
+    let map = tiles_map(ed);
+    map.tile_w = 16;
+    map.tile_h = 16;
+    let layer = tiles_current_layer(ed);
+    layer.solid = false;
+
+    # quicksand: named, not solid
+    check(tiles_set_tile_name(ed, ts, 1, 2, "quicksand"), "naming a plain tile changes it");
+    doc_end_edit(ed);
+    let t = tile_settings(ts, 1, 2);
+    check(t != null && t.name == "quicksand", "it gets an entry with the name");
+    check(!t.solid, "and it is not solid");
+    check(!tileset_is_solid(ts, 1, 2), "so the sheet says it does not collide");
+
+    tiles_put(ed, layer, 4, 4, [ts.id, 1, 2]);
+    doc_end_edit(ed);
+    check(len(tiles_solid_runs(ed)) == 0, "a named tile is not a run for Play");
+    check(len(nav_preview_finish(ed).level().blocked_cells()) == 0, "nor a wall for navigation");
+
+    # making it solid and back keeps the name -- and what it collides as
+    tiles_toggle_tile_solid(ed, ts, 1, 2);
+    doc_end_edit(ed);
+    check(tileset_is_solid(ts, 1, 2) && tile_settings(ts, 1, 2).name == "quicksand",
+          "solid, still named");
+    check(len(tiles_solid_runs(ed)) == 1 && tiles_solid_runs(ed)[0].name == "quicksand",
+          "the run carries the name as its user data");
+    tile_settings(ts, 1, 2).friction = 0.9;
+    tiles_toggle_tile_solid(ed, ts, 1, 2);
+    doc_end_edit(ed);
+    t = tile_settings(ts, 1, 2);
+    check(t != null && !t.solid && t.name == "quicksand", "toggled twice: the name stays");
+    check(t.friction == 0.9, "and so does the friction it was given");
+
+    # a tile with nothing left to say leaves no entry
+    tile_settings(ts, 1, 2).friction = EDITOR_DOC.tile_friction;
+    tiles_set_tile_name(ed, ts, 1, 2, "");
+    doc_end_edit(ed);
+    check(tile_settings(ts, 1, 2) == null, "no name, not solid, default physics: no entry");
+    tiles_toggle_tile_solid(ed, ts, 0, 3);
+    tiles_toggle_tile_solid(ed, ts, 0, 3);
+    doc_end_edit(ed);
+    check(tile_settings(ts, 0, 3) == null, "solid on and off again leaves no entry either");
+    check(!tiles_set_tile_name(ed, ts, 0, 3, ""), "and naming a tile nothing is no edit");
+
+    # an older level's entries are all solid and read the same as ever
+    let saved = json_parse(json_stringify(ed.doc_data));
+    saved.tilesets[0].tiles["3,3"] = { "solid": true, "friction": 0.05, "restitution": 0,
+        "sensor": false, "category": 1, "mask": 65535, "group": 0, "name": "ice" };
+    let back = doc_migrate(ed, saved);
+    check(back.tilesets[0].tiles["3,3"].solid, "a saved solid entry stays solid");
+
+    # undo of a naming
+    tiles_set_tile_name(ed, ts, 2, 2, "gate");
+    doc_end_edit(ed);
+    doc_undo(ed);
+    check(tile_settings(tiles_find_set(ed, ts.id), 2, 2) == null, "undo takes a name back");
+    return 0;
+}
+
+# A tile made solid and a sensor, then switched back to not solid, keeps its
+# settings -- and a solid layer makes its cells collide as those settings say,
+# so in a wall layer it is a gap walkers pass through. The Tilemap panel used
+# to hide the fields as soon as the tile was not solid, so nothing showed why.
+fn settings_in_solid_layer() {
+    let ed = editor_new({ "scene": "no_such_level.json",
+                          "standalone": false, "active": true });
+    let ts = tiles_add_set(ed, "assets/sheet.png");
+    ts.tile_w = 16;
+    ts.tile_h = 16;
+    let layer = tiles_current_layer(ed);
+    layer.solid = true;
+
+    tiles_toggle_tile_solid(ed, ts, 2, 0);
+    tile_settings(ts, 2, 0).sensor = true;
+    tile_settings(ts, 2, 0).friction = 0.05;
+    tiles_toggle_tile_solid(ed, ts, 2, 0);
+    doc_end_edit(ed);
+    let t = tile_settings(ts, 2, 0);
+    check(t != null && !t.solid && t.sensor, "solid off keeps the sensor");
+
+    tiles_put(ed, layer, 3, 3, [ts.id, 2, 0]);
+    tiles_put(ed, layer, 4, 3, [ts.id, 0, 0]);
+    doc_end_edit(ed);
+    let cell = tiles_get(layer, 3, 3);
+    check(tiles_cell_is_solid(ed, layer, cell), "the solid layer makes the cell collide");
+    check(tiles_cell_physics(ed, layer, cell).sensor, "as the tile's settings say: a sensor");
+    let scene = Scene(editor_document(ed));
+    check(!scene.cell_is_solid(3, 3) && scene.cell_is_solid(4, 3),
+          "so the game reads a gap in the wall, beside a cell that is not one");
+
+    editor_select_tool(ed, "tile");
+    ed.brush = [ts.id, 2, 0];
+    return ed;
+}
+
 fn love_load() {
     run();
+    named_tiles();
+    return { "ed": settings_in_solid_layer(), "frames": 0 };
+}
+
+# The Tilemap panel, for real, with that tile on the brush: the fields are
+# shown, and a tile with no settings at all shows none.
+fn love_update(dt, g) {
+    let ed = g.ed;
+    editor_update(ed, dt);
+    g.frames = g.frames + 1;
+    if (g.frames < 2) { return 0; }
+
+    let ts = tiles_sets(ed)[0];
+    love.ui.begin();
+    if (love.ui.begin_window("tile section", 0, 0, 260, 400)) {
+        check(tiles_tile_section(ed, ts, 2, 0),
+              "a non-solid tile with settings shows what it collides as");
+        check(!tiles_tile_section(ed, ts, 5, 5), "a tile with no settings shows nothing");
+        love.ui.end_window();
+    }
+    love.ui.end();
+
     println("CLOVE_TEST_OK");
     love.event.quit();
+    return 0;
 }
+
+fn love_draw(g) { editor_draw(g.ed); }
 
 fn main() {}

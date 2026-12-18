@@ -59,20 +59,20 @@ static int l_graphics_window_getIcon(lua_State* state) {
 }
 
 // This function is not compatible 1:1 with love2d
-static int l_graphics_window_setMode(lua_State* state){
-  float w = l_tools_toNumberOrError(state, 1);
-  float h = l_tools_toNumberOrError(state, 2);
-  bool fullscreen = lua_toboolean(state, 3);
-  bool vsync = lua_toboolean(state, 4);
-  int m_s_x = luaL_optinteger(state, 5, 1);
-  int m_s_y = luaL_optinteger(state, 6, 1);
-  int ma_s_x = luaL_optinteger(state, 7, w);
-  int ma_s_y = luaL_optinteger(state, 8, h);
-  bool border = !lua_toboolean(state, 9);
-  int x = luaL_optinteger(state, 10, -1);
-  int y = luaL_optinteger(state, 11, -1);
-  graphics_setMode(w, h, fullscreen, vsync, m_s_x, m_s_y, ma_s_x, ma_s_y, border, x, y);
-  return 1;
+static int l_graphics_window_setMode(lua_State *state) {
+    float w = l_tools_toNumberOrError(state, 1);
+    float h = l_tools_toNumberOrError(state, 2);
+    bool fullscreen = lua_toboolean(state, 3);
+    bool vsync = lua_toboolean(state, 4);
+    int m_s_x = l_tools_optInteger(state, 5, 1);
+    int m_s_y = l_tools_optInteger(state, 6, 1);
+    int ma_s_x = l_tools_optInteger(state, 7, w);
+    int ma_s_y = l_tools_optInteger(state, 8, h);
+    bool border = !lua_toboolean(state, 9);
+    int x = l_tools_optInteger(state, 10, -1);
+    int y = l_tools_optInteger(state, 11, -1);
+    graphics_setMode(w, h, fullscreen, vsync, m_s_x, m_s_y, ma_s_x, ma_s_y, border, x, y);
+    return 1;
 }
 
 static int l_graphics_window_getDisplayName(lua_State* state) {
@@ -97,9 +97,9 @@ static int l_graphics_window_getTitle(lua_State* state){
   return 1;
 }
 
-static int l_graphics_window_setPosition(lua_State* state){
-  graphics_setPosition(l_tools_toNumberOrError(state, 1), lua_tointeger(state, 2));
-  return 1;
+static int l_graphics_window_setPosition(lua_State *state) {
+    graphics_setPosition(l_tools_toNumberOrError(state, 1), l_tools_toInteger(state, 2));
+    return 1;
 }
 
 static int l_graphics_window_hasFocus(lua_State* state){

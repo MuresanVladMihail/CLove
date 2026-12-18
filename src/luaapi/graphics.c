@@ -53,27 +53,27 @@ static int l_graphics_getColor(lua_State *state) {
 }
 
 static int l_graphics_setBackgroundColor(lua_State *state) {
-	int red = lua_tointeger(state, 1);
-	int green = lua_tointeger(state, 2);
-	int blue = lua_tointeger(state, 3);
-	int alpha = luaL_optinteger(state, 4, 255);
+    int red = l_tools_toInteger(state, 1);
+    int green = l_tools_toInteger(state, 2);
+    int blue = l_tools_toInteger(state, 3);
+    int alpha = l_tools_optInteger(state, 4, 255);
 
-	float scale = 1.0f / 255.0f;
+    float scale = 1.0f / 255.0f;
 
-	graphics_setBackgroundColor(red * scale, green * scale, blue * scale, alpha * scale);
-	return 0;
+    graphics_setBackgroundColor(red * scale, green * scale, blue * scale, alpha * scale);
+    return 0;
 }
 
 static int l_graphics_setColor(lua_State *state) {
-	int red = lua_tointeger(state, 1);
-	int green = lua_tointeger(state, 2);
-	int blue = lua_tointeger(state, 3);
-	int alpha = luaL_optinteger(state, 4, 255);
+    int red = l_tools_toInteger(state, 1);
+    int green = l_tools_toInteger(state, 2);
+    int blue = l_tools_toInteger(state, 3);
+    int alpha = l_tools_optInteger(state, 4, 255);
 
-	float scale = 1.0f / 255.0f;
+    float scale = 1.0f / 255.0f;
 
-	graphics_setColor(red * scale, green * scale, blue * scale, alpha * scale);
-	return 0;
+    graphics_setColor(red * scale, green * scale, blue * scale, alpha * scale);
+    return 0;
 }
 
 static int l_graphics_clear(lua_State *state) {
@@ -162,12 +162,12 @@ static int l_graphics_set_look_at(lua_State *state) {
 }
 
 static int l_graphics_translate(lua_State *state) {
-	float x = l_tools_toNumberOrError(state, 1);
-	float y = l_tools_toNumberOrError(state, 2);
-	float z = luaL_optinteger(state, 3, 1);
+    float x = l_tools_toNumberOrError(state, 1);
+    float y = l_tools_toNumberOrError(state, 2);
+    float z = l_tools_optInteger(state, 3, 1);
 
-	matrixstack_translate(x, y, z);
-	return 0;
+    matrixstack_translate(x, y, z);
+    return 0;
 }
 
 static int l_graphics_scale(lua_State *state) {

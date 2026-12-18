@@ -5,6 +5,12 @@
 # CLove's own sources; see CMakeLists.txt. CI runs this script on every OS.
 set -eu
 cd "$(dirname "$0")/.."
+# Agents run this on a developer's computer all day, so every clove it starts is
+# hidden (CLOVE_HIDDEN=1): no window, no Dock icon, nothing takes the focus.
+# CLOVE_HIDDEN=0 runs them in windows, as two CI jobs do; tests/hidden/run.sh
+# also checks a hidden frame against a visible one in CI, and here when
+# CLOVE_CHECK_VISIBLE=1.
+export CLOVE_HIDDEN="${CLOVE_HIDDEN:-1}"
 build="${CHECK_BUILD:-build/check}"
 mode=ON
 case "${1:-}" in
@@ -32,8 +38,14 @@ if [ "$mode" = ON ]; then
 fi
 cmake -S . -B "$build" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCLOVE_3D="$mode" -DUSE_FH=ON -DUSE_LUA=OFF -DSTATIC_LIB=OFF \
   -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release -DCLOVE_TEST_INPUT=ON \
-  -DCLOVE_STRICT_PORTABILITY=ON
+  -DCLOVE_STRICT_PORTABILITY=ON -DCLOVE_SHADERXC=ON
 cmake --build "$build" --target clove -j "${JOBS:-4}"
+# The run-time shader translator (src/graphics/shaderxc), which a Metal build
+# uses, is built and tested on every OS; on a Mac it also compiles each
+# translation with Metal. No window.
+cmake --build "$build" --target shaderxc_test -j "${JOBS:-4}"
+"$build/shaderxc_test" > "$build/shaderxc.log" || { cat "$build/shaderxc.log"; exit 1; }
+grep SHADERXC_TEST_OK "$build/shaderxc.log"
 if [ "$mode" = ON ]; then
     python3 -B tests/aurelia/test_native_gates.py "$build"
     python3 -B tools/check_native.py "$build"
@@ -41,6 +53,7 @@ fi
 bin="$(cd "$build" && pwd)/clove"
 export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=600 CLOVE_SCREENSHOT="$bin-timeout.png"
 sh tests/run_tests.sh "$bin"
+sh tests/hidden/run.sh "$bin"
 (cd tests/input && CLOVE_TEST_INPUT=buttons "$bin") > "$build/input.log"
 grep CLOVE_TEST_OK "$build/input.log"
 # Touch and the app lifecycle (iOS), driven by the same fixture. The plain
@@ -56,5 +69,24 @@ for scenario in touch:test_touch_events lifecycle:test_lifecycle_background \
 done
 (cd tests/audio_device && SDL_AUDIO_DRIVER=dummy CLOVE_TEST_INPUT=audio-format "$bin") > "$build/audio_device.log"
 grep CLOVE_TEST_OK "$build/audio_device.log"
+# The dummy device mixes without pause here, so sources are freed while the
+# mixer is at work; see tests/audio_free/main.fh.
+(cd tests/audio_free && SDL_AUDIO_DRIVER=dummy SDL_AUDIO_DUMMY_TIMESCALE=0 "$bin") > "$build/audio_free.log"
+grep CLOVE_TEST_OK "$build/audio_free.log"
+if [ "$(uname -s)" = Linux ]; then
+    # Under Wayland, or X11 with EGL, SDL's GL context is an EGL one with no
+    # GLX display behind it; GLEW used to fail there and the game crashed.
+    # Draw on EGL and check the pixels. Then ask Mesa for a 3.3 context it
+    # cannot make: the run must end with the message, not a crash.
+    egl="$build/egl"
+    rm -rf "$egl" && mkdir -p "$egl"
+    cp tests/fh/test_graphics_2d_render.fh "$egl/main.fh"
+    (cd "$egl" && SDL_AUDIO_DRIVER=dummy SDL_VIDEO_FORCE_EGL=1 "$bin") > "$build/egl.log" 2>&1
+    grep CLOVE_TEST_OK "$build/egl.log"
+    code=0
+    (cd "$egl" && SDL_AUDIO_DRIVER=dummy CLOVE_NO_ERROR_SCREEN=1 MESA_GL_VERSION_OVERRIDE=3.2 "$bin") > "$build/no_gl33.log" 2>&1 || code=$?
+    [ "$code" -eq 1 ]
+    grep "could not start its graphics" "$build/no_gl33.log"
+fi
 (cd tests/bench_api && "$bin")
 if [ "$mode" = ON ]; then tests/run_3d.sh "$bin"; fi

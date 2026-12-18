@@ -18,7 +18,7 @@ It covers C and FH in this engine and includes a portable C# example for other p
 - Always use [Sculta](art/sculta/README.md) to create or revise any 3D model, including prototypes. Keep the .sculta source, inspect GLB/PNG/SVG with strict evaluation and capture the resulting model in CLove. Build the 6×6 hauler, tracked forklift, Porter, and derelict site details with `python3 -B art/sculta/build.py`. Keep existing Blender sources as archives. Do not start Blender unless Vlad requests it.
 - [Ilinca](BRIEF_AURELIA_V3.md#ilinca-în-cască) is the local helmet AI and Sava's only live conversation partner. Sava is silent. The player responds through gaze and action. Preserve the warehouse silence across checkpoint reloads. All in-game text and dialogue is in English.
 - After Vlad edits the layout, keep existing placements unchanged unless asked. Protect all local work. No reset, clean or stash deletion. Push or merge only as explicitly authorised. The handoff is on `codex/aurelia-wrap-up`. Keep the reference tag local.
-- Use the existing stack. CLove and Box3D use C. FH owns orchestration. Orbit is the shared package. Keep the 2D editor working. Review [the reuse plan](docs/EDITOR.md) before touching editor code.
+- Use the existing stack. CLove and Box3D use C. FH owns orchestration. Orbit is the shared package. It is edited in [its own repository](https://github.com/MuresanVladMihail/Orbit); `opt/packages/orbit` is a copy at a pinned commit, checked by `tools/sync_orbit.py --check`. Keep the 2D editor working. Review [the reuse plan](docs/EDITOR.md) before touching editor code.
 
 ## Engineering rules for engine, VM, packages and games
 
@@ -35,9 +35,13 @@ Always pair full frame times with the equivalent FPS (1000 / milliseconds), incl
 ## Verification
 
 Run `tools/check.sh` from the repository root with CMake 3.22+ and a desktop GL display.
-It uses a dedicated test executable. The regular shipping build is documented in
-[the game README](opt/examples/fh/aurelia/README.md). Run `python3 tools/profile_aurelia.py`
-against the regular release build for a 1080p baseline. A screenshot is not an input test.
+It uses a dedicated test executable. On a developer's computer, run every game with
+`CLOVE_HIDDEN=1` (and `SDL_AUDIO_DRIVER=dummy`) so nothing appears on screen; the check
+scripts do it by default (`CLOVE_HIDDEN=0` to watch; see CLAUDE.md, "Hidden runs"). The
+regular shipping build is documented in [the game README](opt/examples/fh/aurelia/README.md).
+Run `python3 tools/profile_aurelia.py` against the regular release build for a 1080p baseline;
+it runs hidden too, so its "present" phase times no swap, and `CLOVE_HIDDEN=0` profiles in a
+1080p window on screen, only when the person at the computer agrees to it. A screenshot is not an input test.
 When an API changes, run `python3 -B tools/Sublime/CLove/update_api.py`, check generated
 diffs and test the API names with `python3 -B tests/check_api.py build/clove`.
 Use Python 3.9+ with Pillow, clang-format and clang-tidy 18. The check script

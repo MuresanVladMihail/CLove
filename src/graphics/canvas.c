@@ -62,7 +62,7 @@ void graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
 
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         clove_error("%s\n", "ERROR::FRAMEBUFFER:: Framebuffer is not complete!");
-    glBindFramebuffer(GL_FRAMEBUFFER, graphics_getDefaultFramebuffer());
+    graphics_bindScreen();
     graphics_checkGLError("graphics_Canvas_new");
 
     c->image.width = width;
@@ -96,7 +96,7 @@ void graphics_setCanvas(graphics_Canvas *canvas) {
     } else {
         int width = graphics_getWidth();
         int height = graphics_getHeight();
-        glBindFramebuffer(GL_FRAMEBUFFER, graphics_getDefaultFramebuffer());
+        graphics_bindScreen();
         glViewport(0, 0, width, height);
         graphics_set_camera_2d(0, width, height, 0, GRAPHICS_2D_Z_NEAR, GRAPHICS_2D_Z_FAR);
     }

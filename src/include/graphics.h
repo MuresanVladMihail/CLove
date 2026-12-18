@@ -25,6 +25,23 @@
  */
 void graphics_init(int width, int height, bool resizable, bool stats, bool show);
 
+/* CLOVE_HIDDEN=1: run with nothing on the screen -- no window, no Dock icon,
+ * no menu bar, no focus taken -- while the game, its sound, its input and its
+ * screenshots work as usual. The window exists but is never shown. Its frames
+ * go to its own framebuffer where that keeps them, else to an offscreen one;
+ * `offscreen` (CLOVE_HIDDEN=offscreen) always takes the offscreen one. Set it
+ * before anything starts SDL: SDL reads the hints it sets when it starts. See
+ * graphics.c. */
+void graphics_setHidden(bool hidden, bool offscreen);
+
+bool graphics_isHidden(void);
+
+/* Binds the framebuffer that is the screen: the window's own -- 0 on desktop,
+ * on iOS the one SDL's UIKit backend renders into, which is never 0 -- or the
+ * offscreen one a hidden window may draw into instead. Every "back to the
+ * screen" goes through here; nothing else binds framebuffer 0. */
+void graphics_bindScreen(void);
+
 typedef struct {
     float red;
     float green;
@@ -72,9 +89,6 @@ void graphics_drawBatch(
 );
 
 void graphics_bindDefaultVao();
-/* The framebuffer that draws to the window: 0 on desktop, SDL's own FBO on
- * iOS. Bind this, not 0, to go back to the screen. */
-GLuint graphics_getDefaultFramebuffer(void);
 
 void graphics_drawArray3d(graphics_Quad const *quad, mat4x4 const *tr3d, GLuint ibo, GLuint count, GLenum type,
                           GLenum indexType, float const *useColor, float ws, float hs, float ds);
@@ -186,9 +200,10 @@ bool graphics_getSafeArea(int *x, int *y, int *w, int *h);
 
 void graphics_shear(float kx, float ky);
 
-/* Writes the framebuffer as it currently stands to a .png. Returns 0 if the
- * file could not be written. On iOS a relative path is written to the app's
- * Documents folder (see image_writePath()). */
+/* Writes the screen as it currently stands to a .png -- the frame on screen,
+ * or the offscreen one of a hidden window, whatever canvas is bound. Returns 0
+ * if the file could not be written. On iOS a relative path is written to the
+ * app's Documents folder (see image_writePath()). */
 int graphics_captureScreenshot(const char *path);
 
 /* CLOVE_GL_DEBUG=1 in the environment: glGetError is checked at the end of

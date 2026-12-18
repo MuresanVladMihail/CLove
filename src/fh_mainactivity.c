@@ -314,6 +314,32 @@ static int clove_fail(void) {
     return clove_finish(1);
 }
 
+/* No window or no OpenGL 3.3: nothing has been drawn, so none of
+ * clove_finish()'s GL teardown may run either. graphics_init() printed why;
+ * someone who started the game from a desktop icon sees no terminal, so the
+ * reason is also shown in a message box (not under the test runner). */
+#ifdef CLOVE_ES
+#define CLOVE_GL_NEEDED "OpenGL ES 3.0"
+#else
+#define CLOVE_GL_NEEDED "OpenGL 3.3"
+#endif
+
+static int clove_fail_graphics(void) {
+    static const char message[] =
+        "The game could not start its graphics: it needs a window with " CLOVE_GL_NEEDED ". "
+        "Updating the graphics driver usually fixes this.";
+    clove_error("ERROR: %s\n", message);
+    if (SDL_getenv("CLOVE_NO_ERROR_SCREEN") == NULL) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "CLove", message, graphics_getWindow());
+    }
+
+    fh_deinit(loopData.prog);
+    joystick_close();
+    audio_close();
+    graphics_shutdown();
+    filesystem_free();
+    return 1;
+}
 
 /* CLOVE_SCREENSHOT=<path> writes one frame to a .png and quits;
  * CLOVE_SCREENSHOT_FRAME=<n> picks which frame (default 60, so anything that
@@ -702,6 +728,9 @@ int fh_main_activity_load(int argc, char *argv[]) {
     printf("%s %s \n", "Platform:", filesystem_getOS());
 
     graphics_init(800, 600, 0, 1, 1);
+    if (!graphics_isCreated()) {
+        return clove_fail_graphics();
+    }
 
     /* Background / foreground / low memory / terminating. Installed as soon
      * as SDL is up, so that going to the background during a long love_load

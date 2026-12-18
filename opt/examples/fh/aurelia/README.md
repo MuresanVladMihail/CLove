@@ -209,10 +209,10 @@ without symlinks, copy the four FH files from `opt/packages/orbit/` to
 
 ## Tests and screenshots
 
-Run this from the example directory with a display available. Replace `all` with `inside`, `drive`, `complete` or `pause` to capture a specific state. Unset AURELIA_TEST for interactive play.
+Run this from the example directory, in a desktop session with OpenGL. It runs hidden (`CLOVE_HIDDEN=1`) and silent: nothing appears on screen or takes the focus, and the screenshot is the frame the window would have shown. Replace `all` with `inside`, `drive`, `complete` or `pause` to capture a specific state. Unset AURELIA_TEST, CLOVE_HIDDEN and SDL_AUDIO_DRIVER for interactive play.
 
 ```sh
-AURELIA_TEST=all CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=4 CLOVE_SCREENSHOT="$PWD/test.png" ../../../../build/clove
+CLOVE_HIDDEN=1 SDL_AUDIO_DRIVER=dummy AURELIA_TEST=all CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=4 CLOVE_SCREENSHOT="$PWD/test.png" ../../../../build/clove
 ```
 
 The tests position the player at the start of each scenario. They cover jumping, landing, wall collisions, visibility, driving, crate impulses, single beacon activations and restart. They do not measure input latency.

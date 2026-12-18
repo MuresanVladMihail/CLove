@@ -319,8 +319,11 @@ void audio_StreamSource_free(audio_StreamSource* source) {
         }
     }
 
+    /* The mixer may be about to start it: see audio_SourceCommon_free(). */
+    audio_lockMixer();
     dropQueue(source);
     alDeleteSources(1, &source->source);
+    audio_unlockMixer();
     alDeleteBuffers(AUDIO_STREAM_BUFFERS, source->buffers);
     alDeleteBuffers(1, &source->primer);
     free(source->staging);

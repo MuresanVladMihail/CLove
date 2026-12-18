@@ -93,6 +93,7 @@ if(USE_FH)
 endif()
 if(USE_LUA)
     message(STATUS "CLove scripting language: Lua")
+    message(WARNING "The Lua backend (USE_LUA) is deprecated: it still builds and CI checks that it does, but it gets no new work. FH is CLove's scripting language.")
 endif()
 
 # Defines consumed by the engine sources (e.g. main.c: #ifdef USE_FH).
@@ -380,9 +381,8 @@ endif()
 include_directories(src/3rdparty/box2d/include)
 set(BOX2D_LIBRARIES box2d)
 
-# Currently unused vendored libraries, kept for reference:
-#   add_subdirectory(src/3rdparty/Chipmunk2D)   # physics (superseded by box2d)
-#   add_subdirectory(src/3rdparty/zlib)          # compression
+# The run-time GLSL to MSL shader translator (CLOVE_SHADERXC).
+include(cmake/shaderxc.cmake)
 
 # ----------------------------------------------------------------------------
 # Targets

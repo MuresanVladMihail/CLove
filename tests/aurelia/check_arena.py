@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from profile_aurelia import stage
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 # Exercise the real listener and sources while SDL routes test output to dummy.
 VERIFY_AUDIO = """
 fn love_load() {

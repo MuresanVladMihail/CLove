@@ -10,9 +10,11 @@ extern bool SDL_AudioDeviceFormatChanged(SDL_AudioDevice *device, const SDL_Audi
 
 // The device the game plays through changes format under it, the way it does
 // when the system moves the output to a monitor or a headset with more channels:
-// twice the channels from now on. Half the sample size keeps the device's
-// buffer as big as it was, because the dummy and disk drivers allocate theirs
-// only when they open. tests/audio_device checks that the sound carries on.
+// from stereo float to 8 channels of 8-bit samples. A frame keeps its size (8
+// bytes), and so does the device's buffer, because the dummy and disk drivers
+// allocate theirs only when they open. tests/audio_device checks that the sound
+// carries on at its speed; mojoAL's bug made it four times too fast, a signal
+// well clear of how unevenly the dummy driver keeps time on a busy CI runner.
 static SDL_AudioDevice *audio_device;
 static SDL_AudioSpec audio_spec;
 static int audio_sample_frames;
@@ -43,16 +45,18 @@ static bool schedule_audio_format_change(void) {
         SDL_Log("CLOVE_TEST_INPUT=audio-format: %s", SDL_GetError());
         return false;
     }
-    if (audio_spec.format == SDL_AUDIO_F32) {
-        audio_spec.format = SDL_AUDIO_S16;
-    } else if (audio_spec.format == SDL_AUDIO_S16) {
-        audio_spec.format = SDL_AUDIO_S8;
-    } else {
-        SDL_Log("CLOVE_TEST_INPUT=audio-format: no smaller sample format than %s",
-                SDL_GetAudioFormatName(audio_spec.format));
+    // 32-bit float to 8-bit: four times the channels in the same bytes.
+    const int widen = SDL_AUDIO_BYTESIZE(SDL_AUDIO_F32) / SDL_AUDIO_BYTESIZE(SDL_AUDIO_S8);
+    const int most_channels = 8; // SDL's limit
+    if (audio_spec.format != SDL_AUDIO_F32 || audio_spec.channels * widen > most_channels) {
+        SDL_Log("CLOVE_TEST_INPUT=audio-format needs a float device with at most %d channels, "
+                "not %s with %d",
+                most_channels / widen, SDL_GetAudioFormatName(audio_spec.format),
+                audio_spec.channels);
         return false;
     }
-    audio_spec.channels *= 2;
+    audio_spec.format = SDL_AUDIO_S8;
+    audio_spec.channels *= widen;
     // Both drivers have one playback device, and its handle is 1.
     audio_device = SDL_FindPhysicalAudioDeviceByHandle((void *)(size_t)1);
     if (!audio_device) {

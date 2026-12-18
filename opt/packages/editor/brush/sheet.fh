@@ -1,0 +1,31 @@
+# ============================================================================
+#  brush/sheet.fh -- SheetBrush: a block of one spritesheet
+# ----------------------------------------------------------------------------
+#  What a click on the palette makes (one tile), or a drag across it (a block,
+#  stamped as the pattern it is). A block dragged to the edge of a sheet can
+#  cover columns the sheet does not have; those offsets are holes.
+# ============================================================================
+
+fn SheetBrush(sheet, col, row, w, h) {
+	let label = "" + col + "," + row;
+	if (w > 1 || h > 1) { label = label + " (" + w + "x" + h + ")"; }
+	let brush = TileBrush({ "w": w, "h": h, "block": [sheet, col, row, w, h],
+		"label": label });
+
+	brush.cell = fn(app, dx, dy) {
+		let ts = tiles_find_set(app, sheet);
+		if (ts == null) { return null; }
+		if (col + dx >= tileset_columns(app, ts) || row + dy >= tileset_rows(app, ts)) {
+			return null;
+		}
+		return [sheet, col + dx, row + dy];
+	};
+
+	# the same block of the same sheet in the new level, if it has the sheet
+	brush.for_level = fn(app, ids) {
+		let moved = ids?.["" + sheet];
+		if (moved == null) { return null; }
+		return SheetBrush(moved, col, row, w, h);
+	};
+	return brush;
+}

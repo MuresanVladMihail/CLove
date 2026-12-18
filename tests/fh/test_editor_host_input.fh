@@ -1,0 +1,93 @@
+# What a game sends while its editor is switched off stays with the game.
+#
+# A host forwards every key and click to the editor whether it is on or not
+# (the package README and opt/examples/fh/game do), and editor_update() does
+# not run while it is off. Input used to be parked anyway and replayed on the
+# first frame after F1: the player's E flipped the erase switch, T and N
+# changed the tool, R picked the Rect mode, ] changed the layer, a click in the
+# game painted a tile, an Esc closed the editor again as it opened. Now input
+# is dropped while it is off, and switching on starts from an empty queue.
+# Then, switched on, the same keys work, and an Esc that switches it off ends
+# what that frame's keys do.
+
+include "packages/editor/editor.fh"
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn key(name) { return editor_keypressed([name, 0, false]); }
+
+fn love_load() {
+    let ed = editor_new({ "scene": "host_input_none.json", "standalone": false,
+                          "active": true });
+    let ts = tiles_add_set(ed, "assets/sheet.png");
+    ed.brush = [ts.id, 0, 0];
+    tiles_add_layer(ed);
+    doc_end_edit(ed);
+    editor_select_tool(ed, "tile");
+    ed.layer_before = ed.tile_layer;
+    ed.zoom_before = ed.cam.zoom;
+    editor_set_active(ed, false);          # F1: back to the game
+
+    # the game is played: keys a top-down game uses, a click, the wheel
+    let keys = ["w", "a", "s", "d", "e", "t", "r", "g", "n", "[", "]", "i", "v", "escape"];
+    for (let i = 0; i < len(keys); i++) { key(keys[i]); }
+    let mx = ed.vp_x + ed.vp_w * 0.5;
+    let my = ed.vp_y + ed.vp_h * 0.5;
+    editor_mousepressed([mx, my, "l"]);
+    editor_mousereleased([mx, my, "l"]);
+    editor_wheelmoved(4);
+    check(len(EDITOR_INPUT.keys) == 0, "no key is parked while the editor is off");
+    check(EDITOR_INPUT.press == null && !EDITOR_INPUT.released, "nor a click");
+    check(ed.wheel == 0, "nor the wheel");
+
+    # anything parked some other way is dropped when it is switched on
+    append(EDITOR_INPUT.keys, ["e", false]);
+    EDITOR_INPUT.press = { "x": mx, "y": my, "button": "l", "shift": false, "alt": false };
+    editor_toggle(ed);                     # F1 again
+    check(len(EDITOR_INPUT.keys) == 0 && EDITOR_INPUT.press == null,
+          "switching on starts from an empty queue");
+
+    return { "ed": ed, "frames": 0 };
+}
+
+fn love_update(dt, g) {
+    let ed = g.ed;
+    editor_update(ed, dt);
+    g.frames = g.frames + 1;
+
+    if (g.frames == 2) {
+        check(editor_active(ed), "the game's Esc did not close the editor as it opened");
+        check(ed.tool == "tile", "the tool is still Tiles, not what T/N/V said: " + ed.tool);
+        check(!ed.tile_erase, "E from the game did not flip erase");
+        check(ed.tile_mode == "brush", "R and G from the game did not change the mode: " +
+              ed.tile_mode);
+        check(ed.tile_layer == ed.layer_before, "[ and ] did not change the layer");
+        check(tiles_count(ed) == 0, "the game's click painted nothing");
+        check(ed.cam.zoom == ed.zoom_before, "the game's wheel did not zoom");
+
+        # switched on, the keys are the editor's
+        key("v");
+        key("r");                          # nothing in Select
+    }
+    if (g.frames == 3) {
+        check(ed.tool == "select", "V picks Select once the editor is on");
+        check(ed.tile_mode == "brush", "R means nothing outside Tiles");
+
+        # Esc switches a hosted editor off; T after it in the same frame was
+        # pressed for the game
+        key("escape");
+        key("t");
+    }
+    if (g.frames == 4) {
+        check(!editor_active(ed), "Esc switched it off");
+        check(ed.tool == "select", "the key after Esc did not reach the editor: " + ed.tool);
+        check(len(EDITOR_INPUT.keys) == 0, "and nothing waits for the next F1");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+    return 0;
+}
+
+fn love_draw(g) { editor_draw(g.ed); }
+
+fn main() {}

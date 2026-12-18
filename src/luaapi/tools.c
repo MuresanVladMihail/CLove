@@ -13,44 +13,40 @@
 #include <string.h>
 #include "tools.h"
 
-void l_tools_registerFuncsInModule(lua_State* state, char const* module, luaL_Reg const* funcs) {
-  lua_getglobal(state, "love");
-  lua_pushstring(state, module);
-  lua_gettable(state, -2);
-  //luaL_setfuncs(state, funcs, 0);
-  luaL_register(state, NULL, funcs);
-  lua_pop(state, 2);
+void l_tools_registerFuncsInModule(lua_State *state, char const *module, luaL_Reg const *funcs) {
+    lua_getglobal(state, "love");
+    lua_pushstring(state, module);
+    lua_gettable(state, -2);
+    luaL_setfuncs(state, funcs, 0);
+    lua_pop(state, 2);
 }
 
-void l_tools_registerModule(lua_State* state, char const* moduleName, luaL_Reg const * funcs) {
-  lua_getglobal(state, "love");
-  lua_pushstring(state, moduleName);
-  //luaL_newlib(state, funcs);
-  lua_newtable(state);
-  luaL_register(state, NULL, funcs);
-  lua_rawset(state, -3);
-  lua_pop(state, 1);
+void l_tools_registerModule(lua_State *state, char const *moduleName, luaL_Reg const *funcs) {
+    lua_getglobal(state, "love");
+    lua_pushstring(state, moduleName);
+    lua_newtable(state);
+    luaL_setfuncs(state, funcs, 0);
+    lua_rawset(state, -3);
+    lua_pop(state, 1);
 }
 
-int l_tools_makeTypeMetatable(lua_State* state, luaL_Reg const* funcs) {
-  int mtref;
-//  luaL_newlib(state, funcs);
-  lua_newtable(state);
-  luaL_register(state, NULL, funcs);
-  lua_pushvalue(state, -1);
-  mtref = luaL_ref(state, LUA_REGISTRYINDEX);
-  lua_pushstring(state, "type");
-  lua_pushinteger(state, mtref);
-  lua_rawset(state, -3);
-  lua_pushstring(state, "__index");
-  lua_pushvalue(state, -2);
-  lua_rawset(state, -3);
+int l_tools_makeTypeMetatable(lua_State *state, luaL_Reg const *funcs) {
+    int mtref;
+    lua_newtable(state);
+    luaL_setfuncs(state, funcs, 0);
+    lua_pushvalue(state, -1);
+    mtref = luaL_ref(state, LUA_REGISTRYINDEX);
+    lua_pushstring(state, "type");
+    lua_pushinteger(state, mtref);
+    lua_rawset(state, -3);
+    lua_pushstring(state, "__index");
+    lua_pushvalue(state, -2);
+    lua_rawset(state, -3);
 
-  lua_pop(state, 1);
+    lua_pop(state, 1);
 
-  return mtref;
+    return mtref;
 }
-
 
 void l_tools_pushEnum(lua_State* state, int value, l_tools_Enum const* values) {
   while(values->name) {

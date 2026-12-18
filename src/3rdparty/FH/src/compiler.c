@@ -43,7 +43,10 @@ static int levenshtein_distance(const char *s1, const char *s2) {
 // With 9-bit RK (0..511) and reserved rk==MAX_FUNC_REGS (256),
 // constants are rk 257..511 => 255 slots => indices 0..254
 #define MAX_FUNC_CONSTS  (512 - (MAX_FUNC_REGS + 1))  /* 255 */
-
+// The constants an RK operand can name are only the first MAX_FUNC_CONSTS.
+// The pool itself may hold as many as LDC's 18-bit index reaches; the rest
+// are loaded into a register first (rk_from_const()).
+#define MAX_FUNC_POOL_CONSTS ((int)GET_INSTR_RU(UINT32_MAX) + 1)
 
 #define RK_IS_REG(i)        ((i) < MAX_FUNC_REGS)
 #define RK_IS_CONST(i)      ((i) >= (MAX_FUNC_REGS + 1))
@@ -213,21 +216,22 @@ static struct block_info *new_block_info(struct func_info *fi) {
     return block_info_stack_top(&fi->blocks);
 }
 
-static struct block_info *get_cur_block_info(struct fh_compiler *c,
-                                             struct fh_src_loc loc, enum compiler_block_type type) {
+/*
+ * The body block of the innermost loop around the current statement, whatever
+ * kind of loop it is (while bodies are COMP_BLOCK_WHILE, for and repeat bodies
+ * COMP_BLOCK_FOR). NULL outside a loop.
+ */
+static struct block_info *get_cur_loop_block_info(struct fh_compiler *c, struct fh_src_loc loc) {
     struct func_info *fi = get_cur_func_info(c, loc);
     if (!fi)
         return NULL;
     for (int i = block_info_stack_size(&fi->blocks) - 1; i >= 0; i--) {
         struct block_info *bi = block_info_stack_item(&fi->blocks, i);
-        if (!bi) {
-            fh_compiler_error(c, loc, "INTERNAL COMPILER ERROR: no current block");
+        if (!bi)
             return NULL;
-        }
-        if (type == bi->type)
+        if (bi->type == COMP_BLOCK_WHILE || bi->type == COMP_BLOCK_FOR)
             return bi;
     }
-    //    fh_compiler_error(c, loc, "not inside loop");
     return NULL;
 }
 
@@ -321,8 +325,9 @@ static struct fh_value *add_const(struct fh_compiler *c, struct fh_src_loc loc) 
     if (!fi)
         return NULL;
 
-    if (value_stack_size(&fi->consts) >= MAX_FUNC_CONSTS) {
-        fh_compiler_error(c, loc, "too many constants in function");
+    if (value_stack_size(&fi->consts) >= MAX_FUNC_POOL_CONSTS) {
+        fh_compiler_error(c, loc, "too many constants in function (more than %d)",
+                          MAX_FUNC_POOL_CONSTS);
         return NULL;
     }
 
@@ -709,21 +714,59 @@ static int get_top_var_reg(struct fh_compiler *c, struct fh_src_loc loc) {
     return -1;
 }
 
-static int get_num_open_upvals(struct fh_compiler *c, struct fh_src_loc loc, int first_var_reg) {
+/*
+ * The RA operand of a JMP that has to close the upvalues of the variables in
+ * registers >= first_var_reg: 0 when none of them is captured by an inner
+ * function, otherwise 1 + the lowest captured register. The VM closes every
+ * open upvalue at or above that register (see op_JMP).
+ *
+ * It is an address and not a count on purpose. Whether an upvalue is open
+ * depends on whether the closure was actually created at run time
+ * (`if (x) { f = fn() { return k; }; }`), which the compiler cannot know; a
+ * count would close some other, still live variable's upvalue in its place.
+ */
+static int get_close_upvals_operand(struct fh_compiler *c, struct fh_src_loc loc,
+                                    int first_var_reg) {
     struct func_info *fi = get_cur_func_info(c, loc);
     if (!fi)
         return -1;
 
-    int num_open_upvals = 0;
-    for (int i = reg_stack_size(&fi->regs) - 1; i >= first_var_reg; i--) {
+    if (first_var_reg < 0)
+        first_var_reg = 0;
+    for (int i = first_var_reg; i < reg_stack_size(&fi->regs); i++) {
         const struct reg_info *ri = reg_stack_item(&fi->regs, i);
         if (ri->alloc && ri->used_by_inner_func) {
             if (ri->var == TMP_VARIABLE)
                 return fh_compiler_error(c, loc, "INTERNAL COMPILER ERROR: tmp reg used by inner function");
-            num_open_upvals++;
+            if (i + 1 >= MAX_FUNC_REGS) // RA (8 bits) must hold 1 + the register
+                return fh_compiler_error(c, loc, "too many registers used");
+            return i + 1;
         }
     }
-    return num_open_upvals;
+    return 0;
+}
+
+/*
+ * The RK operand for constant `k`. An RK field has 9 bits, so it can name
+ * only the first MAX_FUNC_CONSTS constants; a constant past those is loaded
+ * into a temporary register with LDC (18-bit index) and that register is the
+ * operand. Programs with fewer constants compile exactly as before.
+ */
+static int rk_from_const(struct fh_compiler *c, struct fh_src_loc loc, const int k) {
+    if (k < 0)
+        return -1;
+    if (k < MAX_FUNC_CONSTS)
+        return RK_FROM_CONST(k);
+    struct func_info *fi = get_cur_func_info(c, loc);
+    if (!fi)
+        return -1;
+    const int reg = alloc_reg(c, loc, TMP_VARIABLE);
+    if (reg < 0)
+        return -1;
+    if (add_instr(c, loc, MAKE_INSTR_AU(OPC_LDC, reg, (uint32_t)k)) < 0)
+        return -1;
+    set_reg_hint(fi, reg, hint_of_const(value_stack_item(&fi->consts, k)));
+    return reg;
 }
 
 static int compile_var(struct fh_compiler *c, struct fh_src_loc loc, fh_symbol_id var) {
@@ -757,7 +800,10 @@ static int compile_var(struct fh_compiler *c, struct fh_src_loc loc, fh_symbol_i
         const int reg = alloc_reg(c, loc, TMP_VARIABLE);
         if (reg < 0)
             return -1;
-        if (add_instr(c, loc, MAKE_INSTR_AB(OPC_GETGLOBAL, reg, RK_FROM_CONST(k))) < 0)
+        const int name_rk = rk_from_const(c, loc, k);
+        if (name_rk < 0)
+            return -1;
+        if (add_instr(c, loc, MAKE_INSTR_AB(OPC_GETGLOBAL, reg, name_rk)) < 0)
             return -1;
         return reg;
     }
@@ -765,7 +811,7 @@ static int compile_var(struct fh_compiler *c, struct fh_src_loc loc, fh_symbol_i
     // global function
     const int k = add_const_global_func(c, loc, var);
     if (k >= 0)
-        return RK_FROM_CONST(k);
+        return rk_from_const(c, loc, k);
 
     // Variable not found - try to suggest similar names
     const char *var_name = get_ast_symbol_name(c, var);
@@ -989,7 +1035,10 @@ static int compile_store_reg_to_lvalue(struct fh_compiler *c, struct fh_p_expr *
             if (k < 0) return -1;
 
             // Generate SETGLOBAL instruction (RA unused, RB=name, RC=value)
-            return add_instr(c, loc, MAKE_INSTR_ABC(OPC_SETGLOBAL, 0, RK_FROM_CONST(k), src_rk));
+            const int name_rk = rk_from_const(c, loc, k);
+            if (name_rk < 0)
+                return -1;
+            return add_instr(c, loc, MAKE_INSTR_ABC(OPC_SETGLOBAL, 0, name_rk, src_rk));
         }
 
         return fh_compiler_error(c, loc, "undeclared variable: '%s'", fh_get_ast_symbol(c->ast, lv->data.var));
@@ -1132,8 +1181,7 @@ static int try_fold_const_bin_op(struct fh_compiler *c, struct fh_src_loc loc,
         return -1;
 
     // Emit LDC instruction to load the constant
-    result_k = RK_FROM_CONST(result_k);
-    if (add_instr(c, loc, MAKE_INSTR_AB(OPC_LDC, dest_reg, RK_CONST_INDEX(result_k))) < 0)
+    if (add_instr(c, loc, MAKE_INSTR_AU(OPC_LDC, dest_reg, (uint32_t)result_k)) < 0)
         return -1;
 
     return dest_reg;
@@ -1157,13 +1205,18 @@ static int compile_bin_op_to_reg(struct fh_compiler *c, struct fh_src_loc loc, s
         int k_false = add_const_bool(c, loc, false);
         if (k_true < 0 || k_false < 0)
             return -1;
-        k_true = RK_FROM_CONST(k_true);
-        k_false = RK_FROM_CONST(k_false);
-        if (add_instr(c, loc, MAKE_INSTR_AB(OPC_MOV, dest_reg, k_true)) < 0)
+        // LDC takes any constant index; MOV only the first MAX_FUNC_CONSTS
+        const uint32_t ld_true = k_true < MAX_FUNC_CONSTS
+                                     ? MAKE_INSTR_AB(OPC_MOV, dest_reg, RK_FROM_CONST(k_true))
+                                     : MAKE_INSTR_AU(OPC_LDC, dest_reg, (uint32_t)k_true);
+        const uint32_t ld_false = k_false < MAX_FUNC_CONSTS
+                                      ? MAKE_INSTR_AB(OPC_MOV, dest_reg, RK_FROM_CONST(k_false))
+                                      : MAKE_INSTR_AU(OPC_LDC, dest_reg, (uint32_t)k_false);
+        if (add_instr(c, loc, ld_true) < 0)
             return -1;
         if (compile_test_bin_op(c, loc, expr, false) < 0)
             return -1;
-        if (add_instr(c, loc, MAKE_INSTR_AB(OPC_MOV, dest_reg, k_false)) < 0)
+        if (add_instr(c, loc, ld_false) < 0)
             return -1;
         return dest_reg;
     }
@@ -1329,7 +1382,10 @@ static int compile_bin_op(struct fh_compiler *c, struct fh_src_loc loc, struct f
                     return -1;
 
                 // Generate SETGLOBAL instruction (RA unused, RB=name, RC=value)
-                if (add_instr(c, loc, MAKE_INSTR_ABC(OPC_SETGLOBAL, 0, RK_FROM_CONST(k), val_reg)) < 0)
+                const int name_rk = rk_from_const(c, loc, k);
+                if (name_rk < 0)
+                    return -1;
+                if (add_instr(c, loc, MAKE_INSTR_ABC(OPC_SETGLOBAL, 0, name_rk, val_reg)) < 0)
                     return -1;
 
                 return val_reg;
@@ -1775,6 +1831,20 @@ static int get_func_inner_func_reg(struct func_info *fi, struct fh_func_def *fun
                 (def->n_upvals != func_def->n_upvals) ||
                 (def->code_size != func_def->code_size))
                 continue;
+            // Same code is not the same function if it reads different
+            // variables: `fn() { return x; }` and `fn() { return y; }` both
+            // compile to `getupval r0, u[0]; ret r0`, and only the upvalue
+            // list says which register u[0] is.
+            bool same_upvals = true;
+            for (int j = 0; j < def->n_upvals; j++) {
+                if (def->upvals[j].type != func_def->upvals[j].type ||
+                    def->upvals[j].num != func_def->upvals[j].num) {
+                    same_upvals = false;
+                    break;
+                }
+            }
+            if (!same_upvals)
+                continue;
             // Check for same op codes
             bool same_opcode = true;
             for (int j = 0; j < def->code_size; j++) {
@@ -1813,16 +1883,18 @@ static int compile_inner_func_to_reg_special(struct fh_compiler *c, struct fh_sr
     // Look for an already cached inner function
     int k = get_func_inner_func_reg(fi, func_def);
     if (k >= 0) {
-        k = RK_FROM_CONST(k);
+        k = rk_from_const(c, loc, k);
+        if (k < 0)
+            return -1;
         if (add_instr(c, loc, MAKE_INSTR_AB(OPC_CLOSURE, dest_reg, k)) < 0)
             return -1;
         return dest_reg;
     }
 
     // Nothing found, create the inner function
-    k = add_const_func_def(c, loc, func_def);
-    if (k >= 0)
-        k = RK_FROM_CONST(k);
+    k = rk_from_const(c, loc, add_const_func_def(c, loc, func_def));
+    if (k < 0)
+        return -1;
     if (add_instr(c, loc, MAKE_INSTR_AB(OPC_CLOSURE, dest_reg, k)) < 0)
         return -1;
 
@@ -1864,31 +1936,31 @@ static int compile_expr(struct fh_compiler *c, struct fh_p_expr *expr) {
 
         case EXPR_NULL: {
             int k = add_const_null(c, expr->loc);
-            if (k >= 0) k = RK_FROM_CONST(k);
+            k = rk_from_const(c, expr->loc, k);
             return k;
         }
 
         case EXPR_BOOL: {
             int k = add_const_bool(c, expr->loc, expr->data.b);
-            if (k >= 0) k = RK_FROM_CONST(k);
+            k = rk_from_const(c, expr->loc, k);
             return k;
         }
 
         case EXPR_FLOAT: {
             int k = add_const_number(c, expr->loc, expr->data.num);
-            if (k >= 0) k = RK_FROM_CONST(k);
+            k = rk_from_const(c, expr->loc, k);
             return k;
         }
 
         case EXPR_INTEGER: {
             int k = add_const_integer(c, expr->loc, expr->data.i);
-            if (k >= 0) k = RK_FROM_CONST(k);
+            k = rk_from_const(c, expr->loc, k);
             return k;
         }
 
         case EXPR_STRING: {
             int k = add_const_string(c, expr->loc, expr->data.str);
-            if (k >= 0) k = RK_FROM_CONST(k);
+            k = rk_from_const(c, expr->loc, k);
             return k;
         }
 
@@ -2086,11 +2158,9 @@ static int compile_test(struct fh_compiler *c, struct fh_p_expr *test, bool inve
 
     int rk;
     if (test->type == EXPR_FLOAT) {
-        rk = add_const_number(c, test->loc, test->data.num);
-        if (rk >= 0) rk = RK_FROM_CONST(rk);
+        rk = rk_from_const(c, test->loc, add_const_number(c, test->loc, test->data.num));
     } else if (test->type == EXPR_INTEGER) {
-        rk = add_const_integer(c, test->loc, test->data.i);
-        if (rk >= 0) rk = RK_FROM_CONST(rk);
+        rk = rk_from_const(c, test->loc, add_const_integer(c, test->loc, test->data.i));
     } else {
         rk = compile_expr(c, test);
     }
@@ -2140,6 +2210,29 @@ static int compile_if(struct fh_compiler *c, struct fh_src_loc loc,
             return -1;
     }
     return 0;
+}
+
+/*
+ * A loop body that is a single statement, not a block (`for (...) if (x)
+ * break;`). It declares no variables, but break/continue inside it still
+ * need a loop to belong to: give it a loop block record for its duration.
+ */
+static int compile_loop_body_stmt(struct fh_compiler *c, struct fh_p_stmt *stmt,
+                                  enum compiler_block_type block_type) {
+    struct func_info *fi = get_cur_func_info(c, stmt->loc);
+    if (!fi)
+        return -1;
+    struct block_info *bi = new_block_info(fi);
+    if (!bi)
+        return fh_compiler_error(c, stmt->loc, "out of memory");
+    bi->type = block_type;
+    bi->start_addr = -1;
+    bi->parent_num_regs = get_top_var_reg(c, stmt->loc) + 1;
+    const int bi_index = block_info_stack_size(&fi->blocks) - 1;
+
+    const int ret = compile_stmt(c, stmt);
+    block_info_stack_set_size(&fi->blocks, bi_index);
+    return ret;
 }
 
 static int compile_while(struct fh_compiler *c, struct fh_src_loc loc, struct fh_p_stmt_while *stmt_while) {
@@ -2240,7 +2333,7 @@ static int compile_while(struct fh_compiler *c, struct fh_src_loc loc, struct fh
             break;
 
         default:
-            if (compile_stmt(c, stmt_while->stmt) < 0)
+            if (compile_loop_body_stmt(c, stmt_while->stmt, COMP_BLOCK_WHILE) < 0)
                 return -1;
             if (add_instr(c, loc, MAKE_INSTR_AS(OPC_JMP, 0, start_addr - get_cur_pc(c, loc) - 1)) < 0)
                 return -1;
@@ -2299,10 +2392,12 @@ static int compile_repeat(struct fh_compiler *c, struct fh_src_loc loc, struct f
                 return -1;
             break;
         default:
-            if (compile_stmt(c, stmt_while->stmt) < 0)
+            if (compile_loop_body_stmt(c, stmt_while->stmt, COMP_BLOCK_FOR) < 0)
                 return -1;
     }
 
+    // `continue` lands on the test, like reaching the end of the body does
+    const int test_addr = get_cur_pc(c, loc);
     if (compile_test(c, stmt_while->test, true) < 0)
         return -1;
     free_tmp_regs(c, loc);
@@ -2325,7 +2420,7 @@ static int compile_repeat(struct fh_compiler *c, struct fh_src_loc loc, struct f
         int continue_addr;
         if (int_stack_pop(&fi->continue_addrs, &continue_addr) < 0)
             return fh_compiler_error(c, loc, "INTERNAL COMPILER ERROR: can't pop continue address");
-        if (set_jmp_target(c, loc, continue_addr, start_addr) < 0)
+        if (set_jmp_target(c, loc, continue_addr, test_addr) < 0)
             return -1;
     }
     return 0;
@@ -2396,10 +2491,14 @@ static int match_fused_counter_loop(struct fh_compiler *c, struct fh_src_loc loc
     } else if (right->type == EXPR_INTEGER) {
         const int k = add_const_integer(c, loc, right->data.i);
         if (k < 0) return -1;
+        if (k >= MAX_FUNC_CONSTS)
+            return 0; // not nameable by FORLOOP's RK field
         limit_rk = RK_FROM_CONST(k);
     } else if (right->type == EXPR_FLOAT) {
         const int k = add_const_number(c, loc, right->data.num);
         if (k < 0) return -1;
+        if (k >= MAX_FUNC_CONSTS)
+            return 0; // not nameable by FORLOOP's RK field
         limit_rk = RK_FROM_CONST(k);
     } else {
         return 0;
@@ -2485,9 +2584,14 @@ static int compile_for(struct fh_compiler *c, struct fh_src_loc loc, struct fh_p
         }
 
         default:
-            if (compile_stmt(c, stmt_for->stmt) < 0)
+            if (compile_loop_body_stmt(c, stmt_for->stmt, COMP_BLOCK_FOR) < 0)
                 return -1;
     }
+
+    // `continue` lands here, on the first instruction of the step (the
+    // FORLOOP in the fused form). It must not be computed from the end of
+    // the loop: the step can be any number of instructions long.
+    const int step_addr = get_cur_pc(c, loc);
 
     // back edge: fused FORLOOP when the loop matches `v < limit; v++`,
     // otherwise generic increment + JMP back to the test
@@ -2495,7 +2599,9 @@ static int compile_for(struct fh_compiler *c, struct fh_src_loc loc, struct fh_p
     if (fused < 0)
         return -1;
     if (!fused) {
-        if (compile_expr_discard(c, stmt_for->increment) < 0) {
+        // an empty step (`for (...; ...;)`) is EXPR_NONE: nothing to emit
+        if (stmt_for->increment->type != EXPR_NONE &&
+            compile_expr_discard(c, stmt_for->increment) < 0) {
             fh_compiler_error(c, stmt_for->stmt->loc, "failed to compile increment section in for-loop");
             return -1;
         }
@@ -2521,7 +2627,7 @@ static int compile_for(struct fh_compiler *c, struct fh_src_loc loc, struct fh_p
         int continue_addr;
         if (int_stack_pop(&fi->continue_addrs, &continue_addr) < 0)
             return fh_compiler_error(c, loc, "INTERNAL COMPILER ERROR: can't pop continue address");
-        if (set_jmp_target(c, loc, continue_addr, addr_end - 2) < 0)
+        if (set_jmp_target(c, loc, continue_addr, step_addr) < 0)
             return -1;
     }
     return 0;
@@ -2531,17 +2637,17 @@ static int compile_break(struct fh_compiler *c, struct fh_src_loc loc) {
     struct func_info *fi = get_cur_func_info(c, loc);
     if (!fi)
         return -1;
-    struct block_info *bi = get_cur_block_info(c, loc, COMP_BLOCK_WHILE);
-    if (!bi) {
-        bi = get_cur_block_info(c, loc, COMP_BLOCK_FOR);
-        if (!bi)
-            return fh_compiler_error(c, loc, "break must be inside while or for");
-    }
-    int num_open_upvals = get_num_open_upvals(c, loc, bi->parent_num_regs);
+    // the innermost loop: its body's variables are the ones to close
+    struct block_info *bi = get_cur_loop_block_info(c, loc);
+    if (!bi)
+        return fh_compiler_error(c, loc, "break must be inside while or for");
+    const int close_from = get_close_upvals_operand(c, loc, bi->parent_num_regs);
+    if (close_from < 0)
+        return -1;
     int break_addr = get_cur_pc(c, loc);
     if (!int_stack_push(&fi->break_addrs, &break_addr))
         return fh_compiler_error(c, loc, "out of memory");
-    if (add_instr(c, loc, MAKE_INSTR_AS(OPC_JMP, num_open_upvals, 0)) < 0)
+    if (add_instr(c, loc, MAKE_INSTR_AS(OPC_JMP, close_from, 0)) < 0)
         return -1;
     return 0;
 }
@@ -2550,22 +2656,19 @@ static int compile_continue(struct fh_compiler *c, struct fh_src_loc loc) {
     struct func_info *fi = get_cur_func_info(c, loc);
     if (!fi)
         return -1;
-    /*
-     * This keyword will behave differently when
-     * it's inside a while compared to a for loop.
-     */
-    struct block_info *bi = get_cur_block_info(c, loc, COMP_BLOCK_WHILE);
-    if (!bi) {
-        bi = get_cur_block_info(c, loc, COMP_BLOCK_FOR);
-        if (!bi)
-            return fh_compiler_error(c, loc, "continue must be inside while or for");
-    }
-    int num_open_upvals = get_num_open_upvals(c, loc, bi->parent_num_regs);
+    // the innermost loop: its body's variables are the ones to close.
+    // Where the jump lands is decided by that loop (compile_while/for/repeat).
+    struct block_info *bi = get_cur_loop_block_info(c, loc);
+    if (!bi)
+        return fh_compiler_error(c, loc, "continue must be inside while or for");
+    const int close_from = get_close_upvals_operand(c, loc, bi->parent_num_regs);
+    if (close_from < 0)
+        return -1;
     int continue_addr = get_cur_pc(c, loc);
     if (!int_stack_push(&fi->continue_addrs, &continue_addr))
         return fh_compiler_error(c, loc, "out of memory");
 
-    if (add_instr(c, loc, MAKE_INSTR_AS(OPC_JMP, num_open_upvals, 0)) < 0)
+    if (add_instr(c, loc, MAKE_INSTR_AS(OPC_JMP, close_from, 0)) < 0)
         return -1;
     return 0;
 }
@@ -2634,31 +2737,51 @@ static int compile_block(struct fh_compiler *c, struct fh_src_loc loc,
     bi->type = block_type;
     bi->start_addr = block_start_addr;
     bi->parent_num_regs = get_top_var_reg(c, loc) + 1;
+    // Blocks compiled below push onto the same stack and may move it, so
+    // keep the index, not the pointer.
+    const int bi_index = block_info_stack_size(&fi->blocks) - 1;
 
     for (int i = 0; i < block->stmt_vector.length; i++) {
         struct fh_p_stmt *s = block->stmt_vector.data[i];
         if (compile_stmt(c, s) < 0)
             return -1;
     }
+    bi = block_info_stack_item(&fi->blocks, bi_index);
+    if (!bi)
+        return fh_compiler_error(c, loc, "INTERNAL COMPILER ERROR: lost block info");
 
-    int num_open_upvals = get_num_open_upvals(c, loc, bi->parent_num_regs);
+    const int close_from = get_close_upvals_operand(c, loc, bi->parent_num_regs);
+    if (close_from < 0)
+        return -1;
     switch (bi->type) {
         case COMP_BLOCK_WHILE:
-            if (add_instr(c, loc, MAKE_INSTR_AS(OPC_JMP, num_open_upvals, bi->start_addr - get_cur_pc(c, loc) - 1)) < 0)
+            if (add_instr(c, loc,
+                          MAKE_INSTR_AS(OPC_JMP, close_from,
+                                        bi->start_addr - get_cur_pc(c, loc) - 1)) < 0)
                 return -1;
             break;
-        case COMP_BLOCK_FOR:
         case COMP_BLOCK_FUNC:
+            // OPC_RET closes everything the frame still has open
             break;
 
+        case COMP_BLOCK_FOR:
+            // The body of a for or repeat loop. The loop itself emits the
+            // step/test and the back edge, but every round must still get
+            // its own copy of the variables declared in the body: close
+            // them here, as COMP_BLOCK_WHILE does in its back edge, or a
+            // closure made in this round keeps pointing at a register that
+            // the next round (or the code after the loop) overwrites.
         case COMP_BLOCK_PLAIN:
-            if (num_open_upvals > 0) {
-                if (add_instr(c, loc, MAKE_INSTR_AS(OPC_JMP, num_open_upvals, 0)) < 0)
+            if (close_from > 0) {
+                if (add_instr(c, loc, MAKE_INSTR_AS(OPC_JMP, close_from, 0)) < 0)
                     return -1;
             }
             break;
     }
     free_var_regs(c, loc, bi->parent_num_regs);
+    // The block has ended: break/continue after it must not find it any
+    // more (get_cur_loop_block_info() walks this stack from the top).
+    block_info_stack_set_size(&fi->blocks, bi_index);
     return 0;
 }
 
@@ -2952,7 +3075,10 @@ static int compile_globals_init(struct fh_compiler *c, struct fh_func_def *func_
         if (src_rk < 0)
             goto err;
 
-        if (add_instr(c, loc, MAKE_INSTR_ABC(OPC_SETGLOBAL, 0, RK_FROM_CONST(k), src_rk)) < 0)
+        const int name_rk = rk_from_const(c, loc, k);
+        if (name_rk < 0)
+            goto err;
+        if (add_instr(c, loc, MAKE_INSTR_ABC(OPC_SETGLOBAL, 0, name_rk, src_rk)) < 0)
             goto err;
 
         free_tmp_regs(c, loc);

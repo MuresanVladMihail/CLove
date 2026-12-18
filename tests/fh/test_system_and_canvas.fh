@@ -13,10 +13,15 @@ fn test_system() {
 
     check(love.system.getProcessorCount() > 0, "there is at least one processor");
 
-    # The clipboard round-trips. (It is the real system clipboard, so this
-    # does overwrite whatever was in it.)
-    love.system.setClipboardText("clove test");
-    check(love.system.getClipboardText() == "clove test", "the clipboard round-trips");
+    # The clipboard round-trips. It is the real system clipboard, the one the
+    # person at the computer copies into while the suite runs, so only CI (or
+    # CLOVE_TEST_CLIPBOARD=1) writes to it; elsewhere it is only read.
+    if (os_getenv("GITHUB_ACTIONS") == "true" || os_getenv("CLOVE_TEST_CLIPBOARD") == "1") {
+        love.system.setClipboardText("clove test");
+        check(love.system.getClipboardText() == "clove test", "the clipboard round-trips");
+    } else {
+        check(type(love.system.getClipboardText()) == "string", "the clipboard reads as text");
+    }
 
     let p = love.system.getPowerInfo();
     check(len(p) == 3, "power info is [state, seconds, percent]");

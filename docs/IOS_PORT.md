@@ -111,8 +111,8 @@ renderer, and the differences are small and in a few places:
 - `graphics.c`: ES 3.0 context attributes; full-screen, borderless,
   high-pixel-density window; no MSAA (see risks); **the window's framebuffer
   is not 0 on iOS** -- SDL renders into its own FBO -- so
-  `graphics_getDefaultFramebuffer()` exists and canvas.c binds it instead
-  of 0.
+  `graphics_screenFramebuffer()` returns it there, and every "back to the
+  screen" (canvas.c too) goes through `graphics_bindScreen()`.
 - `gltools.c`: anisotropy is detected with `glGetStringi` instead of GLEW;
   no `GL_TEXTURE_LOD_BIAS`; `glGetTexLevelParameteriv` (ES 3.1) is not
   called -- level 0 is assumed uploaded, which every caller does first.
@@ -783,7 +783,7 @@ same GLSL ES 3.00 shaders, translated to MSL by ANGLE). What changes:
   the `CAMetalLayer` and context itself, in `graphics.c`; swap with
   `eglSwapBuffers`, vsync with `eglSwapInterval` (keep the pacer as a cap).
   No vendored-SDL patch needed.
-- The window framebuffer is 0 again (`graphics_getDefaultFramebuffer()`
+- The window framebuffer is 0 again (`graphics_screenFramebuffer()`
   already abstracts it), no SDL FBO, no resolve FBO.
 - `gl.h`: ANGLE's `<GLES3/gl3.h>` / `<EGL/egl.h>` instead of
   `<OpenGLES/ES3/gl.h>`.

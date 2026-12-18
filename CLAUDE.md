@@ -41,6 +41,12 @@ The binary is `build/clove`. Run a game by launching `clove` from the game's
 directory (it loads `main.fh` from the current working directory), or pass a
 packaged `.love` archive: `clove game.love`.
 
+**On a developer's computer, run every game with `CLOVE_HIDDEN=1`** -- tests,
+screenshots, bots, anything you start -- and with `SDL_AUDIO_DRIVER=dummy`
+unless you need the sound. Nothing then appears on screen: no window, no Dock
+icon, no menu bar, and the focus stays where the developer put it. The game
+runs as usual otherwise, sound included. See "Hidden runs" below.
+
 `USE_FH` (default ON) and `USE_LUA` select the scripting backend(s) — see the
 `option(...)` lines near the top of `CMakeLists.txt`.
 
@@ -53,6 +59,8 @@ packaged `.love` archive: `clove game.love`.
 Tests live in `tests/fh/` and run through the real engine. `test_*.fh` assert
 via FH's `error()` and print `CLOVE_TEST_OK`; `xfail_*.fh` are expected to fail
 (they lock in the binding argument-validation guards). See `tests/README.md`.
+The runner, `tools/check.sh`, `tests/run_3d.sh` and the Python checks run every
+game hidden unless `CLOVE_HIDDEN=0` is set.
 The runner relies on the process exit code, which `main()` propagates from
 `fh_main_activity_load` (0 = clean, 1 = script/engine error).
 
@@ -78,8 +86,10 @@ src/
   nav/                 A* over grids and 3D graphs (love.nav), plain C99
   filesystem/, timer/, net/, tools/, ui/   supporting modules
   include/             CLove's own headers, plus vendored stb_image.c,
-                       stb_image_write.h and stb_vorbis.c (stb_vorbis.h is
-                       CLove's: it includes the .c's header part)
+                       stb_image_write.h and stb_vorbis.c, all upstream and
+                       unpatched (stb_image.c is upstream's stb_image.h; to
+                       upgrade, copy the new file over it). stb_vorbis.h is
+                       CLove's: it includes the .c's header part
   3rdparty/            vendored deps: FH, SDL3, box2d, mojoAL, microtar, slre,
                        microui, physfs, glew, noise, CMath
 ```
@@ -162,6 +172,21 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
   `tests/check_api.py` checks that every registered function is reachable as
   `love.area.name` and that no flat `love_area_name` is.
 
+## The Lua backend
+
+**Deprecated.** It keeps building, and the CI job below checks that it does, but it gets no new
+features or fixes. FH is CLove's scripting language.
+
+`-DUSE_LUA=ON` builds the Lua backend (`src/lua_mainactivity.c`, `src/luaapi/`)
+on Lua 5.5. `src/3rdparty/lua` is Lua's `src/` from the release tarball,
+unmodified, plus its `doc/` and `README`. To upgrade, copy those over it again.
+CLove's own `CMakeLists.txt` there leaves out `lua.c` and `luac.c`, which have
+a `main()` each. The bindings read integer arguments with `l_tools_toInteger()`
+and `l_tools_optInteger()` (`src/luaapi/tools.h`), which truncate as Lua 5.1
+did; Lua's `lua_tointeger()` gives 0 for 127.5. Only the CI job
+"lua backend (linux)" builds this backend, and it runs `tests/lua/run.sh` on
+it. Run that after changing engine code the backend calls.
+
 ## Physics (Box2D)
 
 `src/3rdparty/box2d` is Box2D **3.1.1**, vendored as plain sources
@@ -197,6 +222,33 @@ LÖVE's API needs on top of Box2D:
 
 The API's differences from LÖVE 11 (no gear/pulley joints, callbacks by name,
 number/string user data) are listed in SKILLS.md.
+
+## The vendored SDL3
+
+`src/3rdparty/SDL3` is an SDL 3 release tarball (`SDL3-x.y.z.tar.gz` from
+https://github.com/libsdl-org/SDL/releases), **unpatched**. Leave out every
+directory named `test` or `examples` (`test/`, `src/test/`, `cmake/test/`,
+`src/hidapi/windows/test/`, `VisualC/examples/`), along with SDL's own `CLAUDE.md`
+and `AGENTS.md`, which would otherwise be read as instructions for this
+repository:
+
+```sh
+rsync -a --delete --exclude=/CLAUDE.md --exclude=/AGENTS.md --exclude=test/ \
+      --exclude=examples/ --exclude='*.hlsl' .../SDL3-x.y.z/ src/3rdparty/SDL3/
+```
+
+SDL's own `src/render/gpu/shaders/.gitignore` ignores the `*.hlsl` files.
+About three dozen files ship with CRLF line endings, most of them Visual
+Studio projects and `.bat` files. They are committed with LF, which is what
+`core.autocrlf=input` does; with CRLF they would show up as changed. After the copy,
+`diff -rq --strip-trailing-cr -x test -x examples -x CLAUDE.md -x AGENTS.md
+-x '*.hlsl' .../SDL3-x.y.z src/3rdparty/SDL3` should list only
+`VisualC/VisualC`, which holds nothing but an `examples` directory.
+`REVISION.txt` names the tag's commit. CLove calls two SDL internals,
+`SDL_AudioDeviceFormatChanged()` and `SDL_FindPhysicalAudioDeviceByHandle()`,
+from `tests/input/events.c`. Those only link from the static build, so check
+`src/audio/SDL_sysaudio.h` after an upgrade. Also check the SDL functions CMake
+renames in `mojoal.c` (see below).
 
 ## Audio: mojoAL and what CLove adds
 
@@ -265,19 +317,21 @@ UBSan against a Dijkstra oracle (the CI job `nav`). `src/fhapi/nav.c` is
   `love.nav.update(budget)` runs it. A collected query unlinks itself.
 
 The editor's Navigation tool is `opt/packages/editor/nav.fh` plus `nav/`, and
-the scene package reads its data back (`scene.nav_*`). Two FH limits shaped
-that code and bite any large FH package, not just this one:
+the scene package reads its data back (`scene.nav_*`). Two former FH limits
+shaped that code:
 
-- Every global initializer of a program compiles into one function with a
-  255-entry constant pool (names included), and the editor's globals come
-  within a few entries of it. Adding globals to the editor fails with "too
-  many constants in function" at whatever global comes last; keep new
-  settings in functions or on the app map.
-- FH's compiler merges inner functions with identical code and constants
-  without comparing their upvalues (`get_func_inner_func_reg` in
-  `src/3rdparty/FH/src/compiler.c`), so `t.a = fn() { return a; };
-  t.b = fn() { return b; };` makes `t.b()` return `a`. Until FH fixes it
-  upstream, keep such state in one private map (`my.a`, `my.b`).
+- Every global initializer of a program compiles into one function, and a
+  function used to hold at most 255 constants (names included), which the
+  editor's globals nearly filled. FH PR #33 lifted that: a function's pool
+  now holds 262,144 constants, and constants past the first 255 are loaded
+  into a register first. Settings kept in functions or on the app map
+  because of it are still fine.
+- FH's compiler used to merge inner functions with identical code and
+  constants without comparing their upvalues, so `t.a = fn() { return a; };
+  t.b = fn() { return b; };` made `t.b()` return `a`. Fixed upstream (FH
+  PR #29), and closures made in loops now keep their own round's variables
+  too, but existing code may still keep such state in one private map
+  (`my.a`, `my.b`); that remains correct.
 
 ## The error screen and screenshots
 
@@ -303,6 +357,106 @@ Two environment variables take the pictures in README.md:
 game and quits; `CLOVE_ERROR_SCREENSHOT=<path>` does the same for the error
 screen. `tools/make_screenshots.sh` drives every example through them into
 `opt/data/`. Re-run it after anything that changes how the examples look.
+Both work in a hidden run, and that is how to take them on a developer's
+computer.
+
+## Hidden runs (CLOVE_HIDDEN=1)
+
+Agents run games all day on the developer's Mac, and every visible run opens
+a window, takes the focus and adds a Dock icon. `CLOVE_HIDDEN=1` (unset, empty
+or `0`: visible) runs the game with nothing on screen and everything else
+working: the loop, audio, injected input (`CLOVE_TEST_INPUT`), and
+`CLOVE_SCREENSHOT` / `CLOVE_ERROR_SCREENSHOT`, which photograph the frame the
+window would have shown. **Use it for every run on a developer's computer**,
+with the bare `build/clove` (see the Dock below), and add
+`SDL_AUDIO_DRIVER=dummy` unless the sound matters: hidden mode hides the
+screen, not the speakers.
+
+```sh
+CLOVE_HIDDEN=1 SDL_AUDIO_DRIVER=dummy CLOVE_SCREENSHOT=/tmp/frame.png CLOVE_SCREENSHOT_FRAME=120 ./clove
+```
+
+How it works:
+
+- `main()` reads it first, before anything starts SDL, and calls
+  `graphics_setHidden()`. That sets `SDL_HINT_MAC_BACKGROUND_APP`, so on macOS
+  the process is a background app: no Dock icon, no menu bar, never activated;
+  and `SDL_HINT_VIDEO_ALLOW_SCREENSAVER`, so the display may sleep, which SDL
+  otherwise prevents while a game runs. `graphics_init()` creates the window
+  with `SDL_WINDOW_HIDDEN` (and sets the flags before it can return without a
+  window, so a window `setMode()` creates later is hidden too), and nothing
+  shows it: CLove never calls `SDL_ShowWindow()` or `SDL_RaiseWindow()`.
+- **The Dock icon needs the bare binary.** A process started from inside a
+  `.app` bundle (`tools/make_app_bundle.sh`, `tools/package_aurelia.sh`) is
+  made a regular app by its `Info.plist` before SDL starts, and the hint
+  cannot undo that: it gets a Dock icon although its window stays hidden. A
+  hidden run started there says so in its log (`... started from inside a .app
+  bundle ...`). Run `build/clove` itself.
+- **A hidden run is always windowed.** SDL keeps a fullscreen request for a
+  hidden window pending until the window is shown, which it never is. So a
+  game configured fullscreen draws, photographs and reports
+  (`love.window.getDimensions()`) its windowed size, not the display's. Other
+  size queries answer what the game asked for.
+- **The window's own framebuffer, where it keeps what is drawn.** OpenGL
+  leaves the pixels of a window that is not on screen undefined, so at
+  start-up `graphics_initHiddenScreen()` clears the hidden window's framebuffer
+  to two colours and reads each back. macOS and Mesa (X11, EGL) keep them, and
+  there the frames are drawn and read exactly where a visible run draws them:
+  a hidden picture is the visible one byte for byte. Where the probe fails,
+  on Windows (WGL reports a hidden window's samples but never resolves them,
+  so its edges come back unsmoothed), or with `CLOVE_HIDDEN=offscreen`, frames
+  go to an offscreen framebuffer,
+  `src/graphics/offscreen.c`: RGBA8, depth 24 and stencil 8, as many samples
+  as the window's pixel format, following the size through
+  `graphics_updateViewport()`. Its pictures can differ from the window's on
+  edges: a driver may draw a window upside down underneath (macOS and Mesa
+  do), so a pixel exactly on a triangle's edge can fall to the other triangle
+  and the samples along a smoothed edge lie mirrored -- up to a quarter of
+  full intensity per pixel with 4 samples (54/255 measured on macOS, 144
+  pixels of the test scene's circle). Every pixel a shape covers whole is
+  identical. A hidden run logs `Hidden window (CLOVE_HIDDEN): frames drawn in
+  the window's own framebuffer, N samples` (or `... drawn offscreen, ...`); no
+  such line, no hidden run.
+- **The screen is bound in one place.** `graphics_screenFramebuffer()` knows
+  which framebuffer is the screen; `graphics_bindScreen()` binds it at
+  start-up, in `graphics_setCanvas(NULL)` (the error screen goes through it
+  too) and at the end of `graphics_Canvas_new()`, and
+  `graphics_captureScreenshot()` reads it, also while a canvas is bound.
+  Anything new that means "draw on the screen again" must call
+  `graphics_bindScreen()`, never `glBindFramebuffer(..., 0)`, or an offscreen
+  run draws into a framebuffer nobody reads.
+- **SDL never waits for vsync.** `graphics_swap()` swaps as on screen -- the
+  swap is where macOS and Mesa make the window's framebuffer follow a new
+  size -- but SDL's swap interval stays 0, because with vsync on macOS waits
+  for a display link that need not fire for a window not on screen. With
+  vsync on, `graphics_presentHidden()` waits one refresh of the display
+  itself, so a hidden game keeps the speed it has on screen; with vsync off
+  (as under `CLOVE_SCREENSHOT`) it runs flat out.
+- A script error in a hidden run skips the error screen, which nobody could
+  read or close, unless `CLOVE_ERROR_SCREENSHOT` asks for its picture.
+  `love.mouse.setPosition()` (and `setX()` / `setY()`) push the motion event a
+  warp would have sent, so the game and the built-in UI see the move with the
+  next events, as on screen, while the pointer on the desktop stays put: SDL
+  would warp the real pointer even for a hidden window.
+  `love.window.hasFocus()` is true, as for the window in front, and
+  `love_focus` is never called.
+
+`tests/hidden/run.sh` (run by `tools/check.sh`) checks the pixels and sizes of
+a hidden frame, of a canvas made half-way through a frame and of a frame after
+`setMode()` to a bigger size, each on the screen the engine picks and
+offscreen, and of the error screen; on macOS and Linux CI the engine must pick
+the window's own framebuffer. It watches a hidden run that calls everything
+that could show its window from outside: on macOS
+`tests/hidden/no_window.swift` fails if one of its windows is ever on screen,
+if it gets a Dock icon, becomes the active app or keeps the display awake; on
+Linux `tests/hidden/no_window_x11.py` fails if one is ever mapped. In CI, and
+locally with `CLOVE_CHECK_VISIBLE=1`, it also compares a hidden frame with a
+visible one (byte for byte when drawn in the window's own framebuffer on macOS
+or Linux), and `tests/run_3d.sh` does the same for a 3D frame. CI keeps the
+visible path covered: the Linux clang and macOS Intel jobs run the suite with
+`CLOVE_HIDDEN=0`. A game's own scripts (`tools/shot.sh` and the like) pass it
+through like any other variable, so they need an engine built with hidden
+mode and should set `CLOVE_HIDDEN=1` themselves.
 
 ## Writing bindings (conventions)
 
@@ -375,7 +529,9 @@ What every change has to respect:
   `CLOVE_ES` is the OpenGL ES 3.0 path, `CLOVE_MOBILE` touch + OS-owned
   lifetime. Guard iOS-only code with these, never with `__APPLE__`.
 - On iOS the window's framebuffer is SDL's own FBO, not 0: go back to the
-  screen with `graphics_getDefaultFramebuffer()`.
+  screen with `graphics_bindScreen()` (`graphics_screenFramebuffer()` knows
+  which framebuffer that is), never by binding 0. `CLOVE_HIDDEN` is ignored
+  on iOS.
 - On iOS sizes and pointer positions are pixels (high-density window).
 - The game lives in `<App>.app/game/` (read-only on a device; the simulator
   does not enforce it). `platform_init()` chdirs there.
@@ -406,6 +562,13 @@ What every change has to respect:
 
 ## Platform gotchas
 
+- **Wayland and EGL on Linux**: under Wayland (and X11 with
+  `SDL_VIDEO_FORCE_EGL=1`) SDL makes an EGL context, and there is no GLX
+  display. `glewInit()` then returns `GLEW_ERROR_NO_GLX_DISPLAY` even though
+  the GL functions loaded, so `graphics_loadGL()` calls `glewContextInit()`
+  only. Never go back to `glewInit()`, and test GL changes on EGL too:
+  `tools/check.sh` does on Linux. A packaged game tested only under
+  `xvfb-run` ran on GLX and missed this.
 - **The audio device changing format** (the player unplugs a monitor or
   headphones, and the system moves the output elsewhere): mojoAL switches its
   context to the new device's channel count but keeps the old frame size, so
@@ -416,7 +579,8 @@ What every change has to respect:
   `SDL_GetAudioStreamDevice` and `SDL_GetAudioDeviceFormat` to
   `src/audio/device.c`; mojoal.c is still upstream's. `tools/check.sh` runs
   `tests/audio_device`, where a test-only hook (`CLOVE_TEST_INPUT=audio-format`
-  in `tests/input/events.c`) changes the dummy device to 8 channels at 48 kHz.
+  in `tests/input/events.c`) changes the dummy device from stereo float to 8
+  channels of 8-bit samples, so the old bug would play the sound 4x too fast.
 - **macOS shutdown (fixed):** the bundled SDL 2.0.8 CoreAudio backend used to
   block ~15s closing the audio device at exit (`mojoAL alcCloseDevice` → SDL,
   and via `SDL_Quit`). This was fixed by upgrading the vendored SDL to

@@ -129,7 +129,9 @@ fn props_remove(app, e, key) {
 # --- the inspector section --------------------------------------------------
 
 fn props_panel(app, e) {
-	if (!love.ui.header("Properties", OPT_EXPANDED)) { return 0; }
+	let ui = EDITOR_UI;
+	let ids = EDITOR_IDS;
+	if (!love.ui.header("Properties", ui.opt_expanded)) { return 0; }
 
 	let keys = props_keys(app, e);
 	let props = props_of(app, e);
@@ -142,9 +144,9 @@ fn props_panel(app, e) {
 
 		# a button's id comes from its label, and two rows can read alike
 		love.ui.pushId(i);
-		if (love.ui.button(row, ALIGN_LEFT)) {
-			love.ui.clear_textbox(PROP_KEY_BOX);
-			love.ui.clear_textbox(PROP_VAL_BOX);
+		if (love.ui.button(row, ui.align_left)) {
+			love.ui.clear_textbox(ids.prop_key_box);
+			love.ui.clear_textbox(ids.prop_val_box);
 			app.prop_key = k;
 			app.prop_value = props_to_text(v);
 		}
@@ -155,22 +157,22 @@ fn props_panel(app, e) {
 
 	love.ui.layout_row(2, [56, -1], 0);
 	love.ui.label("key:");
-	let kbox = love.ui.textbox(PROP_KEY_BOX, app.prop_key);
+	let kbox = love.ui.textbox(ids.prop_key_box, app.prop_key);
 	love.ui.label("value:");
-	let vbox = love.ui.textbox(PROP_VAL_BOX, app.prop_value);
+	let vbox = love.ui.textbox(ids.prop_val_box, app.prop_value);
 
 	# the boxes hold the truth; the app copy only seeds them
 	app.prop_key = kbox[1];
 	app.prop_value = vbox[1];
 
 	love.ui.layout_row(2, [-95, -1], 0);
-	if (love.ui.button("Set", ALIGN_CENTER)) {
+	if (love.ui.button("Set", ui.align_center)) {
 		props_set(app, e, app.prop_key, app.prop_value);
 	}
 	tip(app, "Add the key, or overwrite it. true/false becomes a bool, " +
 		"anything numeric a number, the rest text -- so a game can use the " +
 		"value without converting it.");
-	if (love.ui.button("Remove", ALIGN_CENTER)) {
+	if (love.ui.button("Remove", ui.align_center)) {
 		props_remove(app, e, app.prop_key);
 	}
 	tip(app, "Delete the property named in the key box.");
@@ -218,6 +220,7 @@ fn links_remove(app, e, key) {
 # begun from the same window, since mu_get_container() hashes a popup's name
 # with the top of the id stack.
 fn links_panel(app, e) {
+	let ui = EDITOR_UI;
 	if (!love.ui.header("Links", 0)) { return 0; }
 
 	let keys = links_keys(app, e);
@@ -233,7 +236,7 @@ fn links_panel(app, e) {
 		love.ui.layout_row(2, [-64, -1], 0);
 		love.ui.label(k + " -> " + name);
 		love.ui.pushId(i);
-		if (love.ui.button("Unlink", ALIGN_CENTER)) { links_remove(app, e, k); }
+		if (love.ui.button("Unlink", ui.align_center)) { links_remove(app, e, k); }
 		love.ui.popId();
 	}
 	if (len(keys) == 0) {
@@ -243,11 +246,11 @@ fn links_panel(app, e) {
 
 	love.ui.layout_row(2, [56, -1], 0);
 	love.ui.label("name:");
-	let box = love.ui.textbox(LINK_KEY_BOX, app.link_key);
+	let box = love.ui.textbox(EDITOR_IDS.link_key_box, app.link_key);
 	app.link_key = box[1];
 
 	love.ui.layout_row(1, [-1], 0);
-	if (love.ui.button("Link to...", ALIGN_CENTER)) {
+	if (love.ui.button("Link to...", ui.align_center)) {
 		love.ui.open_popup("link_target");
 	}
 	tip(app, "Point this name at another entity. A game follows it with " +
@@ -261,7 +264,7 @@ fn links_panel(app, e) {
 		for (let i = 0; i < len(entities); i++) {
 			if (entities[i].id == e.id) { continue; }
 			love.ui.pushId(entities[i].id);
-			if (love.ui.button(entities[i].name, ALIGN_LEFT)) {
+			if (love.ui.button(entities[i].name, ui.align_left)) {
 				picked = entities[i].id;
 			}
 			love.ui.popId();
@@ -273,7 +276,7 @@ fn links_panel(app, e) {
 	if (picked >= 0) {
 		links_set(app, e, app.link_key, picked);
 		love.ui.setWindowOpen("link_target", false);
-		love.ui.clear_textbox(LINK_KEY_BOX);
+		love.ui.clear_textbox(EDITOR_IDS.link_key_box);
 		app.link_key = "";
 	}
 	if (love.ui.popup_open("link_target")) { app.popup_open = true; }

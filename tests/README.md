@@ -20,9 +20,14 @@ Exit code is 0 only if every test passes, so it drops straight into CI.
 to one platform; set it next to a comment that says which and why. A name that
 matches no test is an error.
 
-A short-lived window appears per test. To try a windowless run (only the
-non-GL tests are guaranteed to work) set `CLOVE_HEADLESS=1` — it forces SDL's
-dummy video driver.
+Every test runs hidden (`CLOVE_HIDDEN=1`): it has a window and a GL context
+as usual, but the window is never shown and nothing takes the focus, so the
+suite can run on a computer someone is working at. Nor does it touch their
+clipboard: `test_system_and_canvas.fh` writes to the system clipboard only in
+CI or with `CLOVE_TEST_CLIPBOARD=1`, and only reads it otherwise. **Agents: run every game hidden on a developer's
+computer**, through these scripts or with `CLOVE_HIDDEN=1` yourself. Set
+`CLOVE_HIDDEN=0` to watch the windows. `CLOVE_HEADLESS=1` still forces SDL's
+dummy video driver, which has no GL, so only the non-GL tests pass with it.
 
 Audio goes to SDL's dummy driver, which mixes without playing, unless
 `SDL_AUDIO_DRIVER` names another one.
@@ -107,11 +112,33 @@ machine-specific pass threshold. For the standalone interpreter, run
 `src/3rdparty/FH/run_tests` for the full ASan + UBSan suite or
 `make -C src/3rdparty/FH test-gc` for a quick collector check.
 
+`tests/hidden/run.sh` is run by `tools/check.sh` too. It checks hidden mode
+itself: the pixels and sizes of a hidden frame, of a canvas made half-way
+through a frame and of a frame after `love.window.setMode()` to a bigger size,
+each in the window's own framebuffer and offscreen (`CLOVE_HIDDEN=offscreen`),
+and of the error screen; that on macOS and Linux CI the engine draws in the
+window's own framebuffer; that a hidden script error ends the run at once with
+exit 1 instead of waiting for a key (a watchdog kills a hung run with SIGKILL
+and fails it); and, watching from outside a hidden run that calls everything
+that could show its window (setMode, setFullscreen, setPosition, ...), that
+no window of it is ever on screen: on macOS with `tests/hidden/no_window.swift`,
+which also fails on a Dock icon, on becoming the active app and on keeping the
+display awake, on Linux with `tests/hidden/no_window_x11.py`, which fails if
+one is ever mapped. On macOS a hidden run started from inside a `.app` bundle
+must say it gets a Dock icon there. In CI, and with `CLOVE_CHECK_VISIBLE=1`,
+it also draws the frame in a window on screen and compares the two: byte for
+byte when the hidden one was drawn in the window's own framebuffer on macOS
+or Linux, else but for a smoothed edge (`compare_shots()` in
+`tests/hidden/main.fh`); `tests/run_3d.sh` compares a 3D frame the same way
+(`tests/hidden/compare.py`).
+
 `tests/audio_device` is run by `tools/check.sh` too, because it needs that
 test-only executable: `CLOVE_TEST_INPUT=audio-format` changes the format of
 SDL's dummy audio device under a playing sound, as unplugging a monitor or
 headphones does, and the sound must carry on in time and the program exit
-cleanly.
+cleanly. So is `tests/audio_free`, with `SDL_AUDIO_DUMMY_TIMESCALE=0`: the
+dummy device then mixes without pause, and sources are played and freed while
+the mixer is at work, which used to crash.
 
 The A* core is plain C with no engine around it, so it has a test of its own:
 `sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds
