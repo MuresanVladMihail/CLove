@@ -429,7 +429,8 @@ on a 2.9 MB, 1029-path cairo drawing it is ~5% of the rasterization time.
   `SDL_GetAudioStreamDevice` and `SDL_GetAudioDeviceFormat` to
   `src/audio/device.c`; mojoal.c is still upstream's. `tools/check.sh` runs
   `tests/audio_device`, where a test-only hook (`CLOVE_TEST_INPUT=audio-format`
-  in `tests/input/events.c`) changes the dummy device to 8 channels at 48 kHz.
+  in `tests/input/events.c`) changes the dummy device from stereo float to 8
+  channels of 8-bit samples, so the old bug would play the sound 4x too fast.
 - **macOS shutdown (fixed):** the bundled SDL 2.0.8 CoreAudio backend used to
   block ~15s closing the audio device at exit (`mojoAL alcCloseDevice` → SDL,
   and via `SDL_Quit`). This was fixed by upgrading the vendored SDL to
