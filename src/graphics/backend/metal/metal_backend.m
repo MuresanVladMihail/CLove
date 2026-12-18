@@ -864,9 +864,10 @@ int64_t clove_gfx_metal_stat(const char *name) {
 #include <SDL3/SDL_metal.h>
 #include <SDL3/SDL_video.h>
 
-/* Section 4 helpers that this section calls (both worker A's). */
+/* Section 4 helpers that this section calls (all worker A's). */
 static void metal_frame_finish(void);         /* ends an open frame, waits for the GPU */
 static void metal_frame_target_changed(void); /* the bound target's description is stale */
+static void metal_frame_suspend(void);        /* the app leaves the screen: see below */
 
 /* Room for the strings caps() hands out; they live as long as the backend. */
 enum { METAL_NAME_LEN = 128 };
@@ -1134,30 +1135,34 @@ static bool metal_init_frame(void) {
 
 /* ---- iOS backgrounding -------------------------------------------------------- */
 
-/* From SDL_EVENT_WILL_ENTER_BACKGROUND to SDL_EVENT_DID_ENTER_FOREGROUND (only
- * iOS sends them): iOS refuses GPU work from the background, so section 4
- * drops frames, uploads and reads meanwhile (logged once). Work committed
- * before is waited on until it is scheduled, as Apple asks. */
+/* From SDL_EVENT_DID_ENTER_BACKGROUND to SDL_EVENT_WILL_ENTER_FOREGROUND (only
+ * iOS sends them) iOS refuses GPU work. On the way in, section 4 commits what
+ * is recorded (uploads first) and waits for it, as Apple asks; meanwhile it
+ * drops frames and reads (logged once) and holds uploads, in staging of their
+ * own, until the first commit after the app is back. WILL_ENTER_BACKGROUND
+ * (the app resigning active: a call, the Control Center) changes nothing. */
 static bool metal_background;
 
 static bool SDLCALL metal_app_events(void *userdata, SDL_Event *event) {
     (void)userdata;
-    if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND && metal_g.up) {
+    if (event->type == SDL_EVENT_DID_ENTER_BACKGROUND && metal_g.up && !metal_background) {
+        metal_frame_suspend();
         metal_background = true;
-        [metal_g.frame.last_committed waitUntilScheduled];
-    } else if (event->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+    } else if (event->type == SDL_EVENT_WILL_ENTER_FOREGROUND ||
+               event->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
         metal_background = false;
     }
     return true;
 }
 
-/* Undoes whatever init made, in reverse; safe at any point of a failed init. */
+/* Undoes whatever init made, in reverse; safe at any point of a failed init.
+ * In the background, uploads still held are dropped with the backend. */
 static void metal_teardown(void) {
     SDL_RemoveEventWatch(metal_app_events, NULL);
-    metal_background = false;
     if (metal_g.queue && metal_g.frame.slots) {
         metal_frame_finish();
     }
+    metal_background = false;
     metal_deferred_collect(UINT64_MAX);
     metal_shaders_shutdown();
     metal_state_shutdown();
@@ -1329,7 +1334,8 @@ static void metal_api_device_projection(const float projection[16], const clove_
  *
  * Uploads: one upload command buffer, committed before the render one, so
  * its blits run before every draw of the frame (hazard tracking orders them
- * after earlier frames' reads); outside a frame, by metal_upload_flush().
+ * after earlier frames' reads); outside a frame, by metal_upload_flush(). In
+ * the iOS background it is held, never dropped (section 3).
  *
  * Present: nextDrawable at end_frame(PRESENT) only, and not while SDL reports
  * the window minimised or occluded; no drawable skips the copy and the
@@ -1423,15 +1429,17 @@ static void metal_upload_barrier(void) {
     }
 }
 
-/* Commits the upload command buffer, if any, before whatever comes next. */
+/* Commits the upload command buffer, if any, before whatever comes next. In
+ * the background it is held, and later uploads are added to it: their staging
+ * is never the ring (no frame is active), so nothing it reads is recycled. */
 static void metal_upload_commit(void) {
     metal_frame *f = &metal_g.frame;
     metal_upload_barrier();
     if (f->upload && !metal_background) {
         [f->upload commit];
         f->last_committed = f->upload;
+        f->upload = nil;
     }
-    f->upload = nil; /* in the background it is dropped, never committed */
 }
 
 static void metal_upload_flush(void) {
@@ -1788,12 +1796,6 @@ static void metal_api_end_frame(clove_gfx_frame_end how) {
         if (!metal_g.up || !metal_frame_begun) {
             return;
         }
-        if (f->active && metal_background) { /* backgrounded mid-frame: dropped */
-            metal_pass_close();
-            f->render = nil;
-            f->active = false;
-            f->pending_clear = 0;
-        }
         if (f->active) {
             metal_pass_end();
             if (how == CLOVE_GFX_PRESENT && metal_g.layer) {
@@ -1899,6 +1901,22 @@ static bool metal_frame_split(id<MTLCommandBuffer> cb, const char *what) {
     return ok;
 }
 
+/* DID_ENTER_BACKGROUND (section 3), while the GPU is still allowed: the open
+ * frame so far (uploads first) is committed and waited for, and the rest of it
+ * records nothing (its end_frame frees its slot); outside a frame, uploads. */
+static void metal_frame_suspend(void) {
+    metal_frame *f = &metal_g.frame;
+    id<MTLCommandBuffer> cb = f->active ? f->render : nil;
+    metal_pass_end();
+    f->render = nil;
+    f->active = false;
+    if (cb) {
+        metal_commit_wait(cb, "entering the background");
+    }
+    metal_upload_commit();
+    [f->last_committed waitUntilScheduled];
+}
+
 /* Mid-frame: the frame so far is committed and read; a new render command
  * buffer of the same serial continues it. */
 static bool metal_read_in_frame(id<MTLTexture> src, const clove_gfx_rect *r) {
@@ -1924,7 +1942,8 @@ static bool metal_read_alone(id<MTLTexture> src, const clove_gfx_rect *r) {
 
 /* backend.h finish(): everything recorded so far on the GPU and waited for.
  * Mid-frame the frame is split as read_pixels splits it and stays open;
- * outside one, the uploads are committed and the last frame waited for. */
+ * outside one, the uploads are committed and the last frame waited for. In
+ * the iOS background no frame is active and uploads stay held (section 3). */
 static void metal_api_finish(void) {
     @autoreleasepool {
         metal_frame *f = &metal_g.frame;
