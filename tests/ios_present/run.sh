@@ -47,26 +47,39 @@ SIMCTL_CHILD_CLOVE_IOS_MSAA=4 SIMCTL_CHILD_CLOVE_IOS_LOW_DPI=1 SIMCTL_CHILD_SDL_
 	> "$log" 2>&1 < /dev/null &
 pid=$!
 
-# Screenshots at each phase's marker; done at PRESENT_END, when the app ends
-# or after 120 s.
+# A screenshot at each phase's marker. One that cannot be trusted to show
+# its phase fails, and is never taken again: the scissor one when the
+# canvas phase began before it was done, the canvas one when the app had
+# ended (it would show the home screen). Done after the canvas screenshot,
+# when the app ends, or after 150 s.
+status=0
 shots=""
-for _ in $(seq 600); do
-	for phase in SCISSOR CANVAS; do
-		case " $shots " in *" $phase "*) continue ;; esac
-		if grep -aq "PRESENT_${phase}_READY" "$log"; then
-			xcrun simctl io "$device" screenshot "$out/$phase.png" > /dev/null 2>&1
-			shots="$shots $phase"
+alive() { kill -0 "$pid" 2> /dev/null && ! grep -aq PRESENT_END "$log"; }
+for _ in $(seq 750); do
+	if [ -z "$shots" ] && grep -aq PRESENT_SCISSOR_READY "$log"; then
+		xcrun simctl io "$device" screenshot "$out/SCISSOR.png" > /dev/null 2>&1
+		shots=SCISSOR
+		if grep -aq PRESENT_CANVAS_START "$log"; then
+			echo "ios_present: the canvas phase began before the scissor screenshot was taken"
+			status=1
 		fi
-	done
-	grep -aq PRESENT_END "$log" && break
-	kill -0 "$pid" 2> /dev/null || break
+	fi
+	if [ "$shots" = SCISSOR ] && grep -aq PRESENT_CANVAS_READY "$log"; then
+		xcrun simctl io "$device" screenshot "$out/CANVAS.png" > /dev/null 2>&1
+		shots="SCISSOR CANVAS"
+		if ! alive; then
+			echo "ios_present: the app had ended when the canvas screenshot was taken"
+			status=1
+		fi
+		break
+	fi
+	alive || break
 	sleep 0.2
 done
 kill "$pid" 2> /dev/null
 xcrun simctl terminate "$device" "$bundle_id" > /dev/null 2>&1
 wait "$pid" 2> /dev/null
 
-status=0
 for phase in SCISSOR CANVAS; do
 	if [ ! -f "$out/$phase.png" ]; then
 		echo "ios_present: no screenshot of the $phase phase (console: $log)"
