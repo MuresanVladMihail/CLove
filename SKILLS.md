@@ -864,20 +864,22 @@ abort the process on an assertion inside microui; it now raises an ordinary
 script error, but the call still does nothing. Draw outside the UI with
 `love.geometry.*` and `love.graphics.print` instead.
 
-## Two transform gotchas
+## Transforms and the scissor
 
 `love.graphics.setScissor(x, y, w, h)` passes its rectangle straight to
 `glScissor`, whose origin is the **bottom** left of the window — every other
 drawing call in CLove measures from the top left. To clip a region `top` pixels
 down from the top, pass `y = window_height - top - h`.
 
-`love.graphics.scale()` and `love.graphics.rotate()` rebuild the current matrix
-from the module's own scale/rotation state rather than composing into it (see
-`src/graphics/matrixstack.c`), so they are absolute setters, while
-`love.graphics.translate()` is relative and composes. A LÖVE-shaped
-`translate(); scale();` therefore loses the translation: scale first, then
-translate by the offset divided by the scale. `opt/examples/fh/editor` builds
-its camera that way.
+`love.graphics.translate()`, `love.graphics.rotate()`, `love.graphics.scale()`
+and `love.graphics.shear()` all compose into the current matrix, as in LÖVE:
+`translate(x, y); scale(s, s);` draws the scaled picture at `(x, y)`.
+`love.graphics.push()`, `pop()` and `origin()` save, restore and reset the
+whole matrix, rotation and scale included (`src/graphics/matrixstack.c`;
+`tests/fh/test_graphics_2d_render.fh` checks it). Until PR #27, `scale()` and
+`rotate()` were absolute setters that threw an earlier `translate()` away, so
+older code may scale first and then translate by the offset divided by the
+scale, as the editor's camera does. That order still draws the same picture.
 
 ## Asynchronous loading — `src/fhapi/asset.c`
 
