@@ -85,6 +85,31 @@ re-recorded before phase 0b (docs/GRAPHICS_BACKEND.md, "Golden images").
 made; `bitmapfont.png` and `vector.svg` are copies of `tests/fh/assets`.
 `3d_world` uses `opt/packages/orbit/examples/3d/harbor.glb`.
 
+## The GL call stream (phase 0b-c's local gate)
+
+The pictures show that moving the GL code behind the backend interface
+changed no pixel. `call_stream.sh` shows what GL was told. It runs every
+scene under `apitrace trace` exactly as `run_golden.sh` runs it, once with
+each of two clove builds, normalises the dumps (`call_stream_normalise.py`:
+object names numbered in the order they are made, pointers dropped), and
+diffs them scene by scene. A state left differently, which a later scene or
+a game would expose, shows there. Each difference must be one of
+docs/GRAPHICS_BACKEND.md §5.14's deliberate changes, and each phase 0b-c PR
+says which. It is not a CI job: after phase 0 the stream is meant to change.
+
+```sh
+# master's clove, built once in a worktree of master:
+(cd ../clove-master && tests/golden/run_golden.sh)            # build/golden/2d/clove
+tests/golden/run_golden.sh                                    # this branch's
+docker run --rm --init -v "$PWD:/w" -v "$PWD/../clove-master:/base" -w /w clove-ci-u24:latest sh -c '
+    apt-get update -qq && apt-get install -y -qq --no-install-recommends apitrace python3 &&
+    xvfb-run -a -s "-screen 0 1280x1024x24" sh tests/golden/call_stream.sh \
+        /base/build/golden/2d/clove build/golden/2d/clove'
+```
+
+`--3d` traces `3d_world` too (with the 3D builds), `--only NAME` one scene.
+The diffs go to `build/golden/call-stream/<scene>.diff`.
+
 ## Re-recording
 
 `--update` copies what was drawn to `expected/` and writes
