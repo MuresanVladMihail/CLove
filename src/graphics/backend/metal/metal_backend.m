@@ -460,6 +460,7 @@ static bool metal_staging_alloc(size_t size, metal_region *out);
 /* ---- buffers (section 5) ---------------------------------------------- */
 
 struct clove_gfx_buffer {
+    uint32_t epoch; /* the init() it was made in (metal_owned) */
     clove_gfx_buffer_kind kind;
     clove_gfx_usage usage;
     size_t size;
@@ -495,6 +496,7 @@ static bool metal_buffer_binding(clove_gfx_buffer *buffer, metal_binding *out);
 /* ---- textures, samplers, targets (section 6) ------------------------- */
 
 struct clove_gfx_texture {
+    uint32_t epoch; /* the init() it was made in (metal_owned) */
     int width;
     int height;
     clove_gfx_format format;     /* as asked */
@@ -515,6 +517,7 @@ struct clove_gfx_texture {
 };
 
 struct clove_gfx_target {
+    uint32_t epoch;                /* the init() it was made in (metal_owned) */
     clove_gfx_texture *color;      /* not owned (target_free leaves it) */
     __strong id<MTLTexture> depth; /* Depth32Float, private, or nil */
     uint64_t last_used;
@@ -593,6 +596,7 @@ typedef struct {
 } metal_pipeline_entry;
 
 struct clove_gfx_shader {
+    uint32_t epoch; /* the init() it was made in (metal_owned) */
     clove_gfx_shader_kind kind;
     /* Section 8: translation results kept for reflection and binding
      * (MSL and SPIR-V freed after compiling). */
@@ -756,6 +760,16 @@ typedef struct {
  * current shader, state) in statics of its own, declared at the top of the
  * section; only what several sections read lives here. */
 static metal_globals metal_g;
+
+/* Counts init()s, never 0, and outlives shutdown, unlike metal_g: every
+ * buffer, texture, target and shader records the one it was made in. */
+static uint32_t metal_epoch;
+
+/* Whether an object made at `epoch` may be used: the backend is up and the
+ * object is of this init(). One of an earlier init() is destroyed at once
+ * when freed (its GPU work ended with that shutdown) and refused elsewhere,
+ * as on GL. */
+static bool metal_owned(uint32_t epoch) { return metal_g.up && epoch == metal_epoch; }
 
 /* ==== END SECTION 1 =========================================================================== */
 
@@ -1209,6 +1223,7 @@ static bool metal_api_init(const clove_gfx_init_desc *desc, struct SDL_Window **
             metal_teardown();
             return false;
         }
+        metal_epoch += metal_epoch == UINT32_MAX ? 2 : 1; /* never 0 */
         metal_g.up = true;
         if (!metal_ring_init() || !metal_textures_init() || !metal_state_init() ||
             !metal_shaders_init()) {
@@ -2425,6 +2440,7 @@ static clove_gfx_buffer *metal_api_buffer_new(clove_gfx_buffer_kind kind, clove_
             metal_log("buffer_new: out of memory");
             return NULL;
         }
+        b->epoch = metal_epoch;
         b->kind = kind;
         b->usage = usage;
         b->size = size;
@@ -2440,8 +2456,8 @@ static clove_gfx_buffer *metal_api_buffer_new(clove_gfx_buffer_kind kind, clove_
 static void metal_api_buffer_write(clove_gfx_buffer *buffer, size_t offset, const void *data,
                                    size_t size, uint32_t flags) {
     @autoreleasepool {
-        if (!buffer || !data || size == 0) {
-            return;
+        if (!buffer || !data || size == 0 || !metal_owned(buffer->epoch)) {
+            return; /* one of an earlier init(): refused */
         }
         if (buffer->stream_chunk || offset > buffer->size || size > buffer->size - offset) {
             metal_log("buffer_write refused: %s", buffer->stream_chunk
@@ -2470,6 +2486,10 @@ static void metal_api_buffer_free(clove_gfx_buffer *buffer) {
         }
         if (buffer->stream_chunk) {
             metal_log("buffer_free refused: a stream_alloc handle belongs to the ring");
+            return;
+        }
+        if (!metal_owned(buffer->epoch)) {
+            metal_buffer_destroy(buffer); /* after shutdown or of an earlier init() */
             return;
         }
         metal_ring_unlink(buffer);
@@ -3035,6 +3055,7 @@ static clove_gfx_texture *metal_api_texture_new(const clove_gfx_texture_desc *de
         if (!metal_texture_desc_ok(desc) || !(t = calloc(1, sizeof *t))) {
             return NULL;
         }
+        t->epoch = metal_epoch;
         t->width = desc->width;
         t->height = desc->height;
         t->format = desc->format;
@@ -3058,7 +3079,7 @@ static void metal_api_texture_write(clove_gfx_texture *texture, const clove_gfx_
     @autoreleasepool {
         clove_gfx_rect r;
         metal_write_path path;
-        if (!texture || !pixels || !texture->mtl) {
+        if (!texture || !pixels || !texture->mtl || !metal_owned(texture->epoch)) {
             return;
         }
         r = rect ? *rect : (clove_gfx_rect){0, 0, texture->width, texture->height};
@@ -3083,7 +3104,7 @@ static void metal_api_texture_mipmaps(clove_gfx_texture *texture) {
     @autoreleasepool {
         clove_gfx_rect all;
         metal_write_path path;
-        if (!texture || !texture->mtl) {
+        if (!texture || !texture->mtl || !metal_owned(texture->epoch)) {
             return;
         }
         all = (clove_gfx_rect){0, 0, texture->width, texture->height};
@@ -3100,8 +3121,9 @@ static void metal_api_texture_mipmaps(clove_gfx_texture *texture) {
 static void metal_api_texture_sampler(clove_gfx_texture *texture,
                                       const clove_gfx_sampler *sampler) {
     @autoreleasepool {
-        if (!texture || !sampler) {
-            metal_log("texture_sampler: no texture or no sampler; nothing changes");
+        if (!texture || !sampler || !metal_owned(texture->epoch)) {
+            metal_log("texture_sampler: no texture, no sampler, or a texture of another init(); "
+                      "nothing changes");
             return;
         }
         id<MTLSamplerState> state = metal_sampler_get(sampler);
@@ -3128,8 +3150,8 @@ static void metal_api_texture_free(clove_gfx_texture *texture) {
         if (!texture || texture == metal_white) {
             return;
         }
-        if (!metal_g.up) {
-            metal_texture_destroy(texture); /* after shutdown: nothing is on the GPU */
+        if (!metal_owned(texture->epoch)) {
+            metal_texture_destroy(texture); /* after shutdown or of an earlier init() */
             return;
         }
         canvas = texture->render_target ? metal_targets_find(NULL, texture) : NULL;
@@ -3163,8 +3185,9 @@ static clove_gfx_target *metal_api_target_new(clove_gfx_texture *color, bool dep
     @autoreleasepool {
         clove_gfx_target *target = NULL;
         MTLTextureDescriptor *d;
-        if (!color || !color->render_target || !color->mtl) {
-            metal_log("target_new refused: the colour texture was not made as a render target");
+        if (!color || !color->render_target || !color->mtl || !metal_owned(color->epoch)) {
+            metal_log("target_new refused: the colour texture is not a render target of this "
+                      "init()");
             return NULL;
         }
         d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float
@@ -3174,6 +3197,7 @@ static clove_gfx_target *metal_api_target_new(clove_gfx_texture *color, bool dep
         d.usage = MTLTextureUsageRenderTarget;
         d.storageMode = MTLStorageModePrivate;
         if ((target = calloc(1, sizeof *target))) {
+            target->epoch = metal_epoch;
             target->color = color;
             target->depth = depth && d ? [metal_g.device newTextureWithDescriptor:d] : nil;
         }
@@ -3191,8 +3215,8 @@ static clove_gfx_target *metal_api_target_new(clove_gfx_texture *color, bool dep
 static void metal_api_target_free(clove_gfx_target *target) {
     @autoreleasepool {
         metal_target_entry *entry = target ? metal_targets_find(target, NULL) : NULL;
-        if (target && !metal_g.up) {
-            metal_target_destroy(target); /* after shutdown: nothing is on the GPU */
+        if (target && !metal_owned(target->epoch)) {
+            metal_target_destroy(target); /* after shutdown or of an earlier init() */
             return;
         }
         if (!entry) {
