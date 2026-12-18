@@ -1,5 +1,19 @@
 version 0.8.0 not yet released
 ========================
+* fixed: a mipmapped image drew black (love.image.setMipmapFilter()).
+	graphics_Texture_setFilter() built the mipmaps while
+	GL_TEXTURE_MAX_LEVEL was still 0, where an image's first filter, without
+	mipmaps, leaves it; glGenerateMipmap only fills the levels up to it, so
+	it made none, the max level went up after it, and GL samples a texture
+	with undefined levels as black (Apple's driver logs "texture
+	unloadable"). The max level is set first now, in the iOS branch's
+	buildMipmaps(), whose shape (minFilterFor(), setAnisotropy())
+	graphics_Texture_setFilter() takes, so the two agree. Vector art drawn
+	at a new size, which re-rasterizes it into the same texture, rebuilds
+	its mip chain as well. A mipmapped image draws what LÖVE draws with the
+	same GL calls: its own colours at any scale, and fine detail averaged
+	away when small (a 1-px black and white checker drawn at 0.3 is mid
+	grey, 128). New test test_image_mipmaps.
 * added: hidden runs. CLOVE_HIDDEN=1 runs a game with nothing on screen: no
 	window, no Dock icon or menu bar on macOS (from the bare binary: inside a
 	.app bundle, Info.plist gives it a Dock icon all the same, and the log

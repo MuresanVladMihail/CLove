@@ -57,6 +57,7 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_math_noise` | simplex noise is deterministic, bounded to [-1,1], works in 1..4 D |
 | `test_window` | window getters are self-consistent |
 | `test_version` | `love.getVersion()` shape |
+| `test_image_mipmaps` | a mipmapped image draws its own colours (it drew black: the mip chain was built while `GL_TEXTURE_MAX_LEVEL` was 0), a 1-px checker averages to grey at 0.3 as in LÖVE, and vector art keeps its chain when re-rasterized |
 | `test_svg` | vector art: `.svg` loads through `newImage`, reports its authored size, pins/reads its rasterization scale, and re-rasterizes when drawn 8x |
 | `test_optional_callbacks` | a game that defines neither `love_load` nor `love_update` still runs its frame instead of erroring out on the missing callback |
 | `test_keyboard_isdown` | `love.keyboard.isDown()` answers false for key names the engine doesn't know instead of reading past the end of the key-name table |
