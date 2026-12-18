@@ -152,7 +152,8 @@ bool scene_load(const char *file) {
 }
 
 FN(load) {
-    if (n != 1 || !fh_is_string(args)) FAIL("love.scene.load expects a GLB filename");
+    if (n != 1 || !fh_is_string(args))
+        FAIL("love.scene.load expects a GLB filename");
     if (scene.drawing) FAIL("Cannot replace scene in a draw pass");
     if (!scene_load(S(0))) FAIL("Cannot load 3D assets from %s", S(0));
     *ret = fh_new_null();

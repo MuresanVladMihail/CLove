@@ -32,7 +32,8 @@ static void gcStreamSource(void *ptr) {
 static int fn_love_audio_newSource(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love.audio.newSource(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.newSource(): expected at least 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Expected string as filename");
@@ -397,7 +398,8 @@ static int fn_love_audio_setGlobalVolume(struct fh_program *prog,
     // args[1] (which previously made a correct 1-argument call fail with
     // "expected 2 arguments" and required a bogus leading argument).
     if (n_args != 1)
-        return fh_set_error(prog, "love.audio.setGlobalVolume(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.setGlobalVolume(): expected 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_number(&args[0]))
         return fh_set_error(prog, "Expected volume:number");
@@ -457,7 +459,8 @@ static int fn_love_audio_tell(struct fh_program *prog,
 static int fn_love_audio_seek(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.audio.seek(): expected 2 arguments (source, seconds), got %d", n_args);
+        return fh_set_error(
+            prog, "love.audio.seek(): expected 2 arguments (source, seconds), got %d", n_args);
     if (!fh_is_number(&args[1]))
         return fh_set_error(prog, "love.audio.seek(): the position must be a number of seconds");
 

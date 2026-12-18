@@ -103,8 +103,10 @@ static int fn_love_mouse_isDown(struct fh_program *prog, struct fh_value *ret, s
     // below could never fire, because mouse_isDown() returned 0 both for
     // "not pressed" and for "no such button".
     if (!mouse_isButtonName(name)) {
-        return fh_set_error(prog, "love.mouse.isDown(): '%s' is not a button "
-                                  "(use \"l\", \"r\", \"m\", \"x1\", \"x2\" or 1..5)", name);
+        return fh_set_error(prog,
+                            "love.mouse.isDown(): '%s' is not a button "
+                            "(use \"l\", \"r\", \"m\", \"x1\", \"x2\" or 1..5)",
+                            name);
     }
 
     *ret = fh_new_bool(mouse_isDown(name) != 0);

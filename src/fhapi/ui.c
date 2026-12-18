@@ -148,7 +148,8 @@ static int fn_love_ui_control_text(struct fh_program *prog,
 static int fn_love_ui_getContainerScroll(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.ui.getContainerScroll(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.ui.getContainerScroll(): expected 1 argument, got %d",
+                            n_args);
     if (!fh_is_c_obj_of_type(&args[0], FH_UI_TYPE)) {
         return fh_set_error(prog, "Expected argument 0 to be an ui container");
     }
@@ -170,7 +171,8 @@ static int fn_love_ui_getContainerScroll(struct fh_program *prog,
 static int fn_love_ui_setContainerScroll(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love.ui.setContainerScroll(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.ui.setContainerScroll(): expected 3 arguments, got %d",
+                            n_args);
     if (!fh_is_c_obj_of_type(&args[0], FH_UI_TYPE)) {
         return fh_set_error(prog, "Expected argument 0 to be an ui container");
     }
@@ -188,7 +190,8 @@ static int fn_love_ui_setContainerScroll(struct fh_program *prog,
 static int fn_love_ui_getContainerContentSize(struct fh_program *prog,
                                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.ui.getContainerContentSize(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.ui.getContainerContentSize(): expected 1 argument, got %d",
+                            n_args);
     if (!fh_is_c_obj_of_type(&args[0], FH_UI_TYPE)) {
         return fh_set_error(prog, "Expected argument 0 to be an ui container");
     }
@@ -210,7 +213,8 @@ static int fn_love_ui_getContainerContentSize(struct fh_program *prog,
 static int fn_love_ui_getContainerInfo(struct fh_program *prog,
                                        struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.ui.getContainerInfo(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.ui.getContainerInfo(): expected 1 argument, got %d",
+                            n_args);
     if (!fh_is_c_obj_of_type(&args[0], FH_UI_TYPE)) {
         return fh_set_error(prog, "Expected argument 0 to be an ui container");
     }
@@ -243,7 +247,8 @@ static int fn_love_ui_getContainerInfo(struct fh_program *prog,
 static int fn_love_ui_setContainerInfo(struct fh_program *prog,
                                        struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love.ui.setContainerInfo(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(
+            prog, "love.ui.setContainerInfo(): expected at least 1 argument, got %d", n_args);
     if (!fh_is_c_obj_of_type(&args[0], FH_UI_TYPE)) {
         return fh_set_error(prog, "Expected argument 0 to be an ui container");
     }
@@ -347,7 +352,8 @@ static int fn_love_ui_setWindowRect(struct fh_program *prog,
         return fh_set_error(prog, "love.ui.setWindowRect(): expected the window name as a string");
     for (int i = 1; i < 5; i++) {
         if (!fh_is_number(&args[i]))
-            return fh_set_error(prog, "love.ui.setWindowRect(): expected a number at argument %d", i);
+            return fh_set_error(prog, "love.ui.setWindowRect(): expected a number at argument %d",
+                                i);
     }
 
     ui_set_window_rect(fh_get_string(&args[0]),
@@ -382,7 +388,8 @@ static int fn_love_ui_capturesKeyboard(struct fh_program *prog,
                                        struct fh_value *ret, struct fh_value *args, int n_args) {
     (void) args;
     if (n_args != 0)
-        return fh_set_error(prog, "love.ui.capturesKeyboard(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.ui.capturesKeyboard(): expected no arguments, got %d",
+                            n_args);
 
     *ret = fh_new_bool(ui_captures_keyboard() != 0);
     return 0;
@@ -436,7 +443,8 @@ static int fn_love_ui_end_popup(struct fh_program *prog,
 static int fn_love_ui_begin_window(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 5)
-        return fh_set_error(prog, "love.ui.begin_window(): expected at least 5 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.ui.begin_window(): expected at least 5 arguments, got %d",
+                            n_args);
     if (!fh_is_string(&args[0])) {
         return fh_set_error(prog, "expected title, string at index 0");
     }
@@ -558,7 +566,8 @@ static int fn_love_ui_begin_tree(struct fh_program *prog,
                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     UI_NEED_CONTAINER("love.ui.begin_tree");
     if (n_args < 1)
-        return fh_set_error(prog, "love.ui.begin_tree(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.ui.begin_tree(): expected at least 1 argument, got %d",
+                            n_args);
     if (!fh_is_string(&args[0])) {
         return fh_set_error(prog, "Expected string for argument 0");
     }
@@ -583,7 +592,8 @@ static int fn_love_ui_begin_panel(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     UI_NEED_CONTAINER("love.ui.begin_panel");
     if (n_args < 2)
-        return fh_set_error(prog, "love.ui.begin_panel(): expected at least 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.ui.begin_panel(): expected at least 2 arguments, got %d",
+                            n_args);
     if (!fh_is_c_obj_of_type(&args[0], FH_UI_TYPE) ||
         !fh_is_string(&args[1])) {
         return fh_set_error(prog, "Expected argument 0 to be an ui window and argument 1 to be a title");
@@ -649,7 +659,8 @@ static int fn_love_ui_slider(struct fh_program *prog,
                              struct fh_value *ret, struct fh_value *args, int n_args) {
     UI_NEED_CONTAINER("love.ui.slider");
     if (n_args < 4)
-        return fh_set_error(prog, "love.ui.slider(): expected at least 4 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.ui.slider(): expected at least 4 arguments, got %d",
+                            n_args);
     for (int i = 0; i < 4; i++) {
         if (!fh_is_number(&args[i])) {
             return fh_set_error(prog, "Argument %d was expected to be of type number", i);
@@ -680,7 +691,8 @@ static int fn_love_ui_number(struct fh_program *prog,
                              struct fh_value *ret, struct fh_value *args, int n_args) {
     UI_NEED_CONTAINER("love.ui.number");
     if (n_args < 2)
-        return fh_set_error(prog, "love.ui.number(): expected at least 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.ui.number(): expected at least 2 arguments, got %d",
+                            n_args);
     for (int i = 0; i < 2; i++) {
         if (!fh_is_number(&args[i])) {
             return fh_set_error(prog, "Argument %d was expected to be of type number", i);
@@ -1037,14 +1049,16 @@ static int fn_love_ui_textbox(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     UI_NEED_CONTAINER("love.ui.textbox");
     if (n_args < 1)
-        return fh_set_error(prog, "love.ui.textbox(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.ui.textbox(): expected at least 1 argument, got %d",
+                            n_args);
     if (!fh_is_number(&args[0]))
         return fh_set_error(prog, "love.ui.textbox(): expected the text box id as a number");
 
     int id = (int) fh_get_number(&args[0]);
     int slot = textbox_slot(id);
     if (slot < 0)
-        return fh_set_error(prog, "love.ui.textbox(): out of text box slots (max %d)", UI_TEXTBOX_SLOTS);
+        return fh_set_error(prog, "love.ui.textbox(): out of text box slots (max %d)",
+                            UI_TEXTBOX_SLOTS);
 
     bool fresh = textboxes[slot].buf[0] == '\0';
     if (fresh && n_args > 1 && fh_is_string(&args[1])) {

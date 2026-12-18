@@ -31,7 +31,9 @@ static int fn_love_graphics_setBackgroundColor(struct fh_program *prog,
                                                struct fh_value *ret, struct fh_value *args, int n_args) {
 
     if (n_args < 1)
-        return fh_set_error(prog, "love.graphics.setBackgroundColor(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(
+            prog, "love.graphics.setBackgroundColor(): expected at least 1 argument, got %d",
+            n_args);
 
     if (!fh_is_number(&args[0]))
         return fh_set_error(prog, "Expected number");
@@ -72,7 +74,8 @@ static int fn_love_graphics_getBackgroundColor(struct fh_program *prog,
 static int fn_love_graphics_setColor(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love.graphics.setColor(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.setColor(): expected at least 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_number(&args[0]))
         return fh_set_error(prog, "Expected number");
@@ -136,7 +139,8 @@ static int fn_love_graphics_pop(struct fh_program *prog,
 static int fn_love_graphics_translate(struct fh_program *prog,
                                       struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 2)
-        return fh_set_error(prog, "love.graphics.translate(): expected at least 2 arguments, got %d", n_args);
+        return fh_set_error(
+            prog, "love.graphics.translate(): expected at least 2 arguments, got %d", n_args);
 
     if (!graphics_isFloat(&args[0]) || !graphics_isFloat(&args[1]) ||
         (n_args > 2 && !fh_is_null(&args[2]) && !graphics_isFloat(&args[2])))
@@ -154,7 +158,8 @@ static int fn_love_graphics_translate(struct fh_program *prog,
 static int fn_love_graphics_scale(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 2)
-        return fh_set_error(prog, "love.graphics.scale(): expected at least 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.scale(): expected at least 2 arguments, got %d",
+                            n_args);
 
     if (!graphics_isFloat(&args[0]) || !graphics_isFloat(&args[1]) ||
         (n_args > 2 && !fh_is_null(&args[2]) && !graphics_isFloat(&args[2])))
@@ -173,7 +178,8 @@ static int fn_love_graphics_scale(struct fh_program *prog,
 static int fn_love_graphics_rotate(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love.graphics.rotate(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.rotate(): expected at least 1 argument, got %d",
+                            n_args);
 
     if (!graphics_isFloat(&args[0]))
         return fh_set_error(prog, "Expected number as argument\n");
@@ -211,14 +217,16 @@ static int fn_love_graphics_shear(struct fh_program *prog,
 static int fn_love_graphics_setColorMask(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love.graphics.setColorMask(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(
+            prog, "love.graphics.setColorMask(): expected at least 1 argument, got %d", n_args);
 
     if (fh_is_null(&args[0])) {
         graphics_setColorMask(true, true, true, true);
         return 0;
     } else {
         if (n_args != 4)
-            return fh_set_error(prog, "love.graphics.setColorMask(): expected 4 arguments, got %d", n_args);
+            return fh_set_error(prog, "love.graphics.setColorMask(): expected 4 arguments, got %d",
+                                n_args);
 
         for (int i = 0; i < 4; ++i) {
             if (!fh_is_bool(&args[i])) {
@@ -348,7 +356,8 @@ static int fn_love_graphics_setScissor(struct fh_program *prog,
         return 0;
     } else {
         if (n_args != 4)
-            return fh_set_error(prog, "love.graphics.setScissor(): expected 0 or 4 arguments, got %d", n_args);
+            return fh_set_error(
+                prog, "love.graphics.setScissor(): expected 0 or 4 arguments, got %d", n_args);
 
         for(int i = 0; i < 4; ++i) {
             if(!fh_is_number(&args[i])) {
@@ -417,7 +426,8 @@ static int fn_love_graphics_draw(struct fh_program *prog,
                                  struct fh_value *ret, struct fh_value *args, int n_args) {
 
     if (n_args < 1)
-        return fh_set_error(prog, "love.graphics.draw(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.draw(): expected at least 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_c_obj(&args[0]))
         return fh_set_error(prog, "Expected image, batch, mesh, canvas or particle as first argument, got '%s'",
@@ -468,7 +478,8 @@ static int fn_love_graphics_draw(struct fh_program *prog,
 static int fn_love_graphics_captureScreenshot(struct fh_program *prog,
                                              struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.graphics.captureScreenshot(): expected 1 argument (path), got %d", n_args);
+        return fh_set_error(
+            prog, "love.graphics.captureScreenshot(): expected 1 argument (path), got %d", n_args);
 
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "love.graphics.captureScreenshot(): expected a string path");

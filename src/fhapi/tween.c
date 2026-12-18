@@ -101,6 +101,9 @@ static int as_value(struct fh_program *prog, struct fh_value *ret,
     return 0;
 }
 
+// love.tween.new and love.tween.then take the easing as their fourth argument.
+enum { EASING_ARG = 3 };
+
 static int read_easing(struct fh_program *prog, struct fh_value *args, int n_args,
                        int index, char const *fn, tween_Easing *out) {
     *out = tween_Easing_linear;
@@ -111,8 +114,9 @@ static int read_easing(struct fh_program *prog, struct fh_value *args, int n_arg
         return fh_set_error(prog, "%s: the easing must be a string", fn);
     }
     if (!tween_easingFromName(fh_get_string(&args[index]), out)) {
-        return fh_set_error(prog, "%s: '%s' is not an easing "
-                                  "(love.tween.getEasings() lists them)",
+        return fh_set_error(prog,
+                            "%s: '%s' is not an easing "
+                            "(love.tween.getEasings() lists them)",
                             fn, fh_get_string(&args[index]));
     }
     return 0;
@@ -122,14 +126,15 @@ static int fn_love_tween_new(struct fh_program *prog,
                              struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 3 || n_args > 5)
         return fh_set_error(prog,
-                "love.tween.new(): expected 3 to 5 arguments "
-                "(from, to, duration [, easing [, delay]]), got %d", n_args);
+                            "love.tween.new(): expected 3 to 5 arguments "
+                            "(from, to, duration [, easing [, delay]]), got %d",
+                            n_args);
 
     if (!fh_is_number(&args[2]))
         return fh_set_error(prog, "love.tween.new(): the duration must be a number");
 
     tween_Easing easing;
-    if (read_easing(prog, args, n_args, 3, "love.tween.new()", &easing) < 0) {
+    if (read_easing(prog, args, n_args, EASING_ARG, "love.tween.new()", &easing) < 0) {
         return -1;
     }
 
@@ -151,7 +156,7 @@ static int fn_love_tween_new(struct fh_program *prog,
         free(from);
         free(to);
         return fh_set_error(prog, "love.tween.new(): `from` has %d values and `to` has %d",
-                            (int) fromCount, (int) toCount);
+                            (int)fromCount, (int)toCount);
     }
 
     tween_Tween *t = tween_new(from, fromCount);
@@ -185,8 +190,9 @@ static int fn_love_tween_then(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 3 || n_args > 5)
         return fh_set_error(prog,
-                "love.tween.then(): expected 3 to 5 arguments "
-                "(tween, to, duration [, easing [, delay]]), got %d", n_args);
+                            "love.tween.then(): expected 3 to 5 arguments "
+                            "(tween, to, duration [, easing [, delay]]), got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_TWEEN_TYPE))
         return fh_set_error(prog, "Expected a tween");
@@ -196,7 +202,7 @@ static int fn_love_tween_then(struct fh_program *prog,
     fh_tween_t *w = fh_get_c_obj_value(&args[0]);
 
     tween_Easing easing;
-    if (read_easing(prog, args, n_args, 3, "love.tween.then()", &easing) < 0) {
+    if (read_easing(prog, args, n_args, EASING_ARG, "love.tween.then()", &easing) < 0) {
         return -1;
     }
 
@@ -210,7 +216,7 @@ static int fn_love_tween_then(struct fh_program *prog,
     if (count != w->tween->channels) {
         free(to);
         return fh_set_error(prog, "love.tween.then(): this tween carries %d values, got %d",
-                            (int) w->tween->channels, (int) count);
+                            (int)w->tween->channels, (int)count);
     }
 
     bool ok = tween_addStep(w->tween, to, (float) fh_get_number(&args[2]),
@@ -228,7 +234,8 @@ static int fn_love_tween_then(struct fh_program *prog,
 static int fn_love_tween_update(struct fh_program *prog,
                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.tween.update(): expected 2 arguments (tween, dt), got %d", n_args);
+        return fh_set_error(prog, "love.tween.update(): expected 2 arguments (tween, dt), got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_TWEEN_TYPE) || !fh_is_number(&args[1]))
         return fh_set_error(prog, "Expected a tween and a dt");
@@ -289,7 +296,8 @@ static int fn_love_tween_getDuration(struct fh_program *prog,
 static int fn_love_tween_seek(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.tween.seek(): expected 2 arguments (tween, 0..1), got %d", n_args);
+        return fh_set_error(prog, "love.tween.seek(): expected 2 arguments (tween, 0..1), got %d",
+                            n_args);
     if (!fh_is_c_obj_of_type(&args[0], FH_TWEEN_TYPE) || !fh_is_number(&args[1]))
         return fh_set_error(prog, "Expected a tween and a progress");
 
@@ -315,8 +323,10 @@ static int fn_love_tween_reset(struct fh_program *prog,
 static int fn_love_tween_setLoops(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 2 || n_args > 3)
-        return fh_set_error(prog,
-                "love.tween.setLoops(): expected 2 or 3 arguments (tween, loops [, yoyo]), got %d", n_args);
+        return fh_set_error(
+            prog,
+            "love.tween.setLoops(): expected 2 or 3 arguments (tween, loops [, yoyo]), got %d",
+            n_args);
     if (!fh_is_c_obj_of_type(&args[0], FH_TWEEN_TYPE) || !fh_is_number(&args[1]))
         return fh_set_error(prog, "Expected a tween and a loop count (-1 for forever)");
 
@@ -363,13 +373,15 @@ static int fn_love_tween_isPaused(struct fh_program *prog,
 static int fn_love_tween_ease(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.tween.ease(): expected 2 arguments (easing, t), got %d", n_args);
+        return fh_set_error(prog, "love.tween.ease(): expected 2 arguments (easing, t), got %d",
+                            n_args);
     if (!fh_is_string(&args[0]) || !fh_is_number(&args[1]))
         return fh_set_error(prog, "Expected an easing name and a t in 0..1");
 
     tween_Easing easing;
     if (!tween_easingFromName(fh_get_string(&args[0]), &easing))
-        return fh_set_error(prog, "love.tween.ease(): '%s' is not an easing", fh_get_string(&args[0]));
+        return fh_set_error(prog, "love.tween.ease(): '%s' is not an easing",
+                            fh_get_string(&args[0]));
 
     *ret = fh_new_number((double) tween_ease(easing, (float) fh_get_number(&args[1])));
     return 0;

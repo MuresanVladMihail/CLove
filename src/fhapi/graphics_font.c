@@ -55,7 +55,8 @@ static void gcFont(void *data) {
 static int fn_love_graphics_newFont(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love.graphics.newFont(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.newFont(): expected at least 1 argument, got %d",
+                            n_args);
 
     const char *filename = NULL;
     moduleData.currentFontSize = 12;
@@ -168,7 +169,8 @@ static int fn_love_graphics_getFont(struct fh_program *prog,
 static int fn_love_graphics_print(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love.graphics.print(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.print(): expected at least 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Expected string");
@@ -208,15 +210,17 @@ static int fn_love_graphics_printf(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 4)
         return fh_set_error(prog,
-                "love.graphics.printf(): expected at least 4 arguments "
-                "(text, x, y, limit), got %d", n_args);
+                            "love.graphics.printf(): expected at least 4 arguments "
+                            "(text, x, y, limit), got %d",
+                            n_args);
 
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "love.graphics.printf(): expected a string to print");
 
     for (int i = 1; i <= 3; i++) {
         if (!fh_is_number(&args[i]))
-            return fh_set_error(prog, "love.graphics.printf(): argument %d must be a number", i + 1);
+            return fh_set_error(prog, "love.graphics.printf(): argument %d must be a number",
+                                i + 1);
     }
 
     if (!moduleData.currentFont && !moduleData.isBitmapFont) {
@@ -240,8 +244,9 @@ static int fn_love_graphics_printf(struct fh_program *prog,
         else if (strcmp(a, "justify") == 0) align = graphics_TextAlign_justify;
         else
             return fh_set_error(prog,
-                    "love.graphics.printf(): '%s' is not an alignment "
-                    "(\"left\", \"center\", \"right\" or \"justify\")", a);
+                                "love.graphics.printf(): '%s' is not an alignment "
+                                "(\"left\", \"center\", \"right\" or \"justify\")",
+                                a);
     }
 
     double r  = fh_optnumber(args, n_args, 5, 0);
@@ -267,7 +272,8 @@ static int fn_love_graphics_printf(struct fh_program *prog,
 static int fn_love_font_getHeight(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args > 1)
-        return fh_set_error(prog, "love.font.getHeight(): expected at most 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.font.getHeight(): expected at most 1 argument, got %d",
+                            n_args);
 
     if (n_args == 0) {
         /* no font given: measure with the default one, the same fallback
@@ -293,14 +299,16 @@ static int fn_love_font_getHeight(struct fh_program *prog,
 static int fn_love_font_getWidth(struct fh_program *prog,
                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love.font.getWidth(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.font.getWidth(): expected at least 1 argument, got %d",
+                            n_args);
 
     int string_index = 0;
     if (fh_is_c_obj_of_type(&args[0], FH_FONT_TYPE) ||
         fh_is_c_obj_of_type(&args[0], FH_BITMAP_FONT_TYPE)) {
         if (n_args < 2) {
-            return fh_set_error(prog, "love.font.getWidth(): expected a string after the font, got %d argument(s)",
-                                n_args);
+            return fh_set_error(
+                prog, "love.font.getWidth(): expected a string after the font, got %d argument(s)",
+                n_args);
         }
         if (!fh_is_string(&args[1])) {
             return fh_set_error(prog, "Expected string");

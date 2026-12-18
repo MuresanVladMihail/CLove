@@ -42,7 +42,9 @@ static void imageDataFreeCallback(void *ptr) {
 static int fn_love_graphics_newImageData(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.graphics.newImageData(): expected 2 arguments (width, height), got %d", n_args);
+        return fh_set_error(
+            prog, "love.graphics.newImageData(): expected 2 arguments (width, height), got %d",
+            n_args);
 
     if (!fh_is_number(&args[0]) || !fh_is_number(&args[1]))
         return fh_set_error(prog, "Expected width & height");
@@ -67,7 +69,9 @@ static int fn_love_graphics_newImage(struct fh_program *prog,
     double scale = 0.0;
     if (n_args > 1) {
         if (!fh_is_number(&args[1]))
-            return fh_set_error(prog, "love.graphics.newImage(): expected a number as second argument (vector scale)");
+            return fh_set_error(
+                prog,
+                "love.graphics.newImage(): expected a number as second argument (vector scale)");
         scale = fh_get_number(&args[1]);
     }
 
@@ -156,7 +160,8 @@ static int fn_love_image_getHeight(struct fh_program *prog,
 static int fn_love_image_getDimensions(struct fh_program *prog,
                                        struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.image.getDimensions(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getDimensions(): expected 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image");
@@ -467,7 +472,8 @@ static int fn_love_image_getFilter(struct fh_program *prog,
 static int fn_love_image_setFilter(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 3)
-        return fh_set_error(prog, "love.image.setFilter(): expected at least 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.image.setFilter(): expected at least 3 arguments, got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE) || !fh_is_string(&args[1]) || !fh_is_string(&args[2]))
         return fh_set_error(prog, "Expected image, min and mag string mode");
@@ -506,7 +512,8 @@ static int fn_love_image_setFilter(struct fh_program *prog,
 static int fn_love_image_setMipmapFilter(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 2)
-        return fh_set_error(prog, "love.image.setMipmapFilter(): expected at least 2 arguments, got %d", n_args);
+        return fh_set_error(
+            prog, "love.image.setMipmapFilter(): expected at least 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image, min and mag string mode");
@@ -545,7 +552,8 @@ static int fn_love_image_setMipmapFilter(struct fh_program *prog,
 static int fn_love_image_getMipmapFilter(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.image.getMipmapFilter(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getMipmapFilter(): expected 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image");
@@ -592,8 +600,8 @@ static int fn_love_image_getMipmapFilter(struct fh_program *prog,
 static int fn_love_image_getVectorContours(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love.image.getVectorContours(): expected at least 1 argument, got %d",
-                            n_args);
+        return fh_set_error(
+            prog, "love.image.getVectorContours(): expected at least 1 argument, got %d", n_args);
 
     svg_Document *doc = NULL;
     if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
@@ -666,7 +674,8 @@ static int fn_love_image_isVector(struct fh_program *prog,
 static int fn_love_image_getVectorScale(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.image.getVectorScale(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getVectorScale(): expected 1 argument, got %d",
+                            n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
         fh_image_t *img = fh_get_c_obj_value(&args[0]);
@@ -683,7 +692,8 @@ static int fn_love_image_getVectorScale(struct fh_program *prog,
 static int fn_love_image_setVectorScale(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.image.setVectorScale(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.image.setVectorScale(): expected 2 arguments, got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image");
@@ -710,7 +720,8 @@ static int fn_love_image_setVectorScale(struct fh_program *prog,
 static int fn_love_image_save(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.image.save(): expected 2 arguments (imageData, path), got %d", n_args);
+        return fh_set_error(
+            prog, "love.image.save(): expected 2 arguments (imageData, path), got %d", n_args);
 
     if (!fh_is_string(&args[1]))
         return fh_set_error(prog, "love.image.save(): the path must be a string");
