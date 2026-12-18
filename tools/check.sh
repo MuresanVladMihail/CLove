@@ -30,6 +30,9 @@ if [ "$mode" = ON ]; then
         make -C "$build/fh-sanitized" TARGETS=debug_san CC=clang -j "${JOBS:-4}" test-suite
     fi
 fi
+# The draft graphics backend interface (docs/GRAPHICS_BACKEND.md) is not built
+# into the engine yet; this keeps it valid C99. Compile only.
+sh tests/gfx_backend/check.sh
 cmake -S . -B "$build" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCLOVE_3D="$mode" -DUSE_FH=ON -DUSE_LUA=OFF -DSTATIC_LIB=OFF \
   -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release -DCLOVE_TEST_INPUT=ON \
   -DCLOVE_STRICT_PORTABILITY=ON
