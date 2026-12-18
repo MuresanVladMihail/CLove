@@ -1,8 +1,10 @@
-stb_image, stb_image_write, stb_vorbis (src/include) -- Sean Barrett and contributors
+stb_image, stb_image_write, stb_vorbis (src/include) and stb_truetype
+(tests/gfx_cases/spike/third, used only by a test) -- Sean Barrett and contributors
 
 stb_image v2.34 (src/include/stb_image.c, upstream's stb_image.h),
-stb_image_write v1.19 and stb_vorbis v1.25 are each dual-licensed, MIT or
-public domain (the LICENSE section at the end of each file):
+stb_image_write v1.19, stb_vorbis v1.25 and stb_truetype v1.28 (unmodified)
+are each dual-licensed, MIT or public domain (the LICENSE section at the end
+of each file):
 
    This software is available under 2 licenses -- choose whichever you prefer.
    ALTERNATIVE A - MIT License

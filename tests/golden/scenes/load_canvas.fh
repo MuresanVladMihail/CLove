@@ -1,0 +1,38 @@
+# Drawing before the first frame (F4 of the GL backend's parity review):
+# love_load draws shapes, lines, an image and text into a canvas, once; then
+# love_draw only shows it, plain and scaled. A backend whose frame only
+# opens at love_draw would lose what love_load drew (shapes and lines use
+# stream memory, which a backend hands out inside a frame).
+include "golden.fh"
+
+fn love_load() {
+    let s = {"c": love.graphics.newCanvas(200, 150), "q": golden_image(16, 16, golden_quadrants)};
+    love.graphics.setCanvas(s.c);
+    love.graphics.setBackgroundColor(240, 240, 230);
+    love.graphics.clear();
+    love.graphics.setColor(200, 40, 40);
+    love.geometry.rectangle("fill", 10, 10, 60, 40);
+    love.graphics.setColor(40, 120, 220);
+    love.geometry.circle("fill", 120, 40, 28, 24);
+    love.graphics.setColor(20, 20, 20);
+    love.geometry.line([10, 70, 100, 90, 190, 70]);
+    love.geometry.rectangle("line", 0.5, 0.5, 199, 149);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(s.q, 20, 95, 0, 2, 2);
+    love.graphics.setColor(30, 30, 30);
+    love.graphics.print("love_load", 70, 110);
+    love.graphics.setCanvas();
+    return s;
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(20, 24, 32);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.c, 10, 10);
+    love.graphics.draw(self.c, 230, 160, 0, 0.8, 0.8);
+    golden_reset();
+}
+
+fn main() {}

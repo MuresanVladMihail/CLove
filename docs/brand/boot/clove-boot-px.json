@@ -1,0 +1,368 @@
+{
+ "anims": {
+  "clove_beat": {
+   "fps": 10,
+   "frames": [
+    "clove_beat_0",
+    "clove_beat_0",
+    "clove_beat_0",
+    "clove_beat_0",
+    "clove_beat_0",
+    "clove_beat_0",
+    "clove_beat_0",
+    "clove_beat_1",
+    "clove_beat_2",
+    "clove_beat_3"
+   ],
+   "keys": [
+    "clove_beat_0",
+    "clove_beat_1",
+    "clove_beat_2",
+    "clove_beat_3"
+   ],
+   "loop": true,
+   "ms": [
+    700,
+    100,
+    100,
+    100
+   ]
+  },
+  "clove_beat_light": {
+   "fps": 10,
+   "frames": [
+    "clove_beat_light_0",
+    "clove_beat_light_0",
+    "clove_beat_light_0",
+    "clove_beat_light_0",
+    "clove_beat_light_0",
+    "clove_beat_light_0",
+    "clove_beat_light_0",
+    "clove_beat_light_1",
+    "clove_beat_light_2",
+    "clove_beat_light_3"
+   ],
+   "keys": [
+    "clove_beat_light_0",
+    "clove_beat_light_1",
+    "clove_beat_light_2",
+    "clove_beat_light_3"
+   ],
+   "loop": true,
+   "ms": [
+    700,
+    100,
+    100,
+    100
+   ]
+  },
+  "clove_small_beat": {
+   "fps": 10,
+   "frames": [
+    "clove_small_beat_0",
+    "clove_small_beat_0",
+    "clove_small_beat_0",
+    "clove_small_beat_0",
+    "clove_small_beat_0",
+    "clove_small_beat_0",
+    "clove_small_beat_0",
+    "clove_small_beat_1",
+    "clove_small_beat_2",
+    "clove_small_beat_3"
+   ],
+   "keys": [
+    "clove_small_beat_0",
+    "clove_small_beat_1",
+    "clove_small_beat_2",
+    "clove_small_beat_3"
+   ],
+   "loop": true,
+   "ms": [
+    700,
+    100,
+    100,
+    100
+   ]
+  },
+  "clove_small_beat_light": {
+   "fps": 10,
+   "frames": [
+    "clove_small_beat_light_0",
+    "clove_small_beat_light_0",
+    "clove_small_beat_light_0",
+    "clove_small_beat_light_0",
+    "clove_small_beat_light_0",
+    "clove_small_beat_light_0",
+    "clove_small_beat_light_0",
+    "clove_small_beat_light_1",
+    "clove_small_beat_light_2",
+    "clove_small_beat_light_3"
+   ],
+   "keys": [
+    "clove_small_beat_light_0",
+    "clove_small_beat_light_1",
+    "clove_small_beat_light_2",
+    "clove_small_beat_light_3"
+   ],
+   "loop": true,
+   "ms": [
+    700,
+    100,
+    100,
+    100
+   ]
+  },
+  "clove_symbol_beat": {
+   "fps": 10,
+   "frames": [
+    "clove_symbol_beat_0",
+    "clove_symbol_beat_0",
+    "clove_symbol_beat_0",
+    "clove_symbol_beat_0",
+    "clove_symbol_beat_0",
+    "clove_symbol_beat_0",
+    "clove_symbol_beat_0",
+    "clove_symbol_beat_1",
+    "clove_symbol_beat_2",
+    "clove_symbol_beat_3"
+   ],
+   "keys": [
+    "clove_symbol_beat_0",
+    "clove_symbol_beat_1",
+    "clove_symbol_beat_2",
+    "clove_symbol_beat_3"
+   ],
+   "loop": true,
+   "ms": [
+    700,
+    100,
+    100,
+    100
+   ]
+  },
+  "clove_symbol_beat_light": {
+   "fps": 10,
+   "frames": [
+    "clove_symbol_beat_light_0",
+    "clove_symbol_beat_light_0",
+    "clove_symbol_beat_light_0",
+    "clove_symbol_beat_light_0",
+    "clove_symbol_beat_light_0",
+    "clove_symbol_beat_light_0",
+    "clove_symbol_beat_light_0",
+    "clove_symbol_beat_light_1",
+    "clove_symbol_beat_light_2",
+    "clove_symbol_beat_light_3"
+   ],
+   "keys": [
+    "clove_symbol_beat_light_0",
+    "clove_symbol_beat_light_1",
+    "clove_symbol_beat_light_2",
+    "clove_symbol_beat_light_3"
+   ],
+   "loop": true,
+   "ms": [
+    700,
+    100,
+    100,
+    100
+   ]
+  }
+ },
+ "frames": {
+  "clove_beat_0": {
+   "h": 19,
+   "ox": 30,
+   "oy": 9,
+   "w": 60,
+   "x": 1,
+   "y": 1
+  },
+  "clove_beat_1": {
+   "h": 19,
+   "ox": 30,
+   "oy": 9,
+   "w": 60,
+   "x": 62,
+   "y": 1
+  },
+  "clove_beat_2": {
+   "h": 19,
+   "ox": 30,
+   "oy": 9,
+   "w": 60,
+   "x": 123,
+   "y": 1
+  },
+  "clove_beat_3": {
+   "h": 19,
+   "ox": 30,
+   "oy": 9,
+   "w": 60,
+   "x": 184,
+   "y": 1
+  },
+  "clove_beat_light_0": {
+   "h": 19,
+   "ox": 30,
+   "oy": 9,
+   "w": 60,
+   "x": 1,
+   "y": 21
+  },
+  "clove_beat_light_1": {
+   "h": 19,
+   "ox": 30,
+   "oy": 9,
+   "w": 60,
+   "x": 62,
+   "y": 21
+  },
+  "clove_beat_light_2": {
+   "h": 19,
+   "ox": 30,
+   "oy": 9,
+   "w": 60,
+   "x": 123,
+   "y": 21
+  },
+  "clove_beat_light_3": {
+   "h": 19,
+   "ox": 30,
+   "oy": 9,
+   "w": 60,
+   "x": 184,
+   "y": 21
+  },
+  "clove_small_beat_0": {
+   "h": 11,
+   "ox": 17,
+   "oy": 5,
+   "w": 34,
+   "x": 1,
+   "y": 41
+  },
+  "clove_small_beat_1": {
+   "h": 11,
+   "ox": 17,
+   "oy": 5,
+   "w": 34,
+   "x": 36,
+   "y": 41
+  },
+  "clove_small_beat_2": {
+   "h": 11,
+   "ox": 17,
+   "oy": 5,
+   "w": 34,
+   "x": 71,
+   "y": 41
+  },
+  "clove_small_beat_3": {
+   "h": 11,
+   "ox": 17,
+   "oy": 5,
+   "w": 34,
+   "x": 106,
+   "y": 41
+  },
+  "clove_small_beat_light_0": {
+   "h": 11,
+   "ox": 17,
+   "oy": 5,
+   "w": 34,
+   "x": 1,
+   "y": 53
+  },
+  "clove_small_beat_light_1": {
+   "h": 11,
+   "ox": 17,
+   "oy": 5,
+   "w": 34,
+   "x": 36,
+   "y": 53
+  },
+  "clove_small_beat_light_2": {
+   "h": 11,
+   "ox": 17,
+   "oy": 5,
+   "w": 34,
+   "x": 71,
+   "y": 53
+  },
+  "clove_small_beat_light_3": {
+   "h": 11,
+   "ox": 17,
+   "oy": 5,
+   "w": 34,
+   "x": 106,
+   "y": 53
+  },
+  "clove_symbol_beat_0": {
+   "h": 19,
+   "ox": 7,
+   "oy": 9,
+   "w": 15,
+   "x": 1,
+   "y": 65
+  },
+  "clove_symbol_beat_1": {
+   "h": 19,
+   "ox": 7,
+   "oy": 9,
+   "w": 15,
+   "x": 17,
+   "y": 65
+  },
+  "clove_symbol_beat_2": {
+   "h": 19,
+   "ox": 7,
+   "oy": 9,
+   "w": 15,
+   "x": 33,
+   "y": 65
+  },
+  "clove_symbol_beat_3": {
+   "h": 19,
+   "ox": 7,
+   "oy": 9,
+   "w": 15,
+   "x": 49,
+   "y": 65
+  },
+  "clove_symbol_beat_light_0": {
+   "h": 19,
+   "ox": 7,
+   "oy": 9,
+   "w": 15,
+   "x": 1,
+   "y": 85
+  },
+  "clove_symbol_beat_light_1": {
+   "h": 19,
+   "ox": 7,
+   "oy": 9,
+   "w": 15,
+   "x": 17,
+   "y": 85
+  },
+  "clove_symbol_beat_light_2": {
+   "h": 19,
+   "ox": 7,
+   "oy": 9,
+   "w": 15,
+   "x": 33,
+   "y": 85
+  },
+  "clove_symbol_beat_light_3": {
+   "h": 19,
+   "ox": 7,
+   "oy": 9,
+   "w": 15,
+   "x": 49,
+   "y": 85
+  }
+ },
+ "image": "clove-boot-px.png",
+ "note": "CLove heartbeat, 1x art pixels: draw at a whole-number scale with nearest filtering. 'frames' + 'fps' is the Idolbreakers sheet format (a held frame repeats); 'keys' + 'ms' say the same with one entry per drawing. ox, oy is the centre. Leave the boot screen only on the rest frame (_0). README.md, 'Boot screen'."
+}

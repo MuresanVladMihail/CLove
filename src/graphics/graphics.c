@@ -964,6 +964,34 @@ void graphics_beginFrame(void) {
     SDL_GL_SetSwapInterval(moduleData.swapInterval);
 }
 
+#ifdef CLOVE_IOS
+/* SDL's UIKit swap (SDL_uikitopenglview.m, swapBuffers) presents the bound
+ * renderbuffer and, with MSAA (CLOVE_IOS_MSAA), first blits from the bound
+ * READ framebuffer into the view's, under the scissor, then binds its MSAA
+ * framebuffer for drawing. A frame may end with a canvas bound or a
+ * scissor on: for the swap the window's framebuffer and renderbuffer are
+ * bound and the scissor is off, and the frame's binding and scissor come
+ * back after (tests/ios_present). */
+static void ios_swap(void) {
+    GLint bound = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
+    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    SDL_PropertiesID props = SDL_GetWindowProperties(moduleData.window);
+    GLuint renderbuffer =
+        (GLuint)SDL_GetNumberProperty(props, SDL_PROP_WINDOW_UIKIT_OPENGL_RENDERBUFFER_NUMBER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)moduleData.defaultFramebuffer);
+    glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+    if (scissor) {
+        glDisable(GL_SCISSOR_TEST);
+    }
+    SDL_GL_SwapWindow(moduleData.window);
+    if (scissor) {
+        glEnable(GL_SCISSOR_TEST);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)bound);
+}
+#endif
+
 void graphics_swap(void) {
     if (!moduleData.hasWindow) {
         return;
@@ -976,7 +1004,11 @@ void graphics_swap(void) {
         ios_pace();
 #endif
         graphics_showWithFirstFrame();
+#ifdef CLOVE_IOS
+        ios_swap();
+#else
         SDL_GL_SwapWindow(moduleData.window);
+#endif
     }
     moduleData.onScreen = true;
 }

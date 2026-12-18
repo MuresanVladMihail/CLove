@@ -1,4 +1,7 @@
-![Alt text](opt/CLoveLogo.png?raw=true "CLove")
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo/clove-logo-dark-1024.png">
+  <img src="docs/brand/logo/clove-logo-light-1024.png" alt="CLove" width="420">
+</picture>
 
 CLove
 =====

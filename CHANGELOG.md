@@ -38,6 +38,17 @@ version 0.8.0 not yet released
 	window that asked for full screen. A hidden run answers what a window
 	on screen would. tests/fh/test_window_visible.fh, which CI also runs
 	in a window on every OS.
+* changed: the CLove logo. The o of "Clöve" is now a pink heart under the
+	umlaut (the heart-ö), drawn on a pixel grid and as smooth vectors; the
+	owner chose it. README.md shows it in a light and a dark version.
+	docs/brand/ holds the SVGs and PNGs, the pixel drawings, the iOS icon
+	set, the favicon, the desktop icons, the 4-frame heartbeat for boot
+	screens (a sprite sheet with its JSON in the studio's sheet format) and
+	the credit line "MADE BY MUREȘAN VLAD", with a short guide in
+	docs/brand/README.md. opt/CLoveLogo.png, opt/icon.png (now 512 x 512)
+	and platform/ios/icon.png (now 1024 x 1024, opaque) are the new
+	pictures; no code changed. The error screen's colours were already the
+	brand's (#E33C77, #FB78AC).
 * added: iOS (iPhone and iPad), tested in the iOS Simulator only: not yet on
 	a device, nothing signed. The same CMakeLists.txt builds it
 	(CMAKE_SYSTEM_NAME=iOS, Xcode generator), with the game inside the app;
