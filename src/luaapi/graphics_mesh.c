@@ -43,17 +43,17 @@ static void feedIndices(int size) {
 }
 
 static void readVertex(lua_State *state, graphics_Vertex *vertices) {
-    if (lua_objlen(state, -1) < 4)
+    if (lua_rawlen(state, -1) < 4)
         l_tools_trowError(state, "Table entry is not a valid vertex");
 
-    float *t = (float *) vertices;
+    float *t = (float *)vertices;
     for (int i = 0; i < 4; i++) {
         lua_rawgeti(state, -1, i + 1);
         t[i] = l_tools_toNumberOrError(state, -1);
         lua_pop(state, 1);
     }
 
-    //colors are optional
+    // colors are optional
     for (int i = 4; i < 8; i++) {
         lua_rawgeti(state, -1, i + 1);
         t[i] = luaL_optnumber(state, -1, 255.0f) / 255.0f;
@@ -62,7 +62,7 @@ static void readVertex(lua_State *state, graphics_Vertex *vertices) {
 }
 
 static void readIndice(lua_State *state, int *indices, int count) {
-    if (lua_objlen(state, -1) == 0)
+    if (lua_rawlen(state, -1) == 0)
         l_tools_trowError(state, "Invalid indices table");
 
     int *t = indices;
@@ -80,7 +80,7 @@ static int readIndices(lua_State *state, int indx, int numberOfIndex) {
         return 0;
     }
 
-    int count = lua_objlen(state, indx);
+    int count = lua_rawlen(state, indx);
     for (int i = 0; i < count; i++) {
         lua_rawgeti(state, indx, i + 1);
         readIndice(state, moduleData.indices + i, numberOfIndex);
@@ -97,18 +97,17 @@ static int readVertices(lua_State *state, int indx) {
         return 0;
     }
 
-    int count = lua_objlen(state, indx);
+    int count = lua_rawlen(state, indx);
     feedVertices(count * sizeof(graphics_Vertex));
 
     for (int i = 0; i < count; ++i) {
         lua_rawgeti(state, indx, i + 1);
-        readVertex(state, ((graphics_Vertex *) moduleData.vertices) + i);
+        readVertex(state, ((graphics_Vertex *)moduleData.vertices) + i);
         lua_pop(state, 1);
     }
 
     return count;
 }
-
 
 int l_graphics_newMesh(lua_State *state) {
     int vertexCount = readVertices(state, 1);

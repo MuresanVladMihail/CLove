@@ -40,15 +40,19 @@ static void love_focus(lua_State *state) {
     lua_call(state, 1, 0);
 }
 
+/* The same order as clove_finish() in fh_mainactivity.c. lua_close() runs the
+ * scripts' __gc first, while GL and audio still exist to free into, and the
+ * audio closes before graphics_shutdown(): its SDL_Quit() takes the audio
+ * devices away, and alcDestroyContext() crashed at exit unbinding a stream
+ * from a device that was already gone. */
 static void main_clean(lua_State *state) {
+    lua_close(state);
     graphics_geometry_free();
     graphics_Batch_shutdown();
     joystick_close();
+    audio_close();
     graphics_shutdown();
     filesystem_free();
-    audio_close();
-    /*TODO There is/was a nasty bug on Windows that causes lua_close to give a segment fault. */
-    lua_close(state);
 }
 
 //NOTE: Not yet fully implemented. I'm still playing around with it !!
@@ -169,24 +173,23 @@ lua_pop(loopData.luaState, 1);
 
 SDL_Event event;
     while(SDL_PollEvent(&event)) {
-    if (event.type == SDL_WINDOWEVENT) {
-        switch (event.window.event) {
-            case SDL_EVENT_WINDOW_MOUSE_ENTER:
-                graphics_setMouseFocus(1);
-                break;
-            case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-                graphics_setMouseFocus(0);
-                break;
-            case SDL_EVENT_WINDOW_FOCUS_LOST:
-                graphics_setFocus(0);
-                break;
-            case SDL_EVENT_WINDOW_FOCUS_GAINED:
-                graphics_setFocus(1);
-                break;
-            default:
-                break;
+        // SDL3 has no SDL_WINDOWEVENT: each window event is an event type.
+        switch (event.type) {
+        case SDL_EVENT_WINDOW_MOUSE_ENTER:
+            graphics_setMouseFocus(1);
+            break;
+        case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+            graphics_setMouseFocus(0);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            graphics_setFocus(0);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            graphics_setFocus(1);
+            break;
+        default:
+            break;
         }
-    }
     switch (event.wheel.type) {
         case SDL_EVENT_MOUSE_WHEEL:
             mouse_mousewheel(event.wheel.y);
@@ -200,10 +203,10 @@ SDL_Event event;
     }
     switch (event.type) {
         case SDL_EVENT_KEY_DOWN:
-            keyboard_keypressed(event.key.keysym.sym);
+            keyboard_keypressed(event.key.key);
             break;
         case SDL_EVENT_KEY_UP:
-            keyboard_keyreleased(event.key.keysym.sym);
+            keyboard_keyreleased(event.key.key);
             break;
         case SDL_EVENT_TEXT_INPUT:
             keyboard_textInput(event.text.text);
