@@ -556,6 +556,29 @@ static bool test_present_window(gfx_test *t) {
     return true;
 }
 
+/* ---- windowless_opt_in ------------------------------------------------------------ */
+
+/* Without SDL's video a hidden init() is refused, as GL refuses it, unless
+ * the backend's own tests opt in: CLOVE_METAL_TEST_WINDOWLESS=1, which the
+ * driver sets. */
+static bool test_windowless_opt_in(gfx_test *t) {
+    clove_gfx_init_desc desc = {"gfx_test", GT_WIDTH, GT_HEIGHT, gt_hidden_flags(), 0, 0};
+    struct SDL_Window *window = NULL;
+    if (SDL_WasInit(SDL_INIT_VIDEO)) {
+        printf("  skipped: SDL's video is up (GFX_TEST_VIDEO=1)\n");
+        return true;
+    }
+    backend_stop(t);
+    unsetenv("CLOVE_METAL_TEST_WINDOWLESS");
+    bool up = t->gfx->init(&desc, &window);
+    gt_check(t, !up && window == NULL, "without the opt-in, init() is refused");
+    if (up) {
+        t->gfx->shutdown();
+    }
+    setenv("CLOVE_METAL_TEST_WINDOWLESS", "1", 1);
+    return restart(t, false);
+}
+
 /* ---- outside_frame ----------------------------------------------------------------- */
 
 /* Made before any frame: a 4x4 orange texture, a vertex buffer holding a
@@ -727,6 +750,7 @@ const gt_case gt_cases_frame[] = {
     {"present_hidden", "A", 0, test_present_hidden, 0},
     {"present_layer", "A", GT_MSAA, test_present_layer, GT_TRAIT_TEST_LAYER},
     {"present_window", "A", GT_MSAA, test_present_window, GT_TRAIT_TEST_LAYER},
+    {"windowless_opt_in", "A", 0, test_windowless_opt_in, GT_TRAIT_WINDOWLESS},
     {"dropped_frame", "A", 0, test_dropped_frame, GT_TRAIT_TEST_DROP_FRAME},
     {"background", "A", 0, test_background, GT_TRAIT_APP_EVENTS},
     {"outside_frame", "A", 0, test_outside_frame, 0},

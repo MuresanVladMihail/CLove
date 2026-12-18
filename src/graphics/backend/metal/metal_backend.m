@@ -849,9 +849,9 @@ int64_t clove_gfx_metal_stat(const char *name) {
 /* The device: init and shutdown, caps, the window and its CAMetalLayer, the
  * screen textures, resize, vsync, iOS backgrounding (docs 9, 10).
  *
- * init(): device, features, queue; the window (hidden: never a CAMetalLayer;
- * a hidden SDL window without SDL_WINDOW_METAL when SDL's video is up, else
- * none; shown: SDL_WINDOW_METAL and SDL_Metal_CreateView's layer); the screen
+ * init(): device, features, queue; the window (hidden: never a CAMetalLayer,
+ * a hidden SDL_WINDOW_METAL window (docs 9), none only in the backend's own
+ * tests, CLOVE_METAL_TEST_WINDOWLESS=1; shown: SDL_Metal_CreateView's layer); the screen
  * in pixels; the frame semaphore, serial 1, up = true (a module's init may use
  * the table); the modules in section 1's order. Only the device, the queue
  * and the screen are essential. A failure undoes everything through the same
@@ -1017,12 +1017,19 @@ static bool metal_window_create(const clove_gfx_init_desc *desc, SDL_WindowFlags
     return true;
 }
 
-static bool metal_window_shown(const clove_gfx_init_desc *desc) {
-    if (!SDL_WasInit(SDL_INIT_VIDEO)) {
-        metal_log("a window needs SDL's video, which is not initialised");
-        return false;
+/* SDL's video is up, as backend.h asks; else refused (logged), as GL refuses,
+ * but for a hidden run of the backend's own tests, which may go windowless. */
+static bool metal_video_up(bool hidden) {
+    if (SDL_WasInit(SDL_INIT_VIDEO) || (hidden && metal_env_on("CLOVE_METAL_TEST_WINDOWLESS"))) {
+        return true;
     }
-    if (!metal_window_create(desc, SDL_WINDOW_METAL | metal_window_flags(desc))) {
+    metal_log("a window needs SDL's video, which is not initialised");
+    return false;
+}
+
+static bool metal_window_shown(const clove_gfx_init_desc *desc) {
+    if (!metal_video_up(false) ||
+        !metal_window_create(desc, SDL_WINDOW_METAL | metal_window_flags(desc))) {
         return false;
     }
     metal_g.view = SDL_Metal_CreateView(metal_g.window);
@@ -1040,9 +1047,10 @@ static bool metal_window_shown(const clove_gfx_init_desc *desc) {
 }
 
 static bool metal_window_hidden(const clove_gfx_init_desc *desc) {
+    const SDL_WindowFlags hidden = SDL_WINDOW_HIDDEN | SDL_WINDOW_METAL;
     metal_g.hidden = true;
-    if (SDL_WasInit(SDL_INIT_VIDEO) &&
-        !metal_window_create(desc, SDL_WINDOW_HIDDEN | metal_window_flags(desc))) {
+    if (!metal_video_up(true) || (SDL_WasInit(SDL_INIT_VIDEO) &&
+                                  !metal_window_create(desc, hidden | metal_window_flags(desc)))) {
         return false;
     }
     if (metal_env_on("CLOVE_METAL_TEST_LAYER")) {

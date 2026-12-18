@@ -18,7 +18,13 @@
  * of aborting. The iOS Simulator through tests/gfx_metal/ios/ (headless,
  * never with Metal validation). The last line is GFX_METAL_TEST_OK when
  * every case that ran passed. */
+
+/* setenv() (POSIX). */
+#define _POSIX_C_SOURCE 200112L
+
 #include "harness.h"
+
+#include <stdlib.h>
 
 extern const clove_gfx_backend clove_gfx_metal;
 int64_t clove_gfx_metal_stat(const char *name);
@@ -41,4 +47,9 @@ static const gt_backend METAL_BACKEND = {
     "GFX_METAL_TEST_FAIL",
 };
 
-int main(int argc, char **argv) { return gt_main(argc, argv, &METAL_BACKEND); }
+/* The backend starts windowless only when its own tests ask for it; the iOS
+ * driver (ios/main_ios.c) runs this main too. */
+int main(int argc, char **argv) {
+    setenv("CLOVE_METAL_TEST_WINDOWLESS", "1", 1);
+    return gt_main(argc, argv, &METAL_BACKEND);
+}

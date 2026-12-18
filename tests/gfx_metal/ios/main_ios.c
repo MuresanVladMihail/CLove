@@ -11,7 +11,8 @@
  * main (SDL_main.h renames it), which runs the test driver's own main --
  * built with -Dmain=gfx_metal_main, see build.sh -- with its pictures, its
  * output and the backend's log in the app's Documents folder. The driver
- * never starts SDL's video, so the backend runs windowless, as on macOS.
+ * never starts SDL's video, so the backend runs windowless, as on macOS:
+ * the driver's main sets CLOVE_METAL_TEST_WINDOWLESS=1, which allows it.
  *
  *   tests/gfx_metal/ios/build.sh <build-dir> <deps>     (GfxMetalTest.app)
  *   tests/gfx_metal/ios/run.sh --device UDID --app <build-dir>/GfxMetalTest.app
