@@ -16,6 +16,9 @@ CAPTURE_SIZE = (1920, 1080)
 sys.path.insert(0, str(ROOT / "tools"))
 from profile_aurelia import measure, report, stage
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 CONTROLS = """
 fn terraceInputTest(g) {
     let untouched = sceneText(g.layout.document);
