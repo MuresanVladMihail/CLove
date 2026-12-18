@@ -74,9 +74,16 @@ typedef struct {
     bool fixupClipSpace;
     bool flipVertexY; /* negate gl_Position.y */
     bool pointSize;   /* write [[point_size]] = 1, which Metal points need */
+    /* Bytes the user block may take: a larger one is SHADERXC_UNSUPPORTED,
+     * its size in the message (the Metal backend's 64 KB, the iOS
+     * Simulator's constant-buffer limit). 0: no limit. */
+    int maxUserBlockSize;
 } shaderxc_Options;
 
-/* One uniform: a member of CloveBuiltins or of the user block. */
+/* One uniform: a member of CloveBuiltins or of the user block. A struct is
+ * not one: each of its members is, under the name GL's reflection gives it
+ * ("light.c", "lights[1].k", "a[0].b[2].c"; an array member keeps its name
+ * without "[0]"), at its offset in the block. */
 typedef struct {
     char name[SHADERXC_NAME_LEN];
     bool builtin; /* in CloveBuiltins (its offset is into that block) */
@@ -90,15 +97,36 @@ typedef struct {
     int matrixStride; /* bytes between matrix columns */
 } shaderxc_Uniform;
 
-/* A sampler2D, by slot: the main sampler is 0, the others follow by name, as
- * CLove's GL path assigns texture units. */
+/* A sampler's dimension (SPIR-V's Dim, reduced to what GLSL 3.30 declares). */
+typedef enum {
+    SHADERXC_DIM_1D,
+    SHADERXC_DIM_2D,
+    SHADERXC_DIM_3D,
+    SHADERXC_DIM_CUBE,
+    SHADERXC_DIM_RECT,   /* sampler2DRect */
+    SHADERXC_DIM_BUFFER, /* samplerBuffer */
+    SHADERXC_DIMS
+} shaderxc_Dimension;
+
+/* A sampler. Only a plain sampler2D (2D, float, not arrayed, not a shadow
+ * sampler) has a slot, as only those get a texture unit on CLove's GL path:
+ * the main sampler is 0, the others follow by name. Every other kind
+ * (samplerCube, sampler3D, sampler2DArray, sampler2DShadow, isampler2D, ...)
+ * has slot -1 and the MSL indices after the slotted ones, by name: a backend
+ * binds something of its type there itself (GL reflects them as OTHER).
+ * Multisampled and 1D shadow samplers are refused (SHADERXC_UNSUPPORTED):
+ * Metal has no 1D depth texture, and no CLove texture is multisampled. */
 typedef struct {
     char name[SHADERXC_NAME_LEN];
-    int slot;
+    int slot;       /* -1 unless a plain sampler2D */
     int mslTexture; /* [[texture(n)]] */
     int mslSampler; /* [[sampler(n)]] */
     uint32_t set;   /* SPIR-V decorations, for a SPIR-V consumer */
     uint32_t binding;
+    shaderxc_Dimension dimension;
+    shaderxc_BaseType sampledType; /* FLOAT; INT for isampler*, UINT for usampler* */
+    bool arrayed;                  /* sampler2DArray, sampler1DArray */
+    bool depth;                    /* a shadow sampler: it compares */
 } shaderxc_Texture;
 
 typedef struct {
@@ -111,12 +139,14 @@ typedef struct {
     int uniformCount;
     shaderxc_Uniform uniforms[SHADERXC_MAX_UNIFORMS]; /* sorted by name */
     int textureCount;
-    shaderxc_Texture textures[SHADERXC_MAX_TEXTURES]; /* sorted by slot */
+    shaderxc_Texture textures[SHADERXC_MAX_TEXTURES]; /* by MSL index: slotted ones first */
     /* The fragment stage reads gl_FragCoord. Its y counts from the bottom of
      * the target on OpenGL and from the top on Metal; MSL has no switch for
      * that, so a backend that must match GL flips it itself. */
     bool usesFragCoord;
-    char *warnings; /* malloc'd glslang log of a successful compile, or NULL */
+    /* Each stage's glslang log of a successful compile, malloc'd, or NULL
+     * when it said nothing. */
+    char *warnings[SHADERXC_STAGES];
 } shaderxc_Result;
 
 /* Why a translation failed. */
