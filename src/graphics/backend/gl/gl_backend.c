@@ -796,10 +796,11 @@ static clove_gfx_buffer *gl_stream_chunk(clove_gfx_buffer_kind kind, size_t size
     return chunk;
 }
 
-/* An allocation stays valid until end_frame() as long as it is drawn before
- * the next allocation that follows a draw from its chunk: a draw uploads its
- * chunk and the chunk then starts again at 0, as geometry.c uploads every
- * shape on its own. Shared code fills and draws each allocation at once. */
+/* backend.h's rule: draw an allocation before the next stream_alloc() of
+ * its kind. A draw uploads its chunk and the chunk's next allocation starts
+ * at 0 again, as geometry.c uploads every shape on its own; allocations
+ * with no draw in between stack up in the chunk, aligned. NULL outside a
+ * frame. */
 static void *gl_api_stream_alloc(clove_gfx_buffer_kind kind, size_t size, clove_gfx_buffer **buffer,
                                  size_t *offset) {
     if (!buffer || !offset) {
