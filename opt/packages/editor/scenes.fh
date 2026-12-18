@@ -63,7 +63,7 @@ fn scenes_valid_name(name) {
 # love.filesystem.list().
 fn scenes_dir(app) {
 	if (len(app.levels_dir) == 0) { return app.game_dir; }
-	if (path_is_sep(string_substr(app.levels_dir, 0, 1))) { return app.levels_dir; }
+	if (path_is_absolute(app.levels_dir)) { return app.levels_dir; }
 	return path_join(app.game_dir, app.levels_dir);
 }
 

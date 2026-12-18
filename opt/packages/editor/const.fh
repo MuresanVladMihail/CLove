@@ -459,6 +459,17 @@ fn path_is_sep(c) {
 	return c == "/" || c == "\\";
 }
 
+# A path that does not depend on the game directory: one that starts at the
+# root ("/home/...", "\\server\share") or at a Windows drive ("C:/...",
+# "C:\..."). Treating "C:/..." as relative joined it onto the game
+# directory, so an absolute levels folder was never found on Windows.
+fn path_is_absolute(path) {
+	if (len(path) == 0) { return false; }
+	if (path_is_sep(string_substr(path, 0, 1))) { return true; }
+	if (len(path) < 2 || string_substr(path, 1, 1) != ":") { return false; }
+	return len(path) == 2 || path_is_sep(string_substr(path, 2, 1));
+}
+
 fn path_join(dir, name) {
 	if (len(dir) == 0) { return name; }
 	if (path_is_sep(string_substr(dir, len(dir) - 1, 1))) { return dir + name; }

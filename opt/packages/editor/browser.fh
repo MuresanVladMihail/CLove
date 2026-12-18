@@ -81,7 +81,7 @@ fn browser_open_tileset(app) {
 	let ts = tiles_current_set(app);
 	if (ts != null) {
 		let current = ts.path;
-		if (!path_is_sep(string_substr(current, 0, 1))) {
+		if (!path_is_absolute(current)) {
 			current = path_join(app.game_dir, current);
 		}
 		let parent = path_parent(current);
@@ -96,7 +96,7 @@ fn browser_open(app, e) {
 	let start = app.game_dir;
 	if (e != null && e.sprite != null) {
 		let current = e.sprite.path;
-		if (!path_is_sep(string_substr(current, 0, 1))) {
+		if (!path_is_absolute(current)) {
 			current = path_join(app.game_dir, current);
 		}
 		let parent = path_parent(current);
