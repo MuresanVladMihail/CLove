@@ -11,6 +11,14 @@
 #           frame 1 on screen for HOLD_MS. The window must stay unmapped
 #           while love_load runs, be mapped at love_load's size, and show
 #           FIRST before anything else.
+#
+#           Frame 1 is slow to draw, on both sides: its love_draw takes
+#           FRAME1_MS, and it fills the window with a shader made in that
+#           love_draw that loops STEPS times for each pixel, which a driver
+#           compiles and runs when it is flushed (Mesa's llvmpipe in CI).
+#           A window shown before frame 1 was drawn, or before the GPU had
+#           finished it, stands on screen without it for that long, far past
+#           the watcher's grace (watch_x11.py).
 #   error   love_load takes a while and then fails: the error screen must
 #           come up in a window on screen. The watcher ends the run.
 #
@@ -18,8 +26,24 @@
 
 let LOAD_MS = 400;
 let HOLD_MS = 600;
+let FRAME1_MS = 300;
+let STEPS = 300;
 let FIRST = [0, 160, 80];
 let LATER = [200, 120, 0];
+
+# Frame 1's shader: the colour it is given, after STEPS rounds of work for
+# each pixel whose result decides nothing but cannot be left out.
+fn slow_shader() {
+    return "extern int steps;" +
+           "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen) {" +
+           "  float acc = 0.0;" +
+           "  for (int i = 0; i < steps; i++) {" +
+           "    acc += sin(acc + screen.x * 0.001 + screen.y * 0.002 + float(i));" +
+           "  }" +
+           "  if (acc > 1.0e30) { return vec4(1.0, 0.0, 1.0, 1.0); }" +
+           "  return color * Texel(tex, uv);" +
+           "}";
+}
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
@@ -37,7 +61,9 @@ fn love_load() {
     }
     love.window.setMode(1000, 700);
     check(!love.window.isVisible(), "setMode in love_load showed the window");
-    return {"frame": 0};
+    let white = love.graphics.newImageData(1, 1);
+    love.image.setPixel(white, 0, 0, 255, 255, 255, 255);
+    return {"frame": 0, "white": love.graphics.newImage(white)};
 }
 
 fn love_update(dt, self) {
@@ -60,6 +86,14 @@ fn love_draw(self) {
     # Larger than any window here: X11 reports a new size only once the
     # server has answered, which may be after this frame.
     love.geometry.rectangle("fill", 0, 0, 4000, 4000);
+    if (self.frame == 1) {
+        love.timer.sleep(FRAME1_MS);
+        let shader = love.graphics.newShader(slow_shader());
+        love.shader.sendInteger(shader, "steps", STEPS);
+        love.graphics.setShader(shader);
+        love.graphics.draw(self.white, 0, 0, 0, 4000, 4000);
+        love.graphics.setShader(null);
+    }
 }
 
 fn main() {}

@@ -13,7 +13,9 @@ A desktop window is created hidden and shown with the game's first frame
          colour is in it, in the middle and in the corner the old size did
          not reach, before any later frame's; and nothing but the
          game's frames is seen in it past the moment between the map and the
-         first present (GRACE).
+         first present (GRACE). Frame 1 takes a while to draw, in its
+         love_draw and on the GPU (main.fh), so a window shown before it was
+         drawn and finished shows something else for longer than that.
   error  love_load fails after 400 ms: the window comes up showing the error
          screen (its pink body and lighter frame). Then this ends the run
          with SIGTERM, which SDL turns into the quit the error screen waits
@@ -45,11 +47,14 @@ LATER = (200, 120, 0)  # main.fh's LATER
 BODY = (227, 60, 119)  # the error screen's body, #E33C77 (error_screen.c)
 FRAME = (251, 120, 172)  # and its frame, #FB78AC
 UNMAPPED_AT_LEAST = 0.2  # seconds of love_load's 0.4 the window must be seen unmapped
-# Seconds from the map to the first present, in which the window may show
-# what was under it: the map and the swap are two requests (3-4 ms apart
-# measured under Xvfb). Before the window waited for its first frame, it
-# stood empty for all of love_load.
-GRACE = 0.1
+# Seconds from the first look that finds the window mapped to the first
+# present, in which the window may show what was under it: the map and the
+# swap are two requests (3-4 ms apart measured under Xvfb), and a look comes
+# every LOOK_EVERY. Frame 1 was there at the first look in every run measured.
+# A window shown before frame 1 was drawn shows something else for the 300 ms
+# its love_draw takes and more; before the window waited for its first frame,
+# it stood empty for all of love_load.
+GRACE = 0.03
 GIVE_UP = 30  # seconds
 EXIT_WITHIN = 10  # seconds after SIGTERM
 

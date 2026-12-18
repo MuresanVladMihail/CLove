@@ -185,9 +185,11 @@ of type switches.
   fullscreen) stays in shared `graphics.c`, and so does when it is shown:
   `init()` creates a desktop window with `SDL_WINDOW_HIDDEN` in every run,
   and shared code calls `SDL_ShowWindow()` once, after the first frame is
-  drawn and finished and before `end_frame(CLOVE_GFX_PRESENT)` presents it
-  (before the first frame is drawn when a fullscreen request is pending,
-  which SDL applies only on showing), never with `CLOVE_GFX_WINDOW_HIDDEN`.
+  drawn and finished and before `end_frame(CLOVE_GFX_PRESENT)` presents it,
+  never with `CLOVE_GFX_WINDOW_HIDDEN`. A fullscreen request is pending until
+  then (SDL applies it on showing): on Windows the hidden window is first
+  given the full-screen size for that frame and its windowed one back before
+  the show; on macOS and Linux it is shown before the first frame is drawn.
   Before that first frame it presents one cleared frame with vsync off, so
   the screen follows the size `love_load` set (GL: the swap is where Mesa
   and macOS resize the window's framebuffer; the backend's `resize` is the

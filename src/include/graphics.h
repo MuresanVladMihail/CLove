@@ -70,11 +70,12 @@ float *graphics_getBackgroundColor(void);
 
 void graphics_clear(void);
 
-/* The engine is about to draw a frame for the screen: the game loop before
+/* The engine is about to draw a frame for the screen: the game loops before
  * love_draw, the error screen before each of its frames. Before the first
  * frame of a desktop window it makes the window's framebuffer follow the
- * size config.fh and love_load set, and shows a window that is to be full
- * screen; nothing after. See graphics.c. */
+ * size config.fh and love_load set, and readies a window that is to be full
+ * screen: on Windows by giving the hidden window the full-screen size, on
+ * macOS and Linux by showing it. Nothing after. See graphics.c. */
 void graphics_beginFrame(void);
 
 /* Presents the frame. On iOS, with vsync on, it first waits for the next
@@ -128,11 +129,14 @@ bool graphics_hasFocus();
 void graphics_setFocus(int value);
 
 /* Whether the window is on screen: shown and not minimized. A desktop window
- * is not until the first frame. In a hidden run (CLOVE_HIDDEN) it answers
- * what a window on screen would: false until the first frame is presented,
- * true after. */
+ * is not until the first frame, or on macOS and Linux, for a window that
+ * asked for full screen, until that frame starts (graphics_beginFrame()). In
+ * a hidden run (CLOVE_HIDDEN) it answers what a window on screen would: false
+ * until then, true after. */
 bool graphics_isVisible(void);
 
+/* The window's size, or the size a pending full-screen request will give a
+ * window that waits for its first frame. */
 int graphics_getWidth(void);
 
 int graphics_getHeight(void);

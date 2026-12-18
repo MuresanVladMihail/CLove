@@ -9,9 +9,11 @@
 #
 # A hidden run (CLOVE_HIDDEN, the default of the runners) answers what a
 # window on screen would, so the test means the same either way; with
-# CLOVE_HIDDEN=0 (CI's Linux clang and macOS Intel jobs) it reads SDL's own
-# window flags. A phone's window is the screen, on screen from the start:
-# there only the type is checked.
+# CLOVE_HIDDEN=0 it reads SDL's own window flags (tools/check.sh runs it so
+# in CI on every OS, besides the jobs that run the whole suite that way). A
+# phone's window is the screen, on screen from the start: there only the
+# type is checked. A window that asks for full screen is shown earlier on
+# macOS and Linux: tests/first_frame/fullscreen.
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
 

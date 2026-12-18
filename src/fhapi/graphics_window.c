@@ -168,9 +168,10 @@ int fn_love_window_hasMouseFocus(struct fh_program *prog, struct fh_value *ret, 
 
 /* love.window.isVisible() -> bool: whether the window is on screen, shown and
  * not minimized. A desktop window is shown with the game's first frame, so
- * it is false in love_load and true from the next love_update on. In a hidden
- * run (CLOVE_HIDDEN) it answers what a window on screen would. LOVE has
- * love.window.isVisible. */
+ * it is false in love_load and true from the next love_update on; on macOS
+ * and Linux a window that asked for full screen is shown as that frame
+ * starts, so true in its love_draw already. In a hidden run (CLOVE_HIDDEN) it
+ * answers what a window on screen would. LOVE has love.window.isVisible. */
 int fn_love_window_isVisible(struct fh_program *prog, struct fh_value *ret, struct fh_value *args,
                              int n_args) {
     (void)args;
