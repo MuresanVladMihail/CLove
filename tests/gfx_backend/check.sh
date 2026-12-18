@@ -8,9 +8,10 @@
 #     found among $CC, cc, gcc and clang (at least one must exist);
 #   - as C++11, the header alone, with every C++ compiler found among $CXX,
 #     c++, g++ and clang++ (shaderxc's libraries are C++);
-#   - as Objective-C with ARC, the header alone, with clang, as
-#     src/graphics/backend/metal/*.m will include it (off macOS clang needs
-#     -fobjc-runtime=macosx to accept -fobjc-arc).
+#   - as Objective-C with ARC, the header alone, with clang, as the Metal
+#     backend's one file, src/graphics/backend/metal/metal_backend.m,
+#     includes it (off macOS clang needs -fobjc-runtime=macosx to accept
+#     -fobjc-arc).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 header="$here/../../src/graphics/backend/backend.h"

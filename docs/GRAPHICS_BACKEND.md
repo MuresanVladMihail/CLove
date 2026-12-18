@@ -3,16 +3,20 @@
 **Status: phase 0a.** This document, the draft header
 `src/graphics/backend/backend.h` and the golden-image harness
 `tests/golden/` are done. Nothing in the engine uses the interface yet. This
-spec binds the phase 0b-c refactor and the two phase 1 workers (W1 Metal
-core, W3 3D). A change to it, or to `backend.h`, goes through the architect,
-and the two change together.
+spec binds the phase 0b-c refactor and the workers: W2, the shader
+translator, is **done** (PR #64, §11); W1, the Metal backend, is **being
+built now** by the Metal session on `claude/metal-backend`, against this
+draft header (§10, §15); W3 (3D) has not started. A change to the spec, or to
+`backend.h`, goes through the architect, and the two change together.
 
-Base: `origin/master` 04bb54c2, which already has the shader translator
-(W2's part, PR #64, d713aa1d; §11). Branches read for this design:
-`origin/claude/ios-port` cd9a8d35 and `claude/hidden-window` 319ecfb1
-(CLOVE_HIDDEN, local only; since the first reading at 2257fb81 it draws a
-hidden run into the window's own framebuffer where that keeps the pixels,
-fbeeb60f, and always offscreen on Windows, 64676431).
+Base: `origin/master` 7abf282f, which has the shader translator (PR #64,
+d713aa1d; §11) and CLOVE_HIDDEN (PR #65; §9). Branch read for this design:
+`origin/claude/ios-port` cd9a8d35.
+
+Updated on 2026-12-18 with what the coordinator, the owner and the Metal
+session agreed after the review round: the owner's decisions (§1, §18) and
+the answers to the Metal session's 17 questions. They override what this
+document said before.
 
 ## Contents
 
@@ -39,15 +43,15 @@ fbeeb60f, and always offscreen on Windows, 64676431).
 7. [GL-typed public headers made opaque](#7-gl-typed-public-headers-made-opaque)
 8. [ios-port's CLOVE_ES and CLOVE_IOS sites](#8-ios-ports-clove_es-and-clove_ios-sites)
 9. [CLOVE_HIDDEN and screenshots](#9-clove_hidden-and-screenshots)
-10. [Metal backend (W1)](#10-metal-backend-w1)
-11. [Shader translator (W2, landed)](#11-shader-translator-w2-landed)
+10. [Metal backend (W1, being built)](#10-metal-backend-w1-being-built)
+11. [Shader translator (W2, done)](#11-shader-translator-w2-done)
 12. [3D (W3)](#12-3d-w3)
 13. [Golden images](#13-golden-images)
 14. [File ownership](#14-file-ownership)
 15. [Phases, done criteria and effort](#15-phases-done-criteria-and-effort)
 16. [Risks](#16-risks)
 17. [The 17 corrections and where each lives](#17-the-17-corrections-and-where-each-lives)
-18. [Open questions for the owner](#18-open-questions-for-the-owner)
+18. [Questions for the owner](#18-questions-for-the-owner)
 
 ---
 
@@ -60,7 +64,8 @@ The owner approved the plan. These are fixed:
    sokol_gfx, not ANGLE (ANGLE stays plan B, §16).
 2. **One merged GL backend**: desktop GL 3.3 core and GLES 3.0 in one folder,
    `src/graphics/backend/gl/`. It serves Linux and Windows, and it is the
-   runtime fallback on Apple.
+   runtime fallback on Apple: **GL stays the fallback on macOS** (the owner,
+   §18).
 3. **Game shaders do not change.** The GLSL 3.30 `effect()` dialect is
    translated to MSL at run time with glslang and SPIRV-Cross, in
    `src/graphics/shaderxc/` (on master since PR #64).
@@ -68,13 +73,28 @@ The owner approved the plan. These are fixed:
    `CLOVE_GFX=gl|metal` overrides it. Metal is built in by default from
    phase 2 on (§4).
 5. **Folders**: `src/graphics/backend/{gl,metal}/` and `src/graphics/shaderxc/`.
-6. **Order**: phase 0b-c waits until `claude/ios-port` and CLOVE_HIDDEN
-   (`claude/hidden-window`) are on master. Both rewrite `graphics.c` and
-   `canvas.c`.
+6. **Order** (the owner approved it, §18): phase 0b-c waits until
+   `claude/ios-port` and CLOVE_HIDDEN (`claude/hidden-window`) are on master.
+   Both rewrite `graphics.c` and `canvas.c`. CLOVE_HIDDEN is there (PR #65,
+   7abf282f); ios-port is not yet.
 7. **The 17 corrections** of the plan's review are part of the plan. §17
    says where each one lives here.
 8. **Game code rule** (the owner's FH architecture rule, applied to C):
    parent + members + registry, no type switches. §3.
+9. **The whole Metal backend is one file**, the owner's decision of
+   2026-12-18, in his words: "mergem pe metal propriu iar daca zici ca putem
+   sa stam sub 5k linii de cod atunci facem totul doar intr-un fisier" (we go
+   with our own Metal, and if you say we can stay under 5k lines of code,
+   then we do it all in a single file). So:
+   `src/graphics/backend/metal/metal_backend.m` only, as long as it stays
+   **under 5,000 lines** (the estimate is 3.0-3.8k). `backend/metal/` holds
+   only that file: no shared MSL header, no MSL of any kind, since every
+   shader is translated (§5.10). Its tests (`tests/gfx_metal/`) and its
+   build (`cmake/gfx_metal.cmake`) stay separate files. §2, §10, §14.
+10. **Minimum OS for Metal: macOS 10.15 and iOS 13** (MSL 2.1; the owner,
+    §18).
+11. **GLES stays iOS's backend** until Metal passes in the iOS Simulator
+    **and** on a device (the owner, §18).
 
 ## 2. Architecture
 
@@ -83,10 +103,15 @@ src/graphics/*.c                 shared, API level: no GL, no Objective-C, no CL
 src/graphics/backend/backend.h   the interface: handles, CLove enums, function table
 src/graphics/backend/backend.c   the registry and selection
 src/graphics/backend/gl/         GL 3.3 core + GLES 3.0 (GLEW / EAGL / SDL_GL), *.c
-src/graphics/backend/metal/      Metal, *.m with ARC
+src/graphics/backend/metal/metal_backend.m   Metal: the whole backend, one Objective-C file with ARC, under 5,000 lines
 src/graphics/shaderxc/           GLSL -> SPIR-V -> MSL, and reflection (C over glslang's and SPIRV-Cross's C APIs)
 src/3rdparty/{glslang,SPIRV-Cross}   pinned, unpatched; built only where something links shaderxc
+cmake/gfx_metal.cmake, cmake/shaderxc.cmake   the Metal backend's and the translator's builds
+tests/gfx_metal/                 the Metal backend's tests (files of their own, not in the backend's file)
 ```
+
+`backend/metal/` holds `metal_backend.m` and nothing else (§1 decision 9):
+no headers, no MSL. No MSL is written by hand anywhere in CLove (§5.10).
 
 What shared code may do:
 
@@ -145,8 +170,12 @@ of type switches.
     did not.
 - **The backend owns window creation** (`SDL_WINDOW_OPENGL` vs
   `SDL_WINDOW_METAL`, the GL attributes, the MSAA fallback). `init()` that
-  succeeds always gives back a window, also in a hidden run (§9): shared
-  `graphics.c` asks it for sizes, DPI, the safe area and events either way.
+  succeeds always gives back a window, also in a hidden run (§9): hidden
+  runs keep starting SDL's video, so the engine always gets a window
+  (hidden, and on Metal without a layer), and shared `graphics.c` asks it
+  for sizes, DPI, the safe area and events either way. A windowless start
+  (`*window` left NULL) exists only in a backend's own unit tests
+  (`tests/gfx_metal`), never in the engine.
   Switching backend needs a restart. `graphics_setMode()` creating a window
   later (the window was disabled in config) goes through `clove_gfx_start()`
   too. Everything else about the window (title, icon, position, size,
@@ -159,23 +188,27 @@ of type switches.
 - `option(CLOVE_GFX_METAL "Metal backend" OFF)` **until phase 2**, then
   `<ON on APPLE, OFF elsewhere>`. Defines `CLOVE_GFX_METAL`. On non-Apple it
   is an error if forced on.
-  - Phase 0b-c: `cmake/gfx_metal.cmake` exists (architect) and stops the
-    configuration with a message when the option is on: there are no Metal
-    sources yet, and the registry would name a missing `clove_gfx_metal`.
-  - Phase 1: W1's `cmake/gfx_metal.cmake` globs
-    `src/graphics/backend/metal/*.m` (Apple only), adds `-fobjc-arc` to them,
-    links `Metal` and `QuartzCore`, and links shaderxc. W1's builds, W1's CI
-    job (`metal.yml`) and anyone trying Metal configure with
+  - `cmake/gfx_metal.cmake` is W1's, as `cmake/shaderxc.cmake` is #64's:
+    phase 0b-c creates neither. Until W1's file is on master, a
+    configuration with the option on stops with a message in
+    `CMakeLists.txt` (architect): there are no Metal sources there yet, and
+    the registry would name a missing `clove_gfx_metal`.
+  - W1's `cmake/gfx_metal.cmake` builds the one file
+    `src/graphics/backend/metal/metal_backend.m` (Apple only) with
+    `-fobjc-arc`, links `Metal` and `QuartzCore`, and links shaderxc; it
+    also builds W1's test driver from `tests/gfx_metal/`. W1's builds, W1's
+    CI job (`metal.yml`) and anyone trying Metal configure with
     `-DCLOVE_GFX_METAL=ON`; such a build tries Metal first. Every other build,
     including the `macos-15` and `macos-15-intel` jobs that run
-    `tools/check.sh --2d` in a window, stays GL-only.
+    `tools/check.sh --2d`, stays GL-only.
   - Phase 2: the architect flips the default to ON on Apple in
     `CMakeLists.txt`, in the PR that makes Metal the macOS default (§15).
-- `CLOVE_SHADERXC` (on master, `cmake/shaderxc.cmake`): glslang and
-  SPIRV-Cross as static C++17 libraries, `ENABLE_OPT=OFF` (otherwise glslang
-  pulls SPIRV-Tools), no executables, no tests. On for Apple by default and
-  built only when something links it; `tools/check.sh` turns it on everywhere
-  to build and run `tests/shaderxc`. The Metal backend links it.
+- `CLOVE_SHADERXC` (`cmake/shaderxc.cmake`, on master since #64; phase 0b-c
+  must not create it): glslang and SPIRV-Cross as static C++17 libraries,
+  `ENABLE_OPT=OFF` (otherwise glslang pulls SPIRV-Tools), no executables, no
+  tests. On for Apple by default and built only when something links it;
+  `tools/check.sh` turns it on everywhere to build and run `tests/shaderxc`
+  (the 7 lines #64 added there). The Metal backend links it.
 - At least one backend must be on.
 - `CMakeLists.txt` keeps globbing only `src/graphics/*.c` for shared code; the
   backend folders are added explicitly.
@@ -183,7 +216,8 @@ of type switches.
   `CLOVE_IOS` (with `CLOVE_ES`) from `CLOVE_MACOSX`, because `__APPLE__` is
   true on iOS too.
 - macOS minimum stays 10.15; the Metal backend's minimum is macOS 10.15 and
-  iOS 13 (MSL 2.1-2.2), the same as LÖVE 12 (see §18 for confirmation).
+  iOS 13 (MSL 2.1, what shaderxc emits by default), the same as LÖVE 12:
+  decided by the owner (§1 decision 10, §18).
 
 ## 5. Conventions: the contract
 
@@ -217,12 +251,13 @@ of type switches.
   do nothing.
 - **Readback** (`read_pixels`) always returns RGBA8, rows top-down, tightly
   packed, on every backend and in every mode (window, hidden, iOS), of the
-  target it is given, whichever target is bound. GL reads and flips the
+  target it is given, whichever target is bound. It may be called **at any
+  time after `init()`, also outside a frame**. GL reads and flips the
   screen's rows (and resolves MSAA first where `glReadPixels` cannot: ES, the
   hidden offscreen FBO); Metal reads its resolved screen texture and swaps
   BGRA to RGBA. `graphics_captureScreenshot()` reads the screen even while a
-  canvas is bound (hidden-window's behaviour; master reads the bound
-  framebuffer) and every test built on it keeps working.
+  canvas is bound (master since #65; it read the bound framebuffer before)
+  and every test built on it keeps working.
 
 ### 5.2 Projection and the canvas y flip
 
@@ -248,13 +283,16 @@ of type switches.
 - **The 0..1 conversion happens in exactly one place** (correction 4): **the
   last statement of every Metal vertex function**,
   `position.z = (position.z + position.w) * 0.5`, which shaderxc emits with
-  `SPVC_COMPILER_OPTION_FIXUP_DEPTH_CONVENTION` (its `fixupClipSpace`
-  option) for every shader it translates, the 3D world shader included.
-  Nothing else converts depth: not `device_projection`, not shared code, not
-  render.c, not the GL backend. LÖVE converts on the CPU instead; CLove does
-  not, because the 3D world shader builds its clip position without a
-  projection matrix (`render.c:58`), so a CPU-side fix would need a second
-  place.
+  SPIRV-Cross's `SPVC_COMPILER_OPTION_FIXUP_DEPTH_CONVENTION` (its
+  `fixupClipSpace` option) for **every shader it translates**: the
+  built-ins, the game's shaders, the backend's own and the 3D world shader
+  alike, and since no MSL is written by hand (§5.10), there is no shader
+  that could miss it. Nothing else converts depth: the CPU-side projection
+  only flips a canvas's y (GL's `device_projection`, §5.2), and neither shared
+  code, render.c nor the GL backend touches depth. LÖVE converts on the CPU
+  instead; CLove does not, because the 3D world shader builds its clip
+  position itself, without a projection matrix (`render.c:58`), so a
+  CPU-side fix would need a second place.
 - **2D z moves off the near plane** (correction 15), **by moving the near
   plane, not the vertices.** Every 2D vertex sits at eye z = 0.1
   (`CLOVE_GFX_2D_Z`), exactly on today's near plane (0.1): -1 in GL's clip
@@ -321,6 +359,9 @@ of type switches.
   API; the conversion happens when its indices are set.
 - **Indices** are 16- or 32-bit. The 8-bit quad indices of images and canvases
   become 16-bit. Non-indexed draws use `first` and `count`.
+- **Index-buffer offsets are 4-byte aligned** (`clove_gfx_draw.index_offset`;
+  Metal requires it). Shared code guarantees it; until it does, a backend
+  that needs it copies misaligned indices into the ring itself.
 - **Points** (correction 3): Metal draws a point only if the vertex function
   writes `[[point_size]]`. **Every Metal vertex function writes point size
   1.0**, through SPIRV-Cross
@@ -349,20 +390,23 @@ of type switches.
   frames, or written outside any frame (`love_load`; resource creation and
   writes are allowed there).
 - **Batch and mesh uploads go through the per-frame ring.** On Metal, a
-  DYNAMIC or STREAM buffer's **contents live in a CPU copy** of the
-  backend's, and a write goes there. A draw needs a region of the
+  DYNAMIC or STREAM buffer that has to be renamed gets a region of the
   **current** frame's ring, aligned to **256 bytes**
-  (`CLOVE_GFX_RING_ALIGNMENT`), holding those contents; the backend fills
-  one from the CPU copy when the buffer has none in this frame, or was
-  written after its last draw in this frame. It **never copies from a region
-  of an earlier frame**: `begin_frame` rewinds a frame slot's part of the
-  ring `CLOVE_GFX_FRAMES_IN_FLIGHT` (3) frames later, and a buffer skipped
-  for that long would copy recycled bytes (LÖVE keeps its per-frame stream
-  buffers for data rewritten every frame, and persistent data in separate
-  buffers). A write outside a frame only fills the CPU copy. W1 may promote a
-  buffer that stays unchanged for many frames into a dedicated `MTLBuffer`
-  (renamed like a STATIC one when it is written again). STATIC buffers get
-  dedicated storage and rename the same way.
+  (`CLOVE_GFX_RING_ALIGNMENT`), and lives there; a STATIC buffer gets
+  dedicated storage (its own `MTLBuffer`) and renames the same way. A write
+  to an idle buffer (no draw of this frame and no frame on the GPU uses its
+  current storage) goes into that storage in place. `begin_frame` recycles
+  a frame slot's part of the ring `CLOVE_GFX_FRAMES_IN_FLIGHT` (3) frames
+  later, so a buffer still living in an older region must move before that
+  region is reused or bound. **The rule** (as corrected by the Metal session: moving
+  buffers out only when the ring rewinds is unsafe with 3 frames in
+  flight): **draws never bind an earlier frame's ring region: at bind time
+  the backend moves such a buffer first (copied forward into this frame's
+  ring if it was written in the previous frame, else into dedicated
+  storage, once), and the rewind moves the residents no draw touched
+  since.** A buffer that stops changing costs one or two copies, not one per
+  frame. (LÖVE keeps its per-frame stream buffers for data rewritten every
+  frame, and persistent data in separate buffers.)
 - The usage is a hint for where data lives; every usage has the same
   semantics. (Bitmap fonts and the Lua backend use STATIC batches that they
   rewrite; that is correct, only slower.)
@@ -377,13 +421,30 @@ of type switches.
   frame 4; a batch and a mesh drawn in frame 1 and next in frame 4, the same
   frame slot; a batch refilled in frame 1 and drawn only in frame 4).
 
-**Textures**: `texture_write` and `texture_mipmaps` are ordered like
-`glTexSubImage2D`/`glGenerateMipmap`: draws issued before them still sample
-the old texels. Today's mid-frame writes: glyphs added to a font page
+**Textures**: `texture_write` and `texture_mipmaps` have **GL semantics at
+any time** (mid-frame, between frames, outside any frame): they are ordered
+like `glTexSubImage2D`/`glGenerateMipmap`, so draws issued before them still
+sample the old texels and draws issued after them the new ones, and the call
+never waits for the GPU. Today's mid-frame writes: glyphs added to a font page
 (`font.c`), vector art re-rasterized at draw time (`image.c`),
 `love.image.refresh()`. Goldens: `fonts` (new glyphs on an already-drawn page
 in the photographed frame), `images` (SVG drawn small then large; refresh
-between two draws). §10 says how Metal orders them.
+between two draws). On Metal the backend takes **the cheapest path that
+keeps that order, in this order**:
+
+1. **direct**: no GPU work, queued or running, uses the texture: write it in
+   place;
+2. **a spare backing for a whole write**: the whole texture is replaced
+   while it is busy: write an idle spare backing and switch to it (a rename);
+3. **the upload command buffer**, committed before the frame's render
+   command buffer (§10), for a region this frame has not sampled yet;
+4. **a pass break**, last: end the render encoder, blit, resume with load
+   action LOAD.
+
+**A pending clear counts as a write**: a clear of the texture's canvas that
+has not run yet (it waits as the next pass's load action, §5.8) is earlier
+work that the upload command buffer would overtake, so it rules out path 3.
+`texture_mipmaps` follows the same rules on the GPU paths (3 and 4).
 
 **New contents** (`texture_new` with `pixels == NULL`): zeros, transparent
 black, on every backend. A glyph page is made that way (`font.c:71`) and the
@@ -415,7 +476,12 @@ canvas texture also clears every shader slot that holds it (§5.10).
 - Shared code calls `begin_frame()` lazily, before the first state call,
   clear, draw or write of a frame (a script may draw into canvases in
   `love_update`), and `end_frame()` once, in `graphics_swap()`. Resource
-  creation and writes are allowed outside a frame (`love_load`).
+  creation and writes are allowed outside a frame (`love_load`), and so is
+  `read_pixels` (§5.1).
+- **The bound target persists across frames**, as a GL framebuffer binding
+  does: `begin_frame()` does not rebind the screen, and a canvas still bound
+  at `end_frame()` is still bound in the next frame. Shared code binds the
+  screen itself where it means to (`graphics_bindScreen()`, §9).
 - **Metal acquires the drawable late** (correction 14): never during the
   frame. The screen is an offscreen texture of the backend's (MSAA plus
   resolve). `end_frame(CLOVE_GFX_PRESENT)` then:
@@ -439,7 +505,7 @@ canvas texture also clears every shader slot that holds it (§5.10).
     commits the frame.
 - `end_frame(CLOVE_GFX_OFFSCREEN)` (hidden runs) finishes the frame and shows
   nothing: GL swaps the never-shown window with the swap interval at 0, as
-  hidden-window's `graphics_presentHidden()` does (the swap is where the
+  master's `graphics_presentHidden()` does (the swap is where the
   window's own framebuffer follows a resize); Metal commits.
 - **CPU pacing stays in shared code** (`graphics.c`): when vsync is on and
   the backend does not pace at present (`CLOVE_GFX_CAP_PRESENT_PACES` unset:
@@ -483,6 +549,9 @@ canvas texture also clears every shader slot that holds it (§5.10).
   frame (`render.c:400` in `view_begin`, `:440` for `LAYER_TOOL`); both are
   depth-only quads, never a pass break.
 - `CLOVE_GFX_CLEAR_DEPTH` on a target without depth (a canvas) is ignored.
+- In short, agreed with W1: **clears have `glClear` semantics**: they ignore
+  the viewport, honour the scissor and the colour mask, and a depth clear
+  does nothing while depth writes are off.
 - Goldens: `clear_scissor` (scissor and mask, screen and canvas), `3d_world`
   (the mid-pass depth clear).
 
@@ -513,13 +582,20 @@ canvas texture also clears every shader slot that holds it (§5.10).
   | Render pipeline states | (shader, vertex layout, blend state (the seven modes or the initial one), colour mask (4 bits), colour pixel format, sample count, depth pixel format) |
   | Depth-stencil states | (depth test, depth write, compare function) |
 
+  **The primitive topology is not in the pipeline key**: the pipeline leaves
+  `inputPrimitiveTopology` unspecified, which is valid because every
+  translated vertex function writes `[[point_size]]` (§5.5), so one pipeline
+  draws points, lines and triangles alike.
+
   Plus a sampler-state cache keyed by the whole `clove_gfx_sampler`, and the
   clear-quad pipelines (§5.8, keyed by mask, format, samples and what they
   clear). `shader_new` **pre-builds** the common combinations so the first
   draw does not hitch: the shader with layout 2D, every blend state (the
   seven and the initial one), full mask, for the screen (BGRA8, its samples,
   depth) and for canvases (RGBA8, 1 sample, no depth). The rest are built on
-  first use and logged under `CLOVE_GFX_DEBUG=1`.
+  first use and logged under `CLOVE_GFX_DEBUG=1`. Phase 2 moves the pre-build
+  off the main thread (asynchronous) and adds an on-disk cache of the
+  translated MSL and of Metal binary archives (§15).
 - **Depth**: as in GL, a draw writes depth only while the test is on
   (`glDisable(GL_DEPTH_TEST)` also stops depth writes). On Metal,
   `depth(false, ...)` is compare ALWAYS **with writes off**, whatever
@@ -536,8 +612,9 @@ canvas texture also clears every shader slot that holds it (§5.10).
 `shader_new` with `CLOVE_GFX_SHADER_LOVE_2D`. **The backend owns the header and
 footer of its dialect**: the GL backend has today's `list_shaders.h` text
 (GLSL 3.30 core, GLSL ES 3.00 under `CLOVE_ES`); for Metal, shaderxc owns a
-variant with the same `extern`, `Image` and `Texel` macros and the built-ins
-in an explicit block. The 3D world shader is `CLOVE_GFX_SHADER_GLSL_330`:
+`#version 330 core` variant (the same GLSL 3.30 as GL's, not a 450 one) with
+the same `extern`, `Image` and `Texel` macros and the built-ins in an
+explicit block. The 3D world shader is `CLOVE_GFX_SHADER_GLSL_330`:
 complete sources, no wrapping, no built-in block.
 
 **The LOVE_2D ABI** (what both wrappers declare):
@@ -568,14 +645,25 @@ complete sources, no wrapping, no built-in block.
   `matrix_stride` (SPIRV-Cross `spvc_compiler_type_struct_member_array_stride`
   and `_matrix_stride`, `spirv_cross_c.h:1038-1040`, as LÖVE's
   `metal/Shader.mm:293`).
+- **Uniform block sizes round up to 16 bytes**: MSL rounds a struct's size
+  up to its alignment, and Metal's debug layer checks a bound length
+  against it. `clove_gfx_reflection.user_block_size` is the rounded size,
+  and the CPU copy and every upload have that size.
 - The backend keeps a **CPU copy** of the user block per shader;
   `shader_uniform()` takes CLove's tightly packed values (a `mat3` is 9
-  floats, a `vec3[4]` 12) and **scatters** them into it along the reflected
-  strides (shaderxc's `shaderxc_pack` does this), then marks it dirty. At the
-  next draw with that shader, **only if dirty** (or if its last upload lies
-  in a ring region of an earlier frame), the backend copies it into the
-  frame's ring at a 256-aligned offset and binds that offset. A user block
-  over 64 KB is refused with `CLOVE_GFX_SHADER_UNSUPPORTED` (the Simulator's
+  floats, a `vec3[4]` 12): **floats for the float types, int32 for the int
+  and bool types**, as shared code's sends deliver them; the backend
+  converts to the block's types itself. It **scatters** them into the copy
+  along the reflected strides, then marks it dirty: Metal writes ints and
+  bools along the strides itself and floats through shaderxc's
+  `shaderxc_pack`, which takes the strides from the reflection. **The two
+  counts differ**: `shader_uniform()`'s `count` is in **elements** (of the
+  declared type: 2 for two `vec3`s), `shaderxc_pack()`'s in **scalar
+  values** (6 for the same two `vec3`s). At the next draw with that shader,
+  **only if dirty** (or if its last upload lies in a ring region of an
+  earlier frame), the backend copies it into the frame's ring at a
+  256-aligned offset and binds that offset. A user block over 64 KB is
+  refused with `CLOVE_GFX_SHADER_UNSUPPORTED` (the Simulator's
   constant-buffer limit; §10).
 - On GL, `shader_uniform()` calls `glUniform*` at once (today's behaviour,
   with `glUseProgram` first); the GL program keeps the value.
@@ -604,9 +692,13 @@ its `builtinBuffer`, `userBuffer` and `textureBase` options).
 the uniforms sorted by `strcmp`, names without `[0]`, with declared type,
 array length, and on a backend with a user block the offset and strides; and
 the sampler slot. Built-ins are listed with `CLOVE_GFX_UNIFORM_BUILTIN`, so a
-lookup by name finds them as GL's does today. Sampler slots: 0 for the main
-sampler, 1.. for the others in alphabetical order, as
-`allocateTextureUnits()` assigns units today.
+lookup by name finds them as GL's does today; **a BUILTIN member's offset is
+-1** (it is not in the user block: the built-ins travel in
+`clove_gfx_builtins`). Sampler slots: 0 for the main sampler, 1.. for the
+others in alphabetical order, as `allocateTextureUnits()` assigns units
+today. **Only `LOVE_2D`'s `tex` is a BUILTIN sampler**; a `GLSL_330`
+shader's main sampler (the 3D world's `atlas`) takes slot 0 but is not
+BUILTIN, since that kind has no built-ins.
 
 - **Types**: SPIRV-Cross reports a block's bool as uint (the bool became a
   32-bit integer). CLove has no uint uniforms (`graphics_shader_toLoveType`
@@ -661,29 +753,43 @@ that). Today GL only sees a stale texture name; with handles a freed one
 would reach the backend.
 
 **Dialect gaps** (correction 11; no current shader in CLove, Idolbreakers or
-StuckInTheBox has either):
+StuckInTheBox has any of them):
 
 - **Uniform initialisers** (`extern float k = 1.0;`): GL 3.3 starts the
   uniform at 1.0; glslang's relaxed mode drops the initialiser with a warning.
-  The corrected plan: pre-fill literal initialisers into the CPU copy and
-  refuse the rest with `CLOVE_GFX_SHADER_UNSUPPORTED`. shaderxc on master
-  refuses **every** initialiser, naming the uniform (§11). Which rule stays
-  is §18's question.
+  **Decided: refused, not pre-filled.** A translating backend fails the
+  shader with `CLOVE_GFX_SHADER_UNSUPPORTED` and a message naming the
+  uniform, as shaderxc does for every initialiser (§11). The pre-fill of the
+  corrected plan is dropped.
+- **Named uniform blocks**: refused the same way (`UNSUPPORTED`, naming the
+  block). The only named block a translated shader may have is the
+  wrapper's own `CloveBuiltins`; the game's uniforms are loose `extern`s or
+  `uniform`s, which glslang gathers into the user block.
 - **`gl_FragCoord`**: its y counts from the bottom on the GL screen, from the
   canvas's top row in a GL canvas (canvases are drawn flipped), and from the
-  top on Metal everywhere. Not emulated: documented in SKILLS.md when Metal
-  ships; shaderxc reports a shader that reads it (`usesFragCoord`).
+  top on Metal everywhere. **Not emulated**: documented in SKILLS.md when
+  Metal ships. The translator only reports a shader that reads it
+  (`usesFragCoord`); what to do about it is the backend's decision, and
+  today the Metal backend does nothing (§18 keeps the question open).
+  `clove_gfx_builtins.pad_` (8 bytes at offset 216) is reserved for a
+  target height and a flip flag, should emulation ever be needed.
   `render.c`'s dither uses `gl_FragCoord` only as a seed, so its pattern
   differs by a mirror on the Metal screen; goldens compare it within
   tolerance.
 
-**No hand-written MSL.** Correction 13 allowed bootstrap MSL for the 2D
-built-ins and the 3D world shader until the translator landed. It landed
-before phase 0b (PR #64), so none is written: from W1's first draw every
-shader, built-in or the game's, 2D or 3D, goes through shaderxc, and the 3D
-shader's GLSL in `scene3d/render_shaders.h` is its only source. (This also
-removes the W1/W3 hand-off over a hand-written `msl_world.h` and its
-uniform table, and any matching of built-in sources by their text.)
+**No hand-written MSL, anywhere.** Every shader the Metal backend runs is
+GLSL translated by shaderxc: the game's, the built-ins (the 2D default and
+plain-colour shaders and the 3D world shader, the same GLSL the GL backend
+compiles) and the backend's own (the clear quad of §5.8, the drawable copy
+of §5.7). The built-ins are **translated at start-up and cached**, not at
+their first draw (shared code makes them as graphics and the 3D renderer
+start; the backend makes its own in `init()`): a cold translation and
+compile takes about 150 ms per shader on macOS and about 270 ms in the iOS
+Simulator. The backend caches
+translated MSL (and the libraries made from it) by a hash of the source,
+so the same source is never translated twice in a run; phase 2 adds an
+on-disk cache (§5.9). The 3D world shader's GLSL in
+`scene3d/render_shaders.h` is its only source.
 
 ### 5.11 Textures and samplers
 
@@ -739,8 +845,13 @@ uniform table, and any matching of built-in sources by their text.)
   (GLES today). Known gap, §18.
 - Max texture size and max anisotropy come from `caps`, never from
   `glGetIntegerv` in shared code (`image.c:43`, `font.c`'s page growth).
+- **Sampling the bound canvas** (a feedback loop: a draw into a canvas that
+  samples that canvas's own texture, in slot 0 or an extra slot): GL leaves
+  the result undefined. The Metal backend binds the 1x1 white texture in
+  that slot instead and logs it once.
 - Goldens: `images`. Mip sampling, anisotropy and a non-zero bias are not
-  covered yet: master's mipmapped image draws black (§13).
+  covered yet: master's mipmapped image draws black, which a separate PR is
+  fixing (§13, §18 item 8).
 
 ### 5.12 Lines
 
@@ -828,14 +939,14 @@ comments; this table is the summary. All are function pointers in
 
 | # | Group | Signature | Semantics |
 |---|---|---|---|
-| 1 | Device | `bool (*init)(const clove_gfx_init_desc *desc, struct SDL_Window **window)` | Creates the window (always one, hidden or not) and the context/device, sets the default state (§5.14); false leaves nothing behind (§3) |
+| 1 | Device | `bool (*init)(const clove_gfx_init_desc *desc, struct SDL_Window **window)` | Creates the window (always one, hidden or not; windowless only in a backend's unit tests) and the context/device, sets the default state (§5.14); false leaves nothing behind (§3) |
 | 2 | Device | `void (*shutdown)(void)` | Waits for the GPU, frees everything (deferred frees too), destroys the context and window |
 | 3 | Device | `void (*caps)(clove_gfx_caps *out)` | Names, limits, flags (§5.13) |
 | 4 | Device | `void (*resize)(int width, int height, int pixel_width, int pixel_height)` | The window changed size: resize the screen (hidden FBO, Metal screen texture and drawable size); shared code re-sends viewport and scissor |
 | 5 | Device | `void (*set_vsync)(int interval)` | 1 waits for the display at present, 0 does not (ignored on iOS Metal) |
-| 6 | Frame | `void (*begin_frame)(void)` | Opens a frame (§5.7) |
+| 6 | Frame | `void (*begin_frame)(void)` | Opens a frame; does not rebind the screen (§5.7) |
 | 7 | Frame | `void (*end_frame)(clove_gfx_frame_end how)` | PRESENT or OFFSCREEN; late drawable, copied by a render pass, skipped when there is none (§5.7) |
-| 8 | Frame | `bool (*read_pixels)(clove_gfx_target *target, const clove_gfx_rect *rect, unsigned char *rgba)` | RGBA8, top-down, resolved, any target, any time in the frame (§5.1) |
+| 8 | Frame | `bool (*read_pixels)(clove_gfx_target *target, const clove_gfx_rect *rect, unsigned char *rgba)` | RGBA8, top-down, resolved, any target, any time after `init()`, also outside a frame (§5.1) |
 | 9 | Frame | `void (*device_projection)(const float projection[16], const clove_gfx_target *target, float out[16])` | The canvas y flip, nothing else (§5.2) |
 | 10 | Frame | `void (*finish)(void)` | Submit everything and wait: the iOS app going to the background (§5.7) |
 | 11 | Buffers | `clove_gfx_buffer *(*buffer_new)(clove_gfx_buffer_kind kind, clove_gfx_usage usage, size_t size, const void *data)` | data may be NULL |
@@ -849,23 +960,27 @@ comments; this table is the summary. All are function pointers in
 | 19 | Textures | `void (*texture_free)(clove_gfx_texture *texture)` | Deferred |
 | 20 | Targets | `clove_gfx_target *(*target_new)(clove_gfx_texture *color, bool depth)` | A canvas, 1 sample |
 | 21 | Targets | `void (*target_free)(clove_gfx_target *target)` | Deferred; does not free the texture |
-| 22 | Targets | `void (*set_target)(clove_gfx_target *target)` | A canvas or `CLOVE_GFX_SCREEN`; state kept, shared code re-sends viewport and scissor |
+| 22 | Targets | `void (*set_target)(clove_gfx_target *target)` | A canvas or `CLOVE_GFX_SCREEN`; persists across frames; state kept, shared code re-sends viewport and scissor |
 | 23 | Targets | `void (*clear)(uint32_t flags, const float rgba[4], float depth)` | `glClear` semantics: whole target, scissor, mask, no blending, depth only with writes on; quads mid-pass on Metal (§5.8) |
 | 24 | State | `void (*viewport)(const clove_gfx_rect *rect)` | Top-left origin |
 | 25 | State | `void (*scissor)(const clove_gfx_rect *rect)` | Top-left origin, NULL = off, clipped (§5.1) |
 | 26 | State | `void (*blend)(clove_gfx_blend mode)` | §5.9 |
 | 27 | State | `void (*color_mask)(bool r, bool g, bool b, bool a)` | §5.9 |
 | 28 | State | `void (*depth)(bool test, bool write, clove_gfx_compare compare)` | Ignored on a target without depth; no depth writes with the test off (§5.9) |
-| 29 | Shaders | `clove_gfx_shader *(*shader_new)(const clove_gfx_shader_desc *desc, clove_gfx_reflection *reflection, clove_gfx_shader_result *result)` | Compile or translate; reflection; three logs, on success too (§5.10) |
+| 29 | Shaders | `clove_gfx_shader *(*shader_new)(const clove_gfx_shader_desc *desc, clove_gfx_reflection *reflection, clove_gfx_shader_result *result)` | Compile or translate (initialisers and named blocks refused); reflection; three logs, on success too (§5.10) |
 | 30 | Shaders | `void (*shader_free)(clove_gfx_shader *shader)` | Deferred |
 | 31 | Shaders | `void (*shader_use)(clove_gfx_shader *shader)` | The shader for the next draws |
-| 32 | Shaders | `void (*shader_uniform)(clove_gfx_shader *shader, int index, int first, int count, const void *data)` | From element `first`; CPU copy along the strides, uploaded when dirty (§5.10) |
+| 32 | Shaders | `void (*shader_uniform)(clove_gfx_shader *shader, int index, int first, int count, const void *data)` | `count` elements from element `first`; floats, or int32 for ints and bools; CPU copy along the strides, uploaded when dirty (§5.10) |
 | 33 | Shaders | `void (*shader_texture)(clove_gfx_shader *shader, int slot, clove_gfx_texture *texture)` | An extra sampler slot (1..); NULL or unset samples white |
-| 34 | Draw | `void (*draw)(const clove_gfx_draw *draw)` | One draw; Metal picks the cached pipeline and depth states (§5.9) |
+| 34 | Draw | `void (*draw)(const clove_gfx_draw *draw)` | One draw; Metal picks the cached pipeline (no topology in its key) and depth states (§5.9) |
 
 Outside the table, in `backend.c`: `extern const clove_gfx_backend *clove_gfx;`,
 `bool clove_gfx_start(const clove_gfx_init_desc *desc, struct SDL_Window **window);`
-and `void clove_gfx_stop(void);`.
+and `void clove_gfx_stop(void);`. The Metal backend also exports
+`int64_t clove_gfx_metal_stat(const char *name)`, its counters (passes,
+breaks, texture-write paths, buffer moves, pipelines built), **for tests
+only**: it is not part of the function table and not declared in
+`backend.h`, and shared code never calls it (§10).
 
 `tests/gfx_backend/check.sh` compiles the header with every warning an error,
 compile only, with every compiler it finds: as strict C99 through
@@ -874,13 +989,14 @@ fills the table positionally (so the count and order are checked) and pins
 the layouts (34 entries, `clove_gfx_builtins` 240 bytes with textureRect @192,
 size @208, colour @224, the vertex structs 32 and 36 bytes); as C++11, the
 header alone; and as Objective-C with ARC (clang; `-fobjc-runtime=macosx`
-off macOS), as the Metal backend's `.m` files will include it.
+off macOS), as the Metal backend's `metal_backend.m` includes it.
 `tools/check.sh` runs it, so every CI job does.
 
 **The interface is frozen at the end of phase 0c** (version 1, the
-`CLOVE_GFX_INTERFACE_VERSION`). During phase 1 a worker who needs a change
-asks the architect; the architect changes `backend.h`, this spec and the GL
-backend together.
+`CLOVE_GFX_INTERFACE_VERSION`). W1 is already building against this draft
+(§15); until the freeze, and during phase 1, a worker who needs a change
+asks the architect, and the architect changes `backend.h`, this spec and the
+GL backend together.
 
 ## 7. GL-typed public headers made opaque
 
@@ -900,7 +1016,7 @@ type or constant, and 71 sources stop including GLEW's header through
 | `src/include/shader.h` | `GLenum type`, `GLint location`, `GLuint boundTexture`, the built-in locations, `GLuint program`; `send*` take `GLint`/`GLfloat`; `compileAndAttachShader*(GLenum)` | `clove_gfx_uniform_type type`, `int index`, `clove_gfx_texture *boundTexture` (cleared when that texture is freed, §5.10), `clove_gfx_shader *shader`; `send*` take `int`/`float` and an element offset; the compile helpers go into the GL backend |
 | `src/include/gltools.h` | `GLuint texID` | the filter types stay shared; the GL part (`gltools.c`) moves to `backend/gl/gl_texture.c`; the functions take a `graphics_Image *` or `clove_gfx_texture *` |
 | `src/include/list_shaders.h` | `GLchar` arrays, `#version 330 core` | moves to `src/graphics/backend/gl/gl_shader_source.h` (the GL dialect's header and footer); the default `position()`/`effect()` bodies stay shared |
-| `src/include/offscreen.h` (hidden-window) | `GLuint` | moves to `backend/gl/gl_offscreen.h`, private |
+| `src/include/offscreen.h` (CLOVE_HIDDEN, #65) | `GLuint` | moves to `backend/gl/gl_offscreen.h`, private |
 
 Sources that use GL types outside `src/graphics/` and change with them:
 `src/fhapi/graphics_shader.c` (6 `glGetUniformLocation`, `GL_*` uniform
@@ -958,9 +1074,10 @@ per-draw re-upload of the image quad, glyph pages growing to fit big glyphs
 
 ## 9. CLOVE_HIDDEN and screenshots
 
-The hidden-window branch (319ecfb1) adds `graphics_setHidden(hidden,
-offscreen)`, `graphics_bindScreen`, `graphics_presentHidden` and
-`offscreen.c`. A hidden run always has a window, created with
+CLOVE_HIDDEN (`claude/hidden-window`, on master since PR #65, 7abf282f)
+added `graphics_setHidden(hidden, offscreen)`, `graphics_bindScreen`,
+`graphics_presentHidden` and `offscreen.c`. A hidden run always has a window
+(hidden runs keep starting SDL's video; §3), created with
 `SDL_WINDOW_HIDDEN` and never shown, with `SDL_HINT_MAC_BACKGROUND_APP`
 set before SDL starts. It draws into the window's own framebuffer when that
 keeps what is drawn (checked at start by clearing it to two colours and
@@ -988,18 +1105,32 @@ as the window's. In the backend world:
   `read_pixels` reads the screen texture. Screenshots (`CLOVE_SCREENSHOT`,
   `CLOVE_ERROR_SCREENSHOT`) are the same bytes as in a window.
 - `graphics_captureScreenshot()` reads the screen whatever canvas is bound
-  (hidden-window's; master reads the bound framebuffer): `read_pixels(
-  CLOVE_GFX_SCREEN, ...)`.
+  (master since #65): `read_pixels(CLOVE_GFX_SCREEN, ...)`.
 - The golden harness pins `CLOVE_HIDDEN=0` (§13).
 
-## 10. Metal backend (W1)
+## 10. Metal backend (W1, being built)
 
-Everything above binds W1. Additionally:
+W1 is the Metal session, building the backend now on `claude/metal-backend`
+against this draft header (§15). Everything above binds it. Additionally:
 
-- **Files**: `src/graphics/backend/metal/*.m` (ARC) and headers. Objective-C
-  appears nowhere else. No MSL is written by hand (§5.10): shaderxc
-  translates every shader; `newLibraryWithSource` and a cache of libraries by
-  a hash of the source are W1's.
+- **One file** (the owner's decision, §1 decision 9):
+  `src/graphics/backend/metal/metal_backend.m`, Objective-C with ARC, the
+  only file in `backend/metal/`, kept **under 5,000 lines** (estimate
+  3.0-3.8k). No headers of its own (no shared MSL header) and no MSL at all:
+  shaderxc translates every shader, the built-ins and the backend's own
+  included (§5.10). Objective-C appears nowhere else in the engine. Its
+  tests are `tests/gfx_metal/` and its build `cmake/gfx_metal.cmake`,
+  separate files. If the file ever heads past 5,000 lines, that goes back
+  to the owner.
+- **Translation and caches**: `shader_new` translates with shaderxc and
+  compiles with `newLibraryWithSource`; translated MSL and the libraries are
+  cached by a hash of the source. A shader is translated and compiled when
+  it is made (`shader_new`), never at its first draw, and the built-ins are
+  made **early, at start-up**: the backend's own in `init()`, the others
+  when shared code makes them as graphics (and the 3D renderer) start. A
+  cold one costs about 150 ms on macOS and about 270 ms in the iOS
+  Simulator. Phase 2 adds an on-disk cache and an asynchronous pipeline
+  pre-build (§5.9, §15).
 - **Autorelease pools**: CLove's frame runs from plain C with no enclosing
   pool, and `[queue commandBuffer]`, `[layer nextDrawable]` and pass
   descriptors are autoreleased, so without a pool drawables are never
@@ -1033,14 +1164,18 @@ Everything above binds W1. Additionally:
   256 (`CLOVE_GFX_RING_ALIGNMENT`; iOS devices need 4); depth, stencil and
   MSAA textures in private storage; no sample count of 2.
 - **Command buffers** (correction 6): per frame, an **upload command buffer**
-  enqueued before the render command buffer. Writes to resources the current
-  frame has not used yet (a new texture's data, glyphs added to a page before
-  its first draw this frame, mip builds and the re-allocation behind
-  `texture_mipmaps`, §5.11) go there with a blit encoder and need no
-  render-pass break. A write to a texture **already used this frame** ends
-  the render encoder, blits in the render command buffer and resumes with load
-  action LOAD (as LÖVE's `useBlitEncoder`). Buffers live in CPU copies and
-  reach the ring with a memcpy (§5.6) and need neither.
+  enqueued before the render command buffer. A texture write takes the
+  cheapest of §5.6's four paths that keeps GL's order: in place when nothing
+  on the GPU uses the texture; an idle spare backing for a whole write to a
+  busy texture; the upload command buffer, with a blit encoder and no
+  render-pass break, for a region this frame has not sampled (a new
+  texture's data, glyphs added to a page before its first draw this frame,
+  mip builds and the re-allocation behind `texture_mipmaps`, §5.11), unless
+  a clear of that canvas is still pending; and only last, for a region
+  **already sampled this frame**, a pass break: end the render encoder,
+  blit in the render command buffer and resume with load action LOAD (as
+  LÖVE's `useBlitEncoder`). Buffer writes need neither command buffer: they
+  rename into the ring or dedicated storage with a memcpy (§5.6).
 - **The sync rule**: a command buffer runs only after every command buffer
   enqueued ahead of it in the same queue has started (Apple,
   `MTLCommandBuffer.commit`), and `enqueue` reserves that place. So the
@@ -1068,35 +1203,46 @@ Everything above binds W1. Additionally:
 - **Hidden mode** (correction 7): a hidden window, no `CAMetalLayer`, decided
   in §9. Nothing is ever shown and nothing takes the focus.
 - **Testing rule**: no agent runs a windowed CLove on the owner's Mac. Every
-  Metal test runs with `CLOVE_HIDDEN=1` and `MTL_DEBUG_LAYER=1`.
-- **Where Metal runs: a gate before W1 starts.** Day 1 of phase 1 is a CI
-  probe on `macos-26` (macos-14 was retired on 2026-11-02) that creates an
-  `MTLDevice`, renders offscreen and reads back. W1 starts only after it.
-  If it works, Metal goldens run in CI (`.github/workflows/metal.yml`). If
-  not, CI only compiles the Metal code and runs the translator tests, and
-  there is **no sanctioned place to run Metal**: everything else in this work
-  runs in Docker on Linux, where Metal does not exist. The architect then
-  asks the owner whether hidden Metal runs (`CLOVE_HIDDEN=1`, no window, no
-  Dock icon, no focus) may run on the Mac, and records the answer here before
-  W1 starts (§18).
-- **Budget**: about 3-4k lines of Objective-C (correction 12; LÖVE's
-  `metal/*.mm` is about 4,750).
+  Metal test runs with `CLOVE_HIDDEN=1` (or windowless, in
+  `tests/gfx_metal`) and `MTL_DEBUG_LAYER=1`. **Never Metal shader
+  validation in the iOS Simulator.**
+- **Where Metal runs: in CI.** GitHub's `macos-15`, `macos-26` and
+  `macos-15-intel` runners render Metal offscreen, so the Metal goldens can
+  run in CI (W1's `.github/workflows/metal.yml`). The day-1 probe this
+  section asked for is answered, and the owner need not be asked about
+  Metal runs on the Mac (§18 item 9).
+- **`tests/gfx_metal/spike/`**: the spike's scene is expressed as
+  `static const` data tables. Only if the native gate still flags those
+  tables does `check_native.py`'s `owned()` exempt that directory, with a
+  comment saying why.
+- **`clove_gfx_metal_stat(name)`**: exported for tests only (passes, breaks,
+  texture-write paths, buffer moves, pipelines built). Documented as
+  test-only in `metal_backend.m`; not part of the function table, not in
+  `backend.h`, never called by shared code (§6).
+- **Budget**: one file under 5,000 lines, estimated at 3.0-3.8k
+  (correction 12 said 3-4k lines; LÖVE's `metal/*.mm` is about 4,750).
 
-## 11. Shader translator (W2, landed)
+## 11. Shader translator (W2, done)
 
-W2's part is on master: `src/graphics/shaderxc/` (d713aa1d, PR #64), written
-against an earlier copy of this spec. What it does, checked in the code:
+W2 is **done**: the Metal session wrote the translator, and it is on master
+as `src/graphics/shaderxc/` (d713aa1d, PR #64), with its build
+`cmake/shaderxc.cmake` and the 7 lines in `tools/check.sh` that turn it on
+and build and run `tests/shaderxc`. It was written against an earlier copy
+of this spec. What it does, checked in the code:
 
 - **API** (C, `shaderxc.h`, over glslang's and SPIRV-Cross's C APIs; the two
   libraries are C++17): `shaderxc_translateLove` (LOVE-style bodies, wrapped
-  in its GLSL 3.30 variant of `list_shaders.h` with the built-ins in the
-  explicit std140 block `CloveBuiltins`, 240 bytes) and `shaderxc_translate`
-  (complete GLSL 3.30 pairs: the 3D world shader). The result: MSL per stage,
+  in its `#version 330 core` variant of `list_shaders.h` with the built-ins
+  in the explicit std140 block `CloveBuiltins`, 240 bytes) and
+  `shaderxc_translate` (complete GLSL 3.30 pairs: the 3D world shader). The
+  result: MSL per stage,
   SPIR-V, the built-in and user block sizes, uniforms sorted by name (offset,
   size, base type, components, columns, array size, array and matrix
   strides, the built-in flag), samplers by slot, `usesFragCoord`, and the
   warnings of a successful compile. `shaderxc_pack` writes send values into
-  a CPU copy of a block along the strides.
+  a CPU copy of a block along the strides it takes from the reflection; its
+  `count` is in scalar values (floats), not in elements as
+  `shader_uniform()`'s is (§5.10).
 - **glslang**: Vulkan relaxed rules with `AUTO_MAP_BINDINGS |
   AUTO_MAP_LOCATIONS`; the default uniform block named `CloveUser` at set 0,
   binding 0 (`glslang_shader_set_default_uniform_block_set_and_binding`);
@@ -1105,11 +1251,17 @@ against an earlier copy of this spec. What it does, checked in the code:
   (`shaderxc.c:204-260`). Linking merges the two stages' default blocks into
   one with the same offsets in both (glslang `mergeGlobalUniformBlocks`); two
   stages compiled apart would each get their own offsets.
-- **SPIRV-Cross**: MSL 2.1 for macOS or iOS; the depth fix-up, a y flip and
-  `[[point_size]]` as options; each block mapped to its `[[buffer(n)]]` in
-  both stages and each sampler to its slot (§5.10's table).
-- **Refusals**: a uniform with an initialiser (every one; §5.10) and any
-  named uniform block other than the two.
+- **SPIRV-Cross**: MSL 2.1 for macOS or iOS; the depth fix-up
+  (`FIXUP_DEPTH_CONVENTION`, which the Metal backend sets for every shader,
+  §5.3), a y flip and `[[point_size]]` as options; each block mapped to its
+  `[[buffer(n)]]` in both stages and each sampler to its slot (§5.10's
+  table).
+- **Refusals** (`SHADERXC_UNSUPPORTED`, naming what it refuses): a uniform
+  with an initialiser (every one: decided, §5.10) and any named uniform
+  block other than `CloveBuiltins` (the user block, `CloveUser`, is the one
+  glslang makes from the loose uniforms).
+- **`usesFragCoord`**: reported, nothing more. Whether to flip is the
+  backend's decision (§5.10).
 - **Tests**: `tests/shaderxc` (the built-ins, `effects.fh`'s shaders, every
   shape `love.shader.send` takes, uniforms in both stages, a uniform array
   through `shaderxc_pack`, a 3D-style pair with `atlas`, text built at run
@@ -1117,23 +1269,25 @@ against an earlier copy of this spec. What it does, checked in the code:
   compiles every result with `newLibraryWithSource`
   (`tests/shaderxc/metal_compile.m`), and reports when there is none.
   `tools/check.sh` builds and runs it on every OS, so the macOS CI jobs
-  compile the MSL wherever the runner has a device; the day-1 probe (§10)
-  says whether they do.
+  compile the MSL: their runners have a Metal device (§10).
 - **Licences**: `licenses/glslang` (in full, with its GPL-3-with-Bison-
   exception text) and `licenses/SPIRV-Cross` (correction 17).
 
 What is left, and who does it:
 
-- **Phase 0c (architect)**: `LOVE_2D_Z` from 50.05 to `CLOVE_GFX_2D_Z`
-  (0.1), taking the constants from `backend.h` (§5.3).
+- **Phase 0c**: `LOVE_2D_Z` from 50.05 to `CLOVE_GFX_2D_Z` (0.1), taking
+  the constants from `backend.h` (§5.3). shaderxc is W1's now (§14), so the
+  architect asks W1 for it, in time for phase 0c.
 - **Phase 0c (architect)**: a test that runs every corpus shader through
   both the GL backend (under Xvfb, in Docker) and shaderxc and compares the
   reflections: names, types (uint read as bool), array lengths, sampler
   slots, and which names GL drops as inactive (§5.10). On Linux, no window.
-- **Phase 1 (W1)**: turning a `shaderxc_Result` into `clove_gfx_reflection`
-  (uint → BOOL, the strides), the library cache, the 64 KB refusal, and
-  every Metal compile running under `MTL_DEBUG_LAYER=1` in the Metal goldens.
-- **Owner**: the initialiser rule (§18).
+- **W1**: turning a `shaderxc_Result` into `clove_gfx_reflection` (uint →
+  BOOL, the strides, offset -1 for BUILTIN members, the user block size
+  rounded up to 16), the MSL and library cache, the built-ins translated at
+  start-up, the 64 KB refusal, and every Metal compile running under
+  `MTL_DEBUG_LAYER=1` in the Metal goldens (never shader validation in the
+  Simulator, §10).
 
 ## 12. 3D (W3)
 
@@ -1148,8 +1302,12 @@ What is left, and who does it:
   for `LAYER_TOOL`, the world shader as `CLOVE_GFX_SHADER_GLSL_330` with
   `main_sampler = "atlas"`, uniforms through reflection. Its `glGet*` save and
   restore goes: shared code's CPU state is restored instead.
-- The GLSL moves to `src/scene3d/render_shaders.h`; on Metal it goes through
-  shaderxc like every other shader (§5.10).
+- The GLSL moves to `src/scene3d/render_shaders.h`, its only source; on
+  Metal it goes through shaderxc like every other shader, with the depth
+  fix-up that makes its self-built `gl_Position` right (§5.3), and it is
+  created at start-up with the other built-ins, not at the first 3D draw
+  (§5.10). There is no hand-written MSL version of it and no hand-off of
+  one between W1 and W3.
 - **Bit-exact on GL** (`3d_world` golden). On Metal, `3d_world` within
   tolerance once W1's backend draws (phase 1's end, or phase 2).
 - **W3 is the first user of several GL-backend paths**: `depth()`,
@@ -1193,8 +1351,9 @@ What is left, and who does it:
   differ), the architect fixes them in this section, and every scene also gets
   a side-by-side review once. The Metal run (macOS, `CLOVE_HIDDEN=1`,
   `CLOVE_GFX=metal`, `MTL_DEBUG_LAYER=1`) is W1's
-  `tests/gfx_metal/run_golden_metal.sh`; `run_golden.sh` itself never runs
-  clove outside Linux.
+  `tests/gfx_metal/run_golden_metal.sh`, and it can run in CI: the
+  `macos-15`, `macos-26` and `macos-15-intel` runners render Metal offscreen
+  (§10). `run_golden.sh` itself never runs clove outside Linux.
 - **Exit status**: 0 all matched, 1 a scene failed, 2 a setup error, 3 a scene
   failed **and** the renderer differs from `expected/RENDERER.txt`. The CI
   job turns 3 into a warning, with the pictures and differences kept as an
@@ -1205,22 +1364,30 @@ What is left, and who does it:
   on 04bb54c2 (no engine change for Linux in between: the first 15 are still
   identical there). The CI job runs on `ubuntu-24.04-arm` in an
   `ubuntu:24.04` container with the image's packages, so it matches.
+- **Unchanged by CLOVE_HIDDEN** (master 7abf282f, PR #65): all 20 identical,
+  twice with `--3d` and once in a 2D-only build. Nothing to re-record: the
+  harness pins `CLOVE_HIDDEN=0`, so the scenes still draw in a window (to
+  FBO 0, which `graphics_bindScreen()` binds as before), and the change #65
+  makes to what a windowed run photographs, `captureScreenshot()` reading
+  the screen while a canvas is bound, is in no scene yet (below).
 - **Not covered yet, on purpose**:
   - mip sampling, anisotropy and a non-zero LOD bias: master's mipmapped
-    image draws black (it builds the chain while `GL_TEXTURE_MAX_LEVEL` is 0;
-    ios-port fixes it). **Added at the pre-0b re-record**, to `images`: a mip
-    draw with bias 1.5 and a 16x anisotropic mip draw of a checker squeezed
-    8:1;
-  - reading the screen while a canvas is bound: master reads the bound
-    canvas (and past its edges), hidden-window reads the screen. **Added at
-    the pre-0b re-record**: a scene that ends `love_draw` with a canvas bound;
+    image draws black (it builds the chain while `GL_TEXTURE_MAX_LEVEL` is 0).
+    A separate PR is fixing it, with the `love.image.refresh` crash (§18
+    items 7 and 8); ios-port has a fix of its own. **Added at the pre-0b
+    re-record**, to `images`: a mip draw with bias 1.5 and a 16x anisotropic
+    mip draw of a checker squeezed 8:1;
+  - reading the screen while a canvas is bound: master reads the screen
+    since #65 (it read the bound canvas, and past its edges, before).
+    **Added at the pre-0b re-record**: a scene that ends `love_draw` with a
+    canvas bound;
   - the deliberate changes of §5.14 depend on what GL happens to have bound,
     or on undefined behaviour: no golden.
-- **Re-record before phase 0b**, after ios-port and CLOVE_HIDDEN land, and
-  review every changed picture. Expected changes: ios-port fixes mipmaps (the
-  mipmapped checker in `images` draws black on master and grey after) and
-  removes the per-draw quad upload (no pixel change). The re-recorded set is
-  the baseline phase 0b-c must keep.
+- **Re-record before phase 0b**, after ios-port and the mipmap fix land
+  (CLOVE_HIDDEN already has, changing nothing), and review every changed
+  picture. Expected changes: the mipmap fix turns the mipmapped checker in
+  `images` from black to grey; ios-port removes the per-draw quad upload (no
+  pixel change). The re-recorded set is the baseline phase 0b-c must keep.
 - Determinism: the first 15 recorded once and compared twice more (plus a
   separate 2D-only build); the 5 new ones recorded once, then compared in a
   fresh build in another folder; then the whole set twice more with
@@ -1232,6 +1399,23 @@ One owner per file per phase; no file is owned twice within a phase. A worker
 who needs a change in a file they do not own asks its owner. Files nobody
 owns in a phase (the rest of the tree) are not edited in that phase.
 
+**W1 — the Metal session, from now to phase 2** (on `claude/metal-backend`;
+it started before phase 0b and works alongside the architect's pre-0b and
+phase 0b-c):
+
+| Files |
+|---|
+| `src/graphics/backend/metal/metal_backend.m`, the only file in `backend/metal/` (§1 decision 9) |
+| `cmake/gfx_metal.cmake` |
+| `tests/gfx_metal/**` (the spike and the Metal golden runner included) |
+| `.github/workflows/metal.yml` |
+| `src/graphics/shaderxc/**`, `cmake/shaderxc.cmake`, `tests/shaderxc/**`: W1 wrote them (W2, #64) and is their only user; the architect asks W1 for phase 0c's changes there (the 2D z, `backend.h`'s constants; §11) |
+
+Lines W1 needs in an architect-owned file (the include of
+`cmake/gfx_metal.cmake` in `CMakeLists.txt`, a step in `tools/check.sh` or
+`check.yml`, its lines in `CHANGELOG.md` and `CLAUDE.md`) go through the
+architect, by the rule above.
+
 **Phase 0b-c — architect** (after ios-port and CLOVE_HIDDEN are on master):
 
 | Files |
@@ -1239,12 +1423,11 @@ owns in a phase (the rest of the tree) are not edited in that phase.
 | `src/graphics/*.c` (all shared graphics code) |
 | `src/graphics/backend/backend.h`, `src/graphics/backend/backend.c` |
 | `src/graphics/backend/gl/**` |
-| `src/graphics/shaderxc/**`, `tests/shaderxc/**` (the 2D z constant, `backend.h`'s types) |
 | `src/include/{graphics,image,canvas,font,batch,mesh,shader,gltools,list_shaders,gl,vertex,geometry,offscreen}.h` |
 | `src/fhapi/graphics_shader.c`, `src/fhapi/graphics_mesh.c`, `src/luaapi/graphics_shader.c`, `src/luaapi/graphics_mesh.c`, `src/luaapi/graphics.c` (the camera defaults) |
 | `src/scene3d/render.c` (its include line only) |
 | `src/error/error_screen.c`, `src/ui/ui.c`, `src/fh_mainactivity.c`, `src/lua_mainactivity.c` (only where they call graphics internals that change) |
-| `CMakeLists.txt`, `cmake/gfx_metal.cmake` (the guard of §4), `cmake/shaderxc.cmake` |
+| `CMakeLists.txt` (the Metal guard of §4 included; it creates neither `cmake/gfx_metal.cmake` nor `cmake/shaderxc.cmake`) |
 | `tests/golden/**`, `tests/gfx_backend/**`, `tools/check.sh` |
 | `docs/GRAPHICS_BACKEND.md`, `CLAUDE.md`, `CHANGELOG.md`, `.github/workflows/check.yml` |
 
@@ -1252,7 +1435,7 @@ owns in a phase (the rest of the tree) are not edited in that phase.
 
 | Owner | Files |
 |---|---|
-| **W1 Metal core** | `src/graphics/backend/metal/**`; `cmake/gfx_metal.cmake`; `src/graphics/shaderxc/**`, `cmake/shaderxc.cmake`, `tests/shaderxc/**` (the translator's only user now); `tests/gfx_metal/**` (the Metal golden runner included); `.github/workflows/metal.yml` |
+| **W1 Metal** (the Metal session) | as above, unchanged |
 | **W3 3D** | `src/scene3d/render.c`; `src/scene3d/render_shaders.h` (new); `tests/golden/scenes/3d_*.fh`; `tests/golden/expected/3d_*.png` |
 | **Architect** | everything phase 0b-c owned that is not listed above for a worker: `backend.h`, `backend.c`, `backend/gl/**`, shared graphics, `CMakeLists.txt`, this spec, the rest of `tests/golden/**`, `tests/gfx_backend/**`, `CHANGELOG.md`, `CLAUDE.md`, `.github/workflows/check.yml` |
 
@@ -1267,22 +1450,24 @@ W3's).
 | Phase | Who | Done when | PRs |
 |---|---|---|---|
 | 0a | Architect | This spec, `backend.h` draft compiling as C99, C++11 and Objective-C, goldens recorded, CI job | 1 (branch `claude/gfx-backend-spec`) |
-| (W2) | W2 | The translator, on master before 0b (PR #64) | done |
-| pre-0b | Owner, then architect | The owner merges ios-port and CLOVE_HIDDEN; the architect re-records the goldens on the new master, adds the deferred cases (§13), and the owner reviews the changed pictures | – |
+| W2 | The Metal session | The translator, on master before 0b (PR #64) | **done** |
+| W1, early | The Metal session, on `claude/metal-backend` | **Under way.** Started before phase 0b, in parallel with pre-0b and phase 0b-c: `metal_backend.m` and `tests/gfx_metal` against this draft `backend.h`, tested through the backend's own test driver (windowless or hidden; CI's macOS runners can run Metal, §10). Interface changes go through the architect until the freeze (§6). Its done criterion is phase 1's | (phase 1's) |
+| pre-0b | Owner, then architect | CLOVE_HIDDEN is merged (PR #65). The owner merges ios-port and the separate PR fixing the mipmaps and the `love.image.refresh` crash (§18 items 7 and 8); the architect re-records the goldens on the new master, adds the deferred cases (§13), and the owner reviews the changed pictures | – |
 | 0b | Architect | `backend.c` registry and GL device, frame, targets and state behind the interface; `graphics.c`/`canvas.c` through it; headers opaque (§7). Goldens bit-exact | 1 |
-| 0c | Architect | Buffers, textures, shaders and draws through the interface; fan/loop conversion; CPU-side state; the 2D near plane moved; fhapi/luaapi de-GL'd; `finish()` in `fh_mainactivity.c`; shaderxc's 2D z; the reflection comparison test (§11); `tests/gfx_backend/gl_paths` (§12); `CLOVE_GFX_METAL` still off by default, `gfx_metal.cmake` guarding it. Goldens bit-exact. **Interface frozen (v1)** | 1-2 |
-| 1 | W1, W3 in parallel, after the CI probe (§10) | **W1**: every 2D scene (`blend_modes`, `canvas`, `scissor_screen`, `scissor_canvas`, `clear_scissor`, `color_mask`, `fonts`, `batch`, `buffer_lifetime`, `mesh`, `shapes`, `shader_hdr`, `shader_uniforms`, `line_widths`, `images`, `initial_state`, `transforms_z`, `ui_particles`, `error_screen`: 19, the translated custom shaders and colours above 1.0 of `shader_hdr` included) within tolerance on Metal, built with `-DCLOVE_GFX_METAL=ON`, run with `CLOVE_GFX=metal`, `CLOVE_HIDDEN=1`, `MTL_DEBUG_LAYER=1`, wherever §10's gate allows; GL still the default. **W3**: render.c on the interface, bit-exact on GL | 2-3 |
-| 2 | Architect (with W1 and W3) | `3d_world` within tolerance on Metal; all goldens within tolerance; perf check; `CLOVE_GFX_METAL` on by default on Apple (`CMakeLists.txt`), so Metal is the macOS default with GL fallback; the `macos-15` jobs then start on Metal wherever the runner has a device | 1-2 |
-| 3 | Architect | iOS on Metal **in the Simulator** (correction 12); GLES stays the fallback. Device tests listed separately, later, as IOS_PORT.md has real devices as "later, not now" | 1-2 |
+| 0c | Architect | Buffers, textures, shaders and draws through the interface; fan/loop conversion; CPU-side state; the 2D near plane moved; fhapi/luaapi de-GL'd; `finish()` in `fh_mainactivity.c`; shaderxc's 2D z (asked of W1, §11); the reflection comparison test (§11); `tests/gfx_backend/gl_paths` (§12); `CLOVE_GFX_METAL` still off by default, guarded in `CMakeLists.txt` until W1's `gfx_metal.cmake` is on master (§4). Goldens bit-exact. **Interface frozen (v1)** | 1-2 |
+| 1 | W1 (already under way), W3, in parallel | **W1**: every 2D scene (`blend_modes`, `canvas`, `scissor_screen`, `scissor_canvas`, `clear_scissor`, `color_mask`, `fonts`, `batch`, `buffer_lifetime`, `mesh`, `shapes`, `shader_hdr`, `shader_uniforms`, `line_widths`, `images`, `initial_state`, `transforms_z`, `ui_particles`, `error_screen`: 19, the translated custom shaders and colours above 1.0 of `shader_hdr` included) within tolerance on Metal, built with `-DCLOVE_GFX_METAL=ON`, run with `CLOVE_GFX=metal`, `CLOVE_HIDDEN=1`, `MTL_DEBUG_LAYER=1`, in CI on the macOS runners (§10); GL still the default. **W3**: render.c on the interface, bit-exact on GL | 2-3 |
+| 2 | Architect (with W1 and W3) | `3d_world` within tolerance on Metal; all goldens within tolerance; perf check; W1's asynchronous pipeline pre-build and on-disk cache of the translated MSL and of Metal binary archives (§5.9); `CLOVE_GFX_METAL` on by default on Apple (`CMakeLists.txt`), so Metal is the macOS default with GL fallback; the `macos-15` jobs then start on Metal wherever the runner has a device | 1-2 |
+| 3 | Architect | iOS on Metal **in the Simulator** (correction 12). GLES stays iOS's backend until Metal also passes on a device (the owner's decision, §1); device tests listed separately, later, as IOS_PORT.md has real devices as "later, not now" | 1-2 |
 
-**Effort** (correction 12): about **10-13 agent-weeks**, **7-9 calendar
-weeks after the prerequisites** (ios-port and CLOVE_HIDDEN merged, not
-counted), **3-4k lines of Objective-C**, about 9-12 PRs. The phase table
-alone adds up to about 10 (2 + 3 × 2 + 1 + 1); the caches, rename semantics,
-mid-pass clears and uniform blocks of the corrections are inside W1's and W2's
-two weeks only if nothing surprises, hence the range. W2's share, about two
-agent-weeks, is done (PR #64), and with it the bootstrap MSL that W1 and W3
-would have written.
+**Effort** (correction 12, updated): about **10-13 agent-weeks** in all, of
+which W2's two are spent (PR #64): **about 8-11 left**. **7-9 calendar weeks
+after the prerequisites** (ios-port merged, not counted; CLOVE_HIDDEN is in)
+assumed W1 starting after phase 0c; W1 running now, in parallel with pre-0b
+and phase 0b-c, can only shorten that. **The Metal backend: one file under
+5,000 lines** (estimate 3.0-3.8k; §1 decision 9). About 9-12 PRs, #64 among
+them. The phase table alone adds up to about 10 (2 + 3 × 2 + 1 + 1); the
+caches, rename semantics, mid-pass clears and uniform blocks of the
+corrections fit in W1's weeks only if nothing surprises, hence the range.
 
 GL stays the default until phase 2, by the build option of §4, so master
 works throughout.
@@ -1299,10 +1484,9 @@ works throughout.
 3. **Pixel parity across backends**: MSAA, text antialiasing, lines,
    `gl_FragCoord`. Tolerance plus one side-by-side review per scene.
 4. **Metal in CI** (correction 7): the old evidence was about PyTorch MPS,
-   not rendering; WebGL on ANGLE-Metal worked on macos-14 runners
-   (WebKit 278277). The `macos-26` probe gates W1 (§10). Without Metal in CI
-   there is no place to run Metal unless the owner allows hidden runs on the
-   Mac (§18).
+   not rendering. **Resolved**: the `macos-15`, `macos-26` and
+   `macos-15-intel` runners render Metal offscreen, so the Metal goldens can
+   run in CI (§10).
 5. **Windows on the owner's Mac**: the rule in §10; the golden harness never
    runs clove outside Linux.
 6. **Build cost**: glslang and SPIRV-Cross are C++ and add build time and size
@@ -1328,77 +1512,103 @@ works throughout.
 12. **LÖVE 12 is unreleased** (`changes.txt`: "Released: N/A"). A strong
     precedent, including its Simulator code paths, not a stable release
     (correction 17).
+13. **iOS MSAA bandwidth**: on iOS's tile GPUs, storing the MSAA screen at
+    every intermediate pass break and resolving it at the end (§10) costs
+    memory bandwidth. A later optimisation, not part of any phase here.
+14. **Metal 4**: a Metal 4 command queue would need explicit barriers where
+    the backend now relies on Metal's own ordering (the upload command
+    buffer, texture writes, the ring). Nothing in this spec uses one.
 
 ## 17. The 17 corrections and where each lives
 
 | # | Correction | Where |
 |---|---|---|
-| 1 | `buffer_write` renames a buffer used this frame or in flight; batch and mesh uploads through the per-frame ring, 256-byte aligned; contents kept in a CPU copy, never copied from a recycled region | §5.6; `backend.h` `buffer_write`, `begin_frame`, `CLOVE_GFX_RING_ALIGNMENT`; goldens `batch`, `mesh`, `buffer_lifetime` |
+| 1 | `buffer_write` renames a buffer used this frame or in flight; batch and mesh uploads through the per-frame ring, 256-byte aligned; contents kept for the buffer's life, and no draw binds an earlier frame's region (the bind-time rule, as the Metal session corrected it) | §5.6; `backend.h` `buffer_write`, `begin_frame`, `CLOVE_GFX_RING_ALIGNMENT`; goldens `batch`, `mesh`, `buffer_lifetime` |
 | 2 | Vertex colours stay float32; values above 1.0 survive | §5.4; `backend.h` `clove_gfx_layout`, `clove_gfx_vertex_2d/3d`; golden `shader_hdr` |
 | 3 | Every Metal vertex function writes the point size | §5.5, §11; `backend.h` `draw`; goldens `mesh`, `shapes` |
-| 4 | The depth 0..1 conversion in exactly one place: the Metal vertex epilogue (SPIRV-Cross fix-up) | §5.3; `backend.h` file comment and `device_projection` |
+| 4 | The depth 0..1 conversion in exactly one place: the Metal vertex epilogue (SPIRV-Cross fix-up, in every translated shader) | §5.3; `backend.h` file comment and `device_projection` |
 | 5 | Pipeline-state and depth-state caches, with keys (the initial blend state an eighth value); pre-built on `shader_new` | §5.9; `backend.h` `clove_gfx_blend`, `draw`; W1 scope §10 |
 | 6 | SDL_GPU's loss is the Simulator, not the copy-pass model; a per-frame upload command buffer on Metal, committed before the render one at every wait | §10, §16 risk 2 and 11 |
-| 7 | CI evidence corrected; the macos-26 probe gates W1; hidden Metal without a layer; `MTL_DEBUG_LAYER=1`; no windowed CLove on the owner's Mac | §9, §10, §16 risk 4 and 5; the harness's Docker hop (§13) |
+| 7 | CI evidence corrected (CI's macOS runners do render Metal); hidden Metal without a layer; `MTL_DEBUG_LAYER=1`; no windowed CLove on the owner's Mac | §9, §10, §16 risk 4 and 5; the harness's Docker hop (§13) |
 | 8 | Scissor convention per target type (screen bottom-up, canvas top-down), re-applied on target change and resize | §5.1; `backend.h` conventions, `set_target`, `resize`, `scissor`; goldens `scissor_screen`, `scissor_canvas` |
 | 9 | Mid-pass depth clear as a quad; load actions only at a pass start | §5.8; `backend.h` `clear`; goldens `clear_scissor`, `3d_world` |
 | 10 | Uniform layout: per-draw built-ins block (240 bytes, setVertexBytes) plus a std140 user block, both stages linked, uploaded only when dirty, 256-aligned | §5.10, §11; `backend.h` `clove_gfx_builtins`, `clove_gfx_uniform` strides, `shader_uniform`; `tests/gfx_backend` pins the layout; golden `shader_uniforms` |
-| 11 | Dialect gaps: uniform initialisers, `gl_FragCoord` origin (documented) | §5.10, §11, §18; `backend.h` `CLOVE_GFX_SHADER_UNSUPPORTED` |
-| 12 | Effort 10-13 agent-weeks, 7-9 calendar weeks after prerequisites, 3-4k lines of Objective-C; phase 3 gated on the Simulator only | §15 |
-| 13 | Hand-written MSL only to bootstrap, until the translator lands | moot: it landed first (§5.10, §11) |
+| 11 | Dialect gaps: uniform initialisers (refused), named blocks (refused), `gl_FragCoord` origin (documented, not emulated) | §5.10, §11, §18; `backend.h` `CLOVE_GFX_SHADER_UNSUPPORTED` |
+| 12 | Effort 10-13 agent-weeks, 7-9 calendar weeks after prerequisites, 3-4k lines of Objective-C (now: one file under 5,000 lines, §1 decision 9); phase 3 gated on the Simulator only | §15 |
+| 13 | Hand-written MSL as a stopgap until the translator lands | superseded: the translator landed first, and no MSL is written by hand anywhere, the built-ins included (§5.10, §11) |
 | 14 | Late drawable acquisition; skip the present on nil; CPU pacing shared | §5.7, §10; `backend.h` `end_frame` |
 | 15 | 2D z off the near plane | §5.3: the near plane moves to -100, the vertices stay at 0.1; `backend.h` `CLOVE_GFX_2D_Z*`; golden `transforms_z` |
 | 16 | Every GL-typed public header made opaque, listed | §7; ownership §14 |
 | 17 | glslang licence (GPL-3 bison exception), `ENABLE_OPT=OFF`, C++17; LÖVE 12 unreleased; Mac1 fallback by Apple's feature tables; ANGLE details; ios-port's ~31 sites budgeted | §4, §8, §10, §11, §16 risks 10 and 12 |
 
-## 18. Open questions for the owner
+## 18. Questions for the owner
 
-Not decided here; each has a recommendation.
+The numbers are the ones this section has always used, so references to "§18
+item n" stay valid; items 14 and 15 are new. Open questions are at the end.
 
-1. **Minimum OS for Metal**: macOS 10.15 and iOS 13 (MSL 2.1-2.2, as LÖVE
-   12). The plan recommended it; confirm. (The iOS port's iOS 16 target is
-   above it either way.)
-2. **GLES on iOS**: keep it as the fallback until Metal passes in the
-   Simulator *and* on a device. Recommended; confirm, since devices are
-   "later, not now".
-3. **Quirks after parity** (§5.14): fix them one by one once Metal is the
-   macOS default, each with re-recorded goldens? Recommended: yes, the
-   initial blend state and `sendTexture`'s unit order first.
-4. **Wide lines**: today desktop draws 1 pixel whatever the width; ios-port
-   builds wide lines from triangles on ES. Unify on triangles for every
-   backend? It changes the `line_widths` picture on desktop. Recommended: yes,
-   after phase 2.
-5. **LOD bias on Metal before macOS/iOS 26**: ignore it (as GLES does today),
-   or emulate it in the translated shader? Recommended: ignore; few games set
-   a mipmap sharpness.
-6. **`gl_FragCoord` origin**: leave Metal's top-left origin and document it,
-   or emulate GL's bottom-left on the screen? Recommended: document only.
-7. **A crash found while writing the goldens (not fixed here)**:
-   `love.graphics.newImage(imagedata)` takes the ImageData over and empties its
-   handle, and `love.image.refresh(image, thatHandle)` then dereferences NULL
-   (`fhapi/image.c` `fn_love_image_refresh`) and the engine segfaults. A
-   one-line check would make it a script error. The `images` golden avoids it.
-8. **Mipmaps on master**: the mipmapped image in `images` draws black on
-   master; ios-port's `gltools.c` fix makes it grey. Nothing to decide unless
-   ios-port is delayed, in which case the fix could land on its own first.
-9. **Metal runs on the Mac if CI has no Metal** (§10): may hidden Metal runs
-   (`CLOVE_HIDDEN=1`, no window, no Dock icon, no focus taken) run directly on
-   the Mac? Without that, and without Metal in CI, W1 has nowhere to run its
-   done criterion. Asked only if the day-1 probe fails; the answer is
-   recorded in §10.
-10. **Uniform initialisers** (correction 11): shaderxc refuses every one
-    (`extern float k = 1.0;` fails on Metal with a message naming `k`); the
-    corrected plan pre-fills literal ones. Recommended: keep the refusal until
-    a game needs one (none does), then add the pre-fill.
-11. **2D drawing behind the old near plane** (§5.3): from phase 0c, drawing
-    moved to an eye z from -100 to 0.1 (a negative `translate` z, a `scale` z
-    of 0 or less) is drawn instead of clipped. Nothing drawn today
-    disappears. Recommended: accept, with a CHANGELOG line.
-12. **Script-visible values**: `getMaxTextureUnits()` reports at most 16
-    (Metal's sampler limit) instead of GL's combined unit count, and the
-    other deliberate changes of §5.14. Recommended: accept.
-13. **The `sendTexture` overflow** (§5.14): today a script that calls
-    `sendTexture` more often than its shader has extra samplers writes past
-    an array. Phase 0c ignores such calls; fixing the call-order quirk
-    itself (sending by name) waits for question 3. Recommended: also fix it
-    on master now, on its own.
+**Decided by the owner** (approved with the recommendation, 2026-12-18):
+
+- **1. Minimum OS for Metal**: macOS 10.15 and iOS 13 (MSL 2.1, as LÖVE 12).
+  The iOS port's iOS 16 target is above it either way. §1 decision 10, §4.
+- **2. GLES on iOS**: GLES stays iOS's backend until Metal passes in the
+  Simulator *and* on a device (devices are "later, not now"). §1 decision
+  11, §15 phase 3.
+- **14. GL on macOS**: GL stays the runtime fallback on macOS once Metal is the
+  default. §1 decision 2, §3.
+- **15. The order**: CLOVE_HIDDEN and ios-port land before phase 0b-c. §1
+  decision 6. CLOVE_HIDDEN has (PR #65); ios-port has not yet.
+
+**Settled by what the coordinator, the owner and the Metal session agreed**
+(no longer asked):
+
+- **9. Metal runs on the Mac if CI has no Metal**: not needed. CI has Metal:
+  the `macos-15`, `macos-26` and `macos-15-intel` runners render it
+  offscreen (§10).
+- **10. Uniform initialisers** (correction 11): refused, with
+  `CLOVE_GFX_SHADER_UNSUPPORTED` and a message naming the uniform, not
+  pre-filled (§5.10, §11).
+
+**Being fixed in a separate PR**, not in this work:
+
+- **7. A crash found while writing the goldens**:
+  `love.graphics.newImage(imagedata)` takes the ImageData over and empties
+  its handle, and `love.image.refresh(image, thatHandle)` then dereferences
+  NULL (`fhapi/image.c` `fn_love_image_refresh`) and the engine segfaults.
+  A one-line check would make it a script error. The `images` golden
+  avoids it.
+- **8. Mipmaps on master** (also open, below): the mipmapped image in
+  `images` draws black on master. The same separate PR fixes it,
+  independently of ios-port's own `gltools.c` fix.
+
+**Open** (not decided here; each has a recommendation):
+
+- **3. Quirks after parity** (§5.14): fix them one by one once Metal is the
+  macOS default, each with re-recorded goldens? Recommended: yes, the
+  initial blend state and `sendTexture`'s unit order first.
+- **4. Wide lines**: today desktop draws 1 pixel whatever the width; ios-port
+  builds wide lines from triangles on ES. Unify on triangles for every
+  backend? It changes the `line_widths` picture on desktop. Recommended: yes,
+  after phase 2.
+- **5. LOD bias on Metal before macOS/iOS 26**: ignore it (as GLES does today),
+  or emulate it in the translated shader? Recommended: ignore; few games set
+  a mipmap sharpness.
+- **6. `gl_FragCoord` origin**: leave Metal's top-left origin and document it,
+  or emulate GL's bottom-left on the screen? Recommended: document only.
+  Until the owner says otherwise it is not emulated; the translator reports
+  `usesFragCoord`, the flip would be the backend's, and
+  `clove_gfx_builtins.pad_` is kept free for it (§5.10).
+- **8. Mipmaps on master**: open until the separate PR above lands (or
+  ios-port's fix, whichever is first) and the re-recorded `images` golden
+  shows the mipmapped checker grey (§13).
+- **11. 2D drawing behind the old near plane** (§5.3): from phase 0c, drawing
+  moved to an eye z from -100 to 0.1 (a negative `translate` z, a `scale` z
+  of 0 or less) is drawn instead of clipped. Nothing drawn today
+  disappears. Recommended: accept, with a CHANGELOG line.
+- **12. Script-visible values**: `getMaxTextureUnits()` reports at most 16
+  (Metal's sampler limit) instead of GL's combined unit count, and the
+  other deliberate changes of §5.14. Recommended: accept.
+- **13. The `sendTexture` overflow** (§5.14): today a script that calls
+  `sendTexture` more often than its shader has extra samplers writes past
+  an array. Phase 0c ignores such calls; fixing the call-order quirk
+  itself (sending by name) waits for question 3. Recommended: also fix it
+  on master now, on its own.
