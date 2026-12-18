@@ -63,6 +63,7 @@ fn scenes_valid_name(name) {
 # love.filesystem.list().
 fn scenes_dir(app) {
 	if (len(app.levels_dir) == 0) { return app.game_dir; }
+	if (path_is_sep(string_substr(app.levels_dir, 0, 1))) { return app.levels_dir; }
 	return path_join(app.game_dir, app.levels_dir);
 }
 
@@ -71,6 +72,8 @@ fn scenes_make_dir(app) {
 	if (len(app.levels_dir) == 0) { return 0; }
 	let parts = string_split(app.levels_dir, "/");
 	let path = "";
+	# an absolute folder keeps its root; string_split drops the empty part
+	if (path_is_sep(string_substr(app.levels_dir, 0, 1))) { path = "/"; }
 	for (let i = 0; i < len(parts); i++) {
 		if (len(parts[i]) == 0 || parts[i] == ".") { continue; }
 		path = path_join(path, parts[i]);

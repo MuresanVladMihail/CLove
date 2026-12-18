@@ -74,7 +74,7 @@ editor_new({ "levels": "data/levels",
 
 | Option | What it does |
 | --- | --- |
-| `"levels"` | A folder, relative to the game directory, that holds the levels and `editor.json`. It is created when missing. The Scene menu lists, makes (New, Save as), renames and deletes only in there; a level is still named by its bare file name, and the folder is added only where the file is opened. `"scene"` names a file in that folder. |
+| `"levels"` | A folder, relative to the game directory (or absolute), that holds the levels and `editor.json`. It is created when missing. The Scene menu lists, makes (New, Save as), renames and deletes only in there; a level is still named by its bare file name, and the folder is added only where the file is opened. `"scene"` names a file in that folder. |
 | `"defaults"` | What a new level starts as — `gravity`, `meter` and the tile map's `cell` ([w, h]), any of them — and what **Level > Reset** puts back. Anything missing or malformed keeps the editor's own (gravity `[0, 900]`, metre 30, 32 px cells). |
 | `"snap_cells"` | Starts **Snap to tile cells** on (until `editor.json` says otherwise). |
 

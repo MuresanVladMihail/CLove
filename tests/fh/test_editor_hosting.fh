@@ -108,6 +108,17 @@ fn levels_folder() {
     check(editor_scene_path(named) == "first.json", "scene is a name inside the folder");
     check(len(doc_entities(named)) == 1, "and it loaded from there");
 
+    # an absolute folder works the same way
+    let abs = love.filesystem.getWorkingDirectory() + "/hosting_abs/inner";
+    let far = quiet({ "levels": abs, "scene": "far.json" });
+    doc_add(far, "Rock", "rect", 0, 0, 16, 16, 120, 120, 120);
+    scenes_save(far);
+    check(io_filetype(abs + "/far.json") == "file", "an absolute folder is made and written to");
+    check(len(scenes_list(far)) == 1, "and listed from");
+    remove_if_there(abs + "/far.json");
+    remove_if_there(abs);
+    remove_if_there(love.filesystem.getWorkingDirectory() + "/hosting_abs");
+
     let files = ["first.json", "second.json", "settings.json", "highscore.json",
                  "broken.json", "editor.json"];
     for (let i = 0; i < len(files); i++) { remove_if_there(dir + "/" + files[i]); }

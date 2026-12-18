@@ -714,10 +714,11 @@ fn shortcuts(app) {
 #   "standalone" true when the editor *is* the program, so Esc quits it;
 #                embedded in a game, Esc only switches it off
 #   "active"     whether it starts switched on (standalone defaults to true)
-#   "levels"     a folder, relative to the game directory, that holds the
-#                levels and editor.json; created when it is missing. The
-#                Scene menu lists, makes, renames and deletes only in there.
-#                Without it the levels sit in the game directory itself.
+#   "levels"     a folder, relative to the game directory (or absolute),
+#                that holds the levels and editor.json; created when it is
+#                missing. The Scene menu lists, makes, renames and deletes
+#                only in there. Without it the levels sit in the game
+#                directory itself.
 #   "defaults"   what a new level starts as: { "gravity": [x, y], "meter": m,
 #                "cell": [w, h] }, any of them; also what Level > Reset puts
 #                back. See doc_level_defaults().
