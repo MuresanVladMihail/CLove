@@ -98,8 +98,13 @@ static void check_stat(gfx_test *t, const char *name, int64_t want) {
     gt_check(t, got == want, line);
 }
 
-/* The spike scene at frame 4, read back and compared with reference_gl.png;
- * the photographed frame has 0 pass breaks and 2 passes (canvas, screen). */
+/* The spike scene at frame 4, read back and compared with reference_gl.png.
+ * The photographed frame has 2 passes (canvas, screen) and 1 break: its new
+ * '4' glyph is written into the atlas after earlier draws of the frame
+ * sampled it, and v1 counts a draw as using the whole texture, so the write
+ * goes in-stream. The spikes' UV-hull refinement (a draw with the default
+ * effect uses only its texels) would make it an upload and the break 0; it
+ * is a phase-2 optimisation (metal-plan.md). */
 static bool test_spike_scene(gfx_test *t) {
     char err[SPIKE_ERROR_LEN] = "";
     gfx_adapter_bind(t);
@@ -114,7 +119,8 @@ static bool test_spike_scene(gfx_test *t) {
     for (int f = 0; f < SPIKE_FRAMES; f++) {
         scene_frame(f);
     }
-    check_stat(t, "last.breaks", 0);
+    check_stat(t, "last.breaks", 1);
+    check_stat(t, "last.writes.instream", 1);
     check_stat(t, "last.passes", 2);
     bool read = gt_read(t, CLOVE_GFX_SCREEN, GFX_W, GFX_H);
     scene_shutdown();
