@@ -1,0 +1,44 @@
+# ============================================================================
+#  tools/nav.fh -- NavTool: blocked cells and routes
+# ----------------------------------------------------------------------------
+#  A thin tool: the press, the drag and the release go to the current NavMode
+#  (nav.fh, nav/mode*.fh), which is where Block and Route live. N picks it.
+# ============================================================================
+
+fn NavTool() {
+	let tool = EditorTool({
+		"id": "nav",
+		"label": "Nav",
+		"key": "n",
+		"group": "toolbar",
+		"tip": "The Navigation tool: mark cells a walker may not enter, lay " +
+			"down routes, and see the A* path between their waypoints. N."
+	});
+
+	tool.enter = fn(app) {
+		log_line(app, "tool: navigation -- " + nav_current_mode(app).label);
+		return 0;
+	};
+
+	# Shift from the press, for the reason the Tiles tool gives
+	tool.press = fn(app, p) {
+		nav_press(app, p.wx, p.wy, p.shift);
+		return 0;
+	};
+
+	# a stroke or a waypoint being dragged follows the pointer over the scene
+	tool.drag = fn(app, wx, wy, inside) {
+		if (inside) { nav_drag(app, wx, wy); }
+		return 0;
+	};
+
+	tool.release = fn(app, wx, wy) {
+		nav_release(app);
+		return 0;
+	};
+
+	tool.busy = fn(app) { return app.nav_gesture; };
+
+	tool.cursor = fn(app) { return ["cross", nav_cursor_label(app)]; };
+	return tool;
+}

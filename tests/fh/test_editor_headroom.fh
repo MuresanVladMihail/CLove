@@ -1,0 +1,139 @@
+# A game that hosts the editor keeps FH's global constant pool for itself.
+#
+# FH compiles every global initializer of a program -- the packages' and the
+# game's -- into one function, and a function's constant pool holds 255
+# values, names included: `let NAME = 3;` costs two. The editor and the scene
+# package used to declare about a hundred globals between them and left a host
+# room for exactly one more, so neither Stuck in the Box (a global per module)
+# nor Idolbreakers ("one global per module" is in its contracts) could take
+# the F1 editor in. This program declares 100 globals of its own on top of
+# both packages, makes an editor and runs it for a few frames; it does not
+# compile at all if the packages grow back.
+
+include "packages/editor/editor.fh"
+include "packages/scene/scene.fh"
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+let HOST_GLOBAL_1 = 1001;
+let HOST_GLOBAL_2 = 1002;
+let HOST_GLOBAL_3 = 1003;
+let HOST_GLOBAL_4 = 1004;
+let HOST_GLOBAL_5 = 1005;
+let HOST_GLOBAL_6 = 1006;
+let HOST_GLOBAL_7 = 1007;
+let HOST_GLOBAL_8 = 1008;
+let HOST_GLOBAL_9 = 1009;
+let HOST_GLOBAL_10 = 1010;
+let HOST_GLOBAL_11 = 1011;
+let HOST_GLOBAL_12 = 1012;
+let HOST_GLOBAL_13 = 1013;
+let HOST_GLOBAL_14 = 1014;
+let HOST_GLOBAL_15 = 1015;
+let HOST_GLOBAL_16 = 1016;
+let HOST_GLOBAL_17 = 1017;
+let HOST_GLOBAL_18 = 1018;
+let HOST_GLOBAL_19 = 1019;
+let HOST_GLOBAL_20 = 1020;
+let HOST_GLOBAL_21 = 1021;
+let HOST_GLOBAL_22 = 1022;
+let HOST_GLOBAL_23 = 1023;
+let HOST_GLOBAL_24 = 1024;
+let HOST_GLOBAL_25 = 1025;
+let HOST_GLOBAL_26 = 1026;
+let HOST_GLOBAL_27 = 1027;
+let HOST_GLOBAL_28 = 1028;
+let HOST_GLOBAL_29 = 1029;
+let HOST_GLOBAL_30 = 1030;
+let HOST_GLOBAL_31 = 1031;
+let HOST_GLOBAL_32 = 1032;
+let HOST_GLOBAL_33 = 1033;
+let HOST_GLOBAL_34 = 1034;
+let HOST_GLOBAL_35 = 1035;
+let HOST_GLOBAL_36 = 1036;
+let HOST_GLOBAL_37 = 1037;
+let HOST_GLOBAL_38 = 1038;
+let HOST_GLOBAL_39 = 1039;
+let HOST_GLOBAL_40 = 1040;
+let HOST_GLOBAL_41 = 1041;
+let HOST_GLOBAL_42 = 1042;
+let HOST_GLOBAL_43 = 1043;
+let HOST_GLOBAL_44 = 1044;
+let HOST_GLOBAL_45 = 1045;
+let HOST_GLOBAL_46 = 1046;
+let HOST_GLOBAL_47 = 1047;
+let HOST_GLOBAL_48 = 1048;
+let HOST_GLOBAL_49 = 1049;
+let HOST_GLOBAL_50 = 1050;
+let HOST_GLOBAL_51 = 1051;
+let HOST_GLOBAL_52 = 1052;
+let HOST_GLOBAL_53 = 1053;
+let HOST_GLOBAL_54 = 1054;
+let HOST_GLOBAL_55 = 1055;
+let HOST_GLOBAL_56 = 1056;
+let HOST_GLOBAL_57 = 1057;
+let HOST_GLOBAL_58 = 1058;
+let HOST_GLOBAL_59 = 1059;
+let HOST_GLOBAL_60 = 1060;
+let HOST_GLOBAL_61 = 1061;
+let HOST_GLOBAL_62 = 1062;
+let HOST_GLOBAL_63 = 1063;
+let HOST_GLOBAL_64 = 1064;
+let HOST_GLOBAL_65 = 1065;
+let HOST_GLOBAL_66 = 1066;
+let HOST_GLOBAL_67 = 1067;
+let HOST_GLOBAL_68 = 1068;
+let HOST_GLOBAL_69 = 1069;
+let HOST_GLOBAL_70 = 1070;
+let HOST_GLOBAL_71 = 1071;
+let HOST_GLOBAL_72 = 1072;
+let HOST_GLOBAL_73 = 1073;
+let HOST_GLOBAL_74 = 1074;
+let HOST_GLOBAL_75 = 1075;
+let HOST_GLOBAL_76 = 1076;
+let HOST_GLOBAL_77 = 1077;
+let HOST_GLOBAL_78 = 1078;
+let HOST_GLOBAL_79 = 1079;
+let HOST_GLOBAL_80 = 1080;
+let HOST_GLOBAL_81 = 1081;
+let HOST_GLOBAL_82 = 1082;
+let HOST_GLOBAL_83 = 1083;
+let HOST_GLOBAL_84 = 1084;
+let HOST_GLOBAL_85 = 1085;
+let HOST_GLOBAL_86 = 1086;
+let HOST_GLOBAL_87 = 1087;
+let HOST_GLOBAL_88 = 1088;
+let HOST_GLOBAL_89 = 1089;
+let HOST_GLOBAL_90 = 1090;
+let HOST_GLOBAL_91 = 1091;
+let HOST_GLOBAL_92 = 1092;
+let HOST_GLOBAL_93 = 1093;
+let HOST_GLOBAL_94 = 1094;
+let HOST_GLOBAL_95 = 1095;
+let HOST_GLOBAL_96 = 1096;
+let HOST_GLOBAL_97 = 1097;
+let HOST_GLOBAL_98 = 1098;
+let HOST_GLOBAL_99 = 1099;
+let HOST_GLOBAL_100 = 1100;
+
+fn love_load() {
+    check(HOST_GLOBAL_1 == 1001 && HOST_GLOBAL_100 == 1100, "the host's globals hold their values");
+    let ed = editor_new({ "scene": "no_such_level.json", "standalone": false, "active": true });
+    doc_add(ed, "Crate", "rect", 0, 0, 40, 40, 200, 150, 90);
+    let scene = Scene(editor_document(ed));
+    check(scene.count() == 1, "the scene package reads the live document");
+    return { "ed": ed, "frames": 0 };
+}
+
+fn love_update(dt, g) {
+    editor_update(g.ed, dt);
+    g.frames = g.frames + 1;
+    if (g.frames == 3) {
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn love_draw(g) { editor_draw(g.ed); }
+
+fn main() {}

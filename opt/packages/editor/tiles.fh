@@ -33,18 +33,26 @@
 # ============================================================================
 
 
-# The palette overlay, in screen pixels. It floats inside the viewport, against
-# its right edge, rather than taking a dock of its own: the sheet is only
-# wanted while something is being painted, and a fourth dock would still be
-# there for the rest of the time.
-let PAL_W       = 250;   # at most: it gives way to the scene in a narrow one
-let PAL_MIN_W   = 120;   # and below this there is no room for it at all
-let PAL_KEEP    = 150;   # of the viewport is always left for the scene
-let PAL_MARGIN  = 12;
-let PAL_PAD     = 8;
-let PAL_HEADER  = 24;
-let PAL_FOOTER  = 20;
+fn tiles_tune() {
+	return {
+		# The palette overlay, in screen pixels. It floats inside the
+		# viewport, against its right edge, rather than taking a dock of its
+		# own: the sheet is only wanted while something is being painted, and
+		# a fourth dock would still be there for the rest of the time.
+		"pal_w": 250,        # at most: it gives way to the scene in a narrow one
+		"pal_min_w": 120,    # and below this there is no room for it at all
+		"pal_keep": 150,     # of the viewport is always left for the scene
+		"pal_margin": 12,
+		"pal_pad": 8,
+		"pal_header": 24,
+		"pal_footer": 20,
 
+		# the most cells one Fill click replaces, see tiles_fill_from()
+		"fill_limit": 20000
+	};
+}
+
+let EDITOR_TILES = tiles_tune();
 
 # ============================================================================
 #  The document side
@@ -58,7 +66,7 @@ fn tiles_new_layer(id, name) {
 # A level always has one layer: painting with nowhere to paint is a state with
 # no answer to "where did my tile go", and one layer is what a map is.
 fn tilemap_empty() {
-	return { "tile_w": TILE_DEFAULT, "tile_h": TILE_DEFAULT,
+	return { "tile_w": EDITOR_DOC.tile_default, "tile_h": EDITOR_DOC.tile_default,
 	         "layers": [ tiles_new_layer(1, "Ground") ] };
 }
 
@@ -174,7 +182,9 @@ fn tiles_remove_set(app, id) {
 		}
 	}
 
-	if (app.brush != null && app.brush[0] == id) { app.brush = null; }
+	# a block of that sheet goes with it; a copied pattern skips its cells
+	let b = tiles_brush(app);
+	if (b != null && b.block != null && b.block[0] == id) { app.brush = null; }
 	app.tile_set = -1;
 	tiles_current_set(app);
 	log_line(app, "sheet removed, " + dropped + " cells with it");
@@ -237,6 +247,24 @@ fn tiles_move_layer(app, id, delta) {
 	let moved = layers[from];
 	layers[from] = layers[to];
 	layers[to] = moved;
+	return 0;
+}
+
+# The layer behind (-1) or in front (+1) of the current one becomes the one a
+# click paints into -- [ and ] while the Tiles tool is up. It stops at either
+# end rather than wrapping round: the back layer is where [ leads, every time.
+fn tiles_step_layer(app, delta) {
+	let layers = tiles_layers(app);
+	let current = tiles_current_layer(app);
+	if (current == null) { return 0; }
+	let at = 0;
+	for (let i = 0; i < len(layers); i++) {
+		if (layers[i].id == current.id) { at = i; }
+	}
+	let to = tointeger(math_max(0, math_min(len(layers) - 1, at + delta)));
+	if (to == at) { return 0; }
+	app.tile_layer = layers[to].id;
+	log_line(app, "layer: " + layers[to].name);
 	return 0;
 }
 
@@ -396,14 +424,19 @@ fn tileset_src(ts, tx, ty) {
 #  solid ones are merged into static shapes on Play -- so a crate that is
 #  meant to be pushed around is an entity, not a tile. tiles_entity_from_brush()
 #  is the short way there: it makes one out of the tile you have picked.
+#
+#  A tile can also carry a *name* without being solid: quicksand, a pit, a
+#  gate a game opens and shuts. The name is the tile's meaning in the game's
+#  rules, which is often nothing to do with Box2D -- scene.tile_name_at() and
+#  scene.cells_named() read it back. So an entry is solid, or named, or both.
 
-# What one tile of a sheet is: solid or not, and if it is, what it collides
-# as. Absent for the great majority of tiles -- only the ones someone has said
-# something about are in the map at all.
+# What one tile of a sheet is: solid or not, what it collides as when it is,
+# and its name. Absent for the great majority of tiles -- only the ones someone
+# has said something about are in the map at all.
 fn tile_settings_new() {
 	return { "solid": true,
-	         "friction": TILE_FRICTION,
-	         "restitution": TILE_RESTITUTION,
+	         "friction": EDITOR_DOC.tile_friction,
+	         "restitution": EDITOR_DOC.tile_restitution,
 	         "sensor": false,
 	         # Box2D's filter, the same two bit fields an entity's fixture has
 	         "category": 1, "mask": 65535, "group": 0,
@@ -426,23 +459,68 @@ fn tileset_is_solid(ts, tx, ty) {
 	return t != null && t.solid;
 }
 
-# Marking a tile solid gives it a settings entry; unmarking takes the entry
-# away rather than leaving a `false` behind, so a sheet nobody has said
-# anything about stays empty in the file.
+# Does an entry say anything? One that is not solid, has no name and collides
+# as the defaults would is the same as no entry at all.
+fn tile_settings_is_blank(t) {
+	if (t.solid || len(t.name) > 0) { return false; }
+	let d = tile_settings_new();
+	return t.friction == d.friction && t.restitution == d.restitution &&
+		t.sensor == d.sensor && t.category == d.category &&
+		t.mask == d.mask && t.group == d.group;
+}
+
+# Drops an entry that has gone blank, so a sheet nobody has said anything
+# about stays empty in the file.
+fn tiles_prune_tile(ts, tx, ty) {
+	let t = tile_settings(ts, tx, ty);
+	if (t != null && tile_settings_is_blank(t)) { delete(ts.tiles, tile_key(tx, ty)); }
+	return 0;
+}
+
+# The entry for a tile, made when there is none yet -- not solid, so that
+# naming a tile does not also make it a wall.
+fn tiles_tile_entry(ts, tx, ty) {
+	if (!contains_key(ts, "tiles")) { ts.tiles = {}; }
+	let key = tile_key(tx, ty);
+	if (!contains_key(ts.tiles, key)) {
+		let t = tile_settings_new();
+		t.solid = false;
+		ts.tiles[key] = t;
+	}
+	return ts.tiles[key];
+}
+
+# Flips the tile's solid flag. Its name and what it collides as stay put, so
+# taking a gate's collision off and on again does not lose its name or its
+# friction; the entry only goes when nothing is left in it.
 fn tiles_toggle_tile_solid(app, ts, tx, ty) {
 	if (ts == null) { return 0; }
-	if (!contains_key(ts, "tiles")) { ts.tiles = {}; }
 
 	doc_begin_edit(app);
+	let t = tiles_tile_entry(ts, tx, ty);
+	t.solid = !t.solid;
 	let key = tile_key(tx, ty);
-	if (contains_key(ts.tiles, key)) {
-		delete(ts.tiles, key);
-		log_line(app, ts.name + " " + key + ": no longer solid");
-	} else {
-		ts.tiles[key] = tile_settings_new();
+	if (t.solid) {
 		log_line(app, ts.name + " " + key + ": solid");
+	} else {
+		log_line(app, ts.name + " " + key + ": no longer solid");
 	}
+	tiles_prune_tile(ts, tx, ty);
 	return 0;
+}
+
+# Names a tile, solid or not. An empty name on a tile with nothing else
+# about it removes the entry. Answers whether anything changed.
+fn tiles_set_tile_name(app, ts, tx, ty, name) {
+	if (ts == null) { return false; }
+	let t = tile_settings(ts, tx, ty);
+	if (t == null && len(name) == 0) { return false; }
+	if (t != null && t.name == name) { return false; }
+
+	doc_begin_edit(app);
+	tiles_tile_entry(ts, tx, ty).name = name;
+	tiles_prune_tile(ts, tx, ty);
+	return true;
 }
 
 fn tiles_cell_is_solid(app, layer, cell) {
@@ -486,10 +564,74 @@ fn tileset_quad(app, ts, tx, ty) {
 
 # --- the brush --------------------------------------------------------------
 #
-#  A brush is [sheet id, column, row] and, when a block of the sheet was
-#  dragged out rather than one tile clicked, how many tiles across and down it
-#  covers. The two extra numbers are optional so that everything which only
-#  ever wanted one tile still reads the first three and is right.
+#  The brush is a small family (brush/*.fh): a block of one sheet, picked on
+#  the palette, or cells copied off the map. Everything here reads it through
+#  its methods -- cell(), covers(), first(), w and h -- and never asks which it
+#  is. app.brush may also be a plain [sheet id, column, row] or [.., cols,
+#  rows] that a host or a test set; tiles_brush() makes a SheetBrush of it.
+
+fn tiles_brush(app) {
+	let b = app.brush;
+	if (b == null || type(b) != "array") { return b; }
+	let cols = 1;
+	let rows = 1;
+	if (len(b) >= 5) {
+		cols = b[3];
+		rows = b[4];
+	}
+	app.brush = SheetBrush(b[0], b[1], b[2], cols, rows);
+	return app.brush;
+}
+
+# Another level was opened. The brush and the sheet the palette shows are a
+# session's, not a level's, so they outlast the switch -- but they name sheets
+# by id, and ids are per level: id 1 here may be another file entirely there,
+# and the house copied off one map would be stamped in the wrong art. So each
+# old id is matched to the new level's sheet of the same file (the same tile
+# size first, when the file is in there twice), and the brush moves over
+# (brush.for_level). A sheet the level does not have drops out. A gesture
+# half done in the old level is dropped.
+fn tiles_follow_level(app, old_sets) {
+	let sets = tiles_sets(app);
+	let ids = {};
+	for (let i = 0; i < len(old_sets); i++) {
+		let old = old_sets[i];
+		let match = null;
+		for (let k = 0; k < len(sets) && match == null; k++) {
+			if (sets[k].path == old.path && sets[k].tile_w == old.tile_w &&
+			    sets[k].tile_h == old.tile_h) { match = sets[k]; }
+		}
+		for (let k = 0; k < len(sets) && match == null; k++) {
+			if (sets[k].path == old.path) { match = sets[k]; }
+		}
+		if (match != null) { ids["" + old.id] = match.id; }
+	}
+
+	let b = tiles_brush(app);
+	if (b != null) {
+		app.brush = b.for_level(app, ids);
+		if (app.brush == null) { log_line(app, "brush: not in this level's sheets"); }
+	}
+	let shown = ids?.["" + app.tile_set];
+	app.tile_set = -1;
+	if (shown != null) { app.tile_set = shown; }
+	tiles_current_set(app);
+	app.tile_pick = null;
+	app.pal_drag = null;
+	app.pal_drag_to = null;
+	app.tile_rect = null;
+	return 0;
+}
+
+# The brush's first tile as one key, "sheet:col,row", or "none": what the
+# Tilemap panel's Name box is seeded from, so it is re-seeded when it moves.
+fn tiles_brush_key(app) {
+	let b = tiles_brush(app);
+	if (b == null) { return "none"; }
+	let f = b.first(app);
+	if (f == null) { return "none"; }
+	return f[0] + ":" + f[1] + "," + f[2];
+}
 
 # v modulo n, for the floats a cell coordinate is made of, and right for a
 # negative v -- cell -1 of a two-tile block is its second tile, not its first.
@@ -498,49 +640,27 @@ fn tile_wrap(v, n) {
 	return math_floor(v - math_floor(v / n) * n + 0.5);
 }
 
-fn brush_cols(brush) {
-	if (brush == null || len(brush) < 5) { return 1; }
-	return brush[3];
-}
-
-fn brush_rows(brush) {
-	if (brush == null || len(brush) < 5) { return 1; }
-	return brush[4];
-}
-
-# Is this cell inside the block a real tile of the sheet? A block dragged to
-# the edge of a sheet can cover columns that are not there.
-fn brush_tile_exists(app, brush, dx, dy) {
-	let ts = tiles_find_set(app, brush[0]);
-	if (ts == null) { return false; }
-	return brush[1] + dx < tileset_columns(app, ts) &&
-	       brush[2] + dy < tileset_rows(app, ts);
-}
-
 # One stamp of the brush, with its top-left corner in the cell given. A single
 # tile is the ordinary case and comes out of the same loop.
 fn tiles_stamp(app, layer, cx, cy, erase) {
-	let cols = 1;
-	let rows = 1;
-	if (!erase) {
-		if (app.brush == null) { return 0; }
-		cols = brush_cols(app.brush);
-		rows = brush_rows(app.brush);
-	} else if (app.brush != null) {
-		# erasing with a block brush takes the block, so the two are undone
-		# by the same gesture that laid them down
-		cols = brush_cols(app.brush);
-		rows = brush_rows(app.brush);
+	let brush = tiles_brush(app);
+	if (brush == null) {
+		# no brush: an erase still takes the one cell
+		if (erase) { tiles_erase(app, layer, cx, cy); }
+		return 0;
 	}
 
-	for (let dy = 0; dy < rows; dy++) {
-		for (let dx = 0; dx < cols; dx++) {
+	# Erasing with a brush takes what the brush covers, so the two are undone
+	# by the same gesture that laid them down; a copied pattern's holes are
+	# left alone either way.
+	for (let dy = 0; dy < brush.h; dy++) {
+		for (let dx = 0; dx < brush.w; dx++) {
 			if (erase) {
-				tiles_erase(app, layer, cx + dx, cy + dy);
-			} else if (brush_tile_exists(app, app.brush, dx, dy)) {
-				tiles_put(app, layer, cx + dx, cy + dy,
-					[app.brush[0], app.brush[1] + dx, app.brush[2] + dy]);
+				if (brush.covers(dx, dy)) { tiles_erase(app, layer, cx + dx, cy + dy); }
+				continue;
 			}
+			let c = brush.cell(app, dx, dy);
+			if (c != null) { tiles_put(app, layer, cx + dx, cy + dy, c); }
 		}
 	}
 	return 0;
@@ -564,6 +684,80 @@ fn tiles_erasing(app, shift) {
 }
 
 
+# --- picking from the map ---------------------------------------------------
+#
+#  Painting a map is mostly re-using what is already painted. The tile wanted
+#  is often under the cursor, and the house or tree cluster built once is
+#  wanted five more times -- so the Tiles tool picks from the map as well as
+#  from the sheet.
+
+# Alt+click, or I: the topmost visible cell under the point becomes the brush,
+# its layer the one a click paints into, and its sheet the one the palette
+# shows. Empty space changes nothing.
+fn tiles_pick_at(app, wx, wy) {
+	let at = tiles_cell_of(app, wx, wy);
+	let layers = tiles_layers(app);
+	for (let i = len(layers) - 1; i >= 0; i = i - 1) {
+		let layer = layers[i];
+		if (!layer.visible) { continue; }
+		let cell = tiles_get(layer, at[0], at[1]);
+		if (cell == null) { continue; }
+		let ts = tiles_find_set(app, cell[0]);
+		if (ts == null) { continue; }
+		app.brush = SheetBrush(cell[0], cell[1], cell[2], 1, 1);
+		app.tile_layer = layer.id;
+		app.tile_set = cell[0];
+		log_line(app, "picked " + ts.name + " " + cell[1] + "," + cell[2] +
+			" from " + layer.name);
+		return true;
+	}
+	return false;
+}
+
+# The cells between two corner cells, either way round, as [x0, y0, w, h] in
+# cells -- both corners included. What an Alt+drag copies and a Rect fills,
+# and what their previews outline.
+fn tiles_cell_span(from, to) {
+	return [math_min(from[0], to[0]), math_min(from[1], to[1]),
+	        tointeger(math_abs(to[0] - from[0]) + 1),
+	        tointeger(math_abs(to[1] - from[1]) + 1)];
+}
+
+# Alt+drag: the rectangle of the current layer between two cells becomes the
+# brush, holes and all, sheets mixed as they are. A rectangle with nothing in
+# it changes nothing.
+fn tiles_copy_region(app, from, to) {
+	let layer = tiles_current_layer(app);
+	if (layer == null) { return false; }
+	let span = tiles_cell_span(from, to);
+	let x0 = span[0];
+	let y0 = span[1];
+	let w = span[2];
+	let h = span[3];
+
+	let cells = [];
+	let found = 0;
+	for (let dy = 0; dy < h; dy++) {
+		for (let dx = 0; dx < w; dx++) {
+			let c = tiles_get(layer, x0 + dx, y0 + dy);
+			if (c == null) {
+				append(cells, null);
+			} else {
+				append(cells, [c[0], c[1], c[2]]);
+				found = found + 1;
+			}
+		}
+	}
+	if (found == 0) {
+		log_line(app, "nothing painted there in " + layer.name);
+		return false;
+	}
+	app.brush = MapBrush(cells, w, h);
+	log_line(app, "brush: copied " + w + "x" + h + " from " + layer.name);
+	return true;
+}
+
+
 # --- filling ----------------------------------------------------------------
 
 # Every cell of a rectangle, given the two corners a drag ran between. The
@@ -574,13 +768,13 @@ fn tiles_fill_rect(app, from_cell, to_cell, erase) {
 	let layer = tiles_current_layer(app);
 	if (layer == null || !layer.visible) { return 0; }
 
-	let x0 = math_min(from_cell[0], to_cell[0]);
-	let x1 = math_max(from_cell[0], to_cell[0]);
-	let y0 = math_min(from_cell[1], to_cell[1]);
-	let y1 = math_max(from_cell[1], to_cell[1]);
+	let span = tiles_cell_span(from_cell, to_cell);
+	let x0 = span[0];
+	let y0 = span[1];
+	let x1 = x0 + span[2] - 1;
+	let y1 = y0 + span[3] - 1;
 
-	let cols = brush_cols(app.brush);
-	let rows = brush_rows(app.brush);
+	let brush = tiles_brush(app);
 
 	for (let cy = y0; cy <= y1; cy++) {
 		for (let cx = x0; cx <= x1; cx++) {
@@ -588,18 +782,14 @@ fn tiles_fill_rect(app, from_cell, to_cell, erase) {
 				tiles_erase(app, layer, cx, cy);
 				continue;
 			}
-			if (app.brush == null) { continue; }
+			if (brush == null) { continue; }
 
-			# which tile of the block this cell falls on, counted from the
+			# which cell of the pattern this one falls on, counted from the
 			# rectangle's corner so the pattern lines up with the rectangle.
 			# Not `%`: a cell coordinate comes out of math_floor() as a float
-			# and FH's modulo is for integers.
-			let dx = tile_wrap(cx - x0, cols);
-			let dy = tile_wrap(cy - y0, rows);
-			if (brush_tile_exists(app, app.brush, dx, dy)) {
-				tiles_put(app, layer, cx, cy,
-					[app.brush[0], app.brush[1] + dx, app.brush[2] + dy]);
-			}
+			# and FH's modulo is for integers. A hole leaves the cell alone.
+			let c = brush.cell(app, tile_wrap(cx - x0, brush.w), tile_wrap(cy - y0, brush.h));
+			if (c != null) { tiles_put(app, layer, cx, cy, c); }
 		}
 	}
 	return 0;
@@ -609,7 +799,6 @@ fn tiles_fill_rect(app, from_cell, to_cell, erase) {
 # walks cells that *hold* something: flooding empty space has no edge to stop
 # at, and a map is unbounded -- filling the sky would be filling forever. To
 # lay tiles into empty space, drag a rectangle.
-let FILL_LIMIT = 20000;
 
 fn tiles_fill_from(app, wx, wy, erase) {
 	let layer = tiles_current_layer(app);
@@ -622,13 +811,17 @@ fn tiles_fill_from(app, wx, wy, erase) {
 		return 0;
 	}
 
+	# Fill lays one tile, the brush's first, whatever the pattern is
+	let paint = null;
+	if (tiles_brush(app) != null) { paint = tiles_brush(app).first(app); }
+
 	# the frontier, as flat pairs; `seen` keeps a cell from being queued twice
 	let stack = [at[0], at[1]];
 	let seen = { };
 	seen[tile_key(at[0], at[1])] = true;
 	let filled = 0;
 
-	while (len(stack) >= 2 && filled < FILL_LIMIT) {
+	while (len(stack) >= 2 && filled < EDITOR_TILES.fill_limit) {
 		let cy = stack[len(stack) - 1];
 		let cx = stack[len(stack) - 2];
 		stack = drop_last(drop_last(stack));
@@ -641,9 +834,8 @@ fn tiles_fill_from(app, wx, wy, erase) {
 
 		if (erase) {
 			tiles_erase(app, layer, cx, cy);
-		} else if (app.brush != null) {
-			tiles_put(app, layer, cx, cy,
-				[app.brush[0], app.brush[1], app.brush[2]]);
+		} else if (paint != null) {
+			tiles_put(app, layer, cx, cy, paint);
 		}
 		filled = filled + 1;
 
@@ -981,10 +1173,25 @@ fn tiles_draw_solid(app) {
 	return 0;
 }
 
+# A span of cells (tiles_cell_span) as a translucent fill in `rgb` and a firm
+# outline in the same colour: the previews of a copy and of a Rect fill.
+fn tiles_draw_span(m, span, rgb, fill_alpha) {
+	let x = span[0] * m.tile_w;
+	let y = span[1] * m.tile_h;
+	let w = span[2] * m.tile_w;
+	let h = span[3] * m.tile_h;
+	love.graphics.setColor(rgb[0], rgb[1], rgb[2], fill_alpha);
+	love.geometry.rectangle("fill", x, y, w, h);
+	love.graphics.setColor(rgb[0], rgb[1], rgb[2], 230);
+	love.geometry.rectangle("line", x, y, w, h);
+	love.graphics.setColor(255, 255, 255, 255);
+	return 0;
+}
+
 # The cell the next click would paint, and what it would put there. Drawn
 # inside the camera transform, over the map and under the panels.
 fn tiles_draw_brush(app) {
-	if (app.tool != "tile" || app.mode == "play") { return 0; }
+	if (app.mode == "play") { return 0; }
 	if (!app.hover_viewport) { return 0; }
 	if (tiles_palette_hover(app)) { return 0; }
 
@@ -993,57 +1200,48 @@ fn tiles_draw_brush(app) {
 	let erase = tiles_erasing(app,
 		love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift"));
 
-	# A rectangle being dragged out is what the release will fill, so it is
-	# the preview: the cell under the cursor says nothing about it.
-	if (app.tile_rect != null) {
-		let from = app.tile_rect;
-		let x0 = math_min(from[0], c[0]);
-		let y0 = math_min(from[1], c[1]);
-		let w = (math_abs(c[0] - from[0]) + 1) * m.tile_w;
-		let h = (math_abs(c[1] - from[1]) + 1) * m.tile_h;
-
-		if (erase) {
-			love.graphics.setColor(255, 120, 120, 60);
-		} else {
-			love.graphics.setColor(120, 220, 255, 60);
-		}
-		love.geometry.rectangle("fill", x0 * m.tile_w, y0 * m.tile_h, w, h);
-		if (erase) {
-			love.graphics.setColor(255, 120, 120, 230);
-		} else {
-			love.graphics.setColor(120, 220, 255, 230);
-		}
-		love.geometry.rectangle("line", x0 * m.tile_w, y0 * m.tile_h, w, h);
-		love.graphics.setColor(255, 255, 255, 255);
+	# An Alt+drag copying a region of the map: its rectangle, in amber, is
+	# what the release will make the brush.
+	if (app.tile_pick != null) {
+		tiles_draw_span(m, tiles_cell_span(app.tile_pick, c), [255, 196, 90], 50);
 		return 0;
 	}
 
-	let cols = brush_cols(app.brush);
-	let rows = brush_rows(app.brush);
-	if (app.tile_mode == "fill") {
-		# fill replaces a run of identical tiles with one tile, whatever the
-		# block is, so the outline is one cell
-		cols = 1;
-		rows = 1;
+	# A rectangle being dragged out is what the release will fill, so it is
+	# the preview: the cell under the cursor says nothing about it.
+	if (app.tile_rect != null) {
+		let rgb = [120, 220, 255];
+		if (erase) { rgb = [255, 120, 120]; }
+		tiles_draw_span(m, tiles_cell_span(app.tile_rect, c), rgb, 60);
+		return 0;
 	}
+
+	# how many cells the next click covers is the mode's to say: Fill lays
+	# one tile whatever the block is
+	let footprint = tiles_current_mode(app).footprint(app);
+	let cols = footprint[0];
+	let rows = footprint[1];
 
 	let r = [c[0] * m.tile_w, c[1] * m.tile_h, cols * m.tile_w, rows * m.tile_h];
 
-	if (!erase && app.brush != null) {
-		let ts = tiles_find_set(app, app.brush[0]);
-		let img = tileset_image(app, ts);
-		if (img != null) {
-			# a ghost of what a click would leave, so the choice is visible
-			# where it lands rather than only on the sheet
-			love.graphics.setColor(255, 255, 255, 130);
-			for (let dy = 0; dy < rows; dy++) {
-				for (let dx = 0; dx < cols; dx++) {
-					if (!brush_tile_exists(app, app.brush, dx, dy)) { continue; }
-					love.graphics.draw(img,
-						tileset_quad(app, ts, app.brush[1] + dx, app.brush[2] + dy),
-						r[0] + dx * m.tile_w, r[1] + dy * m.tile_h, 0,
-						m.tile_w * 1.0 / ts.tile_w, m.tile_h * 1.0 / ts.tile_h);
-				}
+	# A ghost of what a click would leave, so the choice is visible where it
+	# lands rather than only on the sheet. A one-cell footprint (Fill) lays
+	# the brush's first tile, so that is what it shows.
+	let brush = tiles_brush(app);
+	if (!erase && brush != null) {
+		let single = cols == 1 && rows == 1;
+		love.graphics.setColor(255, 255, 255, 130);
+		for (let dy = 0; dy < rows; dy++) {
+			for (let dx = 0; dx < cols; dx++) {
+				let cell = brush.cell(app, dx, dy);
+				if (single) { cell = brush.first(app); }
+				if (cell == null) { continue; }
+				let ts = tiles_find_set(app, cell[0]);
+				let img = tileset_image(app, ts);
+				if (img == null) { continue; }
+				love.graphics.draw(img, tileset_quad(app, ts, cell[1], cell[2]),
+					r[0] + dx * m.tile_w, r[1] + dy * m.tile_h, 0,
+					m.tile_w * 1.0 / ts.tile_w, m.tile_h * 1.0 / ts.tile_h);
 			}
 		}
 	}
@@ -1072,21 +1270,22 @@ fn tiles_draw_brush(app) {
 # it, and gives up entirely when there is nothing left to narrow into. A game's
 # window is not going to be 1280 wide because the palette would like it to be.
 fn tiles_palette_width(app) {
-	return math_min(PAL_W, app.vp_w - PAL_KEEP - PAL_MARGIN * 2);
+	let t = EDITOR_TILES;
+	return math_min(t.pal_w, app.vp_w - t.pal_keep - t.pal_margin * 2);
 }
 
 fn tiles_palette_open(app) {
 	return app.tool == "tile" && app.pal_open && app.mode != "play" &&
-		tiles_palette_width(app) >= PAL_MIN_W;
+		tiles_palette_width(app) >= EDITOR_TILES.pal_min_w;
 }
 
 # [x, y, w, h] on screen, or null when it is not up.
 fn tiles_palette_rect(app) {
 	if (!tiles_palette_open(app)) { return null; }
 	let w = tiles_palette_width(app);
-	let x = app.vp_x + app.vp_w - w - PAL_MARGIN;
-	let y = app.vp_y + PAL_MARGIN;
-	let h = app.vp_h - PAL_MARGIN * 2;
+	let x = app.vp_x + app.vp_w - w - EDITOR_TILES.pal_margin;
+	let y = app.vp_y + EDITOR_TILES.pal_margin;
+	let h = app.vp_h - EDITOR_TILES.pal_margin * 2;
 	return [x, y, w, h];
 }
 
@@ -1094,8 +1293,9 @@ fn tiles_palette_rect(app) {
 fn tiles_palette_sheet_rect(app) {
 	let r = tiles_palette_rect(app);
 	if (r == null) { return null; }
-	return [r[0] + PAL_PAD, r[1] + PAL_HEADER,
-	        r[2] - PAL_PAD * 2, r[3] - PAL_HEADER - PAL_FOOTER];
+	return [r[0] + EDITOR_TILES.pal_pad, r[1] + EDITOR_TILES.pal_header,
+	        r[2] - EDITOR_TILES.pal_pad * 2,
+	        r[3] - EDITOR_TILES.pal_header - EDITOR_TILES.pal_footer];
 }
 
 # The sheet is fitted to the palette's width, so the tiles are as big as the
@@ -1206,7 +1406,7 @@ fn tiles_palette_finish_drag(app) {
 	let y0 = math_min(app.pal_drag[1], to[1]);
 	let cols = math_abs(to[0] - app.pal_drag[0]) + 1;
 	let rows = math_abs(to[1] - app.pal_drag[1]) + 1;
-	app.brush = [ts.id, x0, y0, cols, rows];
+	app.brush = SheetBrush(ts.id, x0, y0, cols, rows);
 	app.pal_drag = null;
 
 	let what = "brush: " + ts.name + " " + x0 + "," + y0;
@@ -1259,7 +1459,7 @@ fn tiles_palette_input(app, pressed, px, py, shift) {
 
 		# the brush follows the press at once, so a click is a brush even if
 		# the release lands somewhere the palette never sees
-		app.brush = [ts.id, cell[0], cell[1], 1, 1];
+		app.brush = SheetBrush(ts.id, cell[0], cell[1], 1, 1);
 		app.pal_drag = [cell[0], cell[1]];
 		app.pal_drag_to = [cell[0], cell[1]];
 	}
@@ -1278,9 +1478,9 @@ fn tiles_palette_draw(app) {
 	let ts = tiles_current_set(app);
 	if (ts == null) {
 		love.graphics.setColor(190, 195, 205, 255);
-		love.graphics.print("No spritesheet yet.", r[0] + PAL_PAD, r[1] + 6);
+		love.graphics.print("No spritesheet yet.", r[0] + EDITOR_TILES.pal_pad, r[1] + 6);
 		love.graphics.print("Inspector > Tilemap > Add sheet",
-			r[0] + PAL_PAD, r[1] + 6 + love.font.getHeight() + 4);
+			r[0] + EDITOR_TILES.pal_pad, r[1] + 6 + love.font.getHeight() + 4);
 		love.graphics.setColor(255, 255, 255, 255);
 		return 0;
 	}
@@ -1292,7 +1492,7 @@ fn tiles_palette_draw(app) {
 		title = title + "  (" + (tiles_set_index(app, ts.id) + 1) + "/" +
 			len(tiles_sets(app)) + ")";
 	}
-	love.graphics.print(title, r[0] + PAL_PAD, r[1] + 5);
+	love.graphics.print(title, r[0] + EDITOR_TILES.pal_pad, r[1] + 5);
 
 	let arrows = tiles_palette_arrows(app);
 	if (arrows != null) {
@@ -1352,14 +1552,24 @@ fn tiles_palette_draw(app) {
 	# The tiles that collide wherever they are painted, marked with a corner
 	# rather than a full outline: the brush and the hover want the outline,
 	# and three rectangles around one tile say nothing.
+	# A named tile gets the opposite corner in amber, solid or not.
 	let solid_size = math_max(3, math_floor(ts.tile_w * scale * 0.22));
 	for (let ty = 0; ty < rows; ty++) {
 		for (let tx = 0; tx < cols; tx++) {
-			if (!tileset_is_solid(ts, tx, ty)) { continue; }
+			let t = tile_settings(ts, tx, ty);
+			if (t == null) { continue; }
 			let mark = tileset_src(ts, tx, ty);
-			love.graphics.setColor(120, 190, 255, 230);
-			love.geometry.rectangle("fill", ox + mark[0] * scale, oy + mark[1] * scale,
-				solid_size, solid_size);
+			if (t.solid) {
+				love.graphics.setColor(120, 190, 255, 230);
+				love.geometry.rectangle("fill", ox + mark[0] * scale, oy + mark[1] * scale,
+					solid_size, solid_size);
+			}
+			if (len(t.name) > 0) {
+				love.graphics.setColor(255, 196, 90, 230);
+				love.geometry.rectangle("fill",
+					ox + (mark[0] + mark[2]) * scale - solid_size,
+					oy + mark[1] * scale, solid_size, solid_size);
+			}
 		}
 	}
 
@@ -1371,10 +1581,19 @@ fn tiles_palette_draw(app) {
 		love.geometry.rectangle("line", ox + src[0] * scale, oy + src[1] * scale,
 			src[2] * scale, src[3] * scale);
 	}
-	if (app.brush != null && app.brush[0] == ts.id) {
-		let src = tileset_src(ts, app.brush[1], app.brush[2]);
-		let bw = (brush_cols(app.brush) * (ts.tile_w + ts.spacing) - ts.spacing) * scale;
-		let bh = (brush_rows(app.brush) * (ts.tile_h + ts.spacing) - ts.spacing) * scale;
+	# The brush's block, when it is one of this sheet; a pattern copied off
+	# the map is no block of any sheet, so it shows its first tile.
+	let block = null;
+	let brush = tiles_brush(app);
+	if (brush != null) { block = brush.block; }
+	if (brush != null && block == null) {
+		let f = brush.first(app);
+		if (f != null) { block = [f[0], f[1], f[2], 1, 1]; }
+	}
+	if (block != null && block[0] == ts.id) {
+		let src = tileset_src(ts, block[1], block[2]);
+		let bw = (block[3] * (ts.tile_w + ts.spacing) - ts.spacing) * scale;
+		let bh = (block[4] * (ts.tile_h + ts.spacing) - ts.spacing) * scale;
 		love.graphics.setColor(255, 214, 90, 255);
 		love.geometry.rectangle("line", ox + src[0] * scale, oy + src[1] * scale,
 			bw, bh);
@@ -1401,18 +1620,24 @@ fn tiles_palette_draw(app) {
 	# --- footer ---
 	love.graphics.setColor(150, 158, 175, 255);
 	let footer = cols + "x" + rows + " tiles";
-	if (app.brush != null && app.brush[0] == ts.id) {
-		footer = footer + "   brush " + app.brush[1] + "," + app.brush[2];
-		if (brush_cols(app.brush) > 1 || brush_rows(app.brush) > 1) {
-			footer = footer + " " + brush_cols(app.brush) + "x" + brush_rows(app.brush);
-		}
-		if (tileset_is_solid(ts, app.brush[1], app.brush[2])) {
+	let first = null;
+	if (brush != null) { first = brush.first(app); }
+	if (brush != null && block == null && first == null) {
+		footer = footer + "   brush " + brush.label;
+	} else if (first != null && first[0] == ts.id) {
+		footer = footer + "   brush " + brush.label;
+		if (tileset_is_solid(ts, first[1], first[2])) {
 			footer = footer + " solid";
+		}
+		let named = tile_settings(ts, first[1], first[2]);
+		if (named != null && len(named.name) > 0) {
+			footer = footer + " \"" + named.name + "\"";
 		}
 	} else {
 		footer = footer + "   click or drag a block, Shift for solid";
 	}
-	love.graphics.print(footer, r[0] + PAL_PAD, r[1] + r[3] - PAL_FOOTER + 2);
+	love.graphics.print(footer, r[0] + EDITOR_TILES.pal_pad,
+		r[1] + r[3] - EDITOR_TILES.pal_footer + 2);
 	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
@@ -1429,8 +1654,8 @@ fn tiles_palette_draw(app) {
 
 fn tiles_clamp_tile(v) {
 	let n = math_floor(v + 0.5);
-	if (n < TILE_MIN) { n = TILE_MIN; }
-	if (n > TILE_MAX) { n = TILE_MAX; }
+	if (n < EDITOR_DOC.tile_min) { n = EDITOR_DOC.tile_min; }
+	if (n > EDITOR_DOC.tile_max) { n = EDITOR_DOC.tile_max; }
 	return n;
 }
 
@@ -1438,20 +1663,22 @@ fn tiles_clamp_tile(v) {
 # "extract a tile from a sheet", for the things that move rather than the
 # ground they stand on.
 fn tiles_apply_to_selection(app) {
-	if (app.brush == null) { return 0; }
-	let ts = tiles_find_set(app, app.brush[0]);
+	let first = null;
+	if (tiles_brush(app) != null) { first = tiles_brush(app).first(app); }
+	if (first == null) { return 0; }
+	let ts = tiles_find_set(app, first[0]);
 	if (ts == null) { return 0; }
 
 	let sel = doc_selected_entities(app);
 	if (len(sel) == 0) { return 0; }
 
 	doc_begin_edit(app);
-	let src = tileset_src(ts, app.brush[1], app.brush[2]);
+	let src = tileset_src(ts, first[1], first[2]);
 	for (let i = 0; i < len(sel); i++) {
 		sel[i].sprite = { "path": ts.path, "quad": [src[0], src[1], src[2], src[3]] };
 	}
-	love.ui.clear_textbox(SPRITE_BOX);
-	log_line(app, "sprite: " + ts.name + " " + app.brush[1] + "," + app.brush[2] +
+	love.ui.clear_textbox(EDITOR_IDS.sprite_box);
+	log_line(app, "sprite: " + ts.name + " " + first[1] + "," + first[2] +
 		" on " + len(sel));
 	return 0;
 }
@@ -1465,8 +1692,10 @@ fn tiles_apply_to_selection(app) {
 # view, carrying the brush's tile as its artwork. Everything else about it is
 # the inspector's business afterwards.
 fn tiles_entity_from_brush(app) {
-	if (app.brush == null) { return 0; }
-	let ts = tiles_find_set(app, app.brush[0]);
+	let first = null;
+	if (tiles_brush(app) != null) { first = tiles_brush(app).first(app); }
+	if (first == null) { return 0; }
+	let ts = tiles_find_set(app, first[0]);
 	if (ts == null) { return 0; }
 
 	let m = tiles_map(app);
@@ -1474,21 +1703,23 @@ fn tiles_entity_from_brush(app) {
 	let cy = app.cam.y + (app.vp_h * 0.5) / app.cam.zoom;
 
 	doc_begin_edit(app);
-	let e = doc_add(app, ts.name + " " + app.brush[1] + "," + app.brush[2], "rect",
-		snap_value(app, cx - m.tile_w * 0.5), snap_value(app, cy - m.tile_h * 0.5),
+	let e = doc_add(app, ts.name + " " + first[1] + "," + first[2], "rect",
+		snap_x(app, cx - m.tile_w * 0.5), snap_y(app, cy - m.tile_h * 0.5),
 		m.tile_w, m.tile_h, 255, 255, 255);
 
-	let src = tileset_src(ts, app.brush[1], app.brush[2]);
+	let src = tileset_src(ts, first[1], first[2]);
 	e.sprite = { "path": ts.path, "quad": [src[0], src[1], src[2], src[3]] };
 	e.body.type = "dynamic";
 
 	doc_select_only(app, e.id);
-	app.tool = "select";      # it is an entity now; the next click should pick it
+	editor_select_tool(app, "select");   # an entity now: the next click picks it
 	log_line(app, "entity from tile: " + e.name);
 	return 0;
 }
 
 fn tiles_sheet_section(app) {
+	let ui = EDITOR_UI;
+	let ids = EDITOR_IDS;
 	let sets = tiles_sets(app);
 
 	love.ui.layout_row(1, [-1], 0);
@@ -1502,7 +1733,7 @@ fn tiles_sheet_section(app) {
 		love.ui.pushId(ts.id);
 		let mark = "  ";
 		if (app.tile_set == ts.id) { mark = "> "; }
-		if (love.ui.button(mark + ts.name, ALIGN_LEFT)) {
+		if (love.ui.button(mark + ts.name, ui.align_left)) {
 			app.tile_set = ts.id;
 			app.pal_scroll = 0;
 		}
@@ -1510,10 +1741,10 @@ fn tiles_sheet_section(app) {
 	}
 
 	love.ui.layout_row(2, [-90, -1], 0);
-	if (love.ui.button("Add sheet...", ALIGN_CENTER)) { browser_open_tileset(app); }
+	if (love.ui.button("Add sheet...", ui.align_center)) { browser_open_tileset(app); }
 	tip(app, "Pick a spritesheet. Only its path is stored -- relative when " +
 		"the file is inside the game folder, absolute otherwise.");
-	if (ui_button_enabled("Remove", len(sets) > 0, ALIGN_CENTER)) {
+	if (ui_button_enabled("Remove", len(sets) > 0, ui.align_center)) {
 		tiles_remove_set(app, app.tile_set);
 	}
 	tip(app, "Take the sheet out of the level, and with it every cell painted " +
@@ -1524,8 +1755,8 @@ fn tiles_sheet_section(app) {
 
 	love.ui.layout_row(3, [46, 74, -1], 0);
 	love.ui.label("Tile:");
-	let tw = tiles_clamp_tile(love.ui.number(ts.tile_w, 1, ID_NUM_TILE_W, ALIGN_CENTER, 0));
-	let th = tiles_clamp_tile(love.ui.number(ts.tile_h, 1, ID_NUM_TILE_H, ALIGN_CENTER, 0));
+	let tw = tiles_clamp_tile(love.ui.number(ts.tile_w, 1, ids.num_tile_w, ui.align_center, 0));
+	let th = tiles_clamp_tile(love.ui.number(ts.tile_h, 1, ids.num_tile_h, ui.align_center, 0));
 	if (tw != ts.tile_w || th != ts.tile_h) {
 		doc_begin_edit(app);
 		ts.tile_w = tw;
@@ -1537,8 +1768,10 @@ fn tiles_sheet_section(app) {
 		"merely wrong.");
 
 	love.ui.label("Gaps:");
-	let margin = math_max(0, math_floor(love.ui.number(ts.margin, 1, ID_NUM_MARGIN, ALIGN_CENTER, 0) + 0.5));
-	let spacing = math_max(0, math_floor(love.ui.number(ts.spacing, 1, ID_NUM_SPACING, ALIGN_CENTER, 0) + 0.5));
+	let margin = math_max(0, math_floor(
+		love.ui.number(ts.margin, 1, ids.num_margin, ui.align_center, 0) + 0.5));
+	let spacing = math_max(0, math_floor(
+		love.ui.number(ts.spacing, 1, ids.num_spacing, ui.align_center, 0) + 0.5));
 	if (margin != ts.margin || spacing != ts.spacing) {
 		doc_begin_edit(app);
 		ts.margin = margin;
@@ -1557,88 +1790,123 @@ fn tiles_sheet_section(app) {
 			" tiles of " + love.image.getWidth(img) + "x" + love.image.getHeight(img));
 	}
 
-	if (app.brush == null || app.brush[0] != ts.id) {
-		love.ui.label("pick a tile to say whether it is solid");
+	# the settings shown are the brush's first tile's
+	let first = null;
+	if (tiles_brush(app) != null) { first = tiles_brush(app).first(app); }
+	if (first == null || first[0] != ts.id) {
+		love.ui.label("pick a tile to name it or make it solid");
 		return 0;
 	}
-	return tiles_tile_section(app, ts, app.brush[1], app.brush[2]);
+	return tiles_tile_section(app, ts, first[1], first[2]);
 }
 
-# What one tile is: solid or not, and what it collides as when it is. The
-# fields are the fixture's, because that is what a run of these cells becomes
-# -- so a patch of ice is friction 0.05 here rather than a special case
-# somewhere in a game.
+# What one tile is: its name, solid or not, and what it collides as when it
+# is -- or when a solid layer makes it collide. The fields are the fixture's,
+# because that is what a run of these cells becomes -- so a patch of ice is
+# friction 0.05 here rather than a special case somewhere in a game. Answers
+# whether the collision fields were shown.
 fn tiles_tile_section(app, ts, tx, ty) {
+	let ids = EDITOR_IDS;
+
+	# The name comes first and is there for every tile: what it means to the
+	# game -- quicksand, a pit, a gate -- whether or not it collides.
+	let t = tile_settings(ts, tx, ty);
+	let current = "";
+	if (t != null) { current = t.name; }
+	love.ui.layout_row(2, [64, -1], 0);
+	love.ui.label("Name:");
+	let box = love.ui.textbox(ids.tile_name_box, current);
+	if (box[0] != 0 && box[1] != current) {
+		tiles_set_tile_name(app, ts, tx, ty, box[1]);
+	}
+	tip(app, "What this tile is to the game, solid or not: a game finds it " +
+		"with scene.tile_name_at() and scene.cells_named(). On a solid tile it " +
+		"is also what a contact callback is handed -- a merged run has no " +
+		"entity behind it, so without a name a game can only tell that it hit " +
+		"the map. An entity's user data is its id, a number; this is a string.");
+
 	# The brush's own flag: this tile collides wherever it is painted, in any
 	# layer. Off by default, and off again on a second click -- a level full of
 	# solid grass is a level nobody can walk through.
+	love.ui.layout_row(1, [-1], 0);
 	let solid = tileset_is_solid(ts, tx, ty);
 	if (love.ui.checkbox("tile " + tx + "," + ty + " is solid", solid,
-	                     TILE_CHECK_BASE + 2)) {
+	                     ids.tile_check_base + 2)) {
 		tiles_toggle_tile_solid(app, ts, tx, ty);
-		return 0;                # the settings below belong to the old answer
+		return false;            # the settings below belong to the old answer
 	}
 	tip(app, "Collision for this tile wherever it is painted, whatever layer " +
 		"it lands in -- Shift+click on the sheet does the same. A layer marked " +
 		"solid collides anyway; this is for the stone block in a layer of " +
-		"grass that is not.");
+		"grass that is not. Its name and the settings below stay when it is " +
+		"switched off.");
 
-	let t = tile_settings(ts, tx, ty);
-	if (t == null) { return 0; }
+	# What it collides as. A tile that is not solid itself still collides
+	# wherever it is painted into a solid layer, and then it collides as its
+	# entry says -- a sensor there is a hole in the wall. So the fields stay
+	# on show whenever there is an entry, saying when they apply; a tile with
+	# no entry collides as the defaults in a solid layer.
+	t = tile_settings(ts, tx, ty);
+	if (t == null) { return false; }
+	if (!t.solid) {
+		love.ui.layout_row(1, [-1], 0);
+		love.ui.label("In a solid layer it collides as:");
+		tip(app, "This tile is not solid by itself, but a layer marked solid " +
+			"makes every cell in it collide -- and a cell collides as its " +
+			"tile's settings say. A sensor here lets walkers through the wall.");
+	}
 
 	love.ui.layout_row(3, [64, 56, -1], 0);
 	love.ui.label("Friction:");
 	let friction = round_to(math_max(0, love.ui.number(t.friction, 0.01,
-		ID_NUM_TILE_FRICTION)), 3);
+		ids.num_tile_friction)), 3);
 	love.ui.label("");
 	love.ui.label("Bounce:");
 	let bounce = round_to(math_max(0, love.ui.number(t.restitution, 0.01,
-		ID_NUM_TILE_BOUNCE)), 3);
+		ids.num_tile_bounce)), 3);
 	love.ui.label("");
+	let changed = false;
 	if (friction != t.friction || bounce != t.restitution) {
 		doc_begin_edit(app);
 		t.friction = friction;
 		t.restitution = bounce;
+		changed = true;
 	}
 	tip(app, "What a run of these cells rubs and bounces like. Two cells only " +
 		"merge into one shape when they collide alike, so a patch of ice keeps " +
 		"its own friction rather than taking the floor's.");
 
 	love.ui.layout_row(1, [-1], 0);
-	if (love.ui.checkbox("sensor", t.sensor, TILE_CHECK_BASE + 3)) {
+	if (love.ui.checkbox("sensor", t.sensor, ids.tile_check_base + 3)) {
 		doc_begin_edit(app);
 		t.sensor = !t.sensor;
+		changed = true;
 	}
 	tip(app, "Reports the touch and lets it through -- water, a trigger, the " +
 		"bottom of a pit. Outlined in green rather than grey by Show fixtures.");
 
-	love.ui.layout_row(2, [64, -1], 0);
-	love.ui.label("Name:");
-	let box = love.ui.textbox(TILE_NAME_BOX, t.name);
-	if (box[0] != 0 && box[1] != t.name) {
-		doc_begin_edit(app);
-		t.name = box[1];
-	}
-	tip(app, "What a contact callback is handed when something hits this tile. " +
-		"A merged run has no entity behind it, so without a name a game can " +
-		"only tell that it hit the map -- with one it can tell ice from lava. " +
-		"An entity's user data is its id, a number; this is a string.");
-
 	# Box2D's filter, the same two bit fields an entity's fixture has
-	let category = inspector_bit_row(app, "layer:", t.category, ID_TILE_CATEGORY);
-	let mask = inspector_bit_row(app, "hits:", t.mask, ID_TILE_MASK);
+	let category = inspector_bit_row(app, "layer:", t.category, ids.tile_category);
+	let mask = inspector_bit_row(app, "hits:", t.mask, ids.tile_mask);
 	if (category != t.category || mask != t.mask) {
 		doc_begin_edit(app);
 		t.category = category;
 		t.mask = mask;
+		changed = true;
 	}
 	tip(app, "layer is what these cells are, hits is what they are willing to " +
 		"touch -- two fixtures collide only when each one's layer is in the " +
 		"other's mask.");
-	return 0;
+
+	# set back to the defaults on a tile that is neither solid nor named, the
+	# entry says nothing any more
+	if (changed) { tiles_prune_tile(ts, tx, ty); }
+	return true;
 }
 
 fn tiles_layer_section(app) {
+	let ui = EDITOR_UI;
+	let ids = EDITOR_IDS;
 	let layers = tiles_layers(app);
 	let current = tiles_current_layer(app);
 
@@ -1649,13 +1917,13 @@ fn tiles_layer_section(app) {
 		love.ui.layout_row(3, [78, 46, -1], 0);
 		let mark = "  ";
 		if (current != null && current.id == layer.id) { mark = "> "; }
-		if (love.ui.button(mark + layer.name, ALIGN_LEFT)) { app.tile_layer = layer.id; }
+		if (love.ui.button(mark + layer.name, ui.align_left)) { app.tile_layer = layer.id; }
 
-		if (love.ui.checkbox("vis", layer.visible, TILE_CHECK_BASE)) {
+		if (love.ui.checkbox("vis", layer.visible, ids.tile_check_base)) {
 			doc_begin_edit(app);
 			layer.visible = !layer.visible;
 		}
-		if (love.ui.checkbox("solid", layer.solid, TILE_CHECK_BASE + 1)) {
+		if (love.ui.checkbox("solid", layer.solid, ids.tile_check_base + 1)) {
 			doc_begin_edit(app);
 			layer.solid = !layer.solid;
 		}
@@ -1667,12 +1935,12 @@ fn tiles_layer_section(app) {
 	}
 
 	love.ui.layout_row(4, [58, 58, 58, -1], 0);
-	if (love.ui.button("Add", ALIGN_CENTER)) { tiles_add_layer(app); }
-	if (ui_button_enabled("Delete", len(layers) > 1, ALIGN_CENTER)) {
+	if (love.ui.button("Add", ui.align_center)) { tiles_add_layer(app); }
+	if (ui_button_enabled("Delete", len(layers) > 1, ui.align_center)) {
 		tiles_delete_layer(app, app.tile_layer);
 	}
-	if (love.ui.button("Down", ALIGN_CENTER)) { tiles_move_layer(app, app.tile_layer, -1); }
-	if (love.ui.button("Up", ALIGN_CENTER)) { tiles_move_layer(app, app.tile_layer, 1); }
+	if (love.ui.button("Down", ui.align_center)) { tiles_move_layer(app, app.tile_layer, -1); }
+	if (love.ui.button("Up", ui.align_center)) { tiles_move_layer(app, app.tile_layer, 1); }
 	tip(app, "This list is the draw order, front last -- the same rule the " +
 		"hierarchy follows for entities.");
 
@@ -1682,7 +1950,7 @@ fn tiles_layer_section(app) {
 	if (current != null) {
 		love.ui.layout_row(2, [64, -1], 0);
 		love.ui.label("Name:");
-		let box = love.ui.textbox(LAYER_NAME_BOX, current.name);
+		let box = love.ui.textbox(ids.layer_name_box, current.name);
 		if (box[0] != 0 && len(box[1]) > 0 && box[1] != current.name) {
 			doc_begin_edit(app);
 			current.name = box[1];
@@ -1693,7 +1961,7 @@ fn tiles_layer_section(app) {
 	let cells = 0;
 	if (current != null) { cells = len(current.cells); }
 	love.ui.label(cells + " cells here");
-	if (ui_button_enabled("Clear", cells > 0, ALIGN_CENTER)) {
+	if (ui_button_enabled("Clear", cells > 0, ui.align_center)) {
 		tiles_clear_layer(app, current);
 	}
 	return 0;
@@ -1706,45 +1974,46 @@ fn tiles_layer_section(app) {
 #  the sustained way are both there: holding a key is right for one cell and
 #  wrong for a hundred.
 
-fn tiles_mode_button(app, mode, label) {
-	let caption = "  " + label;
-	if (app.tile_mode == mode) { caption = "> " + label; }
-	if (love.ui.button(caption, ALIGN_CENTER)) { app.tile_mode = mode; }
-	return 0;
-}
-
 fn tiles_mode_section(app) {
-	love.ui.layout_row(3, [72, 72, -1], 0);
-	tiles_mode_button(app, "brush", "Brush");
-	tiles_mode_button(app, "rect", "Rect");
-	tiles_mode_button(app, "fill", "Fill");
+	let ids = app.tile_mode_kinds.ids();
+	let widths = [];
+	for (let i = 0; i < len(ids); i++) { append(widths, 72); }
+	widths[len(widths) - 1] = -1;
+	love.ui.layout_row(len(ids), widths, 0);
+	for (let i = 0; i < len(ids); i++) {
+		let mode = app.tile_modes[ids[i]];
+		let caption = "  " + mode.label;
+		if (app.tile_mode == ids[i]) { caption = "> " + mode.label; }
+		if (love.ui.button(caption, EDITOR_UI.align_center)) { app.tile_mode = ids[i]; }
+		tip(app, mode.tip);
+	}
 
-	# its own row: a checkbox is a box and a word, and the three buttons above
-	# had already taken the width
+	# its own row: a checkbox is a box and a word, and the buttons above had
+	# already taken the width
 	love.ui.layout_row(1, [-1], 0);
-	if (love.ui.checkbox("erase (or hold Shift)", app.tile_erase,
-	                     TILE_CHECK_BASE + 4)) {
+	if (love.ui.checkbox("erase (E, or hold Shift)", app.tile_erase,
+	                     EDITOR_IDS.tile_check_base + 4)) {
 		app.tile_erase = !app.tile_erase;
 	}
-	tip(app, "Brush paints the cell under the cursor, and drags a stroke. " +
-		"Rect fills the rectangle you drag out. Fill replaces the run of " +
-		"identical tiles you click on, and never spreads into empty space. " +
-		"Erase turns whichever of them into its opposite -- so does holding " +
-		"Shift, which is quicker for one cell and worse for a hundred.");
+	tip(app, "Turns whichever mode into its opposite -- so does holding " +
+		"Shift, which is quicker for one cell and worse for a hundred. E. " +
+		"[ and ] step to the layer behind or in front.");
 	return 0;
 }
 
 fn tiles_panel(app) {
+	let ui = EDITOR_UI;
 	let opt = 0;
-	if (app.tool == "tile") { opt = OPT_EXPANDED; }
+	if (app.tool == "tile") { opt = ui.opt_expanded; }
 	if (!love.ui.header("Tilemap", opt)) { return 0; }
 
 	let m = tiles_map(app);
 
 	love.ui.layout_row(3, [46, 74, -1], 0);
 	love.ui.label("Cell:");
-	let cw = tiles_clamp_tile(love.ui.number(m.tile_w, 1, ID_NUM_CELL_W, ALIGN_CENTER, 0));
-	let ch = tiles_clamp_tile(love.ui.number(m.tile_h, 1, ID_NUM_CELL_H, ALIGN_CENTER, 0));
+	let ids = EDITOR_IDS;
+	let cw = tiles_clamp_tile(love.ui.number(m.tile_w, 1, ids.num_cell_w, ui.align_center, 0));
+	let ch = tiles_clamp_tile(love.ui.number(m.tile_h, 1, ids.num_cell_h, ui.align_center, 0));
 	if (cw != m.tile_w || ch != m.tile_h) {
 		doc_begin_edit(app);
 		m.tile_w = cw;
@@ -1755,29 +2024,31 @@ fn tiles_panel(app) {
 		"gap, so this is the map's grid, not the artwork's.");
 
 	love.ui.layout_row(1, [-1], 0);
-	if (love.ui.button("Paint tiles", ALIGN_CENTER)) {
-		app.tool = "tile";
-		app.pal_open = true;
-		log_line(app, "tool: tile -- click paints, Shift erases");
+	if (love.ui.button("Paint tiles", ui.align_center)) {
+		if (app.tool == "tile") {
+			app.pal_open = true;
+		} else {
+			editor_select_tool(app, "tile");
+		}
 	}
 	if (app.tool == "tile") { tiles_mode_section(app); }
 	tip(app, "The Tiles tool: the palette opens over the viewport, a click " +
 		"paints the cell under the cursor and Shift+click rubs it out.");
 
-	if (love.ui.header("Sheets", OPT_EXPANDED)) { tiles_sheet_section(app); }
-	if (love.ui.header("Layers", OPT_EXPANDED)) { tiles_layer_section(app); }
+	if (love.ui.header("Sheets", ui.opt_expanded)) { tiles_sheet_section(app); }
+	if (love.ui.header("Layers", ui.opt_expanded)) { tiles_layer_section(app); }
 
 	love.ui.layout_row(1, [-1], 0);
 	if (ui_button_enabled("Brush -> selected sprite",
 	                      app.brush != null && doc_selected(app) != null,
-	                      ALIGN_CENTER)) {
+	                      ui.align_center)) {
 		tiles_apply_to_selection(app);
 	}
 	tip(app, "Give everything selected the brush's tile as its sprite -- the " +
 		"same sheet, cropped to that one tile. Entities take a tile the same " +
 		"way the map does.");
 
-	if (ui_button_enabled("Brush -> new entity", app.brush != null, ALIGN_CENTER)) {
+	if (ui_button_enabled("Brush -> new entity", app.brush != null, ui.align_center)) {
 		tiles_entity_from_brush(app);
 	}
 	tip(app, "A dynamic body one cell big, in the middle of the view, wearing " +

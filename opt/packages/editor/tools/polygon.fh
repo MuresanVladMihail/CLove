@@ -1,0 +1,31 @@
+# ============================================================================
+#  tools/polygon.fh -- PolygonTool: lay a collision mesh out point by point
+# ----------------------------------------------------------------------------
+#  Each click adds a point; clicking back on the first, or Return, closes the
+#  shape and makes an entity of it; Escape throws the draft away (both keys are
+#  in shortcut(), since the draft is on screen whatever the tool).
+# ============================================================================
+
+fn PolygonTool() {
+	let tool = EditorTool({
+		"id": "polygon",
+		"label": "Polygon",
+		"group": "primitives",
+		"tip": "Click points out; click the first again or press Return to " +
+			"close it, Escape to throw it away."
+	});
+
+	tool.enter = fn(app) {
+		app.draft = [];
+		log_line(app, "tool: polygon -- click points, Return closes it");
+		return 0;
+	};
+
+	tool.press = fn(app, p) {
+		polygon_click(app, p.wx, p.wy);
+		return 0;
+	};
+
+	tool.cursor = fn(app) { return ["cross", "place polygon"]; };
+	return tool;
+}

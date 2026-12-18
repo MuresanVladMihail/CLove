@@ -1,20 +1,20 @@
 # ============================================================================
-#  nav/registry.fh -- id -> constructor, in the order they were added
+#  registry.fh -- EditorRegistry: id -> constructor, in the order they were added
 # ----------------------------------------------------------------------------
-#  The navigation side has two families of things -- the edit modes and the
-#  overlays drawn over the scene -- and each member of a family is its own
-#  constructor in its own file. A registry is how the rest of the editor finds
-#  them: it asks for every id (to draw one button or one checkbox per member)
-#  or makes one by id, and never tests which one it is holding. Adding a mode
-#  is a new file and one add() in nav.fh.
+#  The editor has several families of things -- the tools, the tile modes, the
+#  navigation modes and overlays -- and each member of a family is its own
+#  constructor in its own file, built on the family's parent. A registry is how
+#  the rest of the editor finds them: it asks for every id (to draw one button
+#  or one checkbox per member) or makes one by id, and never tests which one it
+#  is holding. Adding a member is a new file and one add().
 #
-#      let kinds = NavRegistry().add("block", NavBlockMode)
-#                               .add("route", NavRouteMode);
+#      let kinds = EditorRegistry().add("block", NavBlockMode)
+#                                  .add("route", NavRouteMode);
 #      kinds.ids();          # ["block", "route"], the order they were added
 #      kinds.make_all();     # { "block": <mode>, "route": <mode> }
 # ============================================================================
 
-fn NavRegistry() {
+fn EditorRegistry() {
 	let registry = {};
 	let ids = [];
 	let makers = {};
@@ -29,7 +29,9 @@ fn NavRegistry() {
 	registry.has = fn(id) { return contains_key(makers, id); };
 
 	registry.make = fn(id) {
-		if (!contains_key(makers, id)) { error("NavRegistry: nothing registered as '" + id + "'"); }
+		if (!contains_key(makers, id)) {
+			error("EditorRegistry: nothing registered as '" + id + "'");
+		}
 		return makers[id]();
 	};
 

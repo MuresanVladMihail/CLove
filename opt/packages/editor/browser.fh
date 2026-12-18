@@ -16,14 +16,20 @@
 # ============================================================================
 
 
-let IMAGE_EXTS = [".svg", ".png", ".jpg", ".jpeg", ".bmp", ".tga", ".gif", ".psd"];
+fn browser_image_exts() {
+	return [".svg", ".png", ".jpg", ".jpeg", ".bmp", ".tga", ".gif", ".psd"];
+}
 
-let BROWSER_W = 620;
-let BROWSER_H = 460;
+fn browser_tune() {
+	return { "w": 620, "h": 460 };
+}
+
+let EDITOR_BROWSER = browser_tune();
 
 fn browser_is_image(name) {
-	for (let i = 0; i < len(IMAGE_EXTS); i++) {
-		if (path_has_suffix(name, IMAGE_EXTS[i])) { return true; }
+	let exts = browser_image_exts();
+	for (let i = 0; i < len(exts); i++) {
+		if (path_has_suffix(name, exts[i])) { return true; }
 	}
 	return false;
 }
@@ -75,7 +81,7 @@ fn browser_open_tileset(app) {
 	let ts = tiles_current_set(app);
 	if (ts != null) {
 		let current = ts.path;
-		if (!path_is_sep(string_substr(current, 0, 1))) {
+		if (!path_is_absolute(current)) {
 			current = path_join(app.game_dir, current);
 		}
 		let parent = path_parent(current);
@@ -90,7 +96,7 @@ fn browser_open(app, e) {
 	let start = app.game_dir;
 	if (e != null && e.sprite != null) {
 		let current = e.sprite.path;
-		if (!path_is_sep(string_substr(current, 0, 1))) {
+		if (!path_is_absolute(current)) {
 			current = path_join(app.game_dir, current);
 		}
 		let parent = path_parent(current);
@@ -138,13 +144,14 @@ fn browser_apply(app) {
 	doc_begin_edit(app);
 	# a whole file: whatever crop the entity had belonged to the old image
 	e.sprite = { "path": stored };
-	love.ui.clear_textbox(SPRITE_BOX);
+	love.ui.clear_textbox(EDITOR_IDS.sprite_box);
 	log_line(app, "sprite: " + stored);
 	browser_close(app);
 	return 0;
 }
 
 fn browser_panel(app) {
+	let ui = EDITOR_UI;
 	if (app.browser == null) { return 0; }
 
 	let b = app.browser;
@@ -153,11 +160,11 @@ fn browser_panel(app) {
 	if (b.target == "tileset") { title = "Choose a spritesheet"; }
 
 	if (love.ui.begin_window(title,
-	                         dialog_x(app, BROWSER_W), dialog_y(app, BROWSER_H),
-	                         BROWSER_W, BROWSER_H, 0)) {
+	                         dialog_x(app, EDITOR_BROWSER.w), dialog_y(app, EDITOR_BROWSER.h),
+	                         EDITOR_BROWSER.w, EDITOR_BROWSER.h, 0)) {
 		# where we are
 		love.ui.layout_row(2, [70, -1], 0);
-		if (love.ui.button("Up", ALIGN_CENTER)) {
+		if (love.ui.button("Up", ui.align_center)) {
 			if (!path_is_root(b.dir)) { browser_goto(app, path_parent(b.dir)); }
 		}
 		love.ui.label(b.dir);
@@ -165,8 +172,8 @@ fn browser_panel(app) {
 		# shortcuts, so getting from the game directory to anywhere else does
 		# not mean walking up one folder at a time
 		love.ui.layout_row(3, [110, 110, -1], 0);
-		if (love.ui.button("Game folder", ALIGN_CENTER)) { browser_goto(app, app.game_dir); }
-		if (love.ui.button("Home", ALIGN_CENTER)) {
+		if (love.ui.button("Game folder", ui.align_center)) { browser_goto(app, app.game_dir); }
+		if (love.ui.button("Home", ui.align_center)) {
 			let home = love.filesystem.getHomeDirectory();
 			if (home != null) { browser_goto(app, home); }
 		}
@@ -188,7 +195,7 @@ fn browser_panel(app) {
 			# two folders can hold files of the same name, and microui hashes a
 			# button's label into its id
 			love.ui.pushId(i);
-			if (love.ui.button(label, ALIGN_LEFT)) {
+			if (love.ui.button(label, ui.align_left)) {
 				if (entry.dir) {
 					browser_goto(app, path_join(b.dir, entry.name));
 					love.ui.popId();
@@ -219,14 +226,14 @@ fn browser_panel(app) {
 
 		love.ui.layout_row(3, [-180, -90, -1], 0);
 		love.ui.label("");
-		if (love.ui.button("Use", ALIGN_CENTER)) {
+		if (love.ui.button("Use", ui.align_center)) {
 			if (b.picked != null) {
 				browser_apply(app);
 				love.ui.end_window();
 				return 0;
 			}
 		}
-		if (love.ui.button("Cancel", ALIGN_CENTER)) {
+		if (love.ui.button("Cancel", ui.align_center)) {
 			browser_close(app);
 			love.ui.end_window();
 			return 0;

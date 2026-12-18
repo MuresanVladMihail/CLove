@@ -23,7 +23,9 @@ fn GameWorld(scene) {
 		let shape = love.physics.newRectangleShape(size[0], size[1]);
 		if (f.shape == "circle") { shape = love.physics.newCircleShape(size[0] * 0.5); }
 
-		let fixture = love.physics.newFixture(body, shape, f.density);
+		# a sensor is decided when the fixture is made: Box2D 3 cannot turn
+		# one on afterwards
+		let fixture = love.physics.newFixture(body, shape, f.density, f.sensor == true);
 		love.fixture.setFriction(fixture, f.friction);
 		love.fixture.setRestitution(fixture, f.restitution);
 
@@ -44,11 +46,10 @@ fn GameWorld(scene) {
 		let body = love.physics.newBody(self.world,
 			run.x + run.w * 0.5, run.y + run.h * 0.5, "static");
 		let fixture = love.physics.newFixture(body,
-			love.physics.newRectangleShape(run.w, run.h), 1);
+			love.physics.newRectangleShape(run.w, run.h), 1, run.sensor);
 
 		love.fixture.setFriction(fixture, run.friction);
 		love.fixture.setRestitution(fixture, run.restitution);
-		love.fixture.setSensor(fixture, run.sensor);
 		love.fixture.setFilterData(fixture, run.category, run.mask, run.group);
 
 		# The map has no entity behind it, so a contact callback would read
@@ -58,9 +59,29 @@ fn GameWorld(scene) {
 		return body;
 	};
 
+	# A marker is where the level says something goes. Drop one in the editor
+	# (Primitives > Marker), put it in the group "spawn", and the crate starts
+	# there instead of where it was placed -- the level designer moves the
+	# start without touching the crate. With no spawn marker nothing moves.
+	self.place_at_spawn = fn() {
+		let spawns = scene.markers("spawn");
+		if (len(spawns) == 0) { return 0; }
+		let p = scene.point(spawns[0]);
+		for (let i = 0; i < len(self.bodies); i++) {
+			let e = scene.get(self.bodies[i][0]);
+			if (e != null && scene.has_group(e, "props")) {
+				love.body.setPosition(self.bodies[i][1], p[0], p[1]);
+			}
+		}
+		return 0;
+	};
+
+	# Bodies only: a marker (a spawn point) or a region (a trigger) is for
+	# the game's own rules, not something to collide with.
 	self.build = fn() {
-		let entities = scene.all();
+		let entities = scene.bodies();
 		for (let i = 0; i < len(entities); i++) { self.add_entity(entities[i]); }
+		self.place_at_spawn();
 
 		let runs = scene.solid_tile_rects();
 		for (let i = 0; i < len(runs); i++) { self.add_tile_run(runs[i]); }
