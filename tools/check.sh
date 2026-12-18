@@ -43,5 +43,7 @@ export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=600 CLOVE_SCREENSHOT="$bin
 sh tests/run_tests.sh "$bin"
 (cd tests/input && CLOVE_TEST_INPUT=buttons "$bin") > "$build/input.log"
 grep CLOVE_TEST_OK "$build/input.log"
+(cd tests/audio_device && SDL_AUDIO_DRIVER=dummy CLOVE_TEST_INPUT=audio-format "$bin") > "$build/audio_device.log"
+grep CLOVE_TEST_OK "$build/audio_device.log"
 (cd tests/bench_api && "$bin")
 if [ "$mode" = ON ]; then tests/run_3d.sh "$bin"; fi

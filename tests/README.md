@@ -85,6 +85,12 @@ machine-specific pass threshold. For the standalone interpreter, run
 `src/3rdparty/FH/run_tests` for the full ASan + UBSan suite or
 `make -C src/3rdparty/FH test-gc` for a quick collector check.
 
+`tests/audio_device` is run by `tools/check.sh` too, because it needs that
+test-only executable: `CLOVE_TEST_INPUT=audio-format` changes the format of
+SDL's dummy audio device under a playing sound, as unplugging a monitor or
+headphones does, and the sound must carry on in time and the program exit
+cleanly.
+
 The A* core is plain C with no engine around it, so it has a test of its own:
 `sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds
 `tests/nav/test_nav.c` with ASan and UBSan and checks every search against a

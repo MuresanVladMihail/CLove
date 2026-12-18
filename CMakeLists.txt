@@ -228,6 +228,15 @@ set(SDL_LIBRARIES SDL3-static)
 include_directories(src/3rdparty/SDL3/include)
 # mojoAL includes its own "al.h" / "alc.h" unqualified.
 include_directories(src/3rdparty/mojoAL/AL)
+# When the device changes format (another output, after the player unplugs a
+# monitor or headphones), mojoAL switches its context to the new channel count
+# but keeps the old frame size, and overflows its mix buffer. CLove keeps the
+# context in its first format instead: these two route mojoAL's calls to
+# src/audio/device.c. mojoal.c itself stays as upstream ships it.
+set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
+    COMPILE_DEFINITIONS
+        SDL_GetAudioStreamDevice=audio_getStreamDevice
+        SDL_GetAudioDeviceFormat=audio_getDeviceFormat)
 # mojoAL tags its NEON functions SDL_TARGETING("neon"), that is
 # __attribute__((target("neon"))). Clang takes that on ARM; GCC does not
 # ("pragma or attribute 'target("neon")' is not valid"), so a GCC build for ARM

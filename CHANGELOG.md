@@ -1,5 +1,14 @@
 version 0.8.0 not yet released
 ========================
+* fixed: a crash at exit, "pointer being freed was not allocated" in
+	alcCloseDevice(), after the audio output changed under a running game:
+	a monitor or headphones unplugged, a Mac waking up with another display.
+	When the new device has more channels, mojoAL switched its mixing to them
+	but kept the old frame size, so every mix wrote past the end of its
+	buffer (four times its size from 2 to 8 channels) and the sound ran that
+	much too fast. CLove now keeps mojoAL mixing in the format it started
+	with, and SDL converts for the new device. mojoal.c is unchanged; see
+	CLAUDE.md. tests/audio_device, run by tools/check.sh.
 * added: love.nav, A* path search written for CLove in portable C99
 	(src/nav/nav.c, FH bindings in src/fhapi/nav.c). It searches a 2D grid
 	(4 neighbours, or diagonals that never cut past a blocked cell; a cost
