@@ -61,6 +61,40 @@ if [ "$(uname -s)" = Linux ]; then sh tests/linux_libs/check.sh "$bin"; fi
 export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=600 CLOVE_SCREENSHOT="$bin-timeout.png"
 sh tests/run_tests.sh "$bin"
 sh tests/hidden/run.sh "$bin"
+# A window on screen appears with the game's first frame. These open real
+# windows, so like tests/hidden/run.sh's visible part they run in CI (under
+# Xvfb on Linux) and where CLOVE_CHECK_VISIBLE=1 asks for them:
+# - on X11, tests/first_frame/watch_x11.py watches the window from outside:
+#   the first frame is the first thing in it, and an error in love_load comes
+#   up on the error screen;
+# - on every OS, test_window_visible once more with CLOVE_HIDDEN=0, where
+#   love.window.isVisible() reads SDL's own window flags (the suite above ran
+#   it hidden, which answers from the engine's state);
+# - on Linux and Windows, tests/first_frame/fullscreen: a full-screen request
+#   from config.fh and from love_load. Not on macOS, where it is an animated
+#   change of Space that no run here has watched.
+visible_run() { # name folder [VAR=value ...]: one run with CLOVE_HIDDEN=0
+    name=$1
+    folder=$2
+    shift 2
+    (cd "$folder" && env "$@" CLOVE_HIDDEN=0 SDL_AUDIO_DRIVER=dummy "$bin") > "$build/visible-$name.log" 2>&1 ||
+        { cat "$build/visible-$name.log"; exit 1; }
+    grep CLOVE_TEST_OK "$build/visible-$name.log"
+}
+if [ "${CLOVE_CHECK_VISIBLE:-0}" = 1 ] || [ "${GITHUB_ACTIONS:-}" = true ]; then
+    if [ "$(uname -s)" = Linux ]; then
+        SDL_AUDIO_DRIVER=dummy python3 -B tests/first_frame/watch_x11.py "$bin" tests/first_frame
+    fi
+    window="$build/visible-window"
+    rm -rf "$window" && mkdir -p "$window"
+    cp tests/fh/test_window_visible.fh "$window/main.fh"
+    cp tests/fh/configs/test_window_visible.fh "$window/config.fh"
+    visible_run window "$window"
+    if [ "$(uname -s)" != Darwin ]; then
+        visible_run fullscreen-config tests/first_frame/fullscreen FULLSCREEN_FROM=config
+        visible_run fullscreen-load tests/first_frame/fullscreen FULLSCREEN_FROM=load
+    fi
+fi
 (cd tests/input && CLOVE_TEST_INPUT=buttons "$bin") > "$build/input.log"
 grep CLOVE_TEST_OK "$build/input.log"
 # Touch and the app lifecycle (iOS), driven by the same fixture. The plain

@@ -1,5 +1,43 @@
 version 0.8.0 not yet released
 ========================
+* changed: a window on the desktop appears with the game's first frame. It
+	used to be shown when it was made, before config.fh and love_load ran,
+	and stood empty all that time: on Windows black, at the size it had
+	before the game set its own (a game loading 300 ms of assets showed a
+	black window with a white edge of the old size first). Now it is made
+	hidden and shown between the first frame's drawing and its present,
+	once the GPU has finished that frame, so the frame is the first thing
+	on screen, at the size and position config.fh and love_load set. The
+	window's framebuffer is made to follow that size before the frame is
+	drawn (one swap with nothing drawn): a first frame used to fill only
+	the old size's corner of a window love_load had made bigger. Full
+	screen asked for before the first frame (config.fh's
+	window_fullscreen / window_fullscreentype, or setFullscreen in
+	love_load), which SDL applies only as it shows the window: love_load
+	gets the full-screen size from love.window.getDimensions() and
+	love.graphics.getWidth() / getHeight() as before, and the first frame
+	is drawn at it. On Windows that window too appears with its first
+	frame, already full screen: the frame is drawn in the hidden window
+	at the full-screen size, which is then given back its windowed size
+	for when the game leaves full screen. On macOS and Linux full screen
+	comes after the show (an animated change of Space, the window
+	manager), so there such a window is shown just before its first frame
+	is drawn, and is black until then. An error in love_load shows the
+	error screen in a window as before. The window takes the focus as it
+	did. The deprecated Lua loop readies its first frame the same way.
+	Hidden runs (CLOVE_HIDDEN), iOS and the web are unchanged.
+	tests/first_frame watches a window on X11 from outside (CI and
+	CLOVE_CHECK_VISIBLE=1): not mapped while love_load runs, mapped at
+	love_load's size showing frame 1 first though frame 1 is slow to draw,
+	and the error screen for an error in love_load.
+	tests/first_frame/fullscreen asks for full screen in config.fh and in
+	love_load, in a window on Linux and Windows in CI.
+* added: love.window.isVisible(): whether the window is on screen, shown and
+	not minimized, as LOVE's. False in love_load on desktop, true from the
+	first frame on; on macOS and Linux already in the first love_draw of a
+	window that asked for full screen. A hidden run answers what a window
+	on screen would. tests/fh/test_window_visible.fh, which CI also runs
+	in a window on every OS.
 * fixed: a Linux clove did not start on a system with libGL but without
 	GLVND's libOpenGL.so.0 (Ubuntu 22.04 with libgl1 and no libopengl0, for
 	one): "error while loading shared libraries: libOpenGL.so.0". CMake
