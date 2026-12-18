@@ -70,7 +70,9 @@ bools, anything that parses as a number as a number, everything else as text.
 So `scene.prop(e, "speed", 60) * dt` works with nothing to convert.
 
 ```
-for (let e in scene.in_group("enemies")) {
+let enemies = scene.in_group("enemies");
+for (let i = 0; i < len(enemies); i++) {
+    let e = enemies[i];
     spawn_enemy(scene.center(e),
                 scene.prop(e, "speed", 60),
                 scene.prop(e, "patrol_radius", 120));
