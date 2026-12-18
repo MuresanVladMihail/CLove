@@ -44,6 +44,26 @@ jobs:
       - name: The same without texture swizzles
         run: |
           CLOVE_METAL_NO_SWIZZLE=1 build/metal/gfx_metal_test --out build/metal/out-noswizzle
+      # The windowed present: a shown SDL_WINDOW_METAL window, nextDrawable
+      # from its layer, the PRESENT pass, presentDrawable. GitHub's runners
+      # have a GUI session; the case opens a window, so it runs only here
+      # (GFX_METAL_TEST_WINDOW=1), never on a developer's screen.
+      - name: The windowed present, under the debug layer
+        run: |
+          mkdir -p build/metal/out-window
+          GFX_METAL_TEST_WINDOW=1 MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog \
+            MTL_DEBUG_LAYER_WARNING_MODE=ignore build/metal/gfx_metal_test \
+            --out build/metal/out-window present_window > build/metal/out-window/log.txt 2>&1 \
+            || status=$?
+          cat build/metal/out-window/log.txt
+          if grep -q "skipped: it opens a window" build/metal/out-window/log.txt; then
+            echo "present_window did not run"; exit 1
+          fi
+          if grep -v "Metal API Validation Enabled" build/metal/out-window/log.txt \
+              | grep -qE "failed assertion|[A-Za-z] Validation$"; then
+            echo "Metal's debug layer logged an error"; exit 1
+          fi
+          exit ${status:-0}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
