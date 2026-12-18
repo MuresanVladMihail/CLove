@@ -880,39 +880,20 @@ int64_t clove_gfx_metal_stat(const char *name) {
 
 /* ==== SECTION 3: device (worker A) ============================================================ */
 
-/* The Metal backend's device: init and shutdown, capabilities, the window and
- * its CAMetalLayer, the screen textures, resize and vsync.
- * Worker A (docs/GRAPHICS_BACKEND.md sections 9, 10; metal-plan.md).
+/* The device: init and shutdown, caps, the window and its CAMetalLayer, the
+ * screen textures, resize, vsync, iOS backgrounding (docs 9, 10).
  *
- * init(), in order, each step checked; a failure undoes everything through
- * the same code as shutdown, so false leaves nothing behind (docs 3):
- *   1. The device; nil: "no Metal device". Only the device, the queue and
- *      the screen textures are essential: a missing feature is a fallback.
- *   2. Features: swizzle (every Apple family and Mac2, by Apple's feature set
- *      tables; CLOVE_METAL_NO_SWIZZLE=1 turns it off for tests), unified
- *      memory, lodBias (macOS/iOS 26), max texture size, anisotropy 16.
- *   3. The command queue.
- *   4. The window. CLOVE_GFX_WINDOW_HIDDEN: no CAMetalLayer; a hidden SDL
- *      window without SDL_WINDOW_METAL when SDL's video is up (the engine),
- *      else none, *window = NULL (tests/gfx_metal). Test-only:
- *      CLOVE_METAL_TEST_LAYER=1 gives a hidden run a CAMetalLayer in no
- *      window, which still hands out drawables, to exercise present. Shown:
- *      SDL_WINDOW_METAL and the desc's flags, SDL_Metal_CreateView and its
- *      layer: BGRA8Unorm, framebufferOnly YES, displaySyncEnabled from
- *      swap_interval (macOS; iOS always syncs), drawableSize in pixels.
- *   5. The screen: BGRA8Unorm colour with the samples asked for (8, 4, 2, 1
- *      by supportsTextureSampleCount:), a 1-sample resolve texture when
- *      samples > 1, Depth32Float depth with the same samples; private, in
- *      pixels (SDL_GetWindowSizeInPixels, or the desc's size windowless).
- *   6. The frame semaphore, serial 1, the screen bound, metal_g.up = true
- *      (so a module's init may use the table).
- *   7. metal_ring_init, metal_textures_init, metal_state_init,
- *      metal_shaders_init; one log line: device, family, size, samples, mode.
- * Shutdown: the open frame ends unpresented, the GPU is waited for, deferred
- * frees run, the modules stop in reverse, then the screen, layer and view,
- * the window if this backend made it; metal_g is zeroed (ARC releases).
- */
+ * init(): device, features, queue; the window (hidden: never a CAMetalLayer;
+ * a hidden SDL window without SDL_WINDOW_METAL when SDL's video is up, else
+ * none; shown: SDL_WINDOW_METAL and SDL_Metal_CreateView's layer); the screen
+ * in pixels; the frame semaphore, serial 1, up = true (a module's init may use
+ * the table); the modules in section 1's order. Only the device, the queue
+ * and the screen are essential. A failure undoes everything through the same
+ * code as shutdown, which destroys only the backend's own objects (section
+ * 1). Test-only: CLOVE_METAL_TEST_LAYER=1 gives a hidden run a CAMetalLayer
+ * in no window, which still hands out drawables. */
 
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_metal.h>
 #include <SDL3/SDL_video.h>
@@ -926,8 +907,6 @@ enum { METAL_NAME_LEN = 128 };
 static char metal_renderer_name[METAL_NAME_LEN];
 static char metal_api_version_name[METAL_NAME_LEN];
 
-/* The largest 2D texture of Apple3+ and Mac2 GPUs, and of the older Apple
- * families (Apple's Metal feature set tables). */
 enum { METAL_TEXTURE_SIZE_LARGE = 16384, METAL_TEXTURE_SIZE_SMALL = 8192 };
 #define METAL_MAX_ANISOTROPY 16.0f
 
@@ -943,39 +922,44 @@ static bool metal_env_on(const char *name) {
 
 /* "Metal Apple9", "Metal Mac2": the newest family the GPU supports. */
 static void metal_family_name(id<MTLDevice> device) {
-    const char *name = "Metal";
     int apple = 0;
-    for (int i = METAL_APPLE_FAMILIES - 1; i >= 0 && !apple; i--) {
-        if ([device supportsFamily:(MTLGPUFamily)(MTLGPUFamilyApple1 + i)]) {
-            apple = i + 1;
-        }
+    for (int i = METAL_APPLE_FAMILIES; i > 0 && !apple; i--) {
+        apple = [device supportsFamily:(MTLGPUFamily)(MTLGPUFamilyApple1 + i - 1)] ? i : 0;
     }
     if (apple) {
-        snprintf(metal_api_version_name, sizeof metal_api_version_name, "%s Apple%d", name, apple);
-    } else if ([device supportsFamily:MTLGPUFamilyMac2]) {
-        snprintf(metal_api_version_name, sizeof metal_api_version_name, "%s Mac2", name);
+        snprintf(metal_api_version_name, sizeof metal_api_version_name, "Metal Apple%d", apple);
     } else {
-        snprintf(metal_api_version_name, sizeof metal_api_version_name, "%s", name);
+        snprintf(metal_api_version_name, sizeof metal_api_version_name, "%s",
+                 [device supportsFamily:MTLGPUFamilyMac2] ? "Metal Mac2" : "Metal");
     }
     const char *renderer = device.name.UTF8String;
     snprintf(metal_renderer_name, sizeof metal_renderer_name, "%s", renderer ? renderer : "?");
 }
 
+/* Apple's feature set tables, as ANGLE reads them: texture swizzle, the
+ * combined store-and-resolve action and 16384-texel textures need Apple3+ or
+ * Mac2. The Simulator reports Apple2: no swizzle there (ANGLE's rule), but
+ * store-and-resolve works (msaa_readback and present_layer passed in the
+ * iPhone 17 Pro Max Simulator, iOS 26.2, 2026-12-18), so MSAA stays on. */
+static bool metal_family3(id<MTLDevice> device) {
+    return [device supportsFamily:MTLGPUFamilyApple3] || [device supportsFamily:MTLGPUFamilyMac2];
+}
+
 static void metal_features_read(id<MTLDevice> device) {
     metal_features *f = &metal_g.features;
-    bool apple = [device supportsFamily:MTLGPUFamilyApple1];
-    bool mac2 = [device supportsFamily:MTLGPUFamilyMac2];
-    bool large = mac2 || [device supportsFamily:MTLGPUFamilyApple3];
-    f->swizzle = (apple || mac2) && !metal_env_on("CLOVE_METAL_NO_SWIZZLE");
+    bool large = metal_family3(device);
+    f->swizzle = large && !TARGET_OS_SIMULATOR && !metal_env_on("CLOVE_METAL_NO_SWIZZLE");
 #if TARGET_OS_IPHONE
     f->unified_memory = true;
 #else
     f->unified_memory = device.hasUnifiedMemory;
 #endif
-    f->lod_bias = false;
+    f->lod_bias = false; /* the SDK (section 6 compiles the property in) and the OS */
+#if METAL_SDK_HAS_LOD_BIAS
     if (@available(macOS 26.0, iOS 26.0, *)) {
         f->lod_bias = true;
     }
+#endif
     f->max_texture_size = large ? METAL_TEXTURE_SIZE_LARGE : METAL_TEXTURE_SIZE_SMALL;
     f->max_anisotropy = METAL_MAX_ANISOTROPY;
     f->platform = TARGET_OS_IPHONE ? SHADERXC_MSL_IOS : SHADERXC_MSL_MACOS;
@@ -983,8 +967,12 @@ static void metal_features_read(id<MTLDevice> device) {
 
 /* ---- the screen ------------------------------------------------------------- */
 
-/* The most samples up to `asked` that the GPU can render with: 8, 4, 2 or 1. */
+/* The most samples up to `asked` that the GPU can render with: 8, 4, 2 or 1;
+ * 1 without store-and-resolve (a pass break must be able to resume). */
 static int metal_screen_samples(int asked) {
+    if (!metal_family3(metal_g.device) && !TARGET_OS_SIMULATOR) {
+        return 1;
+    }
     for (int s = METAL_MAX_SAMPLES; s > 1; s /= 2) {
         if (s <= asked && [metal_g.device supportsTextureSampleCount:(NSUInteger)s]) {
             return s;
@@ -1062,7 +1050,6 @@ static bool metal_window_create(const clove_gfx_init_desc *desc, SDL_WindowFlags
     return true;
 }
 
-/* A shown window: SDL_WINDOW_METAL, its view and the view's CAMetalLayer. */
 static bool metal_window_shown(const clove_gfx_init_desc *desc) {
     if (!SDL_WasInit(SDL_INIT_VIDEO)) {
         metal_log("a window needs SDL's video, which is not initialised");
@@ -1085,8 +1072,6 @@ static bool metal_window_shown(const clove_gfx_init_desc *desc) {
     return true;
 }
 
-/* Hidden: never a layer in a window. A hidden window without
- * SDL_WINDOW_METAL when SDL's video is up, else none. */
 static bool metal_window_hidden(const clove_gfx_init_desc *desc) {
     metal_g.hidden = true;
     if (SDL_WasInit(SDL_INIT_VIDEO) &&
@@ -1168,14 +1153,33 @@ static bool metal_init_frame(void) {
         metal_log("the frame semaphore could not be made");
         return false;
     }
-    metal_g.frame.serial = 1;
-    metal_g.frame.target = CLOVE_GFX_SCREEN;
-    metal_frame_target_changed();
+    metal_g.frame.serial = 1; /* the screen is bound: metal_g starts zeroed */
+    return true;
+}
+
+/* ---- iOS backgrounding -------------------------------------------------------- */
+
+/* From SDL_EVENT_WILL_ENTER_BACKGROUND to SDL_EVENT_DID_ENTER_FOREGROUND (only
+ * iOS sends them): iOS refuses GPU work from the background, so section 4
+ * drops frames, uploads and reads meanwhile (logged once). Work committed
+ * before is waited on until it is scheduled, as Apple asks. */
+static bool metal_background;
+
+static bool SDLCALL metal_app_events(void *userdata, SDL_Event *event) {
+    (void)userdata;
+    if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND && metal_g.up) {
+        metal_background = true;
+        [metal_g.frame.last_committed waitUntilScheduled];
+    } else if (event->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+        metal_background = false;
+    }
     return true;
 }
 
 /* Undoes whatever init made, in reverse; safe at any point of a failed init. */
 static void metal_teardown(void) {
+    SDL_RemoveEventWatch(metal_app_events, NULL);
+    metal_background = false;
     if (metal_g.queue && metal_g.frame.slots) {
         metal_frame_finish();
     }
@@ -1206,11 +1210,15 @@ static void metal_init_report(void) {
 
 static bool metal_api_init(const clove_gfx_init_desc *desc, struct SDL_Window **window) {
     @autoreleasepool {
+        if (metal_g.up) {
+            metal_log("init: the backend is already up"); /* *window stays the caller's */
+            return false;
+        }
         if (window) {
             *window = NULL;
         }
-        if (!desc || metal_g.up) {
-            metal_log(desc ? "init: the backend is already up" : "init: no description");
+        if (!desc) {
+            metal_log("init: no description");
             return false;
         }
         metal_g.vsync = desc->swap_interval;
@@ -1224,6 +1232,9 @@ static bool metal_api_init(const clove_gfx_init_desc *desc, struct SDL_Window **
             metal_log("init: a module failed to start");
             metal_teardown();
             return false;
+        }
+        if (!SDL_AddEventWatch(metal_app_events, NULL)) {
+            metal_log("init: no watch for iOS backgrounding: %s", SDL_GetError());
         }
         metal_init_report();
         if (window) {
@@ -1258,7 +1269,9 @@ static void metal_api_caps(clove_gfx_caps *out) {
     out->max_texture_slots = CLOVE_GFX_MAX_TEXTURE_SLOTS;
     out->max_anisotropy = metal_g.up ? metal_g.features.max_anisotropy : 1.0f;
     out->screen_samples = metal_g.screen.samples > 1 ? metal_g.screen.samples : 1;
-    out->flags = CLOVE_GFX_CAP_PRESENT_PACES | CLOVE_GFX_CAP_ANISOTROPY;
+    /* A hidden run never waits for a display: shared code paces it. */
+    out->flags = metal_g.layer && !metal_g.hidden ? CLOVE_GFX_CAP_PRESENT_PACES : 0;
+    out->flags |= CLOVE_GFX_CAP_ANISOTROPY;
     if (metal_g.features.lod_bias) {
         out->flags |= CLOVE_GFX_CAP_LOD_BIAS;
     }
@@ -1267,10 +1280,8 @@ static void metal_api_caps(clove_gfx_caps *out) {
 #endif
 }
 
-/* The screen is recreated at the new pixel size; the old textures live on
- * while queued command buffers retain them. A pass open on the screen ends
- * first (its pending clear runs on the old textures, as glClear would have
- * done before the resize). Contents are undefined after. */
+/* A new screen at the new pixel size (queued command buffers keep the old
+ * one alive); an open screen pass ends first, as glClear would have run. */
 static void metal_api_resize(int width, int height, int pixel_width, int pixel_height) {
     @autoreleasepool {
         (void)width;
@@ -1295,8 +1306,7 @@ static void metal_api_resize(int width, int height, int pixel_width, int pixel_h
     }
 }
 
-/* macOS: the layer's display sync. iOS presents always wait for the display,
- * so there it is only remembered. */
+/* macOS: the layer's display sync; iOS always syncs, so it is only kept. */
 static void metal_api_set_vsync(int interval) {
     metal_g.vsync = interval;
 #if !TARGET_OS_IPHONE
@@ -1306,9 +1316,8 @@ static void metal_api_set_vsync(int interval) {
 #endif
 }
 
-/* Metal's framebuffer and texture rows both start at the top, so a canvas
- * needs no flip, and the depth range is the translator's business (docs 5.2,
- * 5.3): the projection passes through unchanged for every target. */
+/* Metal's framebuffer and texture rows start at the top: no flip; the depth
+ * range is the translator's (docs 5.2, 5.3). Unchanged for every target. */
 static void metal_api_device_projection(const float projection[16], const clove_gfx_target *target,
                                         float out[16]) {
     (void)target;
@@ -1321,61 +1330,48 @@ static void metal_api_device_projection(const float projection[16], const clove_
 
 /* ==== SECTION 4: frame, encoders, present, readback (worker A) ================================ */
 
-/* The Metal backend's frame: frames in flight, command buffers, the encoder
- * state machine, targets as passes see them, present and readback.
- * Worker A (docs/GRAPHICS_BACKEND.md 5.7, 5.8, 9, 10; metal-plan.md).
+/* The frame: frames in flight, command buffers, the encoder state machine,
+ * targets as passes see them, present and readback (docs 5.7, 5.8, 9, 10).
  *
- * Frames. begin_frame() commits uploads made outside a frame, waits on the
- * semaphore for a free slot (CLOVE_GFX_FRAMES_IN_FLIGHT), collects deferred
- * frees, rewinds the slot's ring and makes the render command buffer. The
- * frame's last render command buffer has a completion handler that stores
- * the serial into metal_g.frame.completed (atomic, never backwards) and
- * signals the semaphore; an earlier one (read_pixels splits a frame) has
- * none. Without a command buffer the frame is inactive: everything is
- * dropped (logged once) and end_frame() signals the semaphore itself.
- *
- * The encoder state machine (metal_encoder_state):
+ * Frames. begin_frame() commits uploads made outside a frame, waits for a
+ * free slot, collects deferred frees, rewinds the slot's ring and makes the
+ * render command buffer. The frame's last render command buffer publishes
+ * the serial (metal_g.frame.completed, never backwards) and signals the
+ * semaphore when it completes. A frame without a command buffer (or dropped:
+ * iOS background, CLOVE_METAL_TEST_DROP_FRAME=<serial> in tests) is
+ * inactive: everything is dropped (logged once) and end_frame() waits for the
+ * last committed work before it signals, so the next frames never rewind a
+ * ring slot still on the GPU.
  *
  *   NONE --metal_pass_render()--> RENDER --metal_pass_blit()--> BLIT
  *     ^                             |  ^                           |
  *     |                             |  +----metal_pass_render()----+
  *     +------metal_pass_end()-------+------------------------------+
  *
- * (contracts in section 1). Opening a render pass marks a canvas's texture
- * and target used; a pending clear becomes its load action. A clear never
- * ends a pass; set_target to another target, read_pixels, end_frame, resize
- * and metal_frame_forget_target do.
+ * Opening a render pass marks a canvas's texture and target used; a pending
+ * clear becomes its load action. A clear never ends a pass; set_target to
+ * another target, read_pixels, end_frame, resize and forget_target do.
  *
- * Uploads: one upload command buffer, made on the first upload and committed
- * before the render command buffer (end_frame, read_pixels), so its blits
- * run before every draw of the frame; Metal's hazard tracking orders them
- * after earlier frames' reads. Outside a frame metal_upload_flush() commits
- * it, and at the latest the next begin_frame or read_pixels.
+ * Uploads: one upload command buffer, committed before the render one, so
+ * its blits run before every draw of the frame (hazard tracking orders them
+ * after earlier frames' reads); outside a frame, by metal_upload_flush().
  *
- * Present (end_frame(PRESENT)), the drawable taken as late as possible:
- * nextDrawable nil skips the copy and the present (present_skipped) and
- * still commits. Otherwise a pass on the drawable (load DONT_CARE, counted
- * in passes) draws a full-screen triangle with the PRESENT shader: vPos in
- * clip space, written as gl_Position = vec4(vPos, 0, 1); vUV with v = 0 at
- * the top, sampling the resolved screen (linear, clamp, so a drawable of
- * another size during a live resize is scaled). A hidden run has no layer
- * (except section 3's test-only CLOVE_METAL_TEST_LAYER=1): PRESENT commits
- * like OFFSCREEN and present_skipped stays 0.
+ * Present: nextDrawable at end_frame(PRESENT) only; nil skips the copy and
+ * the present (present_skipped), still commits. The PRESENT shader draws a
+ * full-screen triangle (vPos in clip space as gl_Position = vec4(vPos, 0, 1),
+ * vUV with v = 0 at the top) sampling the resolved screen, linear and clamped
+ * (scaled during a live resize). Without a layer PRESENT is OFFSCREEN.
  *
  * read_pixels, any time after init: the pass ends (a break if a render
- * encoder was open); a blit copies the rect of the canvas, screen.resolve or
- * screen.color into a shared buffer; uploads and the render command buffer
- * are committed and waited for; BGRA becomes RGBA; rows are top-down. A new
- * render command buffer (same serial) continues the frame; outside a frame
- * the read has a command buffer of its own.
+ * encoder was open), a blit copies the rect into a shared buffer, uploads
+ * and the render command buffer are committed and waited for, BGRA becomes
+ * RGBA. A new render command buffer (same serial) continues the frame.
  */
 
-/* Section 4's own state: begin_frame() ran and its end_frame() has not (also
- * for an inactive frame, which still holds a semaphore slot). */
+/* begin_frame() ran, its end_frame() has not (an inactive frame too). */
 static bool metal_frame_begun;
 
-/* Readback pixels: bytes per pixel, the BGRA byte that holds red, and the
- * alpha channel's index in both orders. */
+/* Bytes per pixel; red in BGRA order; alpha in both orders. */
 enum { METAL_PIXEL_BYTES = 4, METAL_BGRA_RED = 2, METAL_ALPHA = 3 };
 
 /* Vertices of the present pass's full-screen triangle. */
@@ -1402,10 +1398,9 @@ static uint64_t metal_frame_completed(void) {
 
 static bool metal_frame_active(void) { return metal_g.frame.active; }
 
-/* One queue: the last committed command buffer completes last. The semaphore
- * is then drained and refilled, so every completion handler has run (and the
- * completed serial is final) when this returns; a frame being recorded holds
- * one slot of its own. */
+/* One queue: the last committed command buffer completes last. Draining and
+ * refilling the semaphore (but the recording frame's slot) then makes sure
+ * every completion handler has run and the completed serial is final. */
 static void metal_frame_wait_idle(void) {
     metal_frame *f = &metal_g.frame;
     if (f->last_committed) {
@@ -1452,16 +1447,15 @@ static void metal_upload_barrier(void) {
     }
 }
 
-/* Commits the upload command buffer, if any, so it runs before whatever is
- * committed next. */
+/* Commits the upload command buffer, if any, before whatever comes next. */
 static void metal_upload_commit(void) {
     metal_frame *f = &metal_g.frame;
     metal_upload_barrier();
-    if (f->upload) {
+    if (f->upload && !metal_background) {
         [f->upload commit];
         f->last_committed = f->upload;
-        f->upload = nil;
     }
+    f->upload = nil; /* in the background it is dropped, never committed */
 }
 
 static void metal_upload_flush(void) {
@@ -1560,7 +1554,7 @@ static MTLRenderPassDescriptor *metal_pass_descriptor(const metal_target_desc *d
         z.texture = d->depth;
         clear = (f->pending_clear & CLOVE_GFX_CLEAR_DEPTH) != 0;
         z.loadAction = clear ? MTLLoadActionClear : MTLLoadActionLoad;
-        z.clearDepth = f->pending_depth;
+        z.clearDepth = clear ? f->pending_depth : 1.0;
         z.storeAction = MTLStoreActionStore;
     }
     return rp;
@@ -1627,8 +1621,8 @@ static id<MTLBlitCommandEncoder> metal_pass_blit(void) {
     }
     if (f->state == METAL_ENCODER_RENDER) {
         metal_g.stats.frame.breaks++;
-    } else if (f->pending_clear) {
-        metal_pass_render(); /* the clear comes before the write */
+    } else if (f->pending_clear && !metal_pass_render()) {
+        return nil; /* the clear must come first: the write is dropped, not reordered */
     }
     metal_pass_close();
     f->blit_encoder = [f->render blitCommandEncoder];
@@ -1682,9 +1676,8 @@ static const clove_gfx_vertex_2d METAL_PRESENT_TRIANGLE[METAL_PRESENT_VERTICES] 
     {{-1.0f, 3.0f}, {0.0f, -1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}},
 };
 
-/* What the present pass draws with: the PRESENT shader's pipeline for the
- * drawable, and the linear clamping sampler. False (logged once) if either
- * is missing. */
+/* The PRESENT shader's pipeline for the drawable and a linear clamping
+ * sampler; false (logged once) if either is missing. */
 static bool metal_present_state(__strong id<MTLRenderPipelineState> *pipeline,
                                 __strong id<MTLSamplerState> *sampler) {
     static bool logged;
@@ -1743,6 +1736,17 @@ static void metal_present(void) {
 
 /* ---- table: frame ---------------------------------------------------------- */
 
+/* Frames begin_frame() drops: in the iOS background (section 3), and the
+ * test-only CLOVE_METAL_TEST_DROP_FRAME=<serial> (a nil command buffer). */
+static bool metal_frame_dropped(uint64_t serial) {
+    static bool logged;
+    const char *test = getenv("CLOVE_METAL_TEST_DROP_FRAME");
+    if (metal_background) {
+        metal_frame_log_once(&logged, "in the iOS background: frames are dropped");
+    }
+    return metal_background || (test && (uint64_t)atoll(test) == serial);
+}
+
 static void metal_api_begin_frame(void) {
     @autoreleasepool {
         static bool nested_logged;
@@ -1762,11 +1766,11 @@ static void metal_api_begin_frame(void) {
         f->pending_clear = 0;
         metal_deferred_collect(metal_frame_completed());
         metal_ring_begin_frame(f->slot);
-        f->render = [metal_g.queue commandBuffer];
+        bool drop = metal_frame_dropped(f->serial);
+        f->render = drop ? nil : [metal_g.queue commandBuffer];
         f->active = f->render != nil;
-        if (!f->active) {
-            metal_frame_log_once(&failed_logged, "a frame's command buffer could not be made; the "
-                                                 "frame is dropped");
+        if (!f->active && !drop) {
+            metal_frame_log_once(&failed_logged, "no command buffer: the frame is dropped");
         }
     }
 }
@@ -1805,6 +1809,12 @@ static void metal_api_end_frame(clove_gfx_frame_end how) {
         if (!metal_g.up || !metal_frame_begun) {
             return;
         }
+        if (f->active && metal_background) { /* backgrounded mid-frame: dropped */
+            metal_pass_close();
+            f->render = nil;
+            f->active = false;
+            f->pending_clear = 0;
+        }
         if (f->active) {
             metal_pass_end();
             if (how == CLOVE_GFX_PRESENT && metal_g.layer) {
@@ -1815,6 +1825,7 @@ static void metal_api_end_frame(clove_gfx_frame_end how) {
         if (f->active) {
             metal_frame_commit();
         } else {
+            [f->last_committed waitUntilCompleted]; /* the frames before keep their slots */
             dispatch_semaphore_signal(f->slots);
         }
         f->active = false;
@@ -1826,8 +1837,7 @@ static void metal_api_end_frame(clove_gfx_frame_end how) {
     }
 }
 
-/* Section 3's shutdown: ends an open frame without presenting, commits
- * uploads and waits until the GPU is idle. */
+/* Shutdown: ends an open frame unpresented, commits uploads, waits for idle. */
 static void metal_frame_finish(void) {
     if (metal_frame_begun) {
         metal_api_end_frame(CLOVE_GFX_OFFSCREEN);
@@ -1944,7 +1954,7 @@ static bool metal_api_read_pixels(clove_gfx_target *target, const clove_gfx_rect
                                   unsigned char *rgba) {
     @autoreleasepool {
         metal_target_desc d;
-        if (!metal_g.up || !rect || !rgba) {
+        if (!metal_g.up || !rect || !rgba || metal_background) {
             return false;
         }
         metal_target_describe(target, &d);
@@ -3112,35 +3122,30 @@ static void metal_api_target_free(clove_gfx_target *target) {
 /* ==== SECTION 7: state, caches, clears (worker C) ============================================= */
 
 /* The Metal backend's state: viewport, scissor, blend, colour mask, depth,
- * the pipeline and depth-stencil caches, and clears. Worker C
- * (docs/GRAPHICS_BACKEND.md 5.1, 5.8, 5.9, 5.14; metal-plan.md).
+ * the pipeline and depth-stencil caches, and clears (docs/GRAPHICS_BACKEND.md
+ * 5.1, 5.8, 5.9, 5.14).
  *
  * State is CPU state (docs 5.9), resolved at the next draw: viewport and
  * scissor when they differ from what the encoder has, pipeline key, depth
  * state. Initial state (docs 5.14): blend METAL_BLEND_INITIAL, full mask, no
  * scissor, depth test and writes off with LESS, the viewport the whole target
- * until viewport() is called. Scissor boxes come top-left in the target's
- * pixels (docs 5.1) and are clipped to it (Metal refuses one outside the
- * attachment); an empty box or viewport skips draws.
+ * until viewport() is called. Scissor boxes come top-left (docs 5.1) and are
+ * clipped to the target; an empty box or viewport skips draws.
  *
  * Pipelines: per shader, a list of (packed key, state), searched linearly.
- * The input primitive topology stays unspecified: every translated vertex
- * function writes [[point_size]], which Metal rejects with a triangle or line
- * class (the spike's finding). Depth-stencil states: all 17 made at init.
+ * The input topology stays unspecified: every vertex function writes
+ * [[point_size]], which Metal rejects with a triangle or line class.
  *
- * Clears are glClear exactly (docs 5.8, coordinator answer 6):
- *   - DEPTH is dropped on a target without depth and while depth writes are
- *     off (glDepthMask); COLOR while the mask is 0. The viewport is ignored;
- *     an empty scissor box clears nothing.
- *   - No render encoder open, the scissor off or covering the whole target,
- *     and a full mask for colour: metal_pass_set_pending_clear(), a load
- *     action when the pass opens (clear_loads).
- *   - Otherwise a quad (clear_quads) through metal_draw_encode() with an
- *     override: METAL_SHADER_CLEAR, blend REPLACE, the current mask (0 for
- *     depth only), depth ALWAYS with writes when clearing depth (else the
- *     disabled state), the whole target as viewport, the current scissor.
- *     Its clip-space vertices carry rgba; the built-ins put clip z at
- *     2 * depth - 1, which the vertex function's fix-up makes window depth.
+ * Clears are glClear exactly (docs 5.8). DEPTH is dropped without depth or
+ * while depth writes are off, COLOR while the mask is 0; depth is clamped to
+ * 0..1 (NaN: 1); the viewport is ignored; an empty scissor box clears nothing.
+ * With no render encoder open, the scissor off or whole and a full mask for
+ * colour, the clear is a load action (metal_pass_set_pending_clear,
+ * clear_loads); otherwise a quad (clear_quads) drawn by metal_draw_encode
+ * with METAL_SHADER_CLEAR, REPLACE, the current mask (0 for depth only),
+ * depth ALWAYS with writes when clearing depth, the whole target as viewport
+ * and the current scissor; clip z = 2 * depth - 1, which the vertex
+ * function's fix-up makes window depth `depth`.
  */
 
 /* Bit positions in the packed key. */
@@ -3164,12 +3169,9 @@ enum {
     METAL_DEPTH_STATES = 1 + 2 * METAL_DEPTH_COMPARES
 };
 
-/* Vertices of a clear's quad (a triangle strip). */
-enum { METAL_CLEAR_VERTICES = 4 };
-
-/* A 4x4 matrix's side, and the elements of the clear's projection that are
- * not zero (column-major: x, y and w pass through, z = 2 * depth - 1). */
-enum { METAL_MAT4_SIDE = 4, M_XX = 0, M_YY = 5, M_ZW = 14, M_WW = 15 };
+/* A clear's quad: its vertices (a strip), and the element of its projection
+ * that sets clip z (column-major: column 3, row 2). */
+enum { METAL_CLEAR_VERTICES = 4, M_ZW = 14 };
 
 typedef struct {
     clove_gfx_rect viewport;
@@ -3191,8 +3193,10 @@ typedef struct {
 
 static metal_state metal_st;
 
+/* metal_blend_factors.f: colour source and destination, alpha source and destination. */
+enum { BF_SRC_RGB, BF_DST_RGB, BF_SRC_A, BF_DST_A, BF_COUNT };
 typedef struct {
-    MTLBlendFactor f[4]; /* colour source, destination; alpha source, destination */
+    MTLBlendFactor f[BF_COUNT];
     MTLBlendOperation op;
 } metal_blend_factors;
 
@@ -3279,11 +3283,7 @@ static void metal_state_shutdown(void) { metal_st = (metal_state){0}; }
 
 static metal_pipeline_key metal_state_pipeline_key(clove_gfx_layout layout,
                                                    const metal_target_desc *target) {
-    metal_pipeline_key key = {0};
-    key.layout = (uint8_t)layout;
-    key.blend = metal_st.blend;
-    key.color_mask = metal_st.mask;
-    key.samples = 1;
+    metal_pipeline_key key = {(uint8_t)layout, metal_st.blend, metal_st.mask, 0, 1, 0};
     if (target) {
         key.color_format = (uint8_t)target->color_format;
         key.samples = (uint8_t)(target->samples > 1 ? target->samples : 1);
@@ -3317,10 +3317,10 @@ static MTLRenderPipelineDescriptor *metal_pipeline_descriptor(clove_gfx_shader *
     c.pixelFormat = key->color_format == METAL_COLOR_BGRA8 ? MTLPixelFormatBGRA8Unorm
                                                            : MTLPixelFormatRGBA8Unorm;
     c.blendingEnabled = YES;
-    c.sourceRGBBlendFactor = b->f[0];
-    c.destinationRGBBlendFactor = b->f[1];
-    c.sourceAlphaBlendFactor = b->f[2];
-    c.destinationAlphaBlendFactor = b->f[2 + 1];
+    c.sourceRGBBlendFactor = b->f[BF_SRC_RGB];
+    c.destinationRGBBlendFactor = b->f[BF_DST_RGB];
+    c.sourceAlphaBlendFactor = b->f[BF_SRC_A];
+    c.destinationAlphaBlendFactor = b->f[BF_DST_A];
     c.rgbBlendOperation = b->op;
     c.alphaBlendOperation = b->op;
     c.writeMask = metal_state_write_mask(key->color_mask);
@@ -3328,44 +3328,50 @@ static MTLRenderPipelineDescriptor *metal_pipeline_descriptor(clove_gfx_shader *
 }
 
 static id<MTLRenderPipelineState> metal_pipeline_build(clove_gfx_shader *shader,
-                                                       const metal_pipeline_key *key) {
+                                                       const metal_pipeline_key *key, char *err,
+                                                       size_t errlen) {
     MTLRenderPipelineDescriptor *d = metal_pipeline_descriptor(shader, key);
     NSError *error = nil;
     id<MTLRenderPipelineState> state =
         d && metal_g.device ? [metal_g.device newRenderPipelineStateWithDescriptor:d error:&error]
                             : nil;
+    const char *why = error ? error.localizedDescription.UTF8String : NULL;
     metal_g.stats.frame.pipelines_built++;
     if (!state) {
+        snprintf(err, errlen, "%s", why ? why : "no pipeline descriptor");
         metal_log("a pipeline state could not be made (key %#x): %s", metal_pipeline_key_pack(key),
-                  error ? error.localizedDescription.UTF8String : "no descriptor");
+                  why ? why : "no pipeline descriptor");
     } else if (metal_debug()) {
         metal_log("pipeline built: key %#x", metal_pipeline_key_pack(key));
     }
     return state;
 }
 
-static id<MTLRenderPipelineState> metal_pipeline_get(clove_gfx_shader *shader,
-                                                     const metal_pipeline_key *key) {
-    static bool full_logged;
-    if (!shader || !key) {
-        return nil;
-    }
-    uint32_t packed = metal_pipeline_key_pack(key);
-    for (int i = 0; i < shader->pipeline_count; i++) {
+/* The cached state for key, else built (a failure's text into err) and
+ * cached; past the cache's size it replaces the entry its key picks. */
+static id<MTLRenderPipelineState> metal_pipeline_find(clove_gfx_shader *shader,
+                                                      const metal_pipeline_key *key, char *err,
+                                                      size_t errlen) {
+    uint32_t packed = key ? metal_pipeline_key_pack(key) : 0;
+    for (int i = 0; shader && key && i < shader->pipeline_count; i++) {
         if (shader->pipelines[i].key == packed) {
             return shader->pipelines[i].state;
         }
     }
-    id<MTLRenderPipelineState> state = metal_pipeline_build(shader, key);
-    if (shader->pipeline_count == METAL_PIPELINES_PER_SHADER) {
-        if (!full_logged) {
-            full_logged = true;
-            metal_log("a shader's pipeline cache is full: states are built uncached");
-        }
-        return state;
+    if (!shader || !key) {
+        return nil;
     }
-    shader->pipelines[shader->pipeline_count++] = (metal_pipeline_entry){packed, state};
-    return state;
+    int at = shader->pipeline_count < METAL_PIPELINES_PER_SHADER
+                 ? shader->pipeline_count++
+                 : (int)(packed % METAL_PIPELINES_PER_SHADER);
+    shader->pipelines[at] =
+        (metal_pipeline_entry){packed, metal_pipeline_build(shader, key, err, errlen)};
+    return shader->pipelines[at].state;
+}
+
+static id<MTLRenderPipelineState> metal_pipeline_get(clove_gfx_shader *shader,
+                                                     const metal_pipeline_key *key) {
+    return metal_pipeline_find(shader, key, NULL, 0);
 }
 
 /* The pipeline key fields of the screen and of a canvas without depth. */
@@ -3375,6 +3381,21 @@ static void metal_pipeline_targets(metal_target_desc *screen, metal_target_desc 
                             .depth_format = METAL_DEPTH_FLOAT32,
                             .samples = metal_g.screen.samples > 1 ? metal_g.screen.samples : 1};
     *canvas = (metal_target_desc){.color_format = METAL_COLOR_RGBA8, .samples = 1};
+}
+
+/* Builds the state a new shader's first screen draw needs (initial blend,
+ * full mask), at once: what GL's link step rejects fails here, with the
+ * reason in err (section 8 then refuses the shader). */
+static bool metal_pipeline_check(clove_gfx_shader *shader, char *err, size_t errlen) {
+    metal_target_desc screen;
+    metal_target_desc canvas;
+    metal_pipeline_targets(&screen, &canvas);
+    metal_pipeline_key key = metal_state_pipeline_key(
+        shader->kind == CLOVE_GFX_SHADER_GLSL_330 ? CLOVE_GFX_LAYOUT_3D : CLOVE_GFX_LAYOUT_2D,
+        &screen);
+    key.blend = METAL_BLEND_INITIAL;
+    key.color_mask = METAL_CH_ALL;
+    return metal_pipeline_find(shader, &key, err, errlen) != nil;
 }
 
 static void metal_pipeline_prebuild(clove_gfx_shader *shader) {
@@ -3489,21 +3510,15 @@ static uint32_t metal_clear_effective(uint32_t flags, const metal_target_desc *t
 /* Built-ins that pass the quad's clip-space x, y through and put clip z at
  * 2 * depth - 1 (the vertex function's fix-up makes that window depth). */
 static void metal_clear_builtins(clove_gfx_builtins *b, float depth) {
-    enum { RECT_SCALE_X = 2, RECT_SCALE_Y = 3 };
-    memset(b, 0, sizeof *b);
-    for (int i = 0; i < METAL_MAT4_SIDE; i++) {
-        b->view[i * (METAL_MAT4_SIDE + 1)] = 1.0f;
-        b->model[i * (METAL_MAT4_SIDE + 1)] = 1.0f;
-        b->color[i] = 1.0f;
-    }
-    b->projection[M_XX] = 1.0f;
-    b->projection[M_YY] = 1.0f;
+    static const clove_gfx_builtins BASE = {
+        .projection = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+        .view = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1},
+        .model = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1},
+        .texture_rect = {0, 0, 1, 1},
+        .size = {1, 1},
+        .color = {1, 1, 1, 1}};
+    *b = BASE;
     b->projection[M_ZW] = 2.0f * depth - 1.0f;
-    b->projection[M_WW] = 1.0f;
-    b->texture_rect[RECT_SCALE_X] = 1.0f;
-    b->texture_rect[RECT_SCALE_Y] = 1.0f;
-    b->size[0] = 1.0f;
-    b->size[1] = 1.0f;
 }
 
 /* The whole target in clip space, colour rgba, from stream_alloc. */
@@ -3563,6 +3578,7 @@ static void metal_api_clear(uint32_t flags, const float rgba[4], float depth) {
             return;
         }
         rgba = rgba ? rgba : NONE;
+        depth = depth >= 0.0f ? (depth <= 1.0f ? depth : 1.0f) : depth < 0.0f ? 0.0f : 1.0f;
         bool whole = box.x == 0 && box.y == 0 && box.width == (NSUInteger)t->width &&
                      box.height == (NSUInteger)t->height;
         bool full_mask = !(flags & CLOVE_GFX_CLEAR_COLOR) || metal_st.mask == METAL_CH_ALL;
@@ -3577,22 +3593,17 @@ static void metal_api_clear(uint32_t flags, const float rgba[4], float depth) {
 
 static void metal_api_viewport(const clove_gfx_rect *rect) {
     metal_st.viewport_set = rect != NULL;
-    if (rect) {
-        metal_st.viewport = *rect;
-    }
+    metal_st.viewport = rect ? *rect : metal_st.viewport;
 }
 
 static void metal_api_scissor(const clove_gfx_rect *rect) {
     metal_st.scissor_on = rect != NULL;
-    if (rect) {
-        metal_st.scissor = *rect;
-    }
+    metal_st.scissor = rect ? *rect : metal_st.scissor;
 }
 
 static void metal_api_blend(clove_gfx_blend mode) {
-    if (mode >= CLOVE_GFX_BLEND_ADDITIVE && mode <= CLOVE_GFX_BLEND_SCREEN) {
-        metal_st.blend = (uint8_t)mode;
-    }
+    bool known = mode >= CLOVE_GFX_BLEND_ADDITIVE && mode <= CLOVE_GFX_BLEND_SCREEN;
+    metal_st.blend = known ? (uint8_t)mode : metal_st.blend;
 }
 
 static void metal_api_color_mask(bool r, bool g, bool b, bool a) {
@@ -3603,9 +3614,8 @@ static void metal_api_color_mask(bool r, bool g, bool b, bool a) {
 static void metal_api_depth(bool test, bool write, clove_gfx_compare compare) {
     metal_st.depth_test = test;
     metal_st.depth_write = write;
-    if (compare >= CLOVE_GFX_COMPARE_NEVER && compare <= CLOVE_GFX_COMPARE_ALWAYS) {
-        metal_st.compare = compare;
-    }
+    bool known = compare >= CLOVE_GFX_COMPARE_NEVER && compare <= CLOVE_GFX_COMPARE_ALWAYS;
+    metal_st.compare = known ? compare : metal_st.compare;
 }
 
 /* ==== END SECTION 7 =========================================================================== */
@@ -3613,47 +3623,43 @@ static void metal_api_depth(bool test, bool write, clove_gfx_compare compare) {
 /* ==== SECTION 8: shaders and uniforms (worker C) ============================================== */
 
 /* The Metal backend's shaders: translation through shaderxc, MSL libraries,
- * reflection, the user block, sampler slots, the internal shaders. Worker C
- * (docs/GRAPHICS_BACKEND.md 5.5, 5.10, 11; metal-plan.md).
+ * reflection, the user block, sampler slots, the internal shaders
+ * (docs/GRAPHICS_BACKEND.md 5.5, 5.10, 11).
  *
  * shader_new: shaderxc with section 1's argument table, MSL 2.1,
- * fixupClipSpace (the one depth conversion, docs 5.3) and pointSize (docs
- * 5.5); a failure's message goes into result->log. Two caches, replaced round-robin: translations
- * by a 64-bit FNV-1a hash of (kind, platform, sources, main sampler), keeping their MSL, and
- * MTLLibrary objects by a hash of the MSL (~150 ms each when cold). A shader keeps the reflection
- * part of its translation, never the strings. Reflection, sorted by strcmp: each uniform (elements
- * = arraySize or 1, offset into the user block, slot -1; CloveBuiltins members are BUILTIN with
- * offset -1) and each sampler (offset -1, its slot; BUILTIN only for LOVE_2D's slot 0, `tex`;
- * coordinator answer 4). A bool in a block is a uint in SPIR-V, so UINT members report as BOOL
- * types. The user block's CPU copy is rounded up to METAL_UNIFORM_ROUNDING. gl_FragCoord is not
- * emulated (docs 5.10; Metal counts y from the top of the screen, GL from the bottom).
+ * fixupClipSpace (the one depth conversion, docs 5.3) and pointSize (5.5);
+ * then the first pipeline is built at once, so a shader GL would not link is
+ * refused (LINK_ERROR, Metal's reason in result->log). Caches, round-robin:
+ * translations by an FNV-1a hash of (kind, platform, sources, main sampler),
+ * keeping their MSL; MTLLibrary objects by a hash of the MSL (~150 ms each
+ * when cold). Reflection, sorted by strcmp: uniforms (elements = arraySize or
+ * 1, user-block offset, slot -1; CloveBuiltins members BUILTIN, offset -1)
+ * and samplers (offset -1, their slot; BUILTIN only LOVE_2D's `tex`). A bool
+ * in a block is a uint in SPIR-V, so UINT reports as BOOL (GL's reflection
+ * has no uint either). gl_FragCoord is not emulated (docs 5.10).
  *
- * shader_uniform: BUILTIN members and samplers are ignored; the rest goes
- * into the CPU copy along the reflected strides as 4-byte words, floats and
- * int32 as CLove packs them (no round trip through float, as shaderxc_pack
- * makes), count in elements; dirty only when a byte changed.
+ * shader_uniform writes 4-byte words (floats, int32 as CLove packs them: no
+ * round trip through float) into the CPU copy along the reflected strides;
+ * dirty only when a byte changed. As GL: a count above 1 on a non-array
+ * writes nothing, on an array the values past its end are ignored.
  *
- * Internal shaders, made at init and never freed by the API: CLEAR (LOVE_2D,
- * effect returns color; prebuilt: REPLACE, full mask and 0, on the screen, a
- * canvas and a canvas with depth) and PRESENT (GLSL 3.30 over LAYOUT_2D: vPos
- * in clip space, vUV passed through, sampler `screen` at slot 0; prebuilt
- * for the drawable: REPLACE, full mask, BGRA8, 1 sample, no depth). Init
- * also puts the default LOVE_2D shader into both caches.
+ * Internal shaders (never freed by the API): CLEAR (LOVE_2D, effect returns
+ * color; prebuilt REPLACE, full mask and 0, on the screen and canvases with
+ * and without depth) and PRESENT (GLSL 3.30 over LAYOUT_2D: vPos in clip
+ * space, vUV passed through, `screen` at slot 0; prebuilt for the drawable).
+ * Init also puts the default LOVE_2D shader into both caches.
  */
 
-/* Cache sizes. */
+/* Cache sizes; bytes of a value in a block (a float or an int32), the most
+ * rows or columns of a uniform, and the room for a translation's message. */
 enum { METAL_XC_CACHE = 64, METAL_LIBRARY_CACHE = 128 };
-
-/* Bytes of one value in a block (a float or an int32), the most rows or
- * columns a uniform has, and the room for a translation's message. */
 enum { METAL_WORD = 4, METAL_VECTOR_MAX = 4, METAL_SHADER_ERROR = 4096 };
 
 /* FNV-1a, 64 bits. */
 #define METAL_FNV_BASIS 0xcbf29ce484222325ull
 #define METAL_FNV_PRIME 0x100000001b3ull
 
-/* An entry of either cache: a translation (malloc'd; its MSL kept, its
- * SPIR-V and warnings freed) or a library. */
+/* A cached translation (malloc'd, without SPIR-V and warnings) or library. */
 typedef struct {
     uint64_t hash;
     shaderxc_Result *xc;
@@ -3681,8 +3687,6 @@ static const char METAL_PRESENT_VERTEX[] =
 static const char METAL_PRESENT_FRAGMENT[] =
     "#version 330 core\nuniform sampler2D screen;\nin vec2 fUV;\nout vec4 FragColor;\n"
     "void main() { FragColor = texture(screen, fUV); }\n";
-
-/* ---- caches ------------------------------------------------------------------ */
 
 static uint64_t metal_fnv(uint64_t h, const void *data, size_t n) {
     const uint8_t *p = data;
@@ -3751,9 +3755,6 @@ static const shaderxc_Result *metal_xc_get(const clove_gfx_shader_desc *desc,
         return NULL;
     }
     metal_g.stats.shaders_translated++;
-    if (xc->warnings && metal_debug()) {
-        metal_log("shader warnings: %s", xc->warnings);
-    }
     for (int s = 0; s < SHADERXC_STAGES; s++) {
         free(xc->spirv[s]);
         xc->spirv[s] = NULL;
@@ -3776,10 +3777,10 @@ static id<MTLLibrary> metal_library_get(const char *msl, char *err, size_t errle
     }
     NSString *source = msl ? [NSString stringWithUTF8String:msl] : nil;
     NSError *error = nil;
-    id<MTLLibrary> library = source && metal_g.device ? [metal_g.device newLibraryWithSource:source
-                                                                                     options:nil
-                                                                                       error:&error]
-                                                      : nil;
+    id<MTLLibrary> library = nil;
+    if (source && metal_g.device) {
+        library = [metal_g.device newLibraryWithSource:source options:nil error:&error];
+    }
     metal_g.stats.libraries_compiled++;
     if (!library) {
         snprintf(err, errlen, "MSL: %s",
@@ -3790,8 +3791,6 @@ static id<MTLLibrary> metal_library_get(const char *msl, char *err, size_t errle
     metal_sh.library_next = (metal_sh.library_next + 1) % METAL_LIBRARY_CACHE;
     return library;
 }
-
-/* ---- making and destroying a shader ------------------------------------------ */
 
 static void metal_shader_destroy(void *object) {
     clove_gfx_shader *shader = object;
@@ -3831,15 +3830,10 @@ static clove_gfx_uniform_type metal_uniform_type(const shaderxc_Uniform *u) {
         int columns = u->columns < METAL_VECTOR_MAX ? u->columns : METAL_VECTOR_MAX;
         return (clove_gfx_uniform_type)(CLOVE_GFX_UNIFORM_MAT2 + columns - 2);
     }
-    switch (u->baseType) {
-    case SHADERXC_INT:
-        return (clove_gfx_uniform_type)(CLOVE_GFX_UNIFORM_INT + rows - 1);
-    case SHADERXC_UINT:
-    case SHADERXC_BOOL:
-        return (clove_gfx_uniform_type)(CLOVE_GFX_UNIFORM_BOOL + rows - 1);
-    default:
-        return (clove_gfx_uniform_type)(CLOVE_GFX_UNIFORM_FLOAT + rows - 1);
-    }
+    clove_gfx_uniform_type base = u->baseType == SHADERXC_FLOAT ? CLOVE_GFX_UNIFORM_FLOAT
+                                  : u->baseType == SHADERXC_INT ? CLOVE_GFX_UNIFORM_INT
+                                                                : CLOVE_GFX_UNIFORM_BOOL;
+    return (clove_gfx_uniform_type)(base + rows - 1);
 }
 
 static int metal_uniform_compare(const void *a, const void *b) {
@@ -3920,7 +3914,10 @@ static clove_gfx_shader *metal_shader_make(const clove_gfx_shader_desc *desc,
     *status = metal_shader_status(xs);
     if (!shader) {
         if (xc || !err[0]) {
-            snprintf(err, errlen, "%s", desc ? "out of memory" : "no shader description");
+            snprintf(err, errlen, "%s",
+                     !desc         ? "no shader description"
+                     : metal_sh.up ? "out of memory"
+                                   : "the backend is not running");
             *status = CLOVE_GFX_SHADER_LINK_ERROR;
         }
         return NULL;
@@ -3937,12 +3934,20 @@ static clove_gfx_shader *metal_shader_make(const clove_gfx_shader_desc *desc,
     }
     shader->uses_fragcoord = xc->usesFragCoord;
     if (shader->uses_fragcoord && metal_debug()) {
-        metal_log("a shader reads gl_FragCoord: on Metal its y counts from the top of every "
-                  "target (GL: from the bottom of the screen); not emulated");
+        metal_log("a shader reads gl_FragCoord: its y counts from the top (not emulated)");
     }
     shader->next = metal_sh.live;
     metal_sh.live = shader;
     return shader;
+}
+
+static void metal_shader_unlink(const clove_gfx_shader *shader) {
+    for (clove_gfx_shader **p = &metal_sh.live; *p; p = &(*p)->next) {
+        if (*p == shader) {
+            *p = shader->next;
+            return;
+        }
+    }
 }
 
 /* ---- module ---------------------------------------------------------------- */
@@ -3950,11 +3955,12 @@ static clove_gfx_shader *metal_shader_make(const clove_gfx_shader_desc *desc,
 /* The clear quads' pipelines: REPLACE, full mask and mask 0, on the screen,
  * a canvas and a canvas with depth. */
 static void metal_shaders_prebuild_clear(clove_gfx_shader *clear) {
-    metal_target_desc targets[3];
-    metal_pipeline_targets(&targets[0], &targets[1]);
-    targets[2] = targets[1];
-    targets[2].depth_format = METAL_DEPTH_FLOAT32;
-    for (int t = 0; t < (int)(sizeof targets / sizeof targets[0]); t++) {
+    enum { SCREEN, CANVAS, DEEP_CANVAS, TARGETS };
+    metal_target_desc targets[TARGETS];
+    metal_pipeline_targets(&targets[SCREEN], &targets[CANVAS]);
+    targets[DEEP_CANVAS] = targets[CANVAS];
+    targets[DEEP_CANVAS].depth_format = METAL_DEPTH_FLOAT32;
+    for (int t = 0; t < TARGETS; t++) {
         metal_pipeline_key key = metal_state_pipeline_key(CLOVE_GFX_LAYOUT_2D, &targets[t]);
         key.blend = CLOVE_GFX_BLEND_REPLACE;
         key.color_mask = METAL_CH_ALL;
@@ -3983,36 +3989,31 @@ static bool metal_shaders_make_internal(char *err, size_t errlen) {
     return metal_pipeline_get(metal_sh.internal[METAL_SHADER_PRESENT], &present) != nil;
 }
 
-/* Translates and compiles the default LOVE_2D shader into the caches. */
-static bool metal_shaders_warm(char *err, size_t errlen) {
-    const clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_LOVE_2D, NULL, NULL, NULL};
-    shaderxc_Status status;
-    const shaderxc_Result *xc = metal_xc_get(&desc, &status, err, errlen);
-    return xc && metal_library_get(xc->msl[SHADERXC_VERTEX], err, errlen) &&
-           metal_library_get(xc->msl[SHADERXC_FRAGMENT], err, errlen);
-}
-
 static bool metal_shaders_init(void) {
     char err[METAL_SHADER_ERROR] = "";
+    const clove_gfx_shader_desc fallback = {CLOVE_GFX_SHADER_LOVE_2D, NULL, NULL, NULL};
+    shaderxc_Status status;
     metal_sh = (metal_shader_state){0};
     metal_sh.up = shaderxc_init();
-    if (!metal_sh.up) {
-        metal_log("the shader translator did not start");
-        return false;
-    }
-    if (!metal_shaders_make_internal(err, sizeof err) || !metal_shaders_warm(err, sizeof err)) {
-        metal_log("the internal shaders could not be made: %s", err[0] ? err : "no pipeline");
+    const shaderxc_Result *xc = metal_sh.up && metal_shaders_make_internal(err, sizeof err)
+                                    ? metal_xc_get(&fallback, &status, err, sizeof err)
+                                    : NULL; /* the default shader, warmed into both caches */
+    if (!xc || !metal_library_get(xc->msl[SHADERXC_VERTEX], err, sizeof err) ||
+        !metal_library_get(xc->msl[SHADERXC_FRAGMENT], err, sizeof err)) {
+        metal_log("the shaders could not start: %s", err[0] ? err : "translator or pipeline");
         return false;
     }
     return true;
 }
 
+/* Destroys only the backend's own shaders (section 1's ownership rule): a
+ * game shader stays the game's, and its shader_free after shutdown destroys
+ * it at once (metal_defer_destroy), once. */
 static void metal_shaders_shutdown(void) {
-    while (metal_sh.live) {
-        clove_gfx_shader *shader = metal_sh.live;
-        metal_sh.live = shader->next;
-        metal_shader_destroy(shader);
+    for (int i = 0; i < METAL_SHADER_INTERNAL_COUNT; i++) {
+        metal_shader_destroy(metal_sh.internal[i]);
     }
+    metal_draw_on_new_encoder(); /* the draw filter drops its Metal objects */
     for (int i = 0; i < METAL_XC_CACHE; i++) {
         metal_xc_drop(&metal_sh.xc[i]);
     }
@@ -4069,6 +4070,12 @@ static clove_gfx_shader *metal_api_shader_new(const clove_gfx_shader_desc *desc,
         char err[METAL_SHADER_ERROR] = "";
         clove_gfx_shader_status status = CLOVE_GFX_SHADER_LINK_ERROR;
         clove_gfx_shader *shader = metal_shader_make(desc, &status, err, sizeof err);
+        if (shader && !metal_pipeline_check(shader, err, sizeof err)) {
+            metal_shader_unlink(shader); /* GL's link step would refuse it */
+            metal_shader_destroy(shader);
+            shader = NULL;
+            status = CLOVE_GFX_SHADER_LINK_ERROR;
+        }
         metal_pipeline_prebuild(shader);
         if (reflection) {
             *reflection = shader ? (clove_gfx_reflection){shader->uniform_count, shader->uniforms,
@@ -4089,16 +4096,9 @@ static void metal_api_shader_free(clove_gfx_shader *shader) {
             shader == metal_sh.internal[METAL_SHADER_PRESENT]) {
             return;
         }
-        if (metal_sh.current == shader) {
-            metal_sh.current = NULL;
-        }
+        metal_sh.current = metal_sh.current == shader ? NULL : metal_sh.current;
         metal_draw_forget_shader(shader);
-        for (clove_gfx_shader **p = &metal_sh.live; *p; p = &(*p)->next) {
-            if (*p == shader) {
-                *p = shader->next;
-                break;
-            }
-        }
+        metal_shader_unlink(shader);
         metal_defer_destroy(metal_shader_destroy, shader, shader->last_used);
     }
 }
@@ -4124,7 +4124,15 @@ static const shaderxc_Uniform *metal_uniform_source(const clove_gfx_shader *shad
 static void metal_api_shader_uniform(clove_gfx_shader *shader, int index, int count,
                                      const void *data) {
     const shaderxc_Uniform *u = shader && data ? metal_uniform_source(shader, index) : NULL;
+    static bool logged;
     if (!u || u->builtin || !shader->user_block || count <= 0) {
+        return;
+    }
+    if (u->arraySize == 0 && count > 1) { /* GL: INVALID_OPERATION, nothing written */
+        if (!logged) {
+            metal_log("shader_uniform: count %d on %s, not an array: not set", count, u->name);
+        }
+        logged = true;
         return;
     }
     int elements = u->arraySize > 0 ? u->arraySize : 1;
@@ -4169,7 +4177,8 @@ static void metal_api_shader_texture(clove_gfx_shader *shader, int slot,
  * metal_draw_encode(draw, override):
  *   1. Inside an active frame, with a shader (override's, else the current
  *      one; none: logged once, skipped), a vertex buffer, count > 0, known
- *      primitive, layout and index type, built-ins for a LOVE_2D shader.
+ *      primitive, layout and index type, built-ins for a LOVE_2D shader; a
+ *      non-indexed draw's vertices inside the buffer (else logged once).
  *   2. Pipeline: metal_pipeline_get(shader, override key or
  *      metal_state_pipeline_key(draw->layout, target)); nil: skipped.
  *   3. encoder = metal_pass_render(); nil: skipped.
@@ -4184,8 +4193,8 @@ static void metal_api_shader_texture(clove_gfx_shader *shader, int slot,
  *      and setFragmentBytes at [[buffer(1)]], skipped when the encoder already
  *      has the same bytes.
  *   8. User block: metal_shader_user_binding() at [[buffer(2)]], both stages.
- *   9. Textures: slot 0 draw->texture, slots 1.. the shader's; NULL: the
- *      white texture; the bound canvas's own texture: white, logged once
+ *   9. Textures: slot 0 draw->texture, slots 1.. the shader's (NULL:
+ *      white); the bound canvas's own texture: white, logged once
  *      (Metal forbids sampling an attachment; GL leaves it undefined).
  *      metal_texture_binding() per slot (it marks the texture used).
  *  10. Primitive: POINTS, LINES, LINE_STRIP, TRIANGLES, TRIANGLE_STRIP map
@@ -4283,15 +4292,23 @@ static void metal_draw_pipeline(id<MTLRenderCommandEncoder> enc,
     }
 }
 
+/* Binds the vertices; a non-indexed draw must lie inside its buffer. */
 static bool metal_draw_vertices(id<MTLRenderCommandEncoder> enc, const clove_gfx_draw *draw) {
+    static bool out_of_range;
+    size_t size = draw->vertex_buffer->size;
+    size_t stride = draw->layout == CLOVE_GFX_LAYOUT_3D ? sizeof(clove_gfx_vertex_3d)
+                                                        : sizeof(clove_gfx_vertex_2d);
+    size_t need = ((size_t)draw->first + draw->count) * stride;
+    bool fits = draw->vertex_offset < size &&
+                (draw->index_type != CLOVE_GFX_INDEX_NONE || need <= size - draw->vertex_offset);
     metal_binding b;
-    if (!metal_buffer_binding(draw->vertex_buffer, &b) || !b.buffer) {
+    if (!fits || !metal_buffer_binding(draw->vertex_buffer, &b) || !b.buffer ||
+        b.offset + draw->vertex_offset >= b.buffer.length) {
+        metal_draw_once(&out_of_range, "draws reading past the end of their vertex buffer are "
+                                       "skipped");
         return false;
     }
     size_t offset = b.offset + draw->vertex_offset;
-    if (offset >= b.buffer.length) {
-        return false;
-    }
     if (b.buffer != metal_dr.vertices) {
         [enc setVertexBuffer:b.buffer offset:offset atIndex:METAL_BUFFER_VERTICES];
         metal_dr.vertices = b.buffer;
@@ -4345,7 +4362,7 @@ static bool metal_draw_textures(id<MTLRenderCommandEncoder> enc, const clove_gfx
         if (texture && texture == target->texture) {
             metal_draw_once(&feedback, "a draw samples the canvas it draws into: it samples "
                                        "white instead");
-            texture = NULL;
+            texture = metal_white_texture();
         }
         metal_texture_binding(texture, &mtl, &sampler);
         if (!mtl || !sampler) {
