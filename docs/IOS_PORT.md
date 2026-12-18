@@ -618,7 +618,8 @@ platform/ios/**, .github/workflows/ios.yml, .gitignore.
   checked) and `CLOVE_IOS_DISPLAY_NAME` (CFBundleDisplayName, spaces fine;
   `build_ios.sh --display-name`).
 - App icon: `CLOVE_IOS_ICON` / `--icon`, default `<game>/icon.png`, else
-  `platform/ios/icon.png` (CLove's heart, from opt/icon.png).
+  `platform/ios/icon.png` (CLove's app icon, the heart-ö on pink, 1024x1024
+  and opaque; the icon set is in docs/brand/icon/ios).
   `platform/ios/make_icon.swift` makes the one 1024x1024 opaque PNG of an
   AppIcon set: an icon smaller than that is scaled by a whole factor,
   nearest-neighbour, centred (32x32 -> x32, crisp); a bigger one is scaled
