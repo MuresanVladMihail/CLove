@@ -1,0 +1,65 @@
+# love.window.isVisible(): a desktop window is created hidden and shown with
+# the game's first frame, so nothing stands empty on screen while config.fh
+# and love_load run (on Windows that was a black window, at the size it had
+# before the game set its own). This test's config.fh
+# (tests/fh/configs/test_window_visible.fh) sets a size and love_load another:
+# the window stays hidden through both. The first love_draw runs before the
+# window is shown, the next love_update after, and the window has the size
+# love_load gave it.
+#
+# A hidden run (CLOVE_HIDDEN, the default of the runners) answers what a
+# window on screen would, so the test means the same either way; with
+# CLOVE_HIDDEN=0 (CI's Linux clang and macOS Intel jobs) it reads SDL's own
+# window flags. A phone's window is the screen, on screen from the start:
+# there only the type is checked.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn phone() {
+    let os = love.system.getOS();
+    return os == "iOS" || os == "Android";
+}
+
+fn hidden_until_drawn(where) {
+    check(phone() || !love.window.isVisible(), "the window is on screen " + where);
+}
+
+fn love_load() {
+    check(!pcall(love.window.isVisible, 1).ok, "isVisible takes no arguments");
+    check(type(love.window.isVisible()) == "bool", "isVisible returns a bool");
+    hidden_until_drawn("while love_load runs");
+    love.window.setMode(640, 480);
+    love.window.setTitle("test_window_visible");
+    hidden_until_drawn("after setMode and setTitle in love_load");
+    return {"frame": 0, "drawn": 0};
+}
+
+fn love_update(dt, self) {
+    self.frame++;
+    if (self.frame == 1) {
+        check(self.drawn == 0, "love_update runs before the first love_draw");
+        hidden_until_drawn("before the first frame is drawn");
+    }
+    if (self.frame == 2) {
+        check(self.drawn == 1, "one frame drawn before the second love_update");
+        check(phone() || love.window.isVisible(), "the window is not on screen after the first frame");
+    }
+    # X11 sizes a window when the server answers, so the size is asked a
+    # few frames later.
+    if (self.frame == 10) {
+        let size = love.window.getDimensions();
+        check(phone() || (size[0] == 640 && size[1] == 480),
+              "the window has love_load's size, not " + tostring(size[0]) + "x" + tostring(size[1]));
+        check(phone() || love.window.isVisible(), "the window stays on screen");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn love_draw(self) {
+    self.drawn++;
+    if (self.drawn == 1) { hidden_until_drawn("before its first frame is presented"); }
+    love.graphics.setBackgroundColor(30, 90, 160);
+}
+
+fn main() {}

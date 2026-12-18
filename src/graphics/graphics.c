@@ -92,6 +92,9 @@ static struct {
 
     bool hidden;         // CLOVE_HIDDEN: see graphics_setHidden()
     bool forceOffscreen; // CLOVE_HIDDEN=offscreen: never the window's own framebuffer
+    bool showPending;    // a desktop window waiting for its first frame: see graphics_swap()
+    bool framePrepared;  // graphics_beginFrame() has readied the window for that frame
+    bool presented;      // a frame has been presented: graphics_isVisible() in a hidden run
     int swapInterval;    // what vsync asked for, 0 when off
     Uint64 refreshNs;    // one refresh of the display, for a hidden window's pace
     Uint64 lastPresentNs;
@@ -521,14 +524,30 @@ static void graphics_setGLAttributes(int msaa_samples) {
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
 }
 
-/* SDL3 shows a window by default; SDL_WINDOW_SHOWN is gone. A hidden one is
- * never shown: nothing in CLove calls SDL_ShowWindow() or SDL_RaiseWindow(),
- * and SDL keeps a fullscreen request for a hidden window pending instead of
- * showing it. Set before graphics_init() can return without a window, so that
+/* A desktop window is created hidden and shown with the first frame
+ * (graphics_showWindow()): a window shown at creation stood on screen empty
+ * while config.fh and love_load ran -- on Windows black, at the size it had
+ * before they set the game's. A phone's window is the screen, which UIKit
+ * shows itself, and the web draws into a canvas: both keep theirs as it was.
+ * Android counts as Linux too, so CLOVE_MOBILE is ruled out by name. */
+#if defined(CLOVE_DESKTOP) && !defined(CLOVE_MOBILE) && !defined(CLOVE_WEB)
+static const bool SHOW_WITH_FIRST_FRAME = true;
+#else
+static const bool SHOW_WITH_FIRST_FRAME = false;
+#endif
+
+/* SDL3 shows a window by default; SDL_WINDOW_SHOWN is gone. A hidden run's
+ * window is never shown: CLove calls SDL_ShowWindow() only for a window that
+ * waits for its first frame, never SDL_RaiseWindow(), and SDL keeps a
+ * fullscreen request for a hidden window pending instead of showing it. Set
+ * before graphics_init() can return without a window, so that
  * graphics_setMode() creates the first one with these flags all the same. */
 static void graphics_setWindowFlags(bool resizable) {
     moduleData.w_flags = (SDL_WindowFlags)(SDL_WINDOW_OPENGL);
-    if (moduleData.hidden) {
+    moduleData.showPending = SHOW_WITH_FIRST_FRAME && !moduleData.hidden;
+    moduleData.presented = false;
+    moduleData.framePrepared = false;
+    if (moduleData.hidden || moduleData.showPending) {
         moduleData.w_flags = (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_HIDDEN);
     }
     if (resizable) {
@@ -760,6 +779,66 @@ static void graphics_presentHidden(void) {
     moduleData.lastPresentNs = SDL_GetTicksNS();
 }
 
+/* Shows a window that waits for its first frame, once. SDL_CreateWindow()
+ * shows a window created visible the same way, so it takes the focus as it
+ * always did; CLove never raised its window and still does not. SDL applies
+ * a fullscreen request made meanwhile as it shows the window. */
+static void graphics_showWindow(void) {
+    if (!moduleData.showPending) {
+        return;
+    }
+    moduleData.showPending = false;
+    SDL_ShowWindow(moduleData.window);
+}
+
+/* The first frame is drawn into the hidden window and the window shown
+ * between the drawing and the present, so that frame is the first thing on
+ * screen. Not after the present: on Windows SDL paints a window black the
+ * first time it is shown (its WM_ERASEBKGND), which would cover a frame
+ * presented before. The GPU finishes the frame first: a driver draws what it
+ * was given when it is flushed (Mesa's llvmpipe compiles its shaders then),
+ * and a window shown before that stood black for as long -- 50 to 100 ms
+ * under Xvfb. */
+static void graphics_showWithFirstFrame(void) {
+    if (!moduleData.showPending) {
+        return;
+    }
+    glFinish();
+    graphics_showWindow();
+}
+
+/* Before the first frame of a window that waits for it to be shown. The
+ * size config.fh and love_load set has to reach the window's framebuffer
+ * first: SDL_SyncWindow() waits for it where it arrives later (X11 resizes
+ * when the server answers), and one swap with nothing drawn makes the
+ * framebuffer follow, as the swap is where Mesa and macOS do (see
+ * graphics_presentHidden()). Without it the first frame filled only the old
+ * size's corner of a window that had grown (under Xvfb and Wine). The swap
+ * waits for no display (interval 0): a hidden window may have none to wait
+ * for. SDL makes a window fullscreen only as it shows it, so a window with
+ * a fullscreen request is shown here, before the frame is drawn, and shows
+ * a cleared frame until the game's first one. A hidden window's swap shows
+ * nothing, so nothing is cleared for it: a canvas love_load left bound
+ * keeps what it holds. */
+void graphics_beginFrame(void) {
+    if (!moduleData.showPending || !moduleData.hasWindow || moduleData.framePrepared) {
+        return;
+    }
+    moduleData.framePrepared = true;
+    bool fullscreen = (SDL_GetWindowFlags(moduleData.window) & SDL_WINDOW_FULLSCREEN) != 0;
+    if (fullscreen) {
+        graphics_showWindow();
+    }
+    SDL_SyncWindow(moduleData.window);
+    graphics_updateViewport(graphics_getWidth(), graphics_getHeight());
+    if (fullscreen) {
+        graphics_clear(); /* what the window shows until the game's first frame */
+    }
+    SDL_GL_SetSwapInterval(0);
+    SDL_GL_SwapWindow(moduleData.window);
+    SDL_GL_SetSwapInterval(moduleData.swapInterval);
+}
+
 void graphics_swap(void) {
     if (!moduleData.hasWindow) {
         return;
@@ -771,8 +850,21 @@ void graphics_swap(void) {
 #ifdef CLOVE_IOS
         ios_pace();
 #endif
+        graphics_showWithFirstFrame();
         SDL_GL_SwapWindow(moduleData.window);
     }
+    moduleData.presented = true;
+}
+
+bool graphics_isVisible(void) {
+    if (!moduleData.hasWindow || !moduleData.window) {
+        return false;
+    }
+    if (moduleData.hidden) {
+        return moduleData.presented;
+    }
+    SDL_WindowFlags flags = SDL_GetWindowFlags(moduleData.window);
+    return (flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) == 0;
 }
 
 /* Desktop core profile has no vertex array object 0, so a draw that finds

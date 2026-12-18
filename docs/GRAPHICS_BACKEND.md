@@ -182,7 +182,19 @@ of type switches.
   Switching backend needs a restart. `graphics_setMode()` creating a window
   later (the window was disabled in config) goes through `clove_gfx_start()`
   too. Everything else about the window (title, icon, position, size,
-  fullscreen) stays in shared `graphics.c`.
+  fullscreen) stays in shared `graphics.c`, and so does when it is shown:
+  `init()` creates a desktop window with `SDL_WINDOW_HIDDEN` in every run,
+  and shared code calls `SDL_ShowWindow()` once, after the first frame is
+  drawn and finished and before `end_frame(CLOVE_GFX_PRESENT)` presents it
+  (before the first frame is drawn when a fullscreen request is pending,
+  which SDL applies only on showing), never with `CLOVE_GFX_WINDOW_HIDDEN`.
+  Before that first frame it presents one cleared frame with vsync off, so
+  the screen follows the size `love_load` set (GL: the swap is where Mesa
+  and macOS resize the window's framebuffer; the backend's `resize` is the
+  clean way to do the same).
+  So on Metal the first `nextDrawable` comes after the window is shown.
+  iOS and the web create their windows shown, as on master; see CLAUDE.md,
+  "The window appears with the first frame".
 
 ## 4. Build options
 

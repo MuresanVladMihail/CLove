@@ -384,8 +384,10 @@ How it works:
   and `SDL_HINT_VIDEO_ALLOW_SCREENSAVER`, so the display may sleep, which SDL
   otherwise prevents while a game runs. `graphics_init()` creates the window
   with `SDL_WINDOW_HIDDEN` (and sets the flags before it can return without a
-  window, so a window `setMode()` creates later is hidden too), and nothing
-  shows it: CLove never calls `SDL_ShowWindow()` or `SDL_RaiseWindow()`.
+  window, so a window `setMode()` creates later is hidden too), as it does
+  every desktop window, and nothing shows it: CLove calls `SDL_ShowWindow()`
+  only for the window of a visible run, with its first frame (see "The window
+  appears with the first frame" below), and never `SDL_RaiseWindow()`.
 - **The Dock icon needs the bare binary.** A process started from inside a
   `.app` bundle (`tools/make_app_bundle.sh`, `tools/package_aurelia.sh`) is
   made a regular app by its `Info.plist` before SDL starts, and the hint
@@ -439,7 +441,9 @@ How it works:
   next events, as on screen, while the pointer on the desktop stays put: SDL
   would warp the real pointer even for a hidden window.
   `love.window.hasFocus()` is true, as for the window in front, and
-  `love_focus` is never called.
+  `love_focus` is never called. `love.window.isVisible()` answers what a
+  window on screen would: false until the first frame is presented, true
+  after.
 
 `tests/hidden/run.sh` (run by `tools/check.sh`) checks the pixels and sizes of
 a hidden frame, of a canvas made half-way through a frame and of a frame after
@@ -457,6 +461,51 @@ visible path covered: the Linux clang and macOS Intel jobs run the suite with
 `CLOVE_HIDDEN=0`. A game's own scripts (`tools/shot.sh` and the like) pass it
 through like any other variable, so they need an engine built with hidden
 mode and should set `CLOVE_HIDDEN=1` themselves.
+
+## The window appears with the first frame
+
+A desktop window (macOS, Linux, Windows) is created with `SDL_WINDOW_HIDDEN`
+in every run, so nothing stands empty on screen while `config.fh` and
+`love_load` load and size it; shown at creation, it was black on Windows, at
+the size it had before the game set its own. `graphics_swap()` shows it once
+(`graphics_showWithFirstFrame()`): with the first frame drawn, after
+`glFinish()` (a driver draws when it is flushed; llvmpipe also compiles its
+shaders then), and before the present, because on Windows SDL paints a window
+black the first time it shows it. `SDL_ShowWindow()` is what
+`SDL_CreateWindow()` calls for a window created visible, so the focus goes as
+it always did, and CLove does not raise it. Things to know:
+
+- **The first frame is drawn at the window's final size.**
+  `graphics_beginFrame()`, which the game loop and the error screen call
+  before they draw a frame, readies the window once before the first one:
+  `SDL_SyncWindow()` (X11 resizes when the server answers), the viewport at
+  the size SDL then reports, and one swap with the swap interval at 0 and
+  nothing drawn (a cleared frame if the window is already shown), because
+  the swap is where Mesa and macOS make the window's framebuffer follow a
+  new size. Without it a window that `love_load` had
+  made bigger got its first frame in the old size's corner (seen under Xvfb
+  and Wine). SDL keeps a full-screen request for a hidden window pending and
+  applies it as it shows the window, so a window with one is shown there,
+  before that swap: the frame is drawn at the full-screen size, and the
+  window is black while it is drawn.
+- **Anything that draws a frame for the screen** calls `graphics_beginFrame()`
+  before it and `graphics_swap()` after; the error screen does, so an error in
+  `love_load` comes up in a window on screen. The deprecated Lua loop calls
+  only `graphics_swap()`: its window appears with the first frame too, but
+  that frame is not readied as above, and a pending full screen is applied
+  only after it was drawn.
+- A box from `clove_fail_graphics()` (no OpenGL 3.3) has no window behind it
+  when the window was never shown.
+- iOS (UIKit shows its window itself) and the web keep their windows as they
+  were; a hidden run never shows its window.
+
+`tests/fh/test_window_visible.fh` checks `love.window.isVisible()` through
+`config.fh`, `love_load`, the first `love_draw` and after; with
+`CLOVE_HIDDEN=0` it reads SDL's flags. `tests/first_frame/watch_x11.py` (run by
+`tools/check.sh` on Linux in CI, or with `CLOVE_CHECK_VISIBLE=1`, under Xvfb
+only) watches the window from outside: unmapped while `love_load` runs,
+mapped at `love_load`'s size showing frame 1 first, and the error screen in a
+window on screen for an error in `love_load`.
 
 ## Writing bindings (conventions)
 

@@ -57,6 +57,13 @@ bin="$(cd "$build" && pwd)/clove"
 export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=600 CLOVE_SCREENSHOT="$bin-timeout.png"
 sh tests/run_tests.sh "$bin"
 sh tests/hidden/run.sh "$bin"
+# A window on screen shows the game's first frame before anything else, and
+# an error in love_load its error screen: watched from outside on X11. Its
+# windows are real, so like tests/hidden/run.sh's visible part it runs in CI
+# (under Xvfb) and where CLOVE_CHECK_VISIBLE=1 asks for it.
+if [ "$(uname -s)" = Linux ] && { [ "${CLOVE_CHECK_VISIBLE:-0}" = 1 ] || [ "${GITHUB_ACTIONS:-}" = true ]; }; then
+    SDL_AUDIO_DRIVER=dummy python3 -B tests/first_frame/watch_x11.py "$bin" tests/first_frame
+fi
 (cd tests/input && CLOVE_TEST_INPUT=buttons "$bin") > "$build/input.log"
 grep CLOVE_TEST_OK "$build/input.log"
 # Touch and the app lifecycle (iOS), driven by the same fixture. The plain

@@ -1,5 +1,29 @@
 version 0.8.0 not yet released
 ========================
+* changed: a window on the desktop appears with the game's first frame. It
+	used to be shown when it was made, before config.fh and love_load ran,
+	and stood empty all that time: on Windows black, at the size it had
+	before the game set its own (a game loading 300 ms of assets showed a
+	black window with a white edge of the old size first). Now it is made
+	hidden and shown between the first frame's drawing and its present,
+	once the GPU has finished that frame, so the frame is the first thing
+	on screen, at the size and position config.fh and love_load set. The
+	window's framebuffer is made to follow that size before the frame is
+	drawn (one swap with nothing drawn): a first frame used to fill only
+	the old size's corner of a window love_load had made bigger. A game
+	that asks for full screen before its first frame gets its window shown
+	just before that frame is drawn instead, because SDL makes a window
+	full screen only as it shows it: the frame is drawn at the full screen
+	size. An error in love_load shows the error screen in a window as
+	before. The window takes the focus as it did. Hidden runs
+	(CLOVE_HIDDEN), iOS and the web are unchanged. tests/first_frame
+	watches a window on X11 from outside (CI and CLOVE_CHECK_VISIBLE=1):
+	not mapped while love_load runs, mapped at love_load's size showing
+	frame 1 first, and the error screen for an error in love_load.
+* added: love.window.isVisible(): whether the window is on screen, shown and
+	not minimized, as LOVE's. False in love_load on desktop, true from the
+	first frame on. A hidden run answers what a window on screen would.
+	tests/fh/test_window_visible.fh.
 * added: iOS (iPhone and iPad), tested in the iOS Simulator only: not yet on
 	a device, nothing signed. The same CMakeLists.txt builds it
 	(CMAKE_SYSTEM_NAME=iOS, Xcode generator), with the game inside the app;

@@ -92,6 +92,7 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_save_directory` | `getSaveDirectory()` with no arguments, a save round trip, and a missing save read as a catchable error |
 | `test_save_identity` | with a `config.fh` naming `c.organization` / `c.identity`, `getSaveDirectory()` with no arguments is that directory, where `love.filesystem.write()` puts the file |
 | `test_window_safearea` | `love.window.getSafeArea()` is inside the window, and the whole window on desktop |
+| `test_window_visible` | `love.window.isVisible()`: on desktop false in `config.fh` (its own, in `fh/configs/`), in `love_load` after `setMode`, and in the first `love_draw`; true from the next `love_update` on, at `love_load`'s size. A hidden run answers as a window on screen would; with `CLOVE_HIDDEN=0` it reads SDL's flags |
 | `xfail_setpixel_argcount` | `setPixel` with missing channels must error |
 | `xfail_getpixel_argcount` | `getPixel` without coords must error |
 | `xfail_setviewport_argcount` | `setViewport` with a missing component must error |
@@ -137,6 +138,15 @@ byte when the hidden one was drawn in the window's own framebuffer on macOS
 or Linux, else but for a smoothed edge (`compare_shots()` in
 `tests/hidden/main.fh`); `tests/run_3d.sh` compares a 3D frame the same way
 (`tests/hidden/compare.py`).
+
+`tests/first_frame/watch_x11.py` is run by `tools/check.sh` on Linux in CI,
+and with `CLOVE_CHECK_VISIBLE=1`, under Xvfb only: its windows are real. It
+starts `tests/first_frame/main.fh` with `CLOVE_HIDDEN=0` and watches the window
+from outside on the X server, every 10 ms: the window must stay unmapped while
+`love_load` runs (400 ms), come up at the size `love_load` set and show frame
+1 before any later frame, with nothing else in it past the moment between the
+map and the first present; and an error in `love_load` must come up on the
+error screen in a mapped window, which then ends with exit 1 on SIGTERM.
 
 `tests/audio_device` is run by `tools/check.sh` too, because it needs that
 test-only executable: `CLOVE_TEST_INPUT=audio-format` changes the format of

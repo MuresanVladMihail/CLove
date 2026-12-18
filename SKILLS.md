@@ -415,7 +415,17 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   `getDimensions`, `setTitle`, `setVsync`, `setIcon`, `getDisplayCount`, ...
   `love.window.getSafeArea()` -> `[x, y, w, h]`: the part of the window no
   system UI covers (a phone's notch / Dynamic Island and home indicator); the
-  whole window on desktop. On iOS every size and pointer position is in
+  whole window on desktop.
+  On desktop the window appears with the game's first frame: it is made
+  hidden, `config.fh` and `love_load` size and place it unseen, and it is
+  shown with the first frame drawn, at that size, so load assets in
+  `love_load` without worrying about an empty window. A game that asks for full screen before
+  its first frame has its window shown just before that frame is drawn (SDL
+  makes a window full screen only as it shows it), so the frame is drawn at
+  the full-screen size. `love.window.isVisible()` -> bool: whether the window
+  is on screen, shown and not minimized; false in `love_load` on desktop,
+  true from the first frame on. A hidden run (`CLOVE_HIDDEN`) answers what
+  a window on screen would, as `hasFocus()` does. On iOS every size and pointer position is in
   pixels and `love.graphics.getDPIScale()` is pixels per point -- see
   `docs/IOS_PORT.md`. On iOS:
   - the window is the screen: `love.window.getDesktopDimension()` is the
