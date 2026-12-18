@@ -1,5 +1,12 @@
 version 0.8.0 not yet released
 ========================
+* removed: src/3rdparty/Chipmunk2D (6.0.0) and src/3rdparty/zlib (1.2.10),
+	and their files in licenses/. Neither was built: CMakeLists.txt only
+	had them in a comment, "kept for reference", since Box2D replaced
+	Chipmunk2D. Both had newer major versions upstream (Chipmunk2D 7.0.3,
+	zlib 1.4), and updating code that nothing compiles would only have made
+	it look maintained. FreeType, PhysFS and stb_image keep their own
+	inflate code and are unaffected. Git history keeps both folders.
 * added: networking for games with friends. It is part of FH, not of the
 	engine (the vendored FH is re-synced for it): net_host(), net_client(),
 	net_poll(), net_send() ..., packets packed to the bit (net_packet_*) and

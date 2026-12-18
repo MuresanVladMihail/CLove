@@ -293,10 +293,6 @@ endif()
 include_directories(src/3rdparty/box2d/include)
 set(BOX2D_LIBRARIES box2d)
 
-# Currently unused vendored libraries, kept for reference:
-#   add_subdirectory(src/3rdparty/Chipmunk2D)   # physics (superseded by box2d)
-#   add_subdirectory(src/3rdparty/zlib)          # compression
-
 # ----------------------------------------------------------------------------
 # Targets
 # ----------------------------------------------------------------------------
