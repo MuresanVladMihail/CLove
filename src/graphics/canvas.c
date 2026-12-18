@@ -100,6 +100,7 @@ void graphics_Canvas_free(graphics_Canvas *canvas) {
         return;
     }
     free_quad(canvas);
+    graphics_releaseTarget(canvas->target);
     clove_gfx->target_free(canvas->target);
     clove_gfx->texture_free(canvas->color);
     canvas->target = NULL;
@@ -119,14 +120,14 @@ void graphics_setCanvas(graphics_Canvas *canvas) {
     if (canvas != NULL) {
         int width = canvas->image.width;
         int height = canvas->image.height;
-        clove_gfx->set_target(canvas->target);
-        glViewport(0, 0, width, height); /* step 5: the backend's viewport() */
+        graphics_setTarget(canvas->target);
+        graphics_setViewport(0, 0, width, height);
         graphics_setProjection2d(canvas->target, width, height);
     } else {
         int width = graphics_getWidth();
         int height = graphics_getHeight();
         graphics_bindScreen();
-        glViewport(0, 0, width, height); /* step 5: the backend's viewport() */
+        graphics_setViewport(0, 0, width, height);
         graphics_setProjection2d(CLOVE_GFX_SCREEN, width, height);
     }
 }

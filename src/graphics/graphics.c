@@ -55,6 +55,9 @@ static struct {
     int screenWidth;
     int screenHeight;
     bool frameOpen; /* the backend's frame is begun (graphics_frame()) */
+    /* What the backend draws into, as set_target() was last told
+     * (CLOVE_GFX_SCREEN or a canvas's target). */
+    clove_gfx_target *target;
 
 #ifdef CLOVE_IOS
     /* SDL cannot do vsync on iOS: graphics_swap() paces the loop itself
@@ -144,8 +147,59 @@ bool graphics_isHidden(void) { return moduleData.hidden; }
 /* The screen is the backend's: the window's own framebuffer, SDL's on iOS,
  * or the offscreen one of a hidden run. */
 void graphics_bindScreen(void) {
+    graphics_setTarget(CLOVE_GFX_SCREEN);
+}
+
+/* A box as master gave it to GL -- bottom-up on the screen, as the script
+ * passes a scissor there and as glViewport takes it -- turned into the
+ * backend's top-left box for the bound target, which the backend turns back
+ * with the same height: GL gets master's numbers exactly. A canvas's GL
+ * rows already run as its projection does, so its box is as it is. In 64
+ * bits, the result kept within an int. */
+static clove_gfx_rect graphics_glRect(int x, int y, int w, int h) {
+    clove_gfx_rect rect = {x, y, w, h};
+    if (moduleData.target == CLOVE_GFX_SCREEN) {
+        long long top = (long long)moduleData.screenHeight - y - h;
+        rect.y = (int)(top < INT_MIN ? INT_MIN : top > INT_MAX ? INT_MAX : top);
+    }
+    return rect;
+}
+
+/* The scissor as the script set it, for the bound target; off when none. */
+static void graphics_sendScissor(void) {
+    if (!clove_gfx) {
+        return;
+    }
+    if (!moduleData.scissorSet) {
+        clove_gfx->scissor(NULL);
+        return;
+    }
+    const int *box = moduleData.scissorBox;
+    const clove_gfx_rect rect = graphics_glRect(box[0], box[1], box[2], box[3]);
+    clove_gfx->scissor(&rect);
+}
+
+void graphics_setTarget(struct clove_gfx_target *target) {
+    if (!clove_gfx) {
+        return;
+    }
+    moduleData.target = target;
+    clove_gfx->set_target(target);
+    if (moduleData.scissorSet) {
+        graphics_sendScissor(); /* the same GL box, converted for this target */
+    }
+}
+
+void graphics_releaseTarget(struct clove_gfx_target *target) {
+    if (target != CLOVE_GFX_SCREEN && moduleData.target == target) {
+        graphics_bindScreen();
+    }
+}
+
+void graphics_setViewport(int x, int y, int width, int height) {
     if (clove_gfx) {
-        clove_gfx->set_target(CLOVE_GFX_SCREEN);
+        const clove_gfx_rect rect = graphics_glRect(x, y, width, height);
+        clove_gfx->viewport(&rect);
     }
 }
 
@@ -241,6 +295,7 @@ static void graphics_init_window(int width, int height) {
     moduleData.screenWidth = width;
     moduleData.screenHeight = height;
     moduleData.frameOpen = false;
+    moduleData.target = CLOVE_GFX_SCREEN; /* init() bound the screen */
     if (moduleData.hidden) {
         graphics_initHiddenPace();
     }
@@ -435,7 +490,6 @@ void graphics_setBackgroundColor(float red, float green, float blue, float alpha
     moduleData.backgroundColor.green = green;
     moduleData.backgroundColor.blue = blue;
     moduleData.backgroundColor.alpha = alpha;
-    glClearColor(red, green, blue, alpha);
 }
 
 void graphics_setColor(float red, float green, float blue, float alpha) {
@@ -468,9 +522,16 @@ void graphics_finish(void) {
     }
 }
 
+/* The colour to the background colour, the depth to 1 where depth writes
+ * are on (glClear's rule: 2D keeps them off). */
 void graphics_clear(void) {
+    if (!clove_gfx) {
+        return;
+    }
     graphics_frame();
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    const graphics_Color *bg = &moduleData.backgroundColor;
+    const float rgba[CLOVE_GFX_VEC4_FLOATS] = {bg->red, bg->green, bg->blue, bg->alpha};
+    clove_gfx->clear(CLOVE_GFX_CLEAR_COLOR | CLOVE_GFX_CLEAR_DEPTH, rgba, 1.0f);
 }
 
 #ifdef CLOVE_IOS
@@ -1018,15 +1079,23 @@ image_ImageData *graphics_getIcon() {
 void graphics_updateViewport(int width, int height) {
     m4x4_newOrtho(&moduleData.projectionMatrix, 0, width, height, 0, GRAPHICS_2D_Z_NEAR,
                   GRAPHICS_2D_Z_FAR);
-    glViewport(0, 0, width, height);
+    if (!clove_gfx) {
+        return;
+    }
     /* The backend's screen follows the window as the window's own
      * framebuffer would, at the size the viewport gets (docs F3: never an
      * SDL query right after SDL_SetWindowSize): the window's size, which is
-     * its size in pixels on desktop and already pixels on iOS. */
-    if (clove_gfx) {
-        clove_gfx->resize(width, height, width, height);
+     * its size in pixels on desktop and already pixels on iOS. Then the
+     * viewport, on whatever is bound as master's glViewport was, and the
+     * scissor sent again for the screen's new height. */
+    clove_gfx->resize(width, height, width, height);
+    if (width > 0 && height > 0) {
         moduleData.screenWidth = width;
         moduleData.screenHeight = height;
+    }
+    graphics_setViewport(0, 0, width, height);
+    if (moduleData.scissorSet) {
+        graphics_sendScissor();
     }
 }
 
@@ -1235,8 +1304,9 @@ void graphics_setColorMask(bool r, bool g, bool b, bool a) {
     moduleData.colorMask[1] = g;
     moduleData.colorMask[2] = b;
     moduleData.colorMask[3] = a;
-
-    glColorMask(r, g, b, a);
+    if (clove_gfx) {
+        clove_gfx->color_mask(r, g, b, a);
+    }
 }
 
 void graphics_getColorMask(bool *r, bool *g, bool *b, bool *a) {
@@ -1250,69 +1320,30 @@ graphics_BlendMode graphics_getBlendMode(void) {
     return moduleData.blendMode;
 }
 
+/* graphics_BlendMode and clove_gfx_blend name the same modes in the same
+ * order; one out of range is the backend's REPLACE, as master's switch made
+ * it. */
 void graphics_setBlendMode(graphics_BlendMode mode) {
     moduleData.blendMode = mode;
-
-    GLenum sfRGB = GL_ONE;
-    GLenum dfRGB = GL_ZERO;
-    GLenum sfA = GL_ONE;
-    GLenum dfA = GL_ZERO;
-    GLenum bFunc = GL_FUNC_ADD;
-
-    switch (mode) {
-        case graphics_BlendMode_alpha:
-            sfRGB = GL_SRC_ALPHA;
-            sfA = GL_ONE;
-            dfRGB = dfA = GL_ONE_MINUS_SRC_ALPHA;
-            break;
-
-        case graphics_BlendMode_subtractive:
-            bFunc = GL_FUNC_REVERSE_SUBTRACT;
-        // fallthrough
-        case graphics_BlendMode_additive:
-            sfA = sfRGB = GL_SRC_ALPHA;
-            dfA = dfRGB = GL_ONE;
-            break;
-
-
-        case graphics_BlendMode_multiplicative:
-            sfA = sfRGB = GL_DST_COLOR;
-            dfA = dfRGB = GL_ZERO;
-            break;
-
-        case graphics_BlendMode_premultiplied:
-            sfA = sfRGB = GL_ONE;
-            dfA = dfRGB = GL_ONE_MINUS_SRC_ALPHA;
-            break;
-
-        case graphics_BlendMode_screen:
-            sfA = sfRGB = GL_ONE;
-            dfA = dfRGB = GL_ONE_MINUS_SRC_COLOR;
-            break;
-
-        case graphics_BlendMode_replace:
-        default:
-            // uses default init values
-            break;
+    if (clove_gfx) {
+        clove_gfx->blend((clove_gfx_blend)mode);
     }
-
-    glBlendFuncSeparate(sfRGB, dfRGB, sfA, dfA);
-    glBlendEquation(bFunc);
 }
 
 void graphics_clearScissor(void) {
     moduleData.scissorSet = false;
-    glDisable(GL_SCISSOR_TEST);
+    graphics_sendScissor();
 }
 
+/* x and y as master gave them to glScissor: on the screen y counts from the
+ * bottom (a quirk kept for parity), on a canvas from its top. */
 void graphics_setScissor(int x, int y, int w, int h) {
     moduleData.scissorBox[0] = x;
     moduleData.scissorBox[1] = y;
     moduleData.scissorBox[2] = w;
     moduleData.scissorBox[3] = h;
     moduleData.scissorSet = true;
-    glScissor(x, y, w, h);
-    glEnable(GL_SCISSOR_TEST);
+    graphics_sendScissor();
 }
 
 bool graphics_getScissor(int *x, int *y, int *w, int *h) {

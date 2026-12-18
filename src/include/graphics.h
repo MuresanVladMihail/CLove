@@ -43,6 +43,14 @@ bool graphics_isHidden(void);
 void graphics_bindScreen(void);
 
 struct clove_gfx_target;
+/* Where the next draws and clears go: a canvas's target or NULL, the
+ * screen. The scissor follows, sent again for the new target. */
+void graphics_setTarget(struct clove_gfx_target *target);
+/* Before a canvas's target is freed: the screen is bound if it was that. */
+void graphics_releaseTarget(struct clove_gfx_target *target);
+/* The viewport, as master gave it to glViewport (bottom-up on the screen),
+ * on the bound target. */
+void graphics_setViewport(int x, int y, int width, int height);
 /* The 2D projection of a target of this size (NULL: the screen): top left
  * at (0, 0), as on the screen, turned by the backend's device_projection()
  * into what the target needs (GL: a canvas's rows run bottom-up, so its

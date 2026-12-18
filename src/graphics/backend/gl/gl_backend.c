@@ -2281,8 +2281,9 @@ static void gl_flip_rect(const clove_gfx_target *target, const clove_gfx_rect *i
     int height = 0;
     gl_target_size(target, &width, &height);
     *out = *in;
-    if (target == CLOVE_GFX_SCREEN) {
-        out->y = height - in->y - in->h;
+    if (target == CLOVE_GFX_SCREEN) { /* in 64 bits: a script's box can be anything */
+        long long y = (long long)height - in->y - in->h;
+        out->y = (int)(y < INT_MIN ? INT_MIN : y > INT_MAX ? INT_MAX : y);
     }
 }
 
