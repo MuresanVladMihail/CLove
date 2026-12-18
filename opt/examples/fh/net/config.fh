@@ -1,0 +1,6 @@
+fn love_config(c) {
+	c.window_title = "CLove -- net";
+	c.window_width = 480;
+	c.window_height = 360;
+	c.window_vsync = true;
+}

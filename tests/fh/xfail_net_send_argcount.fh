@@ -1,0 +1,10 @@
+# net_send() with a missing argument must raise a script error, not read past
+# its arguments.
+fn love_load() {
+    let host = net_host({"port": 0, "address": "127.0.0.1"});
+    host:send(1, 0);
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+    return {};
+}
+fn main() {}
