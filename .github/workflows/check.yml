@@ -34,6 +34,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      - name: Orbit copy is its repository at the pinned commit, and an edit is caught
+        run: |
+          python3 -B tools/sync_orbit.py --check
+          echo "# probe" >> opt/packages/orbit/core.fh
+          if python3 -B tools/sync_orbit.py --check; then echo "an edited copy passed"; exit 1; fi
+          git checkout -- opt/packages/orbit/core.fh
       - name: Rebuild Sculta reference geometry and previews
         run: sh art/sculta/check.sh
       - name: Test offline terrace comparison
@@ -41,7 +47,7 @@ jobs:
       - name: Install desktop and software OpenGL dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth python3-pil clang-format clang-tidy
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libegl1 libegl-mesa0 libasound2-dev xvfb xauth python3-pil clang-format clang-tidy
       - name: Verify the Sculta vehicle, industrial robots and weathering
         run: python3 -B art/sculta/build.py --check
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh
@@ -102,11 +108,32 @@ jobs:
       - name: Install desktop and software OpenGL dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libegl1 libegl-mesa0 libasound2-dev xvfb xauth
       - name: Install ${{ matrix.cc }} if the image lacks it
         run: command -v "$CC" || sudo apt-get install -y --no-install-recommends "$CC" "$CXX"
       - run: $CC --version
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh --2d
+
+  # The Lua backend (-DUSE_LUA=ON; FH is the default). No other job builds it,
+  # and it stopped compiling when SDL went to 3 without anyone noticing. This
+  # builds it on its own and runs tests/lua, a smoke test, under Xvfb.
+  lua:
+    name: lua backend (linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SDL_AUDIODRIVER: dummy
+      SDL_VIDEODRIVER: x11
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install desktop and software OpenGL dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
+      - run: cmake -S . -B build/lua -DUSE_LUA=ON -DUSE_FH=OFF -DCLOVE_3D=OFF -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/lua --target clove -j 4
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tests/lua/run.sh build/lua/clove
 
   # macOS on Apple Silicon and on Intel: Apple clang, Cocoa and the system
   # OpenGL framework. Apple Silicon runs the suite hidden, as on a developer's

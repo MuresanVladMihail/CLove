@@ -44,8 +44,10 @@ player. The three examples below are included in [`opt/examples/fh`](opt/example
 
 ### Orbit for FH
 
-[Orbit](opt/packages/orbit/README.md) brings sprites, animation, input, groups,
-fixed steps and 3D models into one FH package. The [offline guide](opt/packages/orbit/index.html)
+[Orbit](https://github.com/MuresanVladMihail/Orbit) brings sprites, animation, input, groups,
+fixed steps and 3D models into one FH package. It has its own repository; CLove carries
+[a copy](opt/packages/orbit/README.md) at a pinned commit, with [the reference](opt/packages/orbit/REFERENCE.md).
+The [offline guide](opt/packages/orbit/index.html)
 pairs each runnable example with a screenshot and a short code sample.
 The [scripting guide](SKILLS.md) covers the `love.*` API and native methods.
 Run `tools/check.sh` for the interpreter, rendering and game integration tests.
@@ -454,7 +456,11 @@ A 2D level editor written in FH on top of [`opt/packages/editor`](opt/packages/e
 hierarchy, inspector, undo/redo, physics bodies and fixtures, tile maps painted
 from a spritesheet, JSON scenes, and a console.
 [`opt/examples/fh/game`](opt/examples/fh/game) embeds it behind F1 and reloads
-the level live.
+the level live. For a top-down game, `editor_new()` takes a levels folder, the
+gravity and cell size a new level starts with, and snapping to the tile cells;
+spawn points and trigger areas are markers and regions, and named tiles say
+what a cell means — see the
+[package README](opt/packages/editor/README.md#hosting-it-in-a-game-folder).
 
 ![The CLove editor](opt/data/example_editor.png?raw=true "opt/examples/fh/editor")
 

@@ -18,7 +18,7 @@ It covers C and FH in this engine and includes a portable C# example for other p
 - Always use [Sculta](art/sculta/README.md) to create or revise any 3D model, including prototypes. Keep the .sculta source, inspect GLB/PNG/SVG with strict evaluation and capture the resulting model in CLove. Build the 6×6 hauler, tracked forklift, Porter, and derelict site details with `python3 -B art/sculta/build.py`. Keep existing Blender sources as archives. Do not start Blender unless Vlad requests it.
 - [Ilinca](BRIEF_AURELIA_V3.md#ilinca-în-cască) is the local helmet AI and Sava's only live conversation partner. Sava is silent. The player responds through gaze and action. Preserve the warehouse silence across checkpoint reloads. All in-game text and dialogue is in English.
 - After Vlad edits the layout, keep existing placements unchanged unless asked. Protect all local work. No reset, clean or stash deletion. Push or merge only as explicitly authorised. The handoff is on `codex/aurelia-wrap-up`. Keep the reference tag local.
-- Use the existing stack. CLove and Box3D use C. FH owns orchestration. Orbit is the shared package. Keep the 2D editor working. Review [the reuse plan](docs/EDITOR.md) before touching editor code.
+- Use the existing stack. CLove and Box3D use C. FH owns orchestration. Orbit is the shared package. It is edited in [its own repository](https://github.com/MuresanVladMihail/Orbit); `opt/packages/orbit` is a copy at a pinned commit, checked by `tools/sync_orbit.py --check`. Keep the 2D editor working. Review [the reuse plan](docs/EDITOR.md) before touching editor code.
 
 ## Engineering rules for engine, VM, packages and games
 

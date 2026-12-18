@@ -82,10 +82,9 @@ static int l_net_connect(lua_State* state)
     return 0;
 }
 
-static int l_net_recieve(lua_State* state)
-{
-    char* buffer = lua_tostring(state, 1);
-    int len = lua_tointeger(state, 2);
+static int l_net_recieve(lua_State *state) {
+    char *buffer = lua_tostring(state, 1);
+    int len = l_tools_toInteger(state, 2);
 
     l_net_check_socket(moduleData.socket, "recieve");
 

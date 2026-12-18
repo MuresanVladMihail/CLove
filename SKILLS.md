@@ -32,7 +32,7 @@ Keep a reference to a repeatedly used function in a local variable inside hot
 loops. Preserve compound names such as `love.ui.begin_window` and
 `love.graphics.batch.setTexture`. `love` is the engine map. Avoid shadowing it.
 Native methods use a colon. Only call module operations whose first argument is
-the correct resource type. FH closures in [Orbit](opt/packages/orbit/README.md)
+the correct resource type. FH closures in [Orbit](opt/packages/orbit/REFERENCE.md)
 use the dot syntax and capture the receiver.
 
 ```fh
@@ -639,7 +639,8 @@ world; keep your bodies in a variable.
   `newCircleShape([x, y,] r)`, `newRectangleShape(w, h)` or
   `(x, y, w, h [, angle])`, `newPolygonShape(x1, y1, ... )` (3–8 points, loose
   numbers or one array), `newEdgeShape(x1, y1, x2, y2)`,
-  `newChainShape(loop, x1, y1, ...)`, `newFixture(body, shape [, density])`.
+  `newChainShape(loop, x1, y1, ...)`,
+  `newFixture(body, shape [, density [, sensor]])` (`sensor` is CLove's, see below).
 - **Joints:** `newDistanceJoint`, `newRevoluteJoint`, `newPrismaticJoint`,
   `newWheelJoint`, `newWeldJoint`, `newMotorJoint`, `newMouseJoint`,
   `newFrictionJoint`, `newRopeJoint` — LÖVE's argument order.
@@ -677,7 +678,7 @@ A collision callback is handed fixtures and nothing else, so put whatever
 identifies the object in `body:setUserData()` and `fixture:setUserData()` when
 you build the body. For a level authored in the editor that is the entity's
 `id`, which is what turns a contact back into something the scene package can
-look up (`opt/examples/fh/editor/world.fh`).
+look up (`opt/packages/editor/world.fh`).
 
 Where this differs from LÖVE 11, and why:
 
@@ -691,8 +692,14 @@ Where this differs from LÖVE 11, and why:
   and still report `"friction"` / `"rope"` from `joint:getType()`.
 - **User data is a number or a string** (or `null`), not an arbitrary value:
   FH gives C no way to keep a script value alive across a garbage collection.
-- **`fixture:setSensor()` can only confirm what a fixture already is.** Box2D 3
-  fixes that at creation time.
+- **A sensor is made, not switched on.** Box2D 3 fixes whether a shape is a
+  sensor when it is created, so pass `true` as `newFixture`'s fourth argument:
+  `love.physics.newFixture(body, shape, 1, true)`. `fixture:setSensor()` can
+  only confirm what a fixture already is, and errors on a change. A chain
+  cannot be a sensor. A sensor never collides and, in Box2D 3, raises no
+  `beginContact`/`endContact` either: overlap events are a separate stream
+  CLove does not dispatch yet, so test overlap with `queryBoundingBox` or
+  your own bounds check for now (`tests/fh/test_physics_sensor.fh`).
 - **Multiple return values come back as an array**, like everywhere else in
   CLove: `let g = love.world.getGravity(w); let gx = g[0];`.
 
@@ -768,6 +775,42 @@ the scene package reads them back (`scene.nav_area()`, `nav_blocked_cells()`,
 `nav_route(name)`, `nav_routes()`, `nav_diagonal()`). See
 `docs/astar/README.md`.
 
+## 2D editor and scene package — `opt/packages/editor`, `opt/packages/scene`
+
+The 2D level editor is an FH package a game switches on and off (F1 in
+`opt/examples/fh/game`); `opt/examples/fh/editor` hosts it on its own. A game
+reads what it saved with the scene package, which makes no engine calls and
+runs headless. Both READMEs are the reference:
+[editor](opt/packages/editor/README.md), [scene](opt/packages/scene/README.md).
+
+```fh
+include "packages/editor/editor.fh"
+include "packages/scene/scene.fh"
+
+let HOST = { "game": null };    # input callbacks get no state map
+
+fn love_load() {
+    let g = { "ed": editor_new({ "scene": "level1.json" }) };
+    g.scene = Scene(editor_document(g.ed));   # the live document, no file
+    HOST.game = g;
+    return g;
+}
+fn love_keypressed(k) {
+    if (k[0] == "f1" && !k[2]) { editor_toggle(HOST.game.ed); return 0; }
+    editor_keypressed(k);
+}
+```
+
+**Global headroom.** FH compiles every global initializer of a program —
+the packages' and the game's — into one function whose constant pool holds
+255 values, names included (a `let NAME = 3;` costs two). The editor and the
+scene package together declare only `EDITOR_INPUT` and a few `EDITOR_*` maps,
+which leaves a host room for more than 100 globals of its own
+(`tests/fh/test_editor_headroom.fh`). Keep package code that way: a tunable is a
+field of one map per module built by a function, or a function of its own; a
+literal table is a function that builds it. Every function has the same
+255-constant ceiling, so split a map that grows large.
+
 ## Filesystem — `src/fhapi/filesystem.c`
 
 PHYSFS-backed; reads see both the game's source (archive or directory) and the
@@ -810,7 +853,7 @@ walk the actual machine, and these three do not go through PhysFS at all:
 
 Image loading takes absolute paths too — `love.graphics.newImage` reaches the
 file through `stdio`, not PhysFS — so a path chosen this way loads as it is.
-`opt/examples/fh/editor/browser.fh` is a complete picker built on these.
+`opt/packages/editor/browser.fh` is a complete picker built on these.
 
 ## Timer — `src/fhapi/timer.c`
 
@@ -884,20 +927,22 @@ abort the process on an assertion inside microui; it now raises an ordinary
 script error, but the call still does nothing. Draw outside the UI with
 `love.geometry.*` and `love.graphics.print` instead.
 
-## Two transform gotchas
+## Transforms and the scissor
 
 `love.graphics.setScissor(x, y, w, h)` passes its rectangle straight to
 `glScissor`, whose origin is the **bottom** left of the window — every other
 drawing call in CLove measures from the top left. To clip a region `top` pixels
 down from the top, pass `y = window_height - top - h`.
 
-`love.graphics.scale()` and `love.graphics.rotate()` rebuild the current matrix
-from the module's own scale/rotation state rather than composing into it (see
-`src/graphics/matrixstack.c`), so they are absolute setters, while
-`love.graphics.translate()` is relative and composes. A LÖVE-shaped
-`translate(); scale();` therefore loses the translation: scale first, then
-translate by the offset divided by the scale. `opt/examples/fh/editor` builds
-its camera that way.
+`love.graphics.translate()`, `love.graphics.rotate()`, `love.graphics.scale()`
+and `love.graphics.shear()` all compose into the current matrix, as in LÖVE:
+`translate(x, y); scale(s, s);` draws the scaled picture at `(x, y)`.
+`love.graphics.push()`, `pop()` and `origin()` save, restore and reset the
+whole matrix, rotation and scale included (`src/graphics/matrixstack.c`;
+`tests/fh/test_graphics_2d_render.fh` checks it). Until PR #27, `scale()` and
+`rotate()` were absolute setters that threw an earlier `translate()` away, so
+older code may scale first and then translate by the offset divided by the
+scale, as the editor's camera does. That order still draws the same picture.
 
 ## Asynchronous loading — `src/fhapi/asset.c`
 
@@ -1036,7 +1081,7 @@ FH's `json_stringify(value, [pretty])` (also `json.stringify`) takes an optional
 you want for anything a human or a diff tool reads. Note that microui works in
 `float`, so a number that has been through a slider or a number field comes
 back as `0.40000000596046448` — quantise before storing it (see `round_to()`
-in `opt/examples/fh/editor`).
+in `opt/packages/editor/const.fh`).
 
 ## Configuration (`config.fh`) — `src/fhapi/config.c`
 

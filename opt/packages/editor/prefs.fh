@@ -12,28 +12,42 @@
 #
 #  Writing happens on release rather than on change: a number field being
 #  dragged fires every frame, and that is not worth a file write each time.
+#
+#  The file sits with the levels: in the game directory, or in the folder
+#  editor_new()'s "levels" option names (app.levels_dir).
 # ============================================================================
 
 
+# Where a file of the levels lives, for the io_* calls: `name` is a bare file
+# name -- what app.scene_path and editor.json hold -- and the folder is added
+# only here, at the boundary. "" is the game directory itself.
+fn level_file(app, name) {
+	if (len(app.levels_dir) == 0) { return name; }
+	return path_join(app.levels_dir, name);
+}
+
+
 fn prefs_defaults(app) {
-	app.grid           = GRID_DEFAULT;
+	let ui = EDITOR_UI;
+	app.grid           = EDITOR_DOC.grid_default;
 	app.snap           = true;
+	app.snap_cells     = false;   # snap to the tile map's cell, not the grid
 	app.show_grid      = true;
 	app.show_fixtures  = true;
 	app.tips           = true;    # hover help; off for anyone who knows the tool
-	app.panel_l        = PANEL_W; # the docks, dragged by the grooves between
-	app.panel_r        = PANEL_W;
-	app.hier_h         = HIER_H;
-	theme_apply(app, THEME_DEFAULT);
-	app.scene_path     = SCENE_PATH;   # which level is open; see scenes.fh
+	app.panel_l        = ui.panel_w; # the docks, dragged by the grooves between
+	app.panel_r        = ui.panel_w;
+	app.hier_h         = ui.hier_h;
+	theme_apply(app, editor_theme_default());
+	app.scene_path     = EDITOR_DOC.scene_path;   # which level is open; see scenes.fh
 	app.prefs_dirty    = false;
 	return 0;
 }
 
 fn prefs_clamp_grid(v) {
 	let n = math_floor(v + 0.5);
-	if (n < GRID_MIN) { return GRID_MIN; }
-	if (n > GRID_MAX) { return GRID_MAX; }
+	if (n < EDITOR_DOC.grid_min) { return EDITOR_DOC.grid_min; }
+	if (n > EDITOR_DOC.grid_max) { return EDITOR_DOC.grid_max; }
 	return n;
 }
 
@@ -51,9 +65,10 @@ fn prefs_touch(app) {
 }
 
 fn prefs_load(app) {
-	if (io_filetype(PREFS_PATH) != "file") { return false; }
+	let path = level_file(app, EDITOR_DOC.prefs_path);
+	if (io_filetype(path) != "file") { return false; }
 
-	let file = io_open(PREFS_PATH, "r");
+	let file = io_open(path, "r");
 	let text = io_read(file);
 	io_close(file);
 
@@ -63,6 +78,7 @@ fn prefs_load(app) {
 	# every key is optional: a file written by an older editor still loads
 	if (contains_key(parsed, "grid")) { app.grid = prefs_clamp_grid(parsed.grid); }
 	if (contains_key(parsed, "snap")) { app.snap = parsed.snap; }
+	if (contains_key(parsed, "snap_cells")) { app.snap_cells = parsed.snap_cells == true; }
 	if (contains_key(parsed, "show_grid")) { app.show_grid = parsed.show_grid; }
 	if (contains_key(parsed, "show_fixtures")) { app.show_fixtures = parsed.show_fixtures; }
 	if (contains_key(parsed, "tips")) { app.tips = parsed.tips; }
@@ -70,7 +86,7 @@ fn prefs_load(app) {
 	if (contains_key(parsed, "panel_r")) { app.panel_r = parsed.panel_r; }
 	if (contains_key(parsed, "hier_h")) { app.hier_h = parsed.hier_h; }
 
-	# A theme is a list of [name, [r, g, b]] the same shape THEME_DEFAULT has,
+	# A theme is a list of [name, [r, g, b]] the same shape editor_theme_default() has,
 	# so a file written by an older editor -- or one Revert emptied -- simply
 	# leaves the default in place.
 	if (contains_key(parsed, "theme") && type(parsed.theme) == "array") {
@@ -87,11 +103,22 @@ fn prefs_load(app) {
 	return true;
 }
 
+# A settings file that cannot be written is logged and given up on until the
+# next change -- not retried every frame, and never fatal: io_open() raises,
+# so it is asked through pcall.
 fn prefs_save(app) {
-	let file = io_open(PREFS_PATH, "w");
+	let path = level_file(app, EDITOR_DOC.prefs_path);
+	let opened = pcall(io_open, path, "w");
+	app.prefs_dirty = false;
+	if (!opened.ok) {
+		log_line(app, "could not save " + path);
+		return false;
+	}
+	let file = opened.value;
 	io_write(file, json_stringify({
 		"grid": app.grid,
 		"snap": app.snap,
+		"snap_cells": app.snap_cells,
 		"show_grid": app.show_grid,
 		"show_fixtures": app.show_fixtures,
 		"tips": app.tips,
@@ -102,8 +129,7 @@ fn prefs_save(app) {
 		"scene": app.scene_path
 	}, true));
 	io_close(file);
-	app.prefs_dirty = false;
-	return 0;
+	return true;
 }
 
 # Called once a frame. Held off while the button is down so that dragging the

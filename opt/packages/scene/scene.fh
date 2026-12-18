@@ -29,9 +29,19 @@
 #  Version 2 documents also carry a tile map -- the spritesheets the level was
 #  painted from and the cells painted out of them. Version 1 ones do not, and
 #  read back as a map with no sheets and no cells rather than as an error.
+#
+#  Version 3 gives every entity a kind: "body" (a Box2D body), "marker" (a
+#  point) or "region" (a rectangle). Older documents have only bodies, and
+#  read that way. A world builder iterates bodies(), never all(): a spawn
+#  point or a trigger is not something to collide with.
+#
+#  The package declares no globals: FH compiles every global initializer of a
+#  program into one function with a 255-constant pool, and that pool belongs to
+#  the game. The newest document version it reads is a function for the same
+#  reason.
 # ============================================================================
 
-let SCENE_SUPPORTED_VERSION = 2;
+fn scene_supported_version() { return 3; }
 
 # ---------------------------------------------------------------------------
 #  Scene(source)
@@ -60,9 +70,9 @@ fn Scene(source) {
 	if (!contains_key(doc, "version")) {
 		error("Scene(): this is not a scene document (no version field)");
 	}
-	if (doc.version > SCENE_SUPPORTED_VERSION) {
+	if (doc.version > scene_supported_version()) {
 		error("Scene(): document version " + doc.version +
-			" is newer than this package understands (" + SCENE_SUPPORTED_VERSION + ")");
+			" is newer than this package understands (" + scene_supported_version() + ")");
 	}
 	if (!contains_key(doc, "entities")) {
 		doc.entities = [];
@@ -216,6 +226,62 @@ fn Scene(source) {
 	scene.all = fn() { return doc.entities; };
 	scene.count = fn() { return len(doc.entities); };
 
+	# --- kinds: bodies, markers, regions ------------------------------
+	#
+	#  What an entity is. A version 2 or older document has bodies only, so
+	#  an entity without the field is one.
+
+	scene.kind = fn(e) {
+		let k = e?.["kind"];
+		if (k == null) { return "body"; }
+		return k;
+	};
+
+	# What to build Box2D bodies from: every entity that is a body. Markers
+	# and regions are data for the game, not things to collide with.
+	scene.bodies = fn() {
+		let out = [];
+		for (let i = 0; i < len(doc.entities); i++) {
+			if (scene.kind(doc.entities[i]) == "body") { append(out, doc.entities[i]); }
+		}
+		return out;
+	};
+
+	# Every entity of one kind, in document order, and in `group` when one is
+	# given (null for all of them).
+	scene.of_kind = fn(kind, group) {
+		let out = [];
+		for (let i = 0; i < len(doc.entities); i++) {
+			let e = doc.entities[i];
+			if (scene.kind(e) != kind) { continue; }
+			if (group != null && !scene.has_group(e, group)) { continue; }
+			append(out, e);
+		}
+		return out;
+	};
+
+	#     let spawns = scene.markers("spawn");
+	#     let p = scene.point(spawns[0]);          # where to put the player
+	scene.markers = fn(group) { return scene.of_kind("marker", group); };
+	scene.regions = fn(group) { return scene.of_kind("region", group); };
+
+	# Where a marker is: the middle of its box, which the editor places one
+	# snap step a side -- so on the tile grid it is a cell's centre. Any
+	# entity has one.
+	scene.point = fn(e) { return scene.center(e); };
+
+	# Every region covering a world point, topmost first: at_point(), kept to
+	# regions. Axis-aligned, like the rest of the spatial queries -- which is
+	# why the editor does not let a region be turned.
+	scene.regions_at = fn(x, y) {
+		let out = [];
+		let all = scene.at_point(x, y);
+		for (let i = 0; i < len(all); i++) {
+			if (scene.kind(all[i]) == "region") { append(out, all[i]); }
+		}
+		return out;
+	};
+
 	scene.get = fn(id) {
 		for (let i = 0; i < len(doc.entities); i++) {
 			if (doc.entities[i].id == id) { return doc.entities[i]; }
@@ -322,8 +388,8 @@ fn Scene(source) {
 	#          love.graphics.draw(img, quad, c[0] * size[0], c[1] * size[1]);
 	#      }
 	#
-	#  Build the quads once, not per frame -- and a love_graphics_newBatch()
-	#  is what you want for a map of any size.
+	#  Build the quads once, not per frame -- and a sprite batch
+	#  (love.graphics.newSpriteBatch) is what you want for a map of any size.
 
 	scene.tilemap = fn() {
 		if (!contains_key(doc, "tilemap")) {
@@ -498,6 +564,79 @@ fn Scene(source) {
 	scene.tile_cell_is_solid = fn(layer, cell) {
 		if (contains_key(layer, "solid") && layer.solid) { return true; }
 		return scene.tile_is_solid(scene.tileset(cell[2]), cell[3], cell[4]);
+	};
+
+	# --- one cell, every layer ------------------------------------------
+	#
+	#  For a game that does its own tile collision -- an AABB against the
+	#  grid, a top-down mover -- or its own tile rules (quicksand, a pit, a
+	#  gate) rather than building Box2D bodies. Every layer counts, hidden or
+	#  not, the way Play and navigation count them.
+
+	# Does this cell stop a mover? It does when any layer holds a tile there
+	# that collides (its layer is solid, or the tile is) and is not a sensor:
+	# a sensor reports the touch and lets it through. That is the same answer
+	# the editor's navigation and nav_is_blocked() give, so a game's walker and
+	# the editor's path preview agree on what is a wall.
+	scene.cell_is_solid = fn(cx, cy) {
+		let layers = scene.tile_layers();
+		for (let i = 0; i < len(layers); i++) {
+			let t = scene.tile_at(layers[i], cx, cy);
+			if (t == null) { continue; }
+			let cell = [cx, cy, t[0], t[1], t[2]];
+			if (scene.tile_cell_is_solid(layers[i], cell) &&
+			    !scene.tile_physics(cell).sensor) {
+				return true;
+			}
+		}
+		return false;
+	};
+
+	# The same for a world point: the cell under it, math_floor and all, so
+	# x = -1 asks about cell -1.
+	scene.solid_at = fn(x, y) {
+		let c = scene.tile_cell_at(x, y);
+		return scene.cell_is_solid(c[0], c[1]);
+	};
+
+	# The name of the topmost named tile in a cell -- the front layer that
+	# holds one wins, so a bridge painted over water reads "bridge" -- or null.
+	# A tile can be named without being solid: what it means to the game's
+	# rules is often nothing to do with collision.
+	scene.tile_name_at = fn(cx, cy) {
+		let layers = scene.tile_layers();
+		for (let i = len(layers) - 1; i >= 0; i = i - 1) {
+			let t = scene.tile_at(layers[i], cx, cy);
+			if (t == null) { continue; }
+			let props = scene.tile_props(scene.tileset(t[0]), t[1], t[2]);
+			let name = props?.["name"];
+			if (name != null && len(name) > 0) { return name; }
+		}
+		return null;
+	};
+
+	# Every cell whose tile_name_at() is `name`, as [[cx, cy], ...]: each cell
+	# once, unordered. A cell where something else named is painted on top is
+	# not one of them.
+	scene.cells_named = fn(name) {
+		let out = [];
+		let seen = {};
+		let layers = scene.tile_layers();
+		for (let i = 0; i < len(layers); i++) {
+			let cells = scene.tile_cells(layers[i]);
+			for (let j = 0; j < len(cells); j++) {
+				let c = cells[j];
+				let key = "" + c[0] + "," + c[1];
+				if (contains_key(seen, key)) { continue; }
+				let props = scene.tile_props(scene.tileset(c[2]), c[3], c[4]);
+				if (props?.["name"] != name) { continue; }
+				seen[key] = true;
+				if (scene.tile_name_at(c[0], c[1]) == name) {
+					append(out, [tointeger(c[0]), tointeger(c[1])]);
+				}
+			}
+		}
+		return out;
 	};
 
 	# The collision the map stands for, one entry per merged run:
@@ -718,16 +857,7 @@ fn Scene(source) {
 		let nav = scene.nav();
 		if (contains_key(nav.blocked, "" + cx + "," + cy)) { return true; }
 		if (!nav.solid) { return false; }
-		let layers = scene.tile_layers();
-		for (let i = 0; i < len(layers); i++) {
-			let t = scene.tile_at(layers[i], cx, cy);
-			if (t == null) { continue; }
-			let cell = [cx, cy, t[0], t[1], t[2]];
-			if (scene.tile_cell_is_solid(layers[i], cell) && !scene.tile_physics(cell).sensor) {
-				return true;
-			}
-		}
-		return false;
+		return scene.cell_is_solid(cx, cy);
 	};
 
 	# [x0, y0, x1, y1] in cells, inclusive: every painted tile, marked cell

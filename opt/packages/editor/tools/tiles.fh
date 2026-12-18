@@ -1,0 +1,155 @@
+# ============================================================================
+#  tools/tiles.fh -- TilesTool: paint the map
+# ----------------------------------------------------------------------------
+#  The palette opens over the viewport; a press on the scene goes to the
+#  current TileMode (Brush, Rect, Fill), with the erase switch -- or Shift, for
+#  one click -- turning it into its opposite. While the tool is up:
+#
+#      B / R / G   Brush, Rect, Fill
+#      E           the erase switch
+#      [ / ]       the layer behind / in front of the current one
+#      I           pick the tile under the pointer (Alt+click does too)
+#
+#  Alt+drag copies a rectangle of the current layer as the brush, whatever
+#  the mode -- see tiles_pick_at() and tiles_copy_region().
+#
+#  The modes are a family of their own (tools/tile_mode*.fh), found through
+#  tile_mode_kinds() the way the tools are found through editor_tool_kinds().
+# ============================================================================
+
+fn tile_mode_kinds() {
+	return EditorRegistry()
+		.add("brush", TileBrushMode)
+		.add("rect", TileRectMode)
+		.add("fill", TileFillMode);
+}
+
+# The current mode's object, kept on the editor state by tiles_tool_init().
+fn tiles_current_mode(app) { return app.tile_modes[app.tile_mode]; }
+
+fn TilesTool() {
+	let tool = EditorTool({
+		"id": "tile",
+		"label": "Tiles",
+		"key": "t",
+		"group": "toolbar",
+		"tip": "Paint the map: pick a tile from the sheet on the right, click " +
+			"to lay it down, Shift+click to rub it out. Press it again to put " +
+			"the palette away. T; then B, R, G for Brush, Rect, Fill, E for " +
+			"erase, [ and ] for the layer."
+	});
+
+	tool.enter = fn(app) {
+		app.pal_open = true;
+		log_line(app, "tool: tile -- click paints, Shift erases");
+		return 0;
+	};
+
+	# Picking it while it is already the tool hides the palette rather than
+	# doing nothing: the sheet covers a good part of the viewport, and wanting
+	# it out of the way for a moment is not wanting another tool.
+	tool.again = fn(app) {
+		app.pal_open = !app.pal_open;
+		return 0;
+	};
+
+	# Shift is read from the press, not from what is held now: by the time the
+	# event is handled a frame later it may already be up, and half an erase
+	# stroke would paint. It flips the erase switch rather than being the only
+	# way to erase.
+	#
+	# Alt, latched at the press the way Shift is, picks from the map instead:
+	# where the button came down is remembered, and the release decides --
+	# the same cell is a pick, another one a region copied.
+	tool.press = fn(app, p) {
+		if (p?.["alt"] == true) {
+			app.tile_pick = tiles_cell_of(app, p.wx, p.wy);
+			return 0;
+		}
+		tiles_current_mode(app).press(app, p.wx, p.wy, tiles_erasing(app, p.shift));
+		return 0;
+	};
+
+	tool.drag = fn(app, wx, wy, inside) {
+		if (app.tile_pick != null) { return 0; }
+		tiles_current_mode(app).drag(app, wx, wy, inside);
+		return 0;
+	};
+
+	tool.release = fn(app, wx, wy) {
+		if (app.tile_pick == null) {
+			tiles_current_mode(app).release(app, wx, wy);
+			return 0;
+		}
+		let to = tiles_cell_of(app, wx, wy);
+		if (to[0] == app.tile_pick[0] && to[1] == app.tile_pick[1]) {
+			tiles_pick_at(app, wx, wy);
+		} else {
+			tiles_copy_region(app, app.tile_pick, to);
+		}
+		app.tile_pick = null;
+		return 0;
+	};
+
+	tool.busy = fn(app) {
+		return app.paint != null || app.tile_rect != null || app.tile_pick != null;
+	};
+
+	tool.keypressed = fn(app, name) {
+		let ids = app.tile_mode_kinds.ids();
+		for (let i = 0; i < len(ids); i++) {
+			if (app.tile_modes[ids[i]].key == name) {
+				app.tile_mode = ids[i];
+				log_line(app, "tiles: " + app.tile_modes[ids[i]].label);
+				return true;
+			}
+		}
+		if (name == "e") {
+			app.tile_erase = !app.tile_erase;
+			return true;
+		}
+		if (name == "[") { tiles_step_layer(app, -1); return true; }
+		if (name == "]") { tiles_step_layer(app, 1); return true; }
+		if (name == "i") {
+			if (app.hover_viewport) { tiles_pick_at(app, app.wx, app.wy); }
+			return true;
+		}
+		return false;
+	};
+
+	tool.cursor = fn(app) {
+		# Over the palette the pointer is picking a tile, not aiming at the
+		# scene behind it -- and the palette is inside the viewport, so
+		# nothing else says so.
+		if (tiles_palette_hover(app)) { return ["arrow", "pick a tile"]; }
+		if (app.tile_pick != null) { return ["cross", "copy region"]; }
+		if (love.keyboard.isDown("lalt") || love.keyboard.isDown("ralt")) {
+			return ["cross", "pick"];
+		}
+
+		let layer = tiles_current_layer(app);
+		let erase = tiles_erasing(app,
+			love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift"));
+		let verb = tiles_current_mode(app).verb(erase);
+
+		if (layer != null && !layer.visible) { return ["cross", layer.name + " is hidden"]; }
+		if (app.brush == null && !erase) { return ["cross", "no tile picked"]; }
+		if (layer != null) { return ["cross", verb + " " + layer.name]; }
+		return ["cross", verb];
+	};
+
+	tool.draw = fn(app) {
+		tiles_draw_brush(app);
+		return 0;
+	};
+
+	return tool;
+}
+
+# Session state for the modes: which one a click is in, and one of each.
+fn tiles_tool_init(app) {
+	app.tile_mode_kinds = tile_mode_kinds();
+	app.tile_modes = app.tile_mode_kinds.make_all();
+	app.tile_mode = app.tile_mode_kinds.ids()[0];
+	return 0;
+}

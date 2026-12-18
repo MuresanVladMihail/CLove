@@ -23,6 +23,19 @@ void l_tools_registerFuncsInModule(lua_State* state, char const* module, luaL_Re
 void l_tools_registerModule(lua_State* state, char const* moduleName, luaL_Reg const * funcs);
 int l_tools_makeTypeMetatable(lua_State* state, luaL_Reg const* funcs);
 
+/* Since Lua 5.3 a number is an integer or a float. lua_tointeger() gives 0 for
+ * a float with a fraction, and luaL_optinteger() raises "number has no integer
+ * representation", so love.graphics.setColor(255 * 0.5, ...) would draw black
+ * or fail. These bindings were written for Lua 5.1, which truncated; these two
+ * keep doing that. */
+static inline lua_Integer l_tools_toInteger(lua_State *state, int index) {
+    return (lua_Integer)lua_tonumber(state, index);
+}
+
+static inline lua_Integer l_tools_optInteger(lua_State *state, int index, lua_Integer def) {
+    return lua_isnoneornil(state, index) ? def : (lua_Integer)luaL_checknumber(state, index);
+}
+
 #ifndef LOVE_SKIP_SAFETY_CHECKS
 
 inline void l_tools_checkUserData(lua_State* state, int index)
@@ -79,7 +92,7 @@ inline int l_tools_toIntegerOrErrorPlusMsg(lua_State* state, int index, const ch
         lua_error(state);
       }
 
-    return lua_tointeger(state, index);
+      return l_tools_toInteger(state, index);
 }
 
 inline float l_tools_toNumberOrError(lua_State* state, int index) {
@@ -97,7 +110,7 @@ inline int l_tools_toIntegerOrError(lua_State* state, int index) {
       lua_error(state);
     }
 
-  return lua_tointeger(state, index);
+    return l_tools_toInteger(state, index);
 }
 
 inline char const* l_tools_toStringOrErrorPlusMsg(lua_State* state, int index, const char* msg)
@@ -176,17 +189,17 @@ inline int l_tools_toEnumOrError(lua_State* state, int index, l_tools_Enum const
 
 void l_tools_pushEnum(lua_State* state, int value, l_tools_Enum const* values);
 
-#define l_checkTypeFn(name, typeMT) \
-  bool name(lua_State* state, int index) { \
-  if(lua_type(state, index) != LUA_TUSERDATA) \
-  return 0;                                 \
-  lua_getmetatable(state, index);             \
-  lua_pushstring(state, "type");              \
-  lua_rawget(state, -2);                      \
-  bool matching = lua_tointeger(state, -1) == typeMT; \
-  lua_pop(state, 2);                          \
-  return matching;                          \
-  }
+#define l_checkTypeFn(name, typeMT)                                                                \
+    bool name(lua_State *state, int index) {                                                       \
+        if (lua_type(state, index) != LUA_TUSERDATA)                                               \
+            return 0;                                                                              \
+        lua_getmetatable(state, index);                                                            \
+        lua_pushstring(state, "type");                                                             \
+        lua_rawget(state, -2);                                                                     \
+        bool matching = l_tools_toInteger(state, -1) == typeMT;                                    \
+        lua_pop(state, 2);                                                                         \
+        return matching;                                                                           \
+    }
 
 #define l_toTypeFn(name, type) \
   type* name(lua_State* state, int index) {\

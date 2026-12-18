@@ -23,6 +23,253 @@ version 0.8.0 not yet released
 	graphics_bindScreen().
 * fixed: love.mouse.setPosition()/setX()/setY() in a hidden run no longer
 	moves the real pointer: SDL warps it even for a window not on screen.
+* fixed: tests/audio_device failed now and then on a slow CI runner
+	(macOS Intel) with nothing wrong: SDL's dummy device keeps an uneven
+	pace, and the speed after the format change came out 1.42 times the
+	speed before, past the 1.4 the test allowed, when the bug it guards
+	against gave 2. The test-only hook now goes from stereo float to 8
+	channels of 8-bit samples (the same bytes per frame), which makes that
+	bug play the sound 4 times too fast, and the test allows anything under
+	2 times.
+* fixed: a crash at startup on Linux under Wayland (the default desktop
+	session on most distributions now), after "Error: Could not init
+	glew!". SDL's OpenGL context there is an EGL one, with no GLX display,
+	and glewInit() fails without one although every GL function is already
+	loaded. CLove now calls glewContextInit(), the part of glewInit() that
+	loads the GL functions; the GLX/WGL part was never used. X11 with EGL
+	(SDL_VIDEO_FORCE_EGL=1) crashed the same way. When OpenGL 3.3 really is
+	missing (no window, no context, no 3.3), the game now stops with a
+	message box and exit code 1 instead of a segmentation fault.
+	tools/check.sh draws tests/fh/test_graphics_2d_render.fh on EGL and
+	checks the pixels, and checks the message under Mesa limited to GL 3.2.
+* changed: stb_image, the image decoder, is v2.34 (November 2026), and
+	stb_image_write v1.19; they were v2.06 (2015) and v1.02 (2016). Both are
+	vendored unmodified, as stb_vorbis is: the old copies were upstream plus
+	a trailing blank line each. In between come many fixes for crafted or
+	broken files, overflow-checked allocations, "security errors" in 2.28
+	among them. stb_image keeps its error message per thread now, so
+	love.asset's worker threads, decoding at the same time, no longer all
+	write one global. Every image in the repository (91 PNG, 22 JPEG) decodes
+	to the same bytes as before. src/include/stb_image.c is upstream's
+	stb_image.h under the name CLove includes it by.
+* removed: src/3rdparty/Chipmunk2D (6.0.0) and src/3rdparty/zlib (1.2.10),
+	and their files in licenses/. Neither was built: CMakeLists.txt only
+	had them in a comment, "kept for reference", since Box2D replaced
+	Chipmunk2D. Both had newer major versions upstream (Chipmunk2D 7.0.3,
+	zlib 1.4), and updating code that nothing compiles would only have made
+	it look maintained. FreeType, PhysFS and stb_image keep their own
+	inflate code and are unaffected. Git history keeps both folders.
+* deprecated: the Lua backend (-DUSE_LUA=ON). It still builds, and CI checks
+	that, but it gets no new work; CMake warns when it is enabled. FH is CLove's
+	scripting language.
+* changed: the Lua backend (-DUSE_LUA=ON) embeds Lua 5.5.1 (August 2026); it
+	was Lua 5.1.5, from 2012. src/3rdparty/lua is Lua's src/ unmodified,
+	plus its doc/ and README. The 5.1 copy had one real local change: main()
+	commented out in lua.c and luac.c. CMake now leaves those two files out
+	of the library instead. Scripts get what Lua 5.2 to 5.5 brought
+	(integers, utf8, goto, integer division, the "global" declaration) and
+	lose what they removed: setfenv, module, unpack (now table.unpack),
+	loadstring (now load). Numbers keep working as they did: a binding
+	that takes an integer truncates 127.5 to 127, as on 5.1, instead of
+	reading 0 or raising "number has no integer representation".
+* fixed: the Lua backend did not build. lua_mainactivity.c still used SDL 2's
+	window and key events, GCC 10 and later refused event.h's two variables
+	(each file got its own definition), and at exit SDL_Quit() closed the
+	audio devices before audio_close(), which then crashed. tests/lua is a
+	smoke test for it, and the CI job "lua backend (linux)" builds the
+	backend and runs it.
+* fixed: keys and clicks a game received while its 2D editor was switched
+	off were parked anyway and replayed on the first frame after F1, so a
+	player's E flipped the Tiles tool's erase switch, T / N / V changed the
+	tool, R and G the tile mode, [ and ] the layer, a click painted a tile
+	and an Esc closed the editor again. Input is now dropped while it is
+	off and the queue is emptied when it is switched on; an Esc that
+	switches it off ends what that frame's keys do.
+	tests/fh/test_editor_host_input.fh.
+* fixed: a "levels" folder that could not be made was only logged, and
+	the first settings write or Ctrl+S then raised io_open()'s error and
+	ended the game with the level unsaved. The levels now fall back to the
+	game directory; doc_save() and prefs_save() open through pcall, log
+	"could not save <path>" and leave the level dirty; Save first and Save
+	and quit do not switch or quit after a failed save, Save as stays put,
+	and a failed Rename or Delete is logged rather than fatal. A nested
+	folder written with backslashes is made component by component.
+	tests/fh/test_editor_hosting.fh.
+* fixed: a tile copied off the map (Alt+drag) or picked on the palette
+	kept its sheet ids across a level switch, and ids are per level, so it
+	was stamped from whichever sheet had the same id there. The brush now
+	moves to the new level's sheet of the same file (brush.for_level), the
+	palette follows, and cells of a sheet the level does not have are
+	holes, counted in the console. tests/fh/test_editor_brush.fh.
+* fixed: a tile that is not solid itself but has settings collides as them
+	wherever a solid layer makes its cell collide -- a sensor there is a gap
+	in the wall -- yet the Tilemap panel hid them. They now show whenever
+	the tile has settings, under "In a solid layer it collides as:".
+	tests/fh/test_editor_tiles.fh.
+* changed: markers and regions do not rotate. The gizmo had a rotate knob
+	and the inspector an Angle for them, but a region was drawn and read
+	(scene.regions_at) axis-aligned. kind.rotates says which kinds turn;
+	switching an entity to a kind that does not squares it up, and a level
+	written by hand with a turned region loads squared up. kind.shows()
+	lists only the optional sections; kind_common_sections() and
+	PlaceTool's unread tool.shape are gone. tests/fh/test_editor_kinds.fh.
+* changed: the Region tool lays out an area by dragging, corners snapped
+	(to the cells with Snap to tile cells on), with a live outline; a click
+	still drops a default-sized one. tests/fh/test_editor_kinds.fh.
+* changed: pasted and duplicated entities get names of their own: a name
+	the level already has becomes "<name> copy", then "<name> copy 2", and
+	an editor-given "Marker 2" takes the new id. Duplicate no longer
+	appends " copy" itself. tests/fh/test_editor_clipboard.fh.
+* added: editor_scene_file(ed), the open level as a path from the game
+	directory (editor_scene_path() is the bare name inside the levels
+	folder). The package README lists the Marker and Region tools; the
+	game example reads a "spawn" marker for the crate and shows the
+	top-down editor_new() options; scene.regions_at() is at_point() kept
+	to regions, and the Tiles tool's two span previews share one helper.
+* added: pick from the map in the 2D editor's Tiles tool. Alt+click (or I
+	over the scene) takes the topmost visible tile under the pointer as the
+	brush and makes its layer the current one; Alt+drag copies a rectangle
+	of the current layer as the brush -- a pattern that may mix sheets and
+	have holes, which stamping leaves alone. The brush is now a small family
+	(brush/brush.fh: SheetBrush for a palette block, MapBrush for copied
+	cells) read through cell(), covers(), first(), w and h by stamping,
+	Rect, Fill (its first tile), the ghost preview, the palette outline and
+	footer, the tile settings section, Brush -> sprite / entity and the name
+	box; brush_cols, brush_rows and brush_tile_exists are gone, and an
+	[sheet, col, row] array a host sets still works. Alt is latched at the
+	press the way Shift is. tests/fh/test_editor_brush.fh.
+* added: markers and regions in the 2D editor -- placed things that are
+	not physics bodies. An entity has a kind: body (the default), marker (a
+	named point, drawn as a pin of fixed screen size, one snap step a side
+	so it covers a cell) or region (a named rectangle, drawn as a
+	translucent fill with an outline). Primitives gains Marker and Region;
+	Play builds bodies only; the inspector shows a kind only its sections
+	(no collision, body, filter or joints for markers and regions) and can
+	switch an entity's kind. The kinds are a family (kinds/kind.fh plus one
+	file each, found through a registry). The document is version 3 and a
+	version 2 one loads with every entity a body; opt/packages/scene reads
+	up to version 3 and adds kind(e), bodies(), markers(group),
+	regions(group), regions_at(x, y) and point(e). opt/examples/fh/game
+	builds its world from scene.bodies(). An older scene.fh refuses a
+	version 3 file rather than build bodies for its markers.
+	tests/fh/test_editor_kinds.fh, test_scene_package.fh.
+* changed: the 2D editor's viewport tools are a family: an EditorTool
+	parent (tools/tool.fh) and one file per tool -- Select, Tiles, Nav, and
+	Rect / Circle (one PlaceTool fed a spec) and Polygon -- found through an
+	EditorRegistry (registry.fh, lifted from the Navigation tool's
+	NavRegistry, which nav.fh now uses). viewport_input() keeps its guards
+	and order and hands the press, drag and release to the current tool;
+	the cursor, the brush preview and the gizmo ask it too, and the
+	toolbar and Primitives menu are drawn from the registry. The Tiles
+	tool's Brush, Rect and Fill are a TileMode family of their own. New
+	keys: V Select, T Tiles (again: hide the palette), N Navigation (no
+	longer only behind Inspector > Navigation); with Tiles up B / R / G
+	pick the mode, E flips erase, [ and ] step through the layers. Help
+	lists them. tests/fh/test_editor_tools.fh.
+* added: any tile can carry a name in the 2D editor, solid or not --
+	quicksand, a pit, a gate -- where only a solid tile could before. The
+	solid flag flips on the tile's entry and keeps its name and settings;
+	the entry is dropped only when it says nothing; a named tile gets an
+	amber corner on the
+	palette. The scene package answers per cell, for games that do their
+	own tile collision: cell_is_solid(cx, cy) across layers (sensors let a
+	mover through, as navigation does; nav_is_blocked() now uses it),
+	solid_at(x, y), tile_name_at(cx, cy) (the front-most named tile) and
+	cells_named(name). Saved levels only hold solid entries and read the
+	same. tests/fh/test_editor_tiles.fh, test_scene_package.fh.
+* added: copy, cut and paste in the 2D editor. Ctrl+C copies the
+	selection and the joints between its entities; Ctrl+V pastes it with
+	its top-left corner on the snapped cursor (or one grid step from where
+	it was); Ctrl+X copies, then opens the Delete confirmation. The
+	clipboard outlasts a switch of level, so a "prefabs" level works as a
+	library. A paste is one undo step; every entity and joint gets a fresh
+	id, links and joints inside the pasted set point at the copies, and a
+	link to something left behind survives only in its own level.
+* fixed: Duplicate cloned entities verbatim, so a duplicated door still led
+	to the original exit and the joint between two duplicated bodies was
+	not copied. It is now a paste one grid step across and remaps both.
+	tests/fh/test_editor_clipboard.fh.
+* added: the 2D editor can live in a real game folder. editor_new() takes
+	"levels", a folder relative to the game directory (created when
+	missing) where the Scene menu lists, makes, renames and deletes levels
+	and editor.json is kept; "defaults", what a new level starts as
+	(gravity, metre, the tile cell) and what Level > Reset puts back; and
+	"snap_cells". The menu now lists only JSON files that are scene
+	documents, so a game's settings.json or highscore.json is no longer
+	offered as a level or for Delete, and New / Save as / Rename refuse a
+	name with a folder in it. Settings > Snap to tile cells draws the grid
+	at the map's cell and rounds every placement to it, per axis (placing,
+	dragging, the gizmo's move and resize, polygon points, Brush -> new
+	entity); the gizmo's own copy of the grid rounding is gone. Without the
+	new options the editor behaves as before. tests/fh/test_editor_hosting.fh,
+	which also loads a level saved by an earlier editor.
+* changed: the 2D editor and scene packages give FH's global constant pool
+	back to the game. FH compiles every global initializer of a program into
+	one function with a 255-constant pool, names included, and the two
+	packages' ~100 globals left a host room for exactly one more -- so a game
+	with a global per module (Stuck in the Box, Idolbreakers) could not host
+	the F1 editor. The packages now declare EDITOR_INPUT plus five maps of
+	numbers (EDITOR_UI, EDITOR_IDS, EDITOR_DOC, EDITOR_TILES, EDITOR_BROWSER),
+	each built by a function; lists (the palette, the theme, the cursor
+	glyphs, image extensions) and lone values are functions. A host now has
+	room for about 120 globals of its own; tests/fh/test_editor_headroom.fh
+	declares 100. Code that read DOC_VERSION or TILE_DEFAULT reads
+	EDITOR_DOC.version and EDITOR_DOC.tile_default. The editor's PIXEL, which
+	would also have clashed with a game's own, is gone. Doc fixes alongside:
+	the editor.fh header example, the scene.fh sprite batch comment, stale
+	opt/examples/fh/editor paths in SKILLS.md and the scene README, the Help
+	text on the grid step, and a SKILLS.md section on the editor and scene
+	packages.
+* fixed: the 2D editor's Play failed on any level holding a sensor -- an
+	entity with Sensor ticked, or a tile marked sensor -- with "Box2D 3
+	cannot turn sensing on or off after a Fixture exists". Box2D 3 decides
+	whether a shape is a sensor when it is made, and CLove offered no way to
+	ask for one. love.physics.newFixture(body, shape, density, sensor) takes
+	it now as an optional fourth argument (a chain cannot be one), and
+	fixture:setSensor() still only confirms what a fixture already is. The
+	editor, opt/examples/fh/game and the scene README build sensors that way.
+	A sensor raises no beginContact in Box2D 3; dispatching its overlap
+	events is separate work. tests/fh/test_physics_sensor.fh and
+	test_editor_sensors.fh.
+* changed: Orbit has its own repository, github.com/MuresanVladMihail/Orbit
+	(MIT). opt/packages/orbit is now a copy of it at the commit named in
+	opt/packages/orbit/SOURCE.json (v0.1.2; the library, examples, tests and
+	guide are the same bytes as before), so a plain clone or git archive of
+	the engine still runs Aurelia and the Orbit tests. Orbit is no longer
+	edited here: tools/sync_orbit.py copies a pinned commit in, and with
+	--check (run by CI on every push and pull request) fails on an edited,
+	added or missing file. The reference moved from the folder's README.md to
+	REFERENCE.md; README.md there says what the folder is.
+* fixed: SKILLS.md still called love.graphics.scale() and rotate() absolute
+	setters that throw an earlier translate() away. Since PR #27 they compose
+	into the current matrix, as in LÖVE, and so does shear(); the section is
+	now "Transforms and the scissor". The comments in the editor's camera and
+	in opt/examples/fh/physics said the same and are corrected too. The
+	scene package's README looped with `for (let e in ...)`, which FH does
+	not have; the example uses an index loop now.
+* changed: the vendored SDL is 3.4.22 (December 2026); it was 3.4.16. This is a
+	bug-fix update in the same series. src/3rdparty/SDL3 is again the release
+	tarball without its test/ and examples/ directories and its CLAUDE.md
+	and AGENTS.md. CLove's copy of 3.4.16 had no local changes, so none
+	had to be carried over. What it fixes on CLove's platforms:
+	- Linux: on Wayland with libdecor (GNOME), showing the window no longer
+	  waits in a blocking libdecor_dispatch() that could hang for good.
+	  Under a headless Weston, 3.4.16 hung at window creation in 5 of 650
+	  starts, 3.4.22 in none. Also clipboard, HiDPI scale and relative-mouse
+	  fixes; on X11, a crash at exit after the input method restarted,
+	  refresh rates reported as 0, and X errors at shutdown.
+	- Windows: the mouse wheel direction in relative mode, DPI handling,
+	  the IME window and text offsets, and a crash opening the clipboard
+	  while a window is being created.
+	- macOS: no relative motion from a pending mouse warp, modifier keys
+	  synchronised when a window gains focus, no spurious resizes between
+	  displays.
+	- iOS 27: window orientation and keyboard focus.
+	SDL_Quit() no longer shuts down the event subsystem before the others.
+	This does not fix the crash at start on Wayland: that one is GLEW's.
+	The SDL functions CLove routes mojoAL's calls to, and the two SDL
+	internals tests/input/events.c calls, kept their signatures; mojoal.c
+	is unchanged.
 * added: networking for games with friends. It is part of FH, not of the
 	engine (the vendored FH is re-synced for it): net_host(), net_client(),
 	net_poll(), net_send() ..., packets packed to the bit (net_packet_*) and

@@ -52,5 +52,20 @@ sh tests/hidden/run.sh "$bin"
 grep CLOVE_TEST_OK "$build/input.log"
 (cd tests/audio_device && SDL_AUDIO_DRIVER=dummy CLOVE_TEST_INPUT=audio-format "$bin") > "$build/audio_device.log"
 grep CLOVE_TEST_OK "$build/audio_device.log"
+if [ "$(uname -s)" = Linux ]; then
+    # Under Wayland, or X11 with EGL, SDL's GL context is an EGL one with no
+    # GLX display behind it; GLEW used to fail there and the game crashed.
+    # Draw on EGL and check the pixels. Then ask Mesa for a 3.3 context it
+    # cannot make: the run must end with the message, not a crash.
+    egl="$build/egl"
+    rm -rf "$egl" && mkdir -p "$egl"
+    cp tests/fh/test_graphics_2d_render.fh "$egl/main.fh"
+    (cd "$egl" && SDL_AUDIO_DRIVER=dummy SDL_VIDEO_FORCE_EGL=1 "$bin") > "$build/egl.log" 2>&1
+    grep CLOVE_TEST_OK "$build/egl.log"
+    code=0
+    (cd "$egl" && SDL_AUDIO_DRIVER=dummy CLOVE_NO_ERROR_SCREEN=1 MESA_GL_VERSION_OVERRIDE=3.2 "$bin") > "$build/no_gl33.log" 2>&1 || code=$?
+    [ "$code" -eq 1 ]
+    grep "could not start its graphics" "$build/no_gl33.log"
+fi
 (cd tests/bench_api && "$bin")
 if [ "$mode" = ON ]; then tests/run_3d.sh "$bin"; fi

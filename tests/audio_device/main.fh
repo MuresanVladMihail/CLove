@@ -2,12 +2,12 @@
 #
 # tools/check.sh runs this with CLOVE_TEST_INPUT=audio-format. 0.7 s after
 # love_load has started the sound, tests/input/events.c tells SDL the output has
-# twice the channels, as when macOS moves it from a laptop's speakers to a
-# monitor with more. mojoAL then switched its context to the new channel count
+# gone from 2 channels to 8, as when macOS moves it from a laptop's speakers to
+# a monitor with more. mojoAL then switched its context to the new channel count
 # and kept the old frame size, so every mix wrote past the end of its buffer
-# (twice its size here, four times from 2 channels to 8): the sound ran that
-# much too fast, and the heap was corrupt, which alcCloseDevice() found at exit
-# ("pointer being freed was not allocated").
+# (four times its size): the sound ran four times too fast, and the heap was
+# corrupt, which alcCloseDevice() found at exit ("pointer being freed was not
+# allocated").
 #
 # A crash, here or at exit, fails tools/check.sh too.
 
@@ -22,7 +22,10 @@ fn love_load() {
 
 # How fast the sound goes between two marks, in seconds of sound per second.
 # SDL's dummy device does not keep real time, so the test compares the speed
-# before the change with the speed after it, in the same run.
+# before the change with the speed after it, in the same run. Nor does it keep
+# an even pace: on a busy macOS runner the speed after came out 1.42 times the
+# speed before, with nothing wrong. The bug makes it 4 times, so fast that the
+# 2 s tone runs out and tell() starts again; the check allows anything under 2.
 fn speed(marks, from, to) {
     return (marks[to][1] - marks[from][1]) / (marks[to][0] - marks[from][0]);
 }
@@ -44,7 +47,7 @@ fn love_update(dt, self) {
     let before = speed(self.marks, 0, 1);
     let after = speed(self.marks, 2, 3);
     check(before > 0.1, "the sound should be playing, it goes at " + tostring(before));
-    check(after < before * 1.4 && after > before / 1.4,
+    check(after < before * 2 && after > before / 2,
           "after the change the sound goes at " + tostring(after) + ", it went at " + tostring(before));
     println("CLOVE_TEST_OK");
     love.event.quit();

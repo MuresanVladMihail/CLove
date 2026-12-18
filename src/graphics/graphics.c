@@ -125,12 +125,54 @@ static void graphics_initHiddenScreen(int width, int height) {
     moduleData.refreshNs = (Uint64)((double)SDL_NS_PER_SECOND / hz);
 }
 
-static void graphics_init_window(int width, int height) {
+/*
+ * glewInit() is glewContextInit(), which loads the GL functions CLove calls,
+ * followed by the window-system extensions (GLX on Linux, WGL on Windows),
+ * which CLove never calls: creating the context and the swap interval are
+ * SDL's. Under Wayland, or X11 with EGL, SDL's context is an EGL one, there is
+ * no GLX display, and glewInit() returns GLEW_ERROR_NO_GLX_DISPLAY with every
+ * GL function already loaded. Treating that as fatal left the renderer half
+ * set up and the game crashed on its first draw, so only the context part
+ * runs.
+ *
+ * GLEW_VERSION_3_3 is set only when the context reports 3.3 and its entry
+ * points loaded: without it every draw would call a null pointer.
+ */
+static bool graphics_loadGL(void) {
     glewExperimental = true;
-    GLenum res = glewInit();
+    GLenum res = glewContextInit();
 
     if (res != GLEW_OK) {
-        clove_error("Error: Could not init glew!\n");
+        clove_error("Error: Could not load OpenGL: %s\n", (const char *)glewGetErrorString(res));
+        return false;
+    }
+    if (!GLEW_VERSION_3_3) {
+        clove_error("Error: OpenGL 3.3 is needed, the driver offers %s\n",
+                    (const char *)glGetString(GL_VERSION));
+        return false;
+    }
+    return true;
+}
+
+/* The GL state every 2D draw expects. */
+static void graphics_setDefaultState(void) {
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+
+    graphics_setColorMask(true, true, true, true);
+    graphics_setBlendMode(graphics_BlendMode_alpha);
+    glEnable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_SCISSOR_TEST);
+    glDepthMask(GL_FALSE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    graphics_clearScissor();
+}
+
+/* Leaves graphics_isCreated() false when OpenGL could not be loaded. */
+static void graphics_init_window(int width, int height) {
+    if (!graphics_loadGL()) {
         return;
     }
 
@@ -162,19 +204,7 @@ static void graphics_init_window(int width, int height) {
     graphics_batch_init();
     graphics_image_init();
     graphics_shader_init();
-
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-
-    graphics_setColorMask(true, true, true, true);
-    graphics_setBlendMode(graphics_BlendMode_alpha);
-    glEnable(GL_BLEND);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_DEPTH_TEST);
-    glEnable(GL_SCISSOR_TEST);
-    glDepthMask(GL_FALSE);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    graphics_clearScissor();
+    graphics_setDefaultState();
 }
 
 /*

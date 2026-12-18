@@ -1,0 +1,283 @@
+# Picking from the map: the eyedropper and a brush copied off a region.
+#
+# Painting a top-down map is mostly re-using what is already painted, and a
+# brush used to come only from the sheet palette, as one contiguous block of
+# one sheet. Now Alt+click (or I) picks the topmost visible tile under the
+# pointer -- its layer becomes the current one -- and Alt+drag copies a
+# rectangle of the current layer as the brush: a pattern that can mix sheets
+# and have holes. The brush is a small family (brush/*.fh) read through the
+# same few methods by everything that paints, so Brush, Rect and Fill all
+# work with either kind.
+
+include "packages/editor/editor.fh"
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn mid(c) { return c * 16 + 8; }
+
+fn alt_gesture(ed, from, to) {
+    let tool = editor_tool(ed);
+    tool.press(ed, { "wx": mid(from[0]), "wy": mid(from[1]), "sx": 0, "sy": 0,
+                     "shift": false, "alt": true });
+    tool.drag(ed, mid(to[0]), mid(to[1]), true);
+    tool.release(ed, mid(to[0]), mid(to[1]));
+    editor_gesture_reset(ed);
+    doc_end_edit(ed);
+    return 0;
+}
+
+fn same(a, b) { return a != null && b != null && a[0] == b[0] && a[1] == b[1] && a[2] == b[2]; }
+
+fn run(ed) {
+    let m = tiles_map(ed);
+    m.tile_w = 16;
+    m.tile_h = 16;
+    let grass = tiles_add_set(ed, "assets/sheet.png");
+    grass.tile_w = 16;
+    grass.tile_h = 16;
+    let rocks = tiles_add_set(ed, "assets/sheet.png");
+    rocks.name = "rocks.png";
+    rocks.tile_w = 16;
+    rocks.tile_h = 16;
+
+    let ground = tiles_current_layer(ed);
+    ground.name = "Ground";
+    let deco = tiles_add_layer(ed);
+    deco.name = "Deco";
+    doc_end_edit(ed);
+
+    # ground everywhere in 0..5, a two-sheet "house" on the deco layer with a
+    # hole at its top-right corner
+    for (let cy = 0; cy < 6; cy++) {
+        for (let cx = 0; cx < 6; cx++) { tiles_put(ed, ground, cx, cy, [grass.id, 0, 0]); }
+    }
+    tiles_put(ed, deco, 1, 1, [grass.id, 2, 1]);
+    tiles_put(ed, deco, 1, 2, [rocks.id, 3, 3]);
+    tiles_put(ed, deco, 2, 2, [rocks.id, 1, 2]);
+    doc_end_edit(ed);
+
+    editor_select_tool(ed, "tile");
+
+    # --- the eyedropper ---
+    ed.tile_layer = ground.id;
+    alt_gesture(ed, [1, 2], [1, 2]);
+    let b = tiles_brush(ed);
+    check(b != null && same(b.first(ed), [rocks.id, 3, 3]), "Alt+click picks the topmost tile");
+    check(ed.tile_layer == deco.id, "and its layer becomes the current one");
+    check(ed.tile_set == rocks.id, "and the palette shows its sheet");
+
+    alt_gesture(ed, [4, 4], [4, 4]);
+    check(same(tiles_brush(ed).first(ed), [grass.id, 0, 0]), "under nothing on deco: the ground");
+    check(ed.tile_layer == ground.id, "and the ground layer");
+
+    let before = tiles_brush(ed);
+    alt_gesture(ed, [40, 40], [40, 40]);
+    check(tiles_brush(ed) == before && ed.tile_layer == ground.id,
+          "picking empty space changes nothing");
+
+    # a hidden layer is not picked from
+    deco.visible = false;
+    alt_gesture(ed, [1, 2], [1, 2]);
+    check(same(tiles_brush(ed).first(ed), [grass.id, 0, 0]), "a hidden layer is skipped");
+    deco.visible = true;
+
+    # I does the same with the pointer over the scene
+    ed.hover_viewport = true;
+    ed.wx = mid(2);
+    ed.wy = mid(2);
+    shortcut(ed, "i", false);
+    check(same(tiles_brush(ed).first(ed), [rocks.id, 1, 2]), "I picks under the pointer");
+
+    # --- a region of the current layer as the brush ---
+    ed.tile_layer = deco.id;
+    alt_gesture(ed, [1, 1], [2, 2]);
+    b = tiles_brush(ed);
+    check(b.w == 2 && b.h == 2, "Alt+drag copies a 2x2 region");
+    check(b.block == null, "which is no block of any sheet");
+    check(b.cell(ed, 1, 0) == null && !b.covers(1, 0), "its empty corner is a hole");
+    check(same(b.first(ed), [grass.id, 2, 1]), "its first tile is the top-left one");
+
+    # stamped elsewhere: the pattern, sheets mixed, the hole left alone
+    tiles_put(ed, deco, 21, 10, [grass.id, 3, 3]);    # under where the hole lands
+    doc_end_edit(ed);
+    ed.tile_mode = "brush";
+    let tool = editor_tool(ed);
+    tool.press(ed, { "wx": mid(20), "wy": mid(10), "sx": 0, "sy": 0, "shift": false, "alt": false });
+    tool.release(ed, mid(20), mid(10));
+    editor_gesture_reset(ed);
+    doc_end_edit(ed);
+    check(same(tiles_get(deco, 20, 10), [grass.id, 2, 1]), "top-left from the first sheet");
+    check(same(tiles_get(deco, 20, 11), [rocks.id, 3, 3]), "bottom-left from the second");
+    check(same(tiles_get(deco, 21, 11), [rocks.id, 1, 2]), "bottom-right");
+    check(same(tiles_get(deco, 21, 10), [grass.id, 3, 3]), "the hole leaves what was there");
+
+    # undo takes the stamp back
+    doc_undo(ed);
+    deco = tiles_find_layer(ed, deco.id);
+    check(tiles_get(deco, 20, 10) == null && tiles_get(deco, 21, 11) == null,
+          "undo restores the map");
+    check(same(tiles_get(deco, 21, 10), [grass.id, 3, 3]), "all of it");
+
+    # Rect tiles the pattern across the rectangle
+    tiles_fill_rect(ed, [30, 30], [33, 33], false);
+    doc_end_edit(ed);
+    check(same(tiles_get(deco, 30, 30), [grass.id, 2, 1]) &&
+          same(tiles_get(deco, 32, 30), [grass.id, 2, 1]), "the pattern repeats across");
+    check(same(tiles_get(deco, 33, 33), [rocks.id, 1, 2]) &&
+          same(tiles_get(deco, 31, 31), [rocks.id, 1, 2]), "and down");
+    check(tiles_get(deco, 31, 30) == null && tiles_get(deco, 33, 32) == null,
+          "with its holes where they fall");
+
+    # Fill lays the first tile
+    tiles_fill_from(ed, mid(30), mid(31), false);
+    doc_end_edit(ed);
+    check(same(tiles_get(deco, 30, 31), [grass.id, 2, 1]), "Fill uses the brush's first tile");
+
+    # erasing with a copied brush takes only what it covers
+    tiles_put(ed, deco, 41, 40, [grass.id, 0, 0]);
+    tiles_stamp(ed, deco, 40, 40, false);
+    tiles_stamp(ed, deco, 40, 40, true);
+    doc_end_edit(ed);
+    check(tiles_get(deco, 40, 40) == null && tiles_get(deco, 41, 41) == null, "erased the pattern");
+    check(same(tiles_get(deco, 41, 40), [grass.id, 0, 0]), "but not the cell under its hole");
+
+    # Brush -> new entity wears the first tile
+    tiles_entity_from_brush(ed);
+    doc_end_edit(ed);
+    let made = doc_selected(ed);
+    check(made != null && made.sprite.quad[0] == 32 && made.sprite.quad[1] == 16,
+          "Brush -> new entity wears the first tile: " + json_stringify(made.sprite.quad));
+    editor_select_tool(ed, "tile");
+
+    # a copied brush outlives a sheet it used: those cells become holes
+    tiles_remove_set(ed, rocks.id);
+    doc_end_edit(ed);
+    b = tiles_brush(ed);
+    check(b != null && b.cell(ed, 0, 1) == null, "a removed sheet's cells read as holes");
+    check(same(b.first(ed), [grass.id, 2, 1]), "the rest is still there");
+
+    # copying nothing changes nothing
+    let kept = tiles_brush(ed);
+    alt_gesture(ed, [60, 60], [62, 62]);
+    check(tiles_brush(ed) == kept, "an empty region is not a brush");
+
+    # --- a sheet block is a SheetBrush, and a host can still hand in an array ---
+    ed.brush = [grass.id, 0, 0, 2, 2];
+    check(tiles_brush(ed).w == 2 && tiles_brush(ed).block[3] == 2, "an array becomes a block");
+    check(tiles_brush_key(ed) == grass.id + ":0,0", "keyed by its first tile");
+    return 0;
+}
+
+fn path_of(ed, cell) { return tiles_find_set(ed, cell[0]).path; }
+
+fn sheet16(ed, path) {
+    let ts = tiles_add_set(ed, path);
+    ts.tile_w = 16;
+    ts.tile_h = 16;
+    return ts;
+}
+
+# The brush outlasts a switch of level, like the entity clipboard -- but its
+# cells name sheets by id, and ids are per level. A house copied in one level
+# used to be stamped from whichever sheet had the same id in the next, in the
+# wrong art. Now the brush is moved to the new level's sheet of the same file,
+# and a cell whose sheet the level does not have is a hole.
+fn across_levels() {
+    let ed = editor_new({ "scene": "brush_lv_a.json", "standalone": false, "active": false });
+    let terrain = sheet16(ed, "assets/sheet.png");
+    let props = sheet16(ed, "assets/async_a.png");
+    let layer = tiles_current_layer(ed);
+    tiles_put(ed, layer, 0, 0, [terrain.id, 3, 1]);     # a two-cell house
+    tiles_put(ed, layer, 1, 0, [terrain.id, 3, 2]);
+    tiles_put(ed, layer, 2, 0, [props.id, 1, 0]);       # and a barrel beside it
+    doc_end_edit(ed);
+    scenes_save(ed);
+
+    # b has both sheets, added the other way round: the ids are swapped
+    scenes_open(ed, "brush_lv_b.json");
+    let b_props = sheet16(ed, "assets/async_a.png");
+    let b_terrain = sheet16(ed, "assets/sheet.png");
+    check(b_props.id == terrain.id, "the same id names another file in b");
+    doc_end_edit(ed);
+    scenes_save(ed);
+
+    # c has only the props sheet
+    scenes_open(ed, "brush_lv_c.json");
+    sheet16(ed, "assets/async_a.png");
+    doc_end_edit(ed);
+    scenes_save(ed);
+
+    # Alt+drag the house and barrel in a, stamp them in b
+    scenes_open(ed, "brush_lv_a.json");
+    editor_select_tool(ed, "tile");
+    check(tiles_copy_region(ed, [0, 0], [2, 0]), "copied in a");
+    scenes_open(ed, "brush_lv_b.json");
+    let bl = tiles_current_layer(ed);
+    tiles_stamp(ed, bl, 5, 0, false);
+    doc_end_edit(ed);
+    check(path_of(ed, tiles_get(bl, 5, 0)) == "assets/sheet.png" &&
+          path_of(ed, tiles_get(bl, 6, 0)) == "assets/sheet.png",
+          "the house is laid in its own art in b: " + json_stringify(tiles_get(bl, 5, 0)));
+    check(tiles_get(bl, 5, 0)[1] == 3 && tiles_get(bl, 6, 0)[2] == 2, "the same tiles of it");
+    check(path_of(ed, tiles_get(bl, 7, 0)) == "assets/async_a.png", "and the barrel in its own");
+
+    # in c the house's sheet is missing: those cells are holes, the barrel stays
+    scenes_open(ed, "brush_lv_c.json");
+    let cl = tiles_current_layer(ed);
+    tiles_stamp(ed, cl, 5, 0, false);
+    doc_end_edit(ed);
+    check(tiles_get(cl, 5, 0) == null && tiles_get(cl, 6, 0) == null,
+          "cells of a sheet c does not have are left out");
+    check(path_of(ed, tiles_get(cl, 7, 0)) == "assets/async_a.png", "the barrel is laid");
+    let said = false;
+    for (let i = 0; i < len(ed.log); i++) {
+        if (string_find(ed.log[i], "2 cells are from sheets this level does not have") >= 0) {
+            said = true;
+        }
+    }
+    check(said, "and the console says how many were left out");
+
+    # a block picked on the palette follows its file too, and so does the
+    # sheet the palette shows
+    scenes_open(ed, "brush_lv_a.json");
+    ed.brush = [terrain.id, 2, 1];
+    ed.tile_set = terrain.id;
+    scenes_open(ed, "brush_lv_b.json");
+    let sb = tiles_brush(ed);
+    check(sb != null && sb.block[0] == b_terrain.id, "the block names b's terrain sheet");
+    check(path_of(ed, sb.first(ed)) == "assets/sheet.png", "the same file");
+    check(ed.tile_set == b_terrain.id, "and the palette shows it");
+    scenes_open(ed, "brush_lv_c.json");
+    check(tiles_brush(ed) == null, "a level without the sheet has no such brush");
+
+    let files = ["brush_lv_a.json", "brush_lv_b.json", "brush_lv_c.json"];
+    for (let i = 0; i < len(files); i++) {
+        if (io_filetype(files[i]) == "file") { io_remove(files[i]); }
+    }
+    return 0;
+}
+
+fn love_load() {
+    across_levels();
+    let ed = editor_new({ "scene": "no_such_level.json", "standalone": false, "active": true });
+    run(ed);
+    # a copied brush up for real: the ghost, the palette and the panel
+    alt_gesture(ed, [1, 1], [2, 2]);
+    ed.cam.zoom = 2;
+    return { "ed": ed, "frames": 0 };
+}
+
+fn love_update(dt, g) {
+    editor_update(g.ed, dt);
+    g.frames = g.frames + 1;
+    if (g.frames == 2) { g.ed.tile_pick = [0, 0]; }   # an Alt+drag on screen
+    if (g.frames == 4) {
+        g.ed.tile_pick = null;
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn love_draw(g) { editor_draw(g.ed); }
+
+fn main() {}

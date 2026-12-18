@@ -85,8 +85,10 @@ src/
   nav/                 A* over grids and 3D graphs (love.nav), plain C99
   filesystem/, timer/, net/, tools/, ui/   supporting modules
   include/             CLove's own headers, plus vendored stb_image.c,
-                       stb_image_write.h and stb_vorbis.c (stb_vorbis.h is
-                       CLove's: it includes the .c's header part)
+                       stb_image_write.h and stb_vorbis.c, all upstream and
+                       unpatched (stb_image.c is upstream's stb_image.h; to
+                       upgrade, copy the new file over it). stb_vorbis.h is
+                       CLove's: it includes the .c's header part
   3rdparty/            vendored deps: FH, SDL3, box2d, mojoAL, microtar, slre,
                        microui, physfs, glew, noise, CMath
 ```
@@ -169,6 +171,21 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
   `tests/check_api.py` checks that every registered function is reachable as
   `love.area.name` and that no flat `love_area_name` is.
 
+## The Lua backend
+
+**Deprecated.** It keeps building, and the CI job below checks that it does, but it gets no new
+features or fixes. FH is CLove's scripting language.
+
+`-DUSE_LUA=ON` builds the Lua backend (`src/lua_mainactivity.c`, `src/luaapi/`)
+on Lua 5.5. `src/3rdparty/lua` is Lua's `src/` from the release tarball,
+unmodified, plus its `doc/` and `README`. To upgrade, copy those over it again.
+CLove's own `CMakeLists.txt` there leaves out `lua.c` and `luac.c`, which have
+a `main()` each. The bindings read integer arguments with `l_tools_toInteger()`
+and `l_tools_optInteger()` (`src/luaapi/tools.h`), which truncate as Lua 5.1
+did; Lua's `lua_tointeger()` gives 0 for 127.5. Only the CI job
+"lua backend (linux)" builds this backend, and it runs `tests/lua/run.sh` on
+it. Run that after changing engine code the backend calls.
+
 ## Physics (Box2D)
 
 `src/3rdparty/box2d` is Box2D **3.1.1**, vendored as plain sources
@@ -204,6 +221,33 @@ LÖVE's API needs on top of Box2D:
 
 The API's differences from LÖVE 11 (no gear/pulley joints, callbacks by name,
 number/string user data) are listed in SKILLS.md.
+
+## The vendored SDL3
+
+`src/3rdparty/SDL3` is an SDL 3 release tarball (`SDL3-x.y.z.tar.gz` from
+https://github.com/libsdl-org/SDL/releases), **unpatched**. Leave out every
+directory named `test` or `examples` (`test/`, `src/test/`, `cmake/test/`,
+`src/hidapi/windows/test/`, `VisualC/examples/`), along with SDL's own `CLAUDE.md`
+and `AGENTS.md`, which would otherwise be read as instructions for this
+repository:
+
+```sh
+rsync -a --delete --exclude=/CLAUDE.md --exclude=/AGENTS.md --exclude=test/ \
+      --exclude=examples/ --exclude='*.hlsl' .../SDL3-x.y.z/ src/3rdparty/SDL3/
+```
+
+SDL's own `src/render/gpu/shaders/.gitignore` ignores the `*.hlsl` files.
+About three dozen files ship with CRLF line endings, most of them Visual
+Studio projects and `.bat` files. They are committed with LF, which is what
+`core.autocrlf=input` does; with CRLF they would show up as changed. After the copy,
+`diff -rq --strip-trailing-cr -x test -x examples -x CLAUDE.md -x AGENTS.md
+-x '*.hlsl' .../SDL3-x.y.z src/3rdparty/SDL3` should list only
+`VisualC/VisualC`, which holds nothing but an `examples` directory.
+`REVISION.txt` names the tag's commit. CLove calls two SDL internals,
+`SDL_AudioDeviceFormatChanged()` and `SDL_FindPhysicalAudioDeviceByHandle()`,
+from `tests/input/events.c`. Those only link from the static build, so check
+`src/audio/SDL_sysaudio.h` after an upgrade. Also check the SDL functions CMake
+renames in `mojoal.c` (see below).
 
 ## Audio: mojoAL and what CLove adds
 
@@ -272,19 +316,21 @@ UBSan against a Dijkstra oracle (the CI job `nav`). `src/fhapi/nav.c` is
   `love.nav.update(budget)` runs it. A collected query unlinks itself.
 
 The editor's Navigation tool is `opt/packages/editor/nav.fh` plus `nav/`, and
-the scene package reads its data back (`scene.nav_*`). Two FH limits shaped
-that code and bite any large FH package, not just this one:
+the scene package reads its data back (`scene.nav_*`). Two former FH limits
+shaped that code:
 
-- Every global initializer of a program compiles into one function with a
-  255-entry constant pool (names included), and the editor's globals come
-  within a few entries of it. Adding globals to the editor fails with "too
-  many constants in function" at whatever global comes last; keep new
-  settings in functions or on the app map.
-- FH's compiler merges inner functions with identical code and constants
-  without comparing their upvalues (`get_func_inner_func_reg` in
-  `src/3rdparty/FH/src/compiler.c`), so `t.a = fn() { return a; };
-  t.b = fn() { return b; };` makes `t.b()` return `a`. Until FH fixes it
-  upstream, keep such state in one private map (`my.a`, `my.b`).
+- Every global initializer of a program compiles into one function, and a
+  function used to hold at most 255 constants (names included), which the
+  editor's globals nearly filled. FH PR #33 lifted that: a function's pool
+  now holds 262,144 constants, and constants past the first 255 are loaded
+  into a register first. Settings kept in functions or on the app map
+  because of it are still fine.
+- FH's compiler used to merge inner functions with identical code and
+  constants without comparing their upvalues, so `t.a = fn() { return a; };
+  t.b = fn() { return b; };` made `t.b()` return `a`. Fixed upstream (FH
+  PR #29), and closures made in loops now keep their own round's variables
+  too, but existing code may still keep such state in one private map
+  (`my.a`, `my.b`); that remains correct.
 
 ## The error screen and screenshots
 
@@ -435,6 +481,13 @@ on a 2.9 MB, 1029-path cairo drawing it is ~5% of the rasterization time.
 
 ## Platform gotchas
 
+- **Wayland and EGL on Linux**: under Wayland (and X11 with
+  `SDL_VIDEO_FORCE_EGL=1`) SDL makes an EGL context, and there is no GLX
+  display. `glewInit()` then returns `GLEW_ERROR_NO_GLX_DISPLAY` even though
+  the GL functions loaded, so `graphics_loadGL()` calls `glewContextInit()`
+  only. Never go back to `glewInit()`, and test GL changes on EGL too:
+  `tools/check.sh` does on Linux. A packaged game tested only under
+  `xvfb-run` ran on GLX and missed this.
 - **The audio device changing format** (the player unplugs a monitor or
   headphones, and the system moves the output elsewhere): mojoAL switches its
   context to the new device's channel count but keeps the old frame size, so
@@ -445,7 +498,8 @@ on a 2.9 MB, 1029-path cairo drawing it is ~5% of the rasterization time.
   `SDL_GetAudioStreamDevice` and `SDL_GetAudioDeviceFormat` to
   `src/audio/device.c`; mojoal.c is still upstream's. `tools/check.sh` runs
   `tests/audio_device`, where a test-only hook (`CLOVE_TEST_INPUT=audio-format`
-  in `tests/input/events.c`) changes the dummy device to 8 channels at 48 kHz.
+  in `tests/input/events.c`) changes the dummy device from stereo float to 8
+  channels of 8-bit samples, so the old bug would play the sound 4x too fast.
 - **macOS shutdown (fixed):** the bundled SDL 2.0.8 CoreAudio backend used to
   block ~15s closing the audio device at exit (`mojoAL alcCloseDevice` → SDL,
   and via `SDL_Quit`). This was fixed by upgrading the vendored SDL to

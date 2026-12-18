@@ -1,0 +1,38 @@
+# ============================================================================
+#  kinds.fh -- what an entity is: a body, a marker or a region
+# ----------------------------------------------------------------------------
+#  The kinds are a family (kinds/kind.fh and one file per member), found
+#  through a registry the way the tools are. An entity's "kind" field names
+#  one; a document from before kinds has none, and doc_migrate() fills in
+#  "body", which is what every entity was then.
+#
+#      kinds/kind.fh     EntityKind, the parent
+#      kinds/body.fh       Body: a Box2D body (the default)
+#      kinds/marker.fh     Marker: a point -- spawns, graves, levers
+#      kinds/region.fh     Region: a rectangle -- triggers, footholds
+# ============================================================================
+
+include "kinds/kind.fh"
+include "kinds/body.fh"
+include "kinds/marker.fh"
+include "kinds/region.fh"
+
+fn entity_kind_kinds() {
+	return EditorRegistry()
+		.add("body", BodyKind)
+		.add("marker", MarkerKind)
+		.add("region", RegionKind);
+}
+
+fn kinds_init(app) {
+	app.kind_kinds = entity_kind_kinds();
+	app.kinds = app.kind_kinds.make_all();
+	return 0;
+}
+
+# The kind of an entity; anything unknown, or missing, is a body.
+fn doc_kind(app, e) {
+	let id = e?.["kind"];
+	if (id == null || !contains_key(app.kinds, id)) { return app.kinds["body"]; }
+	return app.kinds[id];
+}

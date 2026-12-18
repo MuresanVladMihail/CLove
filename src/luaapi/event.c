@@ -13,10 +13,13 @@
 
 #include "../include/utils.h"
 
-static int l_event_quit(lua_State* state) {
-  clove_running = false;
-  lua_pushinteger(state, l_running);
-  return 1;
+bool l_running;
+float swap_At;
+
+static int l_event_quit(lua_State *state) {
+    clove_running = false;
+    lua_pushinteger(state, l_running);
+    return 1;
 }
 
 static int l_event_swap(lua_State* state) {
