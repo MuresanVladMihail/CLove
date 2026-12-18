@@ -62,12 +62,12 @@ void audio_vorbis_closeStream(audio_vorbis_DecoderData *data) {
 /* Decodes the next `frames` frames into `out`, interleaved. Returns how many
  * there were: fewer at the end of the file, and 0 past it. */
 int audio_vorbis_readFrames(audio_vorbis_DecoderData *data, short *out, int frames) {
-  int channels = audio_vorbis_getChannelCount(data);
-  return stb_vorbis_get_samples_short_interleaved(data->vorbis, channels, out, frames * channels);
+    int channels = audio_vorbis_getChannelCount(data);
+    return stb_vorbis_get_samples_short_interleaved(data->vorbis, channels, out, frames * channels);
 }
 
 void audio_vorbis_rewindStream(audio_vorbis_DecoderData *data) {
-  stb_vorbis_seek_start(data->vorbis);
+    stb_vorbis_seek_start(data->vorbis);
 }
 
 float audio_vorbis_getDuration(audio_vorbis_DecoderData *decoderData) {
@@ -80,20 +80,20 @@ float audio_vorbis_getDuration(audio_vorbis_DecoderData *decoderData) {
 /* Moves to frame `frame`, or to the last one when the file is shorter, and
  * returns where that is. */
 long long audio_vorbis_seekFrame(audio_vorbis_DecoderData *data, long long frame) {
-  long long length = stb_vorbis_stream_length_in_samples(data->vorbis);
-  if (frame >= length) {
-    frame = length - 1;
-  }
-  if (frame <= 0) {
-    stb_vorbis_seek_start(data->vorbis);
-    return 0;
-  }
-  stb_vorbis_seek(data->vorbis, (unsigned int) frame);
-  return frame;
+    long long length = stb_vorbis_stream_length_in_samples(data->vorbis);
+    if (frame >= length) {
+        frame = length - 1;
+    }
+    if (frame <= 0) {
+        stb_vorbis_seek_start(data->vorbis);
+        return 0;
+    }
+    stb_vorbis_seek(data->vorbis, (unsigned int)frame);
+    return frame;
 }
 
 int audio_vorbis_getChannelCount(audio_vorbis_DecoderData *data) {
-  return data->info.channels >= 2 ? 2 : 1;   // Force to mono or stereo
+    return data->info.channels >= 2 ? 2 : 1; // Force to mono or stereo
 }
 
 int audio_vorbis_getSampleRate(audio_vorbis_DecoderData *data) {
