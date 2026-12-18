@@ -14,6 +14,8 @@
 
 #include "harness.h"
 
+#include <SDL3/SDL_events.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -101,7 +103,8 @@ static bool test_init_caps(gfx_test *t) {
     gt_check(t, caps.max_texture_size >= GT_WIDTH, "caps.max_texture_size");
     gt_check(t, caps.max_texture_slots == CLOVE_GFX_MAX_TEXTURE_SLOTS, "caps.max_texture_slots");
     gt_check(t, caps.screen_samples >= 1, "caps.screen_samples is at least 1");
-    gt_check(t, (caps.flags & CLOVE_GFX_CAP_PRESENT_PACES) != 0, "caps: PRESENT_PACES");
+    gt_check(t, (caps.flags & CLOVE_GFX_CAP_PRESENT_PACES) == 0,
+             "caps: no PRESENT_PACES in a hidden run (shared code paces it)");
     gt_check(t, (caps.flags & CLOVE_GFX_CAP_ANISOTROPY) != 0, "caps: ANISOTROPY");
     gt_check(t, caps.max_anisotropy > 1.0f, "caps.max_anisotropy above 1");
     gt_check(t, caps.api_version && caps.renderer && caps.vendor, "caps strings are set");
@@ -541,6 +544,85 @@ static bool test_outside_frame(gfx_test *t) {
     return true;
 }
 
+/* ---- dropped_frame, background ------------------------------------------------------ */
+
+enum { DROP_FRAMES = 5, DROP_SERIAL = 3, DROP_BOX = 20 };
+
+/* Frame i (from 1): its own grey and, unless the frame is to be dropped (the
+ * harness's stream_alloc check would fail there), a box of the
+ * complementary colour. */
+static void drop_frame(gfx_test *t, int i, bool dropped) {
+    float grey[GT_RGBA];
+    float box[GT_RGBA];
+    flight_colors(i, grey, box);
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    clear_color(t, grey);
+    if (!dropped) {
+        gt_rect(t, 0, 0, DROP_BOX, DROP_BOX, box);
+    }
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+}
+
+/* A frame without a command buffer (the test-only switch stands in for a
+ * nil one) draws nothing, and the frames around it, in flight, are right. */
+static bool test_dropped_frame(gfx_test *t) {
+    float grey[GT_RGBA];
+    float box[GT_RGBA];
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    setenv("CLOVE_METAL_TEST_DROP_FRAME", "3", 1);
+    for (int i = 1; i <= DROP_FRAMES; i++) {
+        drop_frame(t, i, i == DROP_SERIAL);
+        if (i == DROP_SERIAL) {
+            check_stat(t, "last.passes", 0);
+            check_stat(t, "last.draws", 0);
+        }
+    }
+    unsetenv("CLOVE_METAL_TEST_DROP_FRAME");
+    check_stat(t, "frames", DROP_FRAMES);
+    flight_colors(DROP_FRAMES, grey, box);
+    if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        expect(t, t->width - 1, t->height - 1, grey, "the last frame's grey");
+        expect(t, DROP_BOX / 2, DROP_BOX / 2, box, "the last frame's box");
+    }
+    return true;
+}
+
+/* Sends an app event as SDL does on iOS (its watchers run at once). */
+static void app_event(Uint32 type) {
+    SDL_Event event;
+    memset(&event, 0, sizeof event);
+    event.type = type;
+    SDL_PushEvent(&event);
+}
+
+/* iOS backgrounding: from WILL_ENTER_BACKGROUND to DID_ENTER_FOREGROUND no
+ * GPU work is submitted: frames are dropped and reads refused. */
+static bool test_background(gfx_test *t) {
+    float grey[GT_RGBA];
+    float box[GT_RGBA];
+    unsigned char pixel[GT_RGBA];
+    const clove_gfx_rect one = {0, 0, 1, 1};
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    drop_frame(t, 1, false);
+    app_event(SDL_EVENT_WILL_ENTER_BACKGROUND);
+    drop_frame(t, 2, true);
+    check_stat(t, "last.passes", 0);
+    gt_check(t, !t->gfx->read_pixels(CLOVE_GFX_SCREEN, &one, pixel), "no read in the background");
+    app_event(SDL_EVENT_DID_ENTER_FOREGROUND);
+    flight_colors(1, grey, box);
+    if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        expect(t, t->width - 1, t->height - 1, grey, "frame 1 is still on screen");
+    }
+    drop_frame(t, DROP_SERIAL, false);
+    check_stat(t, "last.passes", 1);
+    return true;
+}
+
 const gt_case gt_cases_frame[] = {
     {"init_caps", "A", 0, test_init_caps},
     {"clear_readback", "A", 0, test_clear_readback},
@@ -551,6 +633,8 @@ const gt_case gt_cases_frame[] = {
     {"frames_in_flight", "A", 0, test_frames_in_flight},
     {"present_hidden", "A", 0, test_present_hidden},
     {"present_layer", "A", GT_MSAA, test_present_layer},
+    {"dropped_frame", "A", 0, test_dropped_frame},
+    {"background", "A", 0, test_background},
     {"outside_frame", "A", 0, test_outside_frame},
 };
 const int gt_cases_frame_count = (int)(sizeof gt_cases_frame / sizeof gt_cases_frame[0]);
