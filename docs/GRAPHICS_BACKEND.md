@@ -1036,7 +1036,7 @@ comments; this table is the summary. All are function pointers in
 
 | # | Group | Signature | Semantics |
 |---|---|---|---|
-| 1 | Device | `bool (*init)(const clove_gfx_init_desc *desc, struct SDL_Window **window)` | Creates the window (always one, hidden or not; windowless only in a backend's unit tests) and the context/device, sets the default state (§5.14); false leaves nothing behind (§3) |
+| 1 | Device | `bool (*init)(const clove_gfx_init_desc *desc, struct SDL_Window **window)` | Creates the window (always one, hidden or not; windowless only in a backend's unit tests) and the context/device, sets the default state (§5.14); false leaves nothing behind (§3). `CLOVE_GFX_WINDOW_SHOW_LATER`: the window is made hidden and shared code shows it with the first frame, never the backend; mutually exclusive with `CLOVE_GFX_WINDOW_HIDDEN` |
 | 2 | Device | `void (*shutdown)(void)` | Waits for the GPU, runs the deferred frees, destroys the backend's own objects, the context and the window; the game's objects stay, and one freed after shutdown is destroyed at once, never twice |
 | 3 | Device | `void (*caps)(clove_gfx_caps *out)` | Names, limits, flags (§5.13) |
 | 4 | Device | `void (*resize)(int width, int height, int pixel_width, int pixel_height)` | The window changed size: resize the screen (hidden FBO, Metal screen texture and drawable size); shared code re-sends viewport and scissor |
