@@ -34,14 +34,16 @@
 #  --no-run            build, and install if --device is given, but don't launch
 #  --console           launch attached: the app's stdout/stderr appear here and
 #                      the script returns when the app exits (Ctrl-C stops it).
-#                      A game that ends does not end the app on iOS yet, so
-#                      wrap it in a timeout: perl -e 'alarm 120; exec @ARGV' ...
+#                      A game that ends (love.event.quit(), a script error)
+#                      ends the app; one that runs on needs Ctrl-C or a
+#                      timeout: perl -e 'alarm 120; exec @ARGV' ...
 #  VAR=value           environment for the game, passed as SIMCTL_CHILD_VAR
 #                      (e.g. STUCK_START=arena STUCK_AUTOPLAY=1 CLOVE_IOS_LOW_DPI=1)
 #
-#  The first configure (Xcode generator) takes a few minutes; later runs only
-#  rebuild what changed. The game is copied into <App>.app/game/ by a
-#  post-build step, so editing a .fh file and re-running is enough.
+#  The first configure (Xcode generator) takes about 10 seconds, SDL's
+#  configure checks being preseeded (platform/ios/sdl_preseed.cmake); later
+#  runs only rebuild what changed. The game is copied into <App>.app/game/ by
+#  a post-build step, so editing a .fh file and re-running is enough.
 #  Screenshot of the running app:
 #      xcrun simctl io <UDID> screenshot out.png
 #  See docs/IOS_PORT.md.
@@ -91,7 +93,7 @@ while [ $# -gt 0 ]; do
 		--no-run)          run=0; shift ;;
 		--console)         console=1; shift ;;
 		*=*)               envs+=("SIMCTL_CHILD_$1"); shift ;;
-		-h|--help)         sed -n '3,47p' "$0" | sed 's/^#//'; exit 0 ;;
+		-h|--help)         sed -n '3,49p' "$0" | sed 's/^#//'; exit 0 ;;
 		*)                 echo "build_ios.sh: unknown argument '$1'" >&2; exit 2 ;;
 	esac
 done

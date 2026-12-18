@@ -17,6 +17,7 @@
 #include "../include/wav_decoder.h"
 #include "../include/vorbis_decoder.h"
 #include "../include/utils.h"
+#include "../include/audio.h"
 #include "../include/audiooutput.h"
 
 /* Decoded per stream and frame, ahead of the buffers that will need it: 4096
@@ -99,10 +100,12 @@ static void primeQueue(audio_StreamSource *source) {
 
 /* Stops the source and empties its queue. What was decoded ahead goes too. */
 static void dropQueue(audio_StreamSource *source) {
-    audio_lockMixer();
-    alSourceStop(source->source);
-    alSourcei(source->source, AL_BUFFER, AL_NONE); /* unqueues everything */
-    audio_unlockMixer();
+    if (source->source != 0) {
+        audio_lockMixer();
+        alSourceStop(source->source);
+        alSourcei(source->source, AL_BUFFER, AL_NONE); /* unqueues everything */
+        audio_unlockMixer();
+    }
 
     source->first = 0;
     source->queued = 0;
@@ -116,6 +119,42 @@ static void stopAndRewind(audio_StreamSource *source) {
     dropQueue(source);
     audio_vorbis_rewindStream(source->decoderData);
     source->decoded = 0;
+}
+
+/* The OpenAL source and its buffers; false, with none of them left, when
+ * OpenAL could not make them all. */
+static bool makeOpenALSource(audio_StreamSource *source) {
+    (void)alGetError(); /* an older error would count against these */
+    alGenSources(1, &source->source);
+    if (alGetError() != AL_NO_ERROR) {
+        source->source = 0;
+        clove_error("Error: Could not generate openAL source \n");
+        return false;
+    }
+    alGenBuffers(AUDIO_STREAM_BUFFERS, source->buffers);
+    bool buffers = alGetError() == AL_NO_ERROR;
+    alGenBuffers(1, &source->primer);
+    bool primer = alGetError() == AL_NO_ERROR;
+    if (!buffers || !primer) {
+        clove_error("Error: Could not generate openAL buffer \n");
+        if (buffers) {
+            alDeleteBuffers(AUDIO_STREAM_BUFFERS, source->buffers);
+        }
+        memset(source->buffers, 0, sizeof source->buffers);
+        source->primer = 0;
+        alDeleteSources(1, &source->source);
+        source->source = 0;
+        return false;
+    }
+
+    alSourcef(source->source, AL_PITCH, 1.0f);
+    alSourcef(source->source, AL_GAIN, 1.0f);
+    alSource3f(source->source, AL_POSITION, 0.0f, 0.0f, 0.0f);
+    alSource3f(source->source, AL_VELOCITY, 0.0f, 0.0f, 0.0f);
+    alSourcei(source->source, AL_LOOPING, AL_FALSE);
+    alBufferData(source->primer, source->channels == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16,
+                 source->staging, 0, source->sampleRate);
+    return true;
 }
 
 int audio_loadStream(audio_StreamSource *source, char const * filename) {
@@ -136,31 +175,22 @@ int audio_loadStream(audio_StreamSource *source, char const * filename) {
     source->stagingFrames = source->sampleRate / 2;
     source->staging = malloc((size_t)source->stagingFrames * source->channels * sizeof(short));
 
-    alGenSources(1, &source->source);
-    alSourcef( source->source, AL_PITCH,    1.0f);
-    alSourcef( source->source, AL_GAIN,     1.0f);
-    alSource3f(source->source, AL_POSITION, 0.0f, 0.0f, 0.0f);
-    alSource3f(source->source, AL_VELOCITY, 0.0f, 0.0f, 0.0f);
-    alSourcei( source->source, AL_LOOPING,  AL_FALSE);
-    alGenBuffers(AUDIO_STREAM_BUFFERS, source->buffers);
-    alGenBuffers(1, &source->primer);
-    alBufferData(source->primer, source->channels == 2 ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16,
-                 source->staging, 0, source->sampleRate);
+    /* Without sound the source stays silent (name 0): the file is open, so
+     * its duration is known and seek() and tell() answer, and play() leaves
+     * it stopped. Nothing is ever queued for it. */
+    if (!audio_isAvailable() || !makeOpenALSource(source)) {
+        return 1;
+    }
 
     primeQueue(source); /* now, so that play() has no decoding to do */
     return 1;
 }
 
-/* Returns false once the stream has played to its end. */
-static bool updateStream(audio_StreamSource *source) {
-    ALint state, processed;
-    /* The state first. Once it says stopped, every buffer counts as processed;
-     * asked the other way round, the last one could finish in between, and
-     * would look like one still to be played. */
-    alGetSourcei(source->source, AL_SOURCE_STATE, &state);
-    alGetSourcei(source->source, AL_BUFFERS_PROCESSED, &processed);
-
-    for (; processed > 0; --processed) {
+/* Takes the buffers the mixer is done with off the queue: `processed` of
+ * them, and never more than are queued -- `queued` must not go below 0, it
+ * indexes chunks[]. */
+static void unqueuePlayed(audio_StreamSource *source, ALint processed) {
+    for (; processed > 0 && (source->primerQueued || source->queued > 0); --processed) {
         ALuint buffer;
         alSourceUnqueueBuffers(source->source, 1, &buffer);
         if (source->primerQueued) {
@@ -170,6 +200,20 @@ static bool updateStream(audio_StreamSource *source) {
             source->queued--;
         }
     }
+}
+
+/* Returns false once the stream has played to its end. */
+static bool updateStream(audio_StreamSource *source) {
+    /* OpenAL writes nothing when it cannot answer: no context, a source it
+     * does not know. Then the source counts as stopped with nothing played. */
+    ALint state = AL_STOPPED;
+    ALint processed = 0;
+    /* The state first. Once it says stopped, every buffer counts as processed;
+     * asked the other way round, the last one could finish in between, and
+     * would look like one still to be played. */
+    alGetSourcei(source->source, AL_SOURCE_STATE, &state);
+    alGetSourcei(source->source, AL_BUFFERS_PROCESSED, &processed);
+    unqueuePlayed(source, processed);
 
     decode(source, DECODE_PER_UPDATE);
     fillQueue(source);
@@ -229,6 +273,9 @@ static bool listPlaying(audio_StreamSource *source) {
 /* Starts a stopped source where it stands, which is the start of the file
  * unless it was sought elsewhere, and carries on with a paused one. */
 void audio_StreamSource_play(audio_StreamSource *source) {
+    if (source->source == 0) {
+        return; /* silent: it ends as soon as it starts */
+    }
     if (source->state == audio_SourceState_playing || !listPlaying(source)) {
         return;
     }
@@ -267,13 +314,13 @@ void audio_StreamSource_setVolume(audio_StreamSource* source, float gain) {
 }
 
 float audio_StreamSource_getVolume(audio_StreamSource* source) {
-    float gain;
+    float gain = 1.0f; /* what OpenAL starts with, and a silent source says */
     alGetSourcef(source->source, AL_GAIN, &gain);
     return gain;
 }
 
 float audio_StreamSource_getPitch(audio_StreamSource* source) {
-    float gain;
+    float gain = 1.0f;
     alGetSourcef(source->source, AL_PITCH, &gain);
     return gain;
 }
@@ -319,13 +366,15 @@ void audio_StreamSource_free(audio_StreamSource* source) {
         }
     }
 
-    /* The mixer may be about to start it: see audio_SourceCommon_free(). */
-    audio_lockMixer();
-    dropQueue(source);
-    alDeleteSources(1, &source->source);
-    audio_unlockMixer();
-    alDeleteBuffers(AUDIO_STREAM_BUFFERS, source->buffers);
-    alDeleteBuffers(1, &source->primer);
+    if (source->source != 0) {
+        /* The mixer may be about to start it: see audio_SourceCommon_free(). */
+        audio_lockMixer();
+        dropQueue(source);
+        alDeleteSources(1, &source->source);
+        audio_unlockMixer();
+        alDeleteBuffers(AUDIO_STREAM_BUFFERS, source->buffers);
+        alDeleteBuffers(1, &source->primer);
+    }
     free(source->staging);
     source->staging = NULL;
 
@@ -355,10 +404,12 @@ float audio_StreamSource_tell(audio_StreamSource *source) {
     }
 
     ALint processed = 0, bytes = 0;
-    audio_lockMixer();
-    alGetSourcei(source->source, AL_BUFFERS_PROCESSED, &processed);
-    alGetSourcei(source->source, AL_BYTE_OFFSET, &bytes);
-    audio_unlockMixer();
+    if (source->source != 0) {
+        audio_lockMixer();
+        alGetSourcei(source->source, AL_BUFFERS_PROCESSED, &processed);
+        alGetSourcei(source->source, AL_BYTE_OFFSET, &bytes);
+        audio_unlockMixer();
+    }
 
     int played = processed;
     if (source->primerQueued && played > 0) {

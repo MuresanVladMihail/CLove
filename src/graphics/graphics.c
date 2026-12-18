@@ -251,17 +251,20 @@ int graphics_checkGLError(const char *where) {
 static float ios_refreshRate(void);
 #endif
 
+/* Runs with the screen bound, which a hidden run may have moved offscreen
+ * (graphics_initHiddenScreen()): the samples are the screen's, and the
+ * window's own framebuffer is printed apart from it. */
 static void printGLLimits(void) {
     GLfloat lineRange[2] = {0.0f, 0.0f};
-    GLint maxTexture = 0, maxSamples = 0, samples = 0, drawFbo = 0;
+    GLint maxTexture = 0, maxSamples = 0, samples = 0;
     glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, lineRange);
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);
     glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
     glGetIntegerv(GL_SAMPLES, &samples);
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &drawFbo);
-    printf("CLove GL: line width %g..%g, max texture %d, max samples %d, window samples %d, "
-           "window framebuffer %d\n",
-           lineRange[0], lineRange[1], maxTexture, maxSamples, samples, (int)drawFbo);
+    printf("CLove GL: line width %g..%g, max texture %d, max samples %d, screen samples %d, "
+           "window framebuffer %d, screen framebuffer %u\n",
+           lineRange[0], lineRange[1], maxTexture, maxSamples, samples,
+           (int)moduleData.defaultFramebuffer, graphics_screenFramebuffer(false));
 #ifdef CLOVE_IOS
     {
         SDL_DisplayID display = SDL_GetDisplayForWindow(moduleData.window);

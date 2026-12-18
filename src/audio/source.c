@@ -8,6 +8,7 @@
 */
 
 #include "../include/utils.h"
+#include "../include/audio.h"
 #include "../include/source.h"
 #include "../include/audiooutput.h"
 
@@ -15,6 +16,11 @@ void audio_SourceCommon_init(audio_SourceCommon *source) {
 
     source->loop = false;
     source->state = audio_SourceState_stopped;
+    /* Name 0 is no source: a silent one, which play() leaves stopped. */
+    source->source = 0;
+    if (!audio_isAvailable()) {
+        return; /* no sound at all; audio_init() said so once */
+    }
 
     ALenum err; // openAL error checker
 
@@ -26,6 +32,7 @@ void audio_SourceCommon_init(audio_SourceCommon *source) {
 
     if (err != AL_NO_ERROR) {
         clove_error("Error: Could not generate openAL source \n");
+        source->source = 0;
         return;
     }
 
@@ -68,8 +75,11 @@ void audio_SourceCommon_setLooping(audio_SourceCommon *source, bool value){
 }
 
 void audio_SourceCommon_play(audio_SourceCommon *source) {
-  source->state = audio_SourceState_playing;
-  alSourcePlay(source->source);
+    if (source->source == 0) {
+        return; /* silent: it ends as soon as it starts */
+    }
+    source->state = audio_SourceState_playing;
+    alSourcePlay(source->source);
 }
 
 void audio_SourceCommon_stop(audio_SourceCommon *source) {
@@ -132,16 +142,16 @@ void audio_SourceCommon_setVolume(audio_SourceCommon const* source, float gain) 
   alSourcef(source->source, AL_GAIN, gain);
 }
 
-float audio_SourceCommon_getVolume(audio_SourceCommon const* source) {
-  float gain;
-  alGetSourcef(source->source, AL_GAIN, &gain);
-  return gain;
+float audio_SourceCommon_getVolume(audio_SourceCommon const *source) {
+    float gain = 1.0f; /* what OpenAL starts with, and a silent source says */
+    alGetSourcef(source->source, AL_GAIN, &gain);
+    return gain;
 }
 
-float audio_SourceCommon_getPitch(audio_SourceCommon const* source) {
-  float gain;
-  alGetSourcef(source->source, AL_PITCH, &gain);
-  return gain;
+float audio_SourceCommon_getPitch(audio_SourceCommon const *source) {
+    float gain = 1.0f;
+    alGetSourcef(source->source, AL_PITCH, &gain);
+    return gain;
 }
 
 void audio_SourceCommon_setPitch(audio_SourceCommon const* source, float gain) {

@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../include/audio.h"
 #include "../include/utils.h"
 // loaders
 #include "../include/wav_decoder.h"
@@ -34,43 +35,50 @@ static const char* get_filename_ext(const char *filename) {
 	return dot+1;
 }
 
-int audio_loadStatic(audio_StaticSource *source, char const * filename) {
-	audio_SourceCommon_init(&source->common);
+/* The OpenAL buffer the file is decoded into. With no sound at all it stays
+ * 0, which OpenAL ignores, and the file is decoded all the same: a missing or
+ * broken one is the same error as with sound, and the length is known. */
+static bool makeBuffer(audio_StaticSource *source) {
+    source->buffer = 0;
+    if (audio_isAvailable()) {
+        alGenBuffers(1, &source->buffer);
+        if (alGetError() != AL_NO_ERROR) {
+            clove_error("Error: Could not generate openAL buffer \n");
+            return false;
+        }
+    }
+    return true;
+}
 
-	ALenum err; // openAL error checker.
+int audio_loadStatic(audio_StaticSource *source, char const *filename) {
+    audio_SourceCommon_init(&source->common);
+    if (!makeBuffer(source)) {
+        audio_SourceCommon_free(&source->common);
+        return 0;
+    }
 
-	int loaded = 1; // error checker ;)
-	memset(&source->buffer, 0, sizeof(ALuint));
+    int loaded = 1; // error checker ;)
+    source->duration = 0.0f;
 
-	alGenBuffers(1, &source->buffer);
-	err = alGetError();
+    if (strcmp(get_filename_ext(filename), "wav") == 0) {
+        loaded = audio_wav_load(source->buffer, filename, &source->duration);
+    } else if ((strcmp(get_filename_ext(filename), "ogg")) == 0) {
+        loaded = audio_vorbis_load(source->buffer, filename, &source->duration);
+    } else {
+        audio_SourceCommon_free(&source->common);
+        alDeleteBuffers(1, &source->buffer);
+        return -1; // Unknow file type :(
+    }
 
-    if (err != AL_NO_ERROR) {
-		clove_error("Error: Could not generate openAL buffer \n");
-		return 0;
-	}
+    if (loaded <= 0) {
+        audio_SourceCommon_free(&source->common);
+        alDeleteBuffers(1, &source->buffer);
+        return loaded;
+    }
 
-	source->duration = 0.0f;
+    alSourcei(source->common.source, AL_BUFFER, source->buffer);
 
-	if(strcmp(get_filename_ext(filename), "wav") == 0){
-		loaded = audio_wav_load(source->buffer, filename, &source->duration);
-	}else if((strcmp(get_filename_ext(filename), "ogg")) == 0){
-		loaded = audio_vorbis_load(source->buffer, filename, &source->duration);
-	}else {
-		audio_SourceCommon_free(&source->common);
-		alDeleteBuffers(1, &source->buffer);
-		return -1; //Unknow file type :(
-	}
-
-	if (loaded <= 0) {
-		audio_SourceCommon_free(&source->common);
-		alDeleteBuffers(1, &source->buffer);
-		return loaded;
-	}
-
-	alSourcei(source->common.source, AL_BUFFER, source->buffer);
-
-	return loaded;
+    return loaded;
 }
 
 void audio_StaticSource_play(audio_StaticSource *source) {

@@ -10,8 +10,9 @@ iOS difference in the engine is behind `CLOVE_IOS` / `CLOVE_ES` /
 every commit (pre-commit hook).
 
 Base branch for all iOS work: **`claude/ios-port`**. The three engine
-branches (ios-build, ios-render, ios-runtime) and master 81edb3ec are merged
-into it; see "Integration" under Status (section 5).
+branches (ios-build, ios-render, ios-runtime) and master (81edb3ec, then
+62998c79, 7abf282f and 0f1ac85c) are merged into it; see "Integration" under
+Status (section 5).
 
 ---
 
@@ -194,10 +195,11 @@ those.
 
 mojoAL on SDL3's CoreAudio backend works unchanged (29/29 game sounds
 load). SDL's iOS default session category is *Playback + mix with others*,
-which ignores the silent switch; a game should use **Ambient**
-(`SDL_HINT_AUDIO_CATEGORY=ambient`, to be set in `platform_init`). That,
-interruptions (a call) and background pause/resume are the runtime
-worker's.
+which ignores the silent switch, so `platform_init` sets **Ambient**
+(`SDL_HINT_AUDIO_CATEGORY=ambient`; an environment variable still wins).
+Interruptions (a call) are SDL's, background pause/resume is the
+lifecycle's (2.6), and with no device at all the game runs silent (see
+"Review fixes" under Integration).
 
 ### 2.9 Frame pacing
 
@@ -248,8 +250,8 @@ gone. FH's networking (ENet) compiles for iOS too.
 4. **Frame pacing**: done (60 Hz on an iPhone, 2.9); 120 Hz on ProMotion
    phones would need `CADisableMinimumFrameDurationOnPhone`.
 5. **MSAA off** on iOS (aliased polygon edges, mostly invisible at 3x).
-   Turn it on if the game's look needs it; then screenshots via
-   `glReadPixels` need a resolve first.
+   `CLOVE_IOS_MSAA=4` turns it on; captures then resolve the window first
+   (`graphics_resolveWindow()`).
 6. **App exit codes are not observable** through `simctl launch`; tests on
    the simulator read the console (`CLOVE_TEST_OK`, `ERROR:`).
 7. **App Store items for later**: privacy manifest (PrivacyInfo.xcprivacy,
@@ -271,8 +273,8 @@ Prerequisites: Xcode (27.3 here) selected with `xcode-select`, CMake >= 3.16,
 an iOS simulator runtime. No signing for the simulator.
 
 ```sh
-# demo, on the one booted simulator (or --device <UDID>)
-platform/ios/build_ios.sh --device 1277909B-D49B-45B6-A5D7-C9CF9CB5EBC8
+# demo, on the one booted simulator, or on --device <UDID>
+platform/ios/build_ios.sh --device <UDID>
 
 # a game, with environment for it (passed as SIMCTL_CHILD_*), attached to
 # its console
@@ -404,7 +406,8 @@ see "Third master merge" below). Not yet a PR.
   The error screen's capture is byte-identical before and after.
 - `audio_init()` / `audio_close()` survive a missing device or context (the
   ios-build worker's report): no dangling device, no double close, the
-  stream list always exists; the game runs silent.
+  stream list always exists. (That alone did not make the game run silent:
+  a stream still crashed it, found in review; see "Review fixes".)
 - `tools/check.sh` runs the touch, lifecycle and terminate fixtures;
   tests/README.md lists the new tests.
 
@@ -425,14 +428,18 @@ noted)
   main.fh, config.fh, icon.png, src/, assets/): title, the start menu,
   TRAINING, PLAY with the stick, JUMP, FIRE and DASH tapped and held (two
   fingers at once), pause and resume, the options menu, HOME and back
-  (same pid, 0% CPU while away, the game paused itself), the FPS meter in
+  (same pid, the game paused itself), the FPS meter in
   its corner, every control inside the safe area (186 px insets), a turn
   to the other landscape. A 10-minute `STUCK_AUTOPLAY=1` run at
   `CLOVE_IOS_LOW_DPI=1`: 59-60 fps paced, box 14, no errors, RSS 293 ->
   303 MB. One 4-second launch with real audio: the device opened, no errors.
   (These on the tree before the second master merge; on the final tree:
   the app rebuilt with FH's networking, title, PLAY with the stick and JUMP
-  held together, HOME and back on the same pid with 0% CPU away.)
+  held together, HOME and back on the same pid.) "0% CPU while away", as
+  this said, holds only when iOS suspends the app, which the Simulator does
+  with SDL's dummy audio driver; with the real audio device open it keeps
+  the app running, and the background wait took 10-13% of a core until the
+  review fixes (about 1% since; see "Review fixes").
   `platform/ios/run_tests_sim.sh`: **110/110** on the final tree (108/108
   before the merge), none skipped, every test ending by itself, `test_net`
   included.
@@ -484,18 +491,91 @@ TRAINING at 3x, `STUCK_START=arena STUCK_AUTOPLAY=1` at `CLOVE_IOS_LOW_DPI=1`
 (box 2 after 40 s, ~57 fps), `CLOVE_GL_DEBUG=1` with no GL error (window
 framebuffer 1), `CLOVE_HIDDEN=1` ignored as above. No crash report.
 
+**Review fixes** (a desktop and an iOS review of the integrated branch)
+
+- **No audio device crashed the game** instead of running silent (pre-existing,
+  on master too). Without an OpenAL context `alGetSourcei` writes nothing,
+  and `updateStream()` read its uninitialised `state` / `processed`:
+  `queued` went below 0, `fillQueue()` wrote `chunks[]` at a negative index
+  and decoded past the end of the stream (SIGSEGV in stb_vorbis in the
+  Simulator, SIGBUS on macOS). Now `audio_isAvailable()` is false without a
+  context, and every source made then is silent (OpenAL name 0): it loads
+  -- the file is still opened, so a missing one is still an error and the
+  duration is known -- `play()` leaves it stopped, and nothing is queued.
+  The engine says it once ("Couldn't open OpenAL default device: the game
+  runs without sound."), not per sound. `updateStream()` starts from
+  `AL_STOPPED` / 0 and never unqueues more than it queued.
+  `tests/audio_none`, run by `tools/check.sh` with
+  `SDL_AUDIO_DRIVER=nosuchdriver`.
+- **`getSaveDirectory()` with no arguments** ignored config.fh: it said
+  `CLove/myGame` while `love.filesystem.write()` wrote to
+  `<organization>/<identity>`. It now uses the pair config.fh (or
+  `setIdentity()` on iOS) recorded. New `test_save_identity`, the first test
+  with a config.fh of its own: both runners copy
+  `tests/fh/configs/<test>.fh` next to the test as `config.fh`. It fails on
+  the old engine with the `CLove/myGame` path.
+- **CPU in the background**: SDL's UIKit backend cannot wait for an event,
+  so `SDL_WaitEventTimeout(250)` pumped and slept a millisecond in turn, and
+  the Simulator does not suspend an app with a real audio device open:
+  10-13% of a core while away. The wait is now `SDL_PollEvent` and
+  `SDL_Delay(100)`. Pausing SDL's audio device as well was left out: in
+  SDL 3 a paused logical device only mixes silence into a physical device
+  that keeps running (`SDL_audio.c`), so it would not let the app be
+  suspended either.
+- **`CLOVE_GL_DEBUG`** read `GL_FRAMEBUFFER_BINDING` for "window framebuffer"
+  after a hidden run had bound its offscreen screen
+  (`CLOVE_HIDDEN=offscreen` printed 1); it now prints the window's
+  framebuffer and the screen's apart, and the screen's samples.
+- **Wide lines on desktop**: a forward-compatible core context, which every
+  desktop one is, refuses `glLineWidth` above 1, and that left
+  `GL_INVALID_VALUE` on every frame that drew a wide line (156 in 900 frames
+  of Stuck in the Box's arena). The width is clamped to what the context
+  takes (`geometry.c`); Mesa reports a range of 1..255 and refuses all the
+  same, so the context's flags decide. The lines look as they did.
+- CHANGELOG entries for the port; this file's stale lines and the headers
+  of `build_ios.sh` and `run_tests_sim.sh` brought up to date.
+
+Verified on the review-fix tree:
+
+- macOS, hidden, `SDL_AUDIO_DRIVER=dummy`: `tools/check.sh` and
+  `tools/check.sh --2d` pass. That covers 121/121 FH tests (with
+  `test_save_identity`), the input, touch, lifecycle, terminate,
+  audio-format, audio-free and audio-none fixtures, and the native gate
+  against 4d6b14f and against the merged master 0f1ac85c.
+  `tests/check_api.py` matches 615 functions. On Linux in Docker (gcc 14,
+  arm64, Xvfb, `GITHUB_ACTIONS=true`), `tools/check.sh --2d` passes,
+  121/121.
+- Lines: a probe with `setLineWidth(3)` had 4 GL errors in 4 frames before
+  the fix and none after, on macOS and on Mesa. Stuck in the Box, 900 frames
+  of arena autoplay with `CLOVE_GL_DEBUG=1`, had 156 errors before and none
+  after. Every capture, on both hidden screens, is byte-identical before and
+  after. `test_save_identity` fails on the engine before the fix, with the
+  `CLove/myGame` path.
+- iPhone Air simulator, headless: `run_tests_sim.sh` passes **121/121**,
+  with nothing skipped.
+  - Stuck in the Box with `SDL_AUDIO_DRIVER=nosuchdriver STUCK_START=arena
+    STUCK_AUTOPLAY=1 CLOVE_IOS_LOW_DPI=1 CLOVE_GL_DEBUG=1`: the "runs
+    without sound" line appears once. After 40 s it was at box 2, 60 fps,
+    with no GL error and no crash. The same launch crashed in review.
+  - With the real device open and `STUCK_MUTE=1`, the app under Settings
+    used 1.2-1.8% CPU (10-13% in review). It came back on the same pid,
+    paused by the game, and was drawing again.
+  - No crash report.
+
 **Known gaps**
 
 - No device run, no signing (as before).
+- Master has moved on since the third merge, to 98214cab (#67, image
+  fixes, which takes over the iOS branch's `buildMipmaps()`). It is not
+  merged here. A trial merge (`git merge-tree`) conflicts in
+  `src/graphics/gltools.c` and `src/graphics/image.c`.
 - `tools/check_native.py` sees only what the desktop build compiles: code
   under `CLOVE_IOS` / `CLOVE_ES` (the pacer, the ES line path, platform.c's
   iOS half) is formatted but not clang-tidied.
 - The app is ended by the OS only (no quit on iOS, by design); "no crash on
   exit" was checked as `simctl terminate` plus no crash report, and by every
   simulator test ending through `love.event.quit()` -> `exit()`.
-- `love.audio.newSource` with no audio context reports "file does not
-  exist" (pre-existing message), and `CLOVE_IOS_LOW_DPI=0` still turns low
-  DPI on (ios-runtime's notes).
+- `CLOVE_IOS_LOW_DPI=0` still turns low DPI on (ios-runtime's notes).
 - At `CLOVE_IOS_LOW_DPI=1` the game's FPS meter overlaps its score (game
   layout; fine at 3x).
 
@@ -675,6 +755,8 @@ and no marker. A run stops 0.5 s after its first marker, at the timeout
   exist" for a file that exists. Suggest: a "no audio" state that
   `audio_close()`, the stream list and newSource respect (silent sources, or
   a clear "audio unavailable" error).
+  **Both fixed**: (1) at integration, (2) with silent sources after the
+  review (see "Review fixes" under Integration).
 - No test failed because of an engine bug when audio works (80/80 here and
   on CI).
 
@@ -693,6 +775,8 @@ and no marker. A run stops 0.5 s after its first marker, at the timeout
 - Section 2.1 still describes the empty `UILaunchScreen` dict and section 4
   the ~3.5 min first configure; both are outdated by this branch (not my
   sections: the architect may want to update them when merging).
+  **Resolved at integration**: 2.1 describes the storyboard and section 4
+  the ~10 s configure.
 - The preseed was recorded with Xcode 27.3; CI runs another Xcode. If an
   answer differs there, SDL would use or miss a libc function (a compile
   error at worst). `CLOVE_IOS_SDL_PRESEED=OFF` brings back the real checks.
@@ -739,7 +823,8 @@ swap interval on iOS. Note: `CLOVE_SCREENSHOT` runs turn vsync off
   triangles with mitred joins (limit 4x), widened in window space so the
   width stays in framebuffer pixels whatever the transform -- glLineWidth's
   meaning -- on screen and in canvases. Desktop core profiles draw all
-  lines 1 px (macOS: range 1..1, `GL_INVALID_VALUE` for anything wider), so
+  lines 1 px (macOS: range 1..1, `GL_INVALID_VALUE` for anything wider; the
+  engine clamps the width since the review fixes, so no error any more), so
   **the game's rings (`setLineWidth` 2-4) are thicker on iOS than on
   desktop**; giving desktop the triangle path would change desktop pixels,
   so that is the owner's call.
@@ -881,6 +966,7 @@ Done, on branch `claude/ios-runtime`. FH upstream PR:
 https://github.com/MuresanVladMihail/FH/pull/28, **merged** into FH `main`
 (2026-12-17, merge commit 1df81790). CLove's vendored FH is not re-synced yet,
 so the `fh_ios_compat.h` shim stays for now (see the last item below).
+**Resolved at integration**: FH is re-synced and the shim is gone (2.10).
 
 **Contract (2.6, 2.7, 2.11): implemented as written.** The additions and the
 places where behaviour goes beyond the contract are listed under
@@ -907,8 +993,9 @@ What is in the engine:
   watch sets the background flag straight away (from any thread). It runs
   the handler on the spot when the main loop is inside `SDL_PollEvent`,
   which is where UIKit delivers these on iOS; otherwise it queues the event
-  for the next frame. While in the background the loop blocks in
-  `SDL_WaitEventTimeout` (no `love_update`/`love_draw`/swap/GL). A
+  for the next frame. While in the background the loop polls the events
+  ten times a second (no `love_update`/`love_draw`/swap/GL; it blocked in
+  `SDL_WaitEventTimeout` at first, see "Review fixes"). A
   resize that arrives meanwhile waits until the app is back. `glFinish()`
   runs on entering the background. Audio: `alcSuspendContext` stops mojoAL's
   mixer, so every source keeps its sample position, and `alcProcessContext`

@@ -75,9 +75,17 @@ static int fn_love_filesystem_getCurrentDirectory(struct fh_program *prog, struc
 	return 0;
 }
 
+/* No arguments: the game's own save directory, the one love.filesystem.write()
+ * uses once it is set up -- named by config.fh's c.organization / c.identity
+ * (or setIdentity() on iOS), else "CLove" / "myGame". With arguments, the
+ * directory of that pair, as before. */
 static int fn_love_filesystem_getSaveDirectory(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
-    const char *company = fh_optstring(args, n_args, 0, "CLove");
-    const char *projName = fh_optstring(args, n_args, 1, "myGame");
+    const char *company = filesystem_getSaveOrganization();
+    const char *projName = filesystem_getSaveIdentity();
+    if (n_args > 0) {
+        company = fh_optstring(args, n_args, 0, "CLove");
+        projName = fh_optstring(args, n_args, 1, "myGame");
+    }
 
     const char *path = filesystem_getSaveDirectory(company, projName);
     *ret = fh_new_string(prog, path);

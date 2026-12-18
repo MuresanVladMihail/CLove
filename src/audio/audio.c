@@ -42,13 +42,13 @@ void audio_init(bool stats) {
     moduleData.device = alcOpenDevice(NULL);
     check_openal_alc_error(moduleData.device, "alcOpenDevice");
     if (!moduleData.device) {
-        clove_error("Couldn't open OpenAL default device.\n");
+        clove_error("Couldn't open OpenAL default device: the game runs without sound.\n");
         return;
     }
     moduleData.context = alcCreateContext(moduleData.device, NULL);
     check_openal_alc_error(moduleData.device, "alcCreateContext");
     if (!moduleData.context) {
-        clove_error("Couldn't create OpenAL context.\n");
+        clove_error("Couldn't create OpenAL context: the game runs without sound.\n");
         alcCloseDevice(moduleData.device);
         moduleData.device = NULL; /* audio_close() must not close it again */
         return;
@@ -69,7 +69,8 @@ void audio_init(bool stats) {
  * playing or not -- and processing the context again carries on from the
  * same sample. Sources the script paused stay paused; the ones it left
  * playing play on. SDL keeps the audio device itself open (silence), and on
- * iOS the OS suspends the whole app shortly after anyway.
+ * a phone the OS suspends the whole app shortly after anyway (the Simulator
+ * keeps an app with an open device running, idle in the background wait).
  *
  * A system interruption (a phone call, an alarm) is SDL's business: its
  * CoreAudio backend pauses the device when the interruption begins and
@@ -91,6 +92,11 @@ void audio_resume(void) {
 }
 
 bool audio_isSuspended(void) { return moduleData.suspended; }
+
+/* Without a context nothing can make a sound: no OpenAL source or buffer can
+ * be made, and every OpenAL call returns without an answer. The sources a
+ * script makes then are silent (staticsource.c, streamsource.c). */
+bool audio_isAvailable(void) { return moduleData.context != NULL; }
 
 void audio_setVolume(float value) {
 	alListenerf(AL_GAIN, value);

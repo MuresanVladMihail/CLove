@@ -29,12 +29,40 @@ static struct {
     uint32_t *index;
     graphics_Shader plainColorShader;
     float lineWidth;
+    float glLineWidthMax; /* the widest glLineWidth() takes: findLineWidthLimit() */
     graphics_Quad quad;
     mat4x4 tr;
 } moduleData;
 
 graphics_Shader *graphics_geometry_colorShader(void) {
     return &moduleData.plainColorShader;
+}
+
+/* A forward-compatible core context -- every desktop one: graphics.c asks for
+ * it -- refuses any line width above 1 with GL_INVALID_VALUE, and the line is
+ * drawn 1 pixel wide. macOS reports the range as 1..1; Mesa reports more and
+ * refuses all the same, so the context's flags decide. ES clamps a width to
+ * GL_ALIASED_LINE_WIDTH_RANGE by itself (and draws wide lines as triangles
+ * here, buildWideLine()). */
+static void findLineWidthLimit(void) {
+    GLfloat range[2] = {1.0f, 1.0f};
+    glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, range);
+    moduleData.glLineWidthMax = range[1] > 1.0f ? range[1] : 1.0f;
+#ifndef CLOVE_ES
+    GLint flags = 0;
+    glGetIntegerv(GL_CONTEXT_FLAGS, &flags);
+    if (flags & GL_CONTEXT_FLAG_FORWARD_COMPATIBLE_BIT) {
+        moduleData.glLineWidthMax = 1.0f;
+    }
+#endif
+}
+
+/* What glLineWidth() is given for the script's width (positive: the binding
+ * checks): no wider than the context takes. That is the width GL drew with
+ * after refusing a wider one, without the GL error the refusal left behind
+ * on every frame (CLOVE_GL_DEBUG reports it). */
+static float glLineWidthFor(float width) {
+    return width < moduleData.glLineWidthMax ? width : moduleData.glLineWidthMax;
 }
 
 void graphics_geometry_init(void) {
@@ -67,6 +95,7 @@ void graphics_geometry_init(void) {
                         "}\n");
 
     moduleData.lineWidth = 1.0f;
+    findLineWidthLimit();
     moduleData.quad = (graphics_Quad){0.0f, 0.0f, 1.0f, 1.0f};
 
 }
@@ -230,7 +259,7 @@ static void uploadAndDraw(uint32_t indices, uint32_t vertices, GLenum type) {
 
     graphics_Shader *shader = graphics_getShader();
     graphics_setShader(&moduleData.plainColorShader);
-    glLineWidth(moduleData.lineWidth);
+    glLineWidth(glLineWidthFor(moduleData.lineWidth));
     graphics_drawArray(&moduleData.quad, &moduleData.tr, moduleData.dataIBO, indices,
                        type, GL_UNSIGNED_INT, graphics_getColor(), 1.0f, 1.0f);
     glLineWidth(1.0f);

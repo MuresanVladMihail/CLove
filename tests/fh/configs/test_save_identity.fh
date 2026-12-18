@@ -1,0 +1,6 @@
+# config.fh of tests/fh/test_save_identity.fh: the test runners copy it next
+# to the test as config.fh.
+fn love_config(c) {
+    c.organization = "CLoveTestOrg";
+    c.identity = "SaveIdentity";
+}

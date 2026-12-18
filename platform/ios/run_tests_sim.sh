@@ -16,12 +16,13 @@
 #
 #  One app holds every test: each tests/fh/test_*.fh and xfail_*.fh becomes
 #  game/<name>/main.fh, with a copy of tests/fh/assets and opt/packages next
-#  to it as tests/run_tests.sh does, and each launch picks one with
+#  to it (and tests/fh/configs/<name>.fh as config.fh, if there is one) as
+#  tests/run_tests.sh does, and each launch picks one with
 #  CLOVE_IOS_GAME=<name> (CLOVE_NO_ERROR_SCREEN=1 as on desktop).
 #
-#  The app's exit code cannot be seen through simctl, and a script that ends
-#  does not end the app on iOS (SDL's UIKit backend keeps the process alive
-#  after main() returns), so the console decides, read through a pty:
+#  The app's exit code cannot be seen through simctl (a script that ends
+#  does end the app: main() calls exit() on iOS, where SDL's UIKit backend
+#  would keep the process alive), so the console decides, read through a pty:
 #    test_*   pass: CLOVE_TEST_OK printed and no "ERROR:" line
 #    xfail_*  pass: an "ERROR:" line (the script error under test) and no
 #             CLOVE_TEST_OK
@@ -51,7 +52,7 @@ while [ $# -gt 0 ]; do
 		--build-dir) build_dir=$2; shift 2 ;;
 		--timeout)   timeout=$2; shift 2 ;;
 		--no-build)  build=0; shift ;;
-		-h|--help)   sed -n '3,33p' "$0" | sed 's/^#//'; exit 0 ;;
+		-h|--help)   sed -n '3,34p' "$0" | sed 's/^#//'; exit 0 ;;
 		-*)          echo "run_tests_sim.sh: unknown option '$1'" >&2; exit 2 ;;
 		*)           only+=("${1%.fh}"); shift ;;
 	esac
@@ -116,6 +117,7 @@ EOF
 	for name in "${tests[@]}"; do
 		mkdir -p "$stage/$name"
 		cp "$root/tests/fh/$name.fh" "$stage/$name/main.fh"
+		[ -f "$root/tests/fh/configs/$name.fh" ] && cp "$root/tests/fh/configs/$name.fh" "$stage/$name/config.fh"
 		[ -d "$root/tests/fh/assets" ] && cp -R "$root/tests/fh/assets" "$stage/$name/assets"
 		[ -d "$root/opt/packages" ] && cp -R "$root/opt/packages" "$stage/$name/packages"
 	done

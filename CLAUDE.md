@@ -550,8 +550,11 @@ What every change has to respect:
 - The app lifecycle (`src/platform/lifecycle.c`): SDL3 gives background /
   foreground / terminate / low-memory only to event watchers, twice each on
   iOS. In the background nothing may touch GL (a device kills the app), so
-  the main loop waits in `SDL_WaitEventTimeout` and audio is suspended with
-  `alcSuspendContext` (mojoAL and `src/audio/device.c` stay as they are).
+  the main loop polls the events ten times a second (not
+  `SDL_WaitEventTimeout`, which polls every millisecond on UIKit) and audio
+  is suspended with `alcSuspendContext` (mojoAL and `src/audio/device.c`
+  stay as they are). With no audio device at all (`audio_isAvailable()`
+  false) every source is silent: it loads and never plays.
 - Touch: `src/touch.c` turns SDL's fingers into `love_touchpressed/moved/
   released` with small stable ids, in pixels; `love.touch.*` polls.
 - SDL3's configure checks are preseeded on iOS (`platform/ios/sdl_preseed.cmake`,

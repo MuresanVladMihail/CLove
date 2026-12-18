@@ -84,8 +84,12 @@ run_one() {
             return ;;
     esac
 
-    rm -f "$scratch/main.fh"
+    rm -f "$scratch/main.fh" "$scratch/config.fh"
     cp "$test_file" "$scratch/main.fh"
+    # A test that needs a config.fh has one in fh/configs/, under its own name.
+    if [ -f "$here/fh/configs/$name.fh" ]; then
+        cp "$here/fh/configs/$name.fh" "$scratch/config.fh"
+    fi
 
     # Tests that need real files on disk (e.g. an .svg to load) reach for them
     # under assets/, so that directory travels with them into the scratch dir.

@@ -559,22 +559,31 @@ static void pump_events(Uint64 *poll_ns) {
     }
 }
 
-/* How long one wait in the background lasts before the loop looks again at
- * whether the game is still running. */
-enum { BACKGROUND_WAIT_MS = 250 };
+/* How long the loop sleeps in the background between two looks at the
+ * events (and at whether the game is still running): how late it may notice
+ * that the app is back. */
+enum { BACKGROUND_POLL_MS = 100 };
 
 /* Off screen (iOS background): no love_update, no love_draw, no swap, no GL
- * at all -- a device kills an app for that. Sleep in the event wait until
- * the app is back; the lifecycle watch clears the state from inside the
- * wait. On a device the OS suspends the process in here soon anyway. */
+ * at all -- a device kills an app for that. Look at the events ten times a
+ * second until the app is back; the lifecycle watch clears the state from
+ * inside the pump. On a device the OS suspends the process in here soon
+ * anyway.
+ *
+ * Not SDL_WaitEventTimeout(): SDL's UIKit backend cannot wait for an event
+ * (nor can any backend without a window on screen, a hidden one included),
+ * so SDL pumps and sleeps a millisecond in turn until the timeout, which
+ * kept a tenth of a core busy in the Simulator while the app was away. */
 static void wait_while_in_background(void) {
     SDL_Event event;
     while (lifecycle_inBackground() && clove_running && fh_running) {
         lifecycle_beginPump();
-        bool got = SDL_WaitEventTimeout(&event, BACKGROUND_WAIT_MS);
+        bool got = SDL_PollEvent(&event);
         lifecycle_endPump();
         if (got) {
             handle_event(&event);
+        } else {
+            SDL_Delay(BACKGROUND_POLL_MS);
         }
     }
     /* love_visible(true) before the first frame, even if the foreground

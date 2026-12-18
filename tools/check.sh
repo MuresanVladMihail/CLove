@@ -73,6 +73,10 @@ grep CLOVE_TEST_OK "$build/audio_device.log"
 # mixer is at work; see tests/audio_free/main.fh.
 (cd tests/audio_free && SDL_AUDIO_DRIVER=dummy SDL_AUDIO_DUMMY_TIMESCALE=0 "$bin") > "$build/audio_free.log"
 grep CLOVE_TEST_OK "$build/audio_free.log"
+# No audio device at all: the game runs silent; see tests/audio_none/main.fh.
+(cd tests/audio_none && SDL_AUDIO_DRIVER=nosuchdriver "$bin") > "$build/audio_none.log" 2>&1
+grep CLOVE_TEST_OK "$build/audio_none.log"
+grep "the game runs without sound" "$build/audio_none.log"
 if [ "$(uname -s)" = Linux ]; then
     # Under Wayland, or X11 with EGL, SDL's GL context is an EGL one with no
     # GLX display behind it; GLEW used to fail there and the game crashed.

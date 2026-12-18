@@ -1,5 +1,69 @@
 version 0.8.0 not yet released
 ========================
+* added: iOS (iPhone and iPad), tested in the iOS Simulator only: not yet on
+	a device, nothing signed. The same CMakeLists.txt builds it
+	(CMAKE_SYSTEM_NAME=iOS, Xcode generator), with the game inside the app;
+	platform/ios/build_ios.sh configures, builds, installs on a simulator
+	and launches. OpenGL ES 3.0 through SDL's UIKit backend draws with the
+	desktop renderer (GLSL ES 3.00 preamble, wide lines as triangles),
+	full screen in landscape, in pixels everywhere: getWidth(), the
+	viewport and every pointer position, with getDPIScale() the pixels per
+	point. Frames are paced to the display with vsync on. In the background
+	the game gets no update, no draw and no GL, and its sound is paused.
+	The app bundle is read-only on a phone, so writes go to the save
+	directory, which the engine sets up before main.fh runs.
+	platform/ios/run_tests_sim.sh runs the FH test suite in a simulator,
+	one app with every test, and .github/workflows/ios.yml runs it in CI.
+	Decisions, state and open risks: docs/IOS_PORT.md.
+* added: touch input on every platform with a touch screen. The callbacks
+	love_touchpressed(t), love_touchmoved(t) and love_touchreleased(t), with
+	t = [id, x, y, dx, dy, pressure] (id a small integer, the same while the
+	finger is down; x/y in pixels; a cancelled finger is released), and
+	polling: love.touch.getTouches() and love.touch.getPosition(id). The
+	mouse callbacks get a fourth element, m[3] = istouch, true for the mouse
+	SDL makes from the first finger, so a game that handles touches can
+	ignore it. CLOVE_MOUSE_TOUCH=1 turns the mouse into a finger as well.
+	tests/fh/test_touch_events.fh, driven by tools/check.sh's fixture.
+* added: the callbacks love_visible(visible) and love_lowmemory(): the app
+	left the screen or came back, and the OS is short of memory. They come
+	from the OS (iOS), never on desktop; love_quit() is called once when the
+	OS ends the app, and cannot veto it. The first dt after a return is one
+	frame, not the time away. tests/fh/test_lifecycle_background.fh and
+	test_lifecycle_terminate.fh, driven by the fixture.
+* added: config.fh's c.identity and c.organization name the save directory,
+	SDL_GetPrefPath(organization, identity), and make it the directory
+	love.filesystem.write() and friends write to and read from, ahead of the
+	game's own files. love.filesystem.getSaveDirectory() with no arguments
+	returns it, "CLove" / "myGame" when config.fh names neither, as before.
+	tests/fh/test_save_identity.fh is the first test with a config.fh of its
+	own: the runners copy tests/fh/configs/<test>.fh next to the test.
+* added: CLOVE_GL_DEBUG=1 prints the GL limits at start and every GL error
+	with where it was found: the end of a frame, an upload, a canvas, a
+	shader.
+* changed: an error in config.fh's love_config stops the game at once, with
+	the error screen and exit code 1. The game used to go on with the script
+	stopped.
+* fixed: a game crashed when there was no audio device, which is the case
+	when SDL_AUDIO_DRIVER names a driver that is not there and, on iOS, when
+	the app starts during an audio interruption. A stream source queued
+	into buffers OpenAL had never made, read back counts OpenAL never wrote
+	and decoded past the end of its file (a segmentation fault in
+	stb_vorbis), and a static source failed to load with "file does not
+	exist". Now the engine says once that the game runs without sound, and
+	every source loads silent: a missing file is still an error, the length
+	is known, play() leaves the source stopped. tests/audio_none, run by
+	tools/check.sh with SDL_AUDIO_DRIVER=nosuchdriver.
+* fixed: love.shader.send(shader, name, [a, b, c, d]) sent every four
+	numbers as a mat2, which GL refused for a vec4; it goes by the uniform's
+	declared type now.
+* fixed: glyphs bigger than about 90 pixels never drew: every glyph page was
+	128x128 and GL refused the upload. A font's pages now grow, in powers of
+	two, to hold its biggest glyph.
+* fixed: a line width above 1 left a GL error behind on every frame that
+	drew a line on desktop, where the core profile draws lines 1 pixel wide
+	and refuses a wider width. The width is clamped to what the context
+	takes, so CLOVE_GL_DEBUG reports only real errors; the lines look as
+	they did.
 * added: hidden runs. CLOVE_HIDDEN=1 runs a game with nothing on screen: no
 	window, no Dock icon or menu bar on macOS (from the bare binary: inside a
 	.app bundle, Info.plist gives it a Dock icon all the same, and the log
