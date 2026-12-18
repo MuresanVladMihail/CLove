@@ -52,4 +52,12 @@ if(CLOVE_GFX_METAL)
         tests/gfx_metal/*.c tests/gfx_metal/spike/*.c)
     add_executable(gfx_metal_test EXCLUDE_FROM_ALL ${CLOVE_GFX_METAL_TEST_SOURCES})
     target_link_libraries(gfx_metal_test clove_gfx_metal ${OS_SPECIFIC_LIBRARIES})
+else()
+    # Off Apple the test driver cannot run, but its C sources are still
+    # compiled (never linked), so that compile_commands.json has them and
+    # CI's clang-tidy (tools/check_native.py) checks them with the right flags.
+    file(GLOB CLOVE_GFX_METAL_TEST_SOURCES CONFIGURE_DEPENDS
+        tests/gfx_metal/*.c tests/gfx_metal/spike/*.c)
+    add_library(gfx_metal_test_sources OBJECT EXCLUDE_FROM_ALL ${CLOVE_GFX_METAL_TEST_SOURCES})
+    target_include_directories(gfx_metal_test_sources PRIVATE src/graphics/backend)
 endif()
