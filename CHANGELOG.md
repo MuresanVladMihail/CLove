@@ -1,5 +1,28 @@
 version 0.8.0 not yet released
 ========================
+* added: hidden runs. CLOVE_HIDDEN=1 runs a game with nothing on screen: no
+	window, no Dock icon or menu bar on macOS, and the focus stays with
+	whoever is working. The game loop, audio, injected test input and
+	CLOVE_SCREENSHOT / CLOVE_ERROR_SCREENSHOT work as before; the pictures are
+	the frames the window would have shown, but for pixels exactly on an
+	edge, which can differ by a few levels because macOS and Mesa draw a
+	window upside down underneath. The window exists but is never shown, SDL
+	is told the process is a background app, frames go to an offscreen
+	framebuffer with the window's depth, stencil and multisampling
+	(src/graphics/offscreen.c), nothing is swapped, and vsync, when on, still
+	paces the frames at the display's rate. A hidden run says so in its log.
+	tools/check.sh, tests/run_tests.sh, tests/run_3d.sh,
+	tools/make_screenshots.sh and the Python checks run every game hidden
+	unless CLOVE_HIDDEN=0; agents should run games hidden on a developer's
+	computer. tests/hidden checks the pixels, setMode() and the error screen,
+	and on macOS watches the window server to prove that no window ever
+	reaches the screen. CI keeps two jobs in windows on screen.
+* changed: love.graphics.captureScreenshot() reads the screen, also when a
+	canvas is bound; it read whatever framebuffer was bound, a canvas at the
+	window's size. Every engine path back to the screen goes through
+	graphics_bindScreen().
+* fixed: love.mouse.setPosition()/setX()/setY() in a hidden run no longer
+	moves the real pointer: SDL warps it even for a window not on screen.
 * added: networking for games with friends. It is part of FH, not of the
 	engine (the vendored FH is re-synced for it): net_host(), net_client(),
 	net_poll(), net_send() ..., packets packed to the bit (net_packet_*) and

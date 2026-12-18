@@ -75,6 +75,24 @@ Use [the visual guide](opt/packages/orbit/index.html) for 2D and 3D examples.
 Run `tools/check.sh` after code changes. Regenerate editor catalogues using
 `python3 -B tools/Sublime/CLove/update_api.py` after a change to the API.
 
+On a developer's computer, run every game with `CLOVE_HIDDEN=1`: tests,
+screenshots, bots. Nothing appears on screen -- no window, no Dock icon, no
+focus taken -- and the game, its sound, injected input and screenshots work as
+usual, and the log says `Hidden window (CLOVE_HIDDEN): ...`. `tools/check.sh`,
+`tests/run_tests.sh` and the test scripts do it unless `CLOVE_HIDDEN=0` is set.
+To look at a frame, take it:
+
+```sh
+CLOVE_HIDDEN=1 CLOVE_SCREENSHOT=/tmp/frame.png CLOVE_SCREENSHOT_FRAME=120 ./clove
+```
+
+`CLOVE_SCREENSHOT=<png>` saves frame `CLOVE_SCREENSHOT_FRAME` (60 by default)
+and quits; `CLOVE_ERROR_SCREENSHOT=<png>` saves the error screen instead. A
+hidden picture is the frame the window would have shown, except that a pixel
+exactly on an edge can differ by a few levels (CLAUDE.md, "Hidden runs"). A
+hidden run with a script error prints it and exits 1 without the error screen,
+unless `CLOVE_ERROR_SCREENSHOT` asks for its picture.
+
 ## F9 duel bindings
 
 The 3D build exposes five functions in `love.arena`. The [controller](opt/examples/fh/aurelia/game/arena/arena.fh)
@@ -275,7 +293,9 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   `love.graphics.print` loads it on demand. Pass a font first
   (`love.font.getWidth(font, text)`) to measure with that one instead.
 - **Saving an image**: `love.image.save(imageData, "out.png")` writes a PNG.
-  `love.graphics.captureScreenshot(path)` writes the framebuffer instead.
+  `love.graphics.captureScreenshot(path)` writes the screen instead: what was
+  last drawn on it, also while a canvas is bound, and in a hidden run
+  (`CLOVE_HIDDEN=1`) the frame the window would have shown.
 - **Sprite batches** (`graphics_batch.c`): `newSpriteBatch` + `batch_add` /
   `batch_set` / `batch_bind` / `batch_unbind` / `batch_flush` / `batch_clear`.
 - **Canvas / render-to-texture** (`graphics_canvas.c`): `love.graphics.newCanvas`,

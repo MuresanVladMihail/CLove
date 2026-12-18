@@ -35,7 +35,9 @@ Always pair full frame times with the equivalent FPS (1000 / milliseconds), incl
 ## Verification
 
 Run `tools/check.sh` from the repository root with CMake 3.22+ and a desktop GL display.
-It uses a dedicated test executable. The regular shipping build is documented in
+It uses a dedicated test executable. On a developer's computer, run every game with
+`CLOVE_HIDDEN=1` so nothing appears on screen; the check scripts do it by default
+(see CLAUDE.md, "Hidden runs"). The regular shipping build is documented in
 [the game README](opt/examples/fh/aurelia/README.md). Run `python3 tools/profile_aurelia.py`
 against the regular release build for a 1080p baseline. A screenshot is not an input test.
 When an API changes, run `python3 -B tools/Sublime/CLove/update_api.py`, check generated
