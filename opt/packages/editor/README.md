@@ -124,7 +124,8 @@ tool, both from the registry. A new tool is a new file and one `add()`.
 
 With **Tiles** up: `B` Brush, `R` Rect, `G` Fill (the three are a small
 `TileMode` family, `tools/tile_mode*.fh`), `E` flips the erase switch, `[` and
-`]` step to the layer behind or in front. Keys go to a text box instead while
+`]` step to the layer behind or in front, `I` picks the tile under the pointer
+(see [Picking from the map](#picking-from-the-map)). Keys go to a text box instead while
 one is being typed into, and `F` frames the scene while the pointer is over it.
 From a script, `editor_select_tool(ed, "tile")` picks a tool and `ed.tool` is
 the current one's id.
@@ -194,6 +195,26 @@ Three ways to lay tiles down, chosen in the Tilemap section:
 **erase** turns whichever of them into its opposite, and holding `Shift` does
 the same for one click: a key is the quick way for a cell and the wrong way for
 a hundred.
+
+### Picking from the map
+
+The tile you want is often already under the cursor, and the house or tree
+cluster built once is wanted five more times. With the Tiles tool up:
+
+* **Alt+click** (Option on a Mac), or `I` with the pointer over the scene, takes
+  the topmost visible tile under the pointer as the brush, makes its layer the
+  current one, and shows its sheet in the palette. Empty space changes nothing.
+* **Alt+drag** copies a rectangle of the current layer as the brush: a pattern
+  that may mix sheets and have holes. Stamped, it lays the pattern and leaves
+  whatever is under a hole alone; Rect tiles it across the rectangle; Fill lays
+  its first tile; erasing with it takes only the cells it covers. A sheet
+  removed afterwards reads as holes.
+
+The brush is a small family (`brush/brush.fh`, with `SheetBrush` for a block of
+the palette and `MapBrush` for copied cells) that painting reads through
+`cell()`, `covers()`, `first()`, `w` and `h`. A host or a test can still set
+`ed.brush = [sheet id, column, row]` (or `[.., cols, rows]`); it becomes a
+`SheetBrush` the first time it is read.
 
 Layers are drawn back to front, the way the hierarchy's z-order works for
 entities. A cell collides when **either** its layer or its tile says so:

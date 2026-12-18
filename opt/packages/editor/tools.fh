@@ -107,6 +107,7 @@ fn editor_gesture_reset(app) {
 	app.marquee = null;
 	app.paint = null;
 	app.tile_rect = null;
+	app.tile_pick = null;
 	nav_release(app);
 	return 0;
 }

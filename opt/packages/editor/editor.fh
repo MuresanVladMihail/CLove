@@ -63,6 +63,8 @@
 #      camera.fh      pan, zoom, world <-> screen
 #      sprites.fh     the image cache
 #      tiles.fh       spritesheets, the tile map, and the palette
+#      brush/         what the Tiles tool paints with: a block of a sheet
+#                     (sheet.fh) or cells copied off the map (map.fh)
 #      registry.fh    EditorRegistry: id -> constructor, for every family
 #      kinds.fh       what an entity is: body, marker, region -- kinds/
 #      nav.fh         blocked cells, routes, and the A* path between waypoints
@@ -87,6 +89,9 @@ include "properties.fh"
 include "camera.fh"
 include "sprites.fh"
 include "tiles.fh"
+include "brush/brush.fh"
+include "brush/sheet.fh"
+include "brush/map.fh"
 include "registry.fh"
 include "kinds.fh"
 include "nav.fh"
@@ -109,7 +114,9 @@ include "panels.fh"
 fn editor_mousepressed(m) {
 	EDITOR_INPUT.press = {
 		"x": m[0], "y": m[1], "button": m[2],
-		"shift": love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift")
+		"shift": love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift"),
+		# Option on a Mac; the Tiles tool picks from the map with it
+		"alt": love.keyboard.isDown("lalt") || love.keyboard.isDown("ralt")
 	};
 	return 0;
 }
@@ -485,6 +492,7 @@ fn viewport_input(app, dt) {
 
 	let pressed = false;
 	let add = false;
+	let alt = false;
 	let px = app.mx;
 	let py = app.my;
 	if (press != null && press.button == "l") {
@@ -492,6 +500,7 @@ fn viewport_input(app, dt) {
 		px = press.x;
 		py = press.y;
 		add = press.shift;
+		alt = press.alt == true;
 	}
 
 	# where the button went down, in world units
@@ -579,7 +588,8 @@ fn viewport_input(app, dt) {
 	if (pressed && press_inside && !app.confirm && app.browser == null &&
 	    app.scene_pending == null && app.name_dialog == null &&
 	    app.delete_scene == null && !app.quitting) {
-		tool.press(app, { "wx": pwx, "wy": pwy, "sx": px, "sy": py, "shift": add });
+		tool.press(app, { "wx": pwx, "wy": pwy, "sx": px, "sy": py, "shift": add,
+		                  "alt": alt });
 	}
 
 	if (down) { tool.drag(app, app.wx, app.wy, inside); }
@@ -777,7 +787,8 @@ fn editor_new(opts) {
 	# level should not tell you which tile you had picked last time.
 	app.tile_set   = -1;      # the tileset the palette shows
 	app.tile_layer = -1;      # the layer a click paints into
-	app.brush      = null;    # [tileset id, column, row], or null
+	app.brush      = null;    # a TileBrush (brush/*.fh), or null
+	app.tile_pick  = null;    # an Alt+drag's first cell, copying the map
 	app.paint      = null;    # { "erase": bool } while a paint gesture runs
 	app.paint_from = null;    # where the last painted cell was, for the line
 	app.pal_open   = true;    # the palette, while the Tiles tool is up
@@ -927,10 +938,7 @@ fn editor_update(app, dt) {
 	}
 
 	# and the same for the tile's name, which belongs to the brush
-	let brush_key = "none";
-	if (app.brush != null) {
-		brush_key = app.brush[0] + ":" + app.brush[1] + "," + app.brush[2];
-	}
+	let brush_key = tiles_brush_key(app);
 	if (brush_key != app.last_brush) {
 		love.ui.clear_textbox(ids.tile_name_box);
 		app.last_brush = brush_key;

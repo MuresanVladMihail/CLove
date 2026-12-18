@@ -462,8 +462,15 @@ fn panels_hierarchy(app) {
 			love.ui.text("Tool keys, with the pointer anywhere but a text " +
 				"box: V Select, T Tiles (again: hide the palette), N " +
 				"Navigation. With Tiles up: B Brush, R Rect, G Fill, E the " +
-				"erase switch, [ and ] the layer behind or in front. F frames " +
-				"the scene while the pointer is over it.");
+				"erase switch, [ and ] the layer behind or in front, I picks " +
+				"the tile under the pointer. F frames the scene while the " +
+				"pointer is over it.");
+			love.ui.text("Picking from the map, with Tiles up: Alt+click " +
+				"(Option on a Mac) takes the topmost visible tile under the " +
+				"pointer as the brush and makes its layer the current one. " +
+				"Alt+drag copies a rectangle of the current layer as the " +
+				"brush -- sheets mixed, holes left alone when it is stamped -- " +
+				"so the house built once can be painted five more times.");
 			love.ui.text("Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+D " +
 				"duplicate, Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste, " +
 				"Ctrl+N new level, Delete removes the selection. " +

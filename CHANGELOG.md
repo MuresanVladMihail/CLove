@@ -1,5 +1,17 @@
 version 0.8.0 not yet released
 ========================
+* added: pick from the map in the 2D editor's Tiles tool. Alt+click (or I
+	over the scene) takes the topmost visible tile under the pointer as the
+	brush and makes its layer the current one; Alt+drag copies a rectangle
+	of the current layer as the brush -- a pattern that may mix sheets and
+	have holes, which stamping leaves alone. The brush is now a small family
+	(brush/brush.fh: SheetBrush for a palette block, MapBrush for copied
+	cells) read through cell(), covers(), first(), w and h by stamping,
+	Rect, Fill (its first tile), the ghost preview, the palette outline and
+	footer, the tile settings section, Brush -> sprite / entity and the name
+	box; brush_cols, brush_rows and brush_tile_exists are gone, and an
+	[sheet, col, row] array a host sets still works. Alt is latched at the
+	press the way Shift is. tests/fh/test_editor_brush.fh.
 * added: markers and regions in the 2D editor -- placed things that are
 	not physics bodies. An entity has a kind: body (the default), marker (a
 	named point, drawn as a pin of fixed screen size, one snap step a side

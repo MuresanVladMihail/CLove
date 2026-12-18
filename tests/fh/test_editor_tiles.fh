@@ -97,7 +97,7 @@ fn run() {
     doc_end_edit(ed);
     let block_layer = tiles_add_layer(ed);
     ed.brush = [ts.id, 0, 0, 2, 2];
-    check(brush_cols(ed.brush) == 2 && brush_rows(ed.brush) == 2,
+    check(tiles_brush(ed).w == 2 && tiles_brush(ed).h == 2,
           "a block brush is two tiles across and down");
 
     tiles_paint(ed, 8 + 16 * 30, 8 + 16 * 30, false);   # anchored at 30,30

@@ -16,9 +16,9 @@
 #      tool.again(app)            picked while it already is (Tiles: the
 #                                 palette goes away, or comes back)
 #      tool.press(app, p)         the button went down over the scene; p is
-#                                 { wx, wy, sx, sy, shift }: where, in world
-#                                 and screen units, and whether Shift was
-#                                 held at the press
+#                                 { wx, wy, sx, sy, shift, alt }: where, in
+#                                 world and screen units, and whether Shift
+#                                 and Alt were held at the press
 #      tool.drag(app, wx, wy, inside)   every frame the button stays down
 #      tool.release(app, wx, wy)  it came up
 #      tool.busy(app)             is a gesture of its own still open

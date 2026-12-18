@@ -1,0 +1,23 @@
+# ============================================================================
+#  brush/map.fh -- MapBrush: cells copied off the map
+# ----------------------------------------------------------------------------
+#  Alt+drag in the Tiles tool copies a rectangle of the current layer: the
+#  house or the tree cluster built once and wanted five more times. It can mix
+#  sheets, and a cell that held nothing is a hole -- stamping leaves whatever
+#  is under it alone. `cells` is row by row, w * h entries, each a cell or
+#  null. A sheet removed after the copy reads as holes too, rather than as
+#  cells that name nothing.
+# ============================================================================
+
+fn MapBrush(cells, w, h) {
+	let brush = TileBrush({ "w": w, "h": h, "label": "copied " + w + "x" + h });
+
+	brush.cell = fn(app, dx, dy) {
+		let c = cells[tointeger(dy * w + dx)];   # dx, dy may arrive as floats
+		if (c == null || tiles_find_set(app, c[0]) == null) { return null; }
+		return c;
+	};
+
+	brush.covers = fn(dx, dy) { return cells[tointeger(dy * w + dx)] != null; };
+	return brush;
+}

@@ -32,9 +32,11 @@ fn TileMode(spec) {
 	mode.drag = fn(app, wx, wy, inside) { return 0; };
 	mode.release = fn(app, wx, wy) { return 0; };
 
-	# the brush's block, by default: a stamp covers what the brush holds
+	# the brush's size, by default: a stamp covers what the brush holds
 	mode.footprint = fn(app) {
-		return [brush_cols(app.brush), brush_rows(app.brush)];
+		let b = tiles_brush(app);
+		if (b == null) { return [1, 1]; }
+		return [b.w, b.h];
 	};
 	return mode;
 }

@@ -1,0 +1,45 @@
+# ============================================================================
+#  brush/brush.fh -- TileBrush, the parent of what the Tiles tool paints with
+# ----------------------------------------------------------------------------
+#  A brush is a small pattern of cells, w across and h down. Painting reads it
+#  one cell at a time and never asks where it came from:
+#
+#      brush.w / brush.h       cells across and down
+#      brush.cell(app, dx, dy) [sheet id, column, row] at that offset, or null
+#                              for a hole (or a sheet the level no longer has)
+#      brush.covers(dx, dy)    is that offset part of the pattern -- what an
+#                              erase with the brush takes away
+#      brush.first(app)        the first tile of it: what Fill lays, what
+#                              Brush -> new entity wears, whose settings the
+#                              Tilemap panel shows
+#      brush.block             [sheet id, column, row, w, h] when it is a
+#                              block of one sheet, for the palette's outline;
+#                              null otherwise
+#      brush.label             how the console and the palette name it
+#
+#  Two members: SheetBrush (brush/sheet.fh), a block clicked or dragged out of
+#  the palette, and MapBrush (brush/map.fh), cells copied off the map with
+#  Alt+drag -- a pattern that may mix sheets and have holes in it.
+# ============================================================================
+
+fn TileBrush(spec) {
+	let brush = {};
+	brush.w = spec.w;
+	brush.h = spec.h;
+	brush.block = spec?.["block"];
+	brush.label = spec.label;
+
+	brush.cell = fn(app, dx, dy) { return null; };
+	brush.covers = fn(dx, dy) { return true; };
+
+	brush.first = fn(app) {
+		for (let dy = 0; dy < brush.h; dy++) {
+			for (let dx = 0; dx < brush.w; dx++) {
+				let c = brush.cell(app, dx, dy);
+				if (c != null) { return c; }
+			}
+		}
+		return null;
+	};
+	return brush;
+}
