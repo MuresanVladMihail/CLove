@@ -1203,6 +1203,17 @@ void graphics_set_camera_2d(float left, float right, float bottom, float top, fl
     }
 }
 
+void graphics_setProjection2d(struct clove_gfx_target *target, int width, int height) {
+    if (!moduleData.hasWindow || !clove_gfx) {
+        return;
+    }
+    mat4x4 ortho;
+    m4x4_newIdentity(&ortho);
+    m4x4_newOrtho(&ortho, 0, (float)width, (float)height, 0, GRAPHICS_2D_Z_NEAR,
+                  GRAPHICS_2D_Z_FAR);
+    clove_gfx->device_projection(&ortho.m[0][0], target, &moduleData.projectionMatrix.m[0][0]);
+}
+
 void graphics_set_camera_3d(float fov, float ratio, float zNear, float zFar) {
     m4x4_newIdentity(&moduleData.projectionMatrix);
     m4x4_newPerspective(&moduleData.projectionMatrix, fov, ratio, zNear, zFar);

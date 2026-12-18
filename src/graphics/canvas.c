@@ -1,6 +1,8 @@
 #include "../include/canvas.h"
 #include "../include/graphics.h"
 #include "../include/vertex.h"
+#include "backend/backend.h"
+#include "backend/gl/gl_bridge.h" /* bridge: until 0c (the colour texture's GL name) */
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -46,25 +48,38 @@ static void setup_quad(graphics_Canvas *c) {
     glBindVertexArray(0);
 }
 
-void graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
+/* The quad's vertex array and buffers; the colour texture and the target
+ * are the backend's. */
+static void free_quad(graphics_Canvas *c) {
+    glDeleteBuffers(1, &c->image.ibo);
+    glDeleteBuffers(1, &c->image.vbo);
+    glDeleteVertexArrays(1, &c->image.vao);
+    c->image.ibo = c->image.vbo = c->image.vao = 0;
+}
+
+/* The colour texture: RGBA8, zeros (transparent black), linear filters, as
+ * master's glTexImage2D(NULL) gave it; then the target, and the screen bound
+ * after with no viewport, as master's graphics_Canvas_new() left it
+ * (docs 5.14). */
+bool graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
+    if (!clove_gfx) {
+        return false;
+    }
     setup_quad(c);
-
-    glGenFramebuffers(1, &c->fbo);
-    glBindFramebuffer(GL_FRAMEBUFFER, c->fbo);
-    // create a color attachment texture
-    glGenTextures(1, &c->image.texID);
-    glBindTexture(GL_TEXTURE_2D, c->image.texID);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, c->image.texID, 0);
-
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-        clove_error("%s\n", "ERROR::FRAMEBUFFER:: Framebuffer is not complete!");
+    const clove_gfx_texture_desc desc = {width, height, CLOVE_GFX_FORMAT_RGBA8, false, true, NULL};
+    c->color = clove_gfx->texture_new(&desc);
+    c->target = c->color ? clove_gfx->target_new(c->color, false) : NULL;
     graphics_bindScreen();
     graphics_checkGLError("graphics_Canvas_new");
+    if (!c->target) {
+        clove_error("Error: could not make a %dx%d canvas\n", width, height);
+        clove_gfx->texture_free(c->color);
+        c->color = NULL;
+        free_quad(c);
+        return false;
+    }
 
+    c->image.texID = clove_gfx_gl_texture_name(c->color); /* bridge: until 0c */
     c->image.width = width;
     c->image.height = height;
     c->image.texWidth = width;
@@ -74,11 +89,22 @@ void graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
     c->image.svg = NULL;
     c->image.vectorScale = 1.0f;
     c->image.vectorPinScale = 0.0f;
+    return true;
 }
 
+/* The target before its texture; the bound canvas leaves the screen bound
+ * (backend.h target_free). Once the graphics have shut down (a canvas the
+ * script's garbage collector frees last) there is no GL to call. */
 void graphics_Canvas_free(graphics_Canvas *canvas) {
-    graphics_Image_free(&canvas->image);
-    glDeleteFramebuffers(1, &canvas->fbo);
+    if (!clove_gfx) {
+        return;
+    }
+    free_quad(canvas);
+    clove_gfx->target_free(canvas->target);
+    clove_gfx->texture_free(canvas->color);
+    canvas->target = NULL;
+    canvas->color = NULL;
+    canvas->image.texID = 0;
 }
 
 void graphics_Canvas_draw(graphics_Canvas *canvas, graphics_Quad const *quad, float x, float y,
@@ -87,18 +113,21 @@ void graphics_Canvas_draw(graphics_Canvas *canvas, graphics_Quad const *quad, fl
 }
 
 void graphics_setCanvas(graphics_Canvas *canvas) {
+    if (!clove_gfx) {
+        return;
+    }
     if (canvas != NULL) {
         int width = canvas->image.width;
         int height = canvas->image.height;
-        glBindFramebuffer(GL_FRAMEBUFFER, canvas->fbo);
-        glViewport(0, 0, width, height);
-        graphics_set_camera_2d(0, width, 0, height, GRAPHICS_2D_Z_NEAR, GRAPHICS_2D_Z_FAR);
+        clove_gfx->set_target(canvas->target);
+        glViewport(0, 0, width, height); /* step 5: the backend's viewport() */
+        graphics_setProjection2d(canvas->target, width, height);
     } else {
         int width = graphics_getWidth();
         int height = graphics_getHeight();
         graphics_bindScreen();
-        glViewport(0, 0, width, height);
-        graphics_set_camera_2d(0, width, height, 0, GRAPHICS_2D_Z_NEAR, GRAPHICS_2D_Z_FAR);
+        glViewport(0, 0, width, height); /* step 5: the backend's viewport() */
+        graphics_setProjection2d(CLOVE_GFX_SCREEN, width, height);
     }
 }
 

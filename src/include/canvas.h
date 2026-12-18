@@ -13,15 +13,22 @@
 #include "quad.h"
 #include "image.h"
 
+struct clove_gfx_texture;
+struct clove_gfx_target;
+
+/* A canvas is the graphics backend's: a render-target texture and the
+ * target that draws into it (docs/GRAPHICS_BACKEND.md §5.8). `image` draws
+ * it, with the colour texture's GL name, until phase 0c moves drawing. */
 typedef struct
 {
     graphics_Image image;
-
-    GLuint fbo;
-    GLuint rbo;
+    struct clove_gfx_texture *color;
+    struct clove_gfx_target *target;
 } graphics_Canvas;
 
-void graphics_Canvas_new(graphics_Canvas *canvas, int width, int height);
+/* False, with nothing made and the screen bound, when the backend could not
+ * make it (too big for the GPU, out of memory). */
+bool graphics_Canvas_new(graphics_Canvas *canvas, int width, int height);
 void graphics_Canvas_free(graphics_Canvas *canvas);
 
 /* The canvas owns a graphics_Image, so its size is that image's -- but a

@@ -42,6 +42,13 @@ bool graphics_isHidden(void);
  * screen" goes through here; nothing else binds framebuffer 0. */
 void graphics_bindScreen(void);
 
+struct clove_gfx_target;
+/* The 2D projection of a target of this size (NULL: the screen): top left
+ * at (0, 0), as on the screen, turned by the backend's device_projection()
+ * into what the target needs (GL: a canvas's rows run bottom-up, so its
+ * projection is flipped, master's ortho(0, w, 0, h) bit for bit). */
+void graphics_setProjection2d(struct clove_gfx_target *target, int width, int height);
+
 typedef struct {
     float red;
     float green;
