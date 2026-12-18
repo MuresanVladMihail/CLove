@@ -1,5 +1,12 @@
 version 0.8.0 not yet released
 ========================
+* fixed: SKILLS.md still called love.graphics.scale() and rotate() absolute
+	setters that throw an earlier translate() away. Since PR #27 they compose
+	into the current matrix, as in LÖVE, and so does shear(); the section is
+	now "Transforms and the scissor". The comments in the editor's camera and
+	in opt/examples/fh/physics said the same and are corrected too. The
+	scene package's README looped with `for (let e in ...)`, which FH does
+	not have; the example uses an index loop now.
 * changed: the engine API has one spelling, love.area.name. The flat
 	love_area_name that the binding tables register internally is no longer
 	reachable from a script: src/fhapi/namespace.c takes it out of FH's
