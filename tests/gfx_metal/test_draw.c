@@ -755,17 +755,19 @@ static void uniforms_later_frames(gfx_test *t, clove_gfx_shader *s) {
     }
 }
 
-/* GL's count rules: a count of 2 on the non-array
- * `amount` writes nothing; four values into float[3] set the first three. */
+/* GL's count rules and an unset extra slot: a count of 2 on the non-array
+ * `amount` writes nothing; four values into float[3] set the first three;
+ * slot 1 unset samples (0, 0, 0, 1), as an unbound GL unit. */
 static const float AMOUNT_TWICE[2] = {0.1f, 0.1f};
 static const float ARR_LONG[4] = {0.1f, 0.3f, 0.5f, 0.7f};
 static const float SHOWN_ARR_LONG[GT_RGBA] = {0.1f, 0.3f, 0.5f, 1.0f};
-static const int32_t EDGE_SHOW[] = {SHOW_AMOUNT, SHOW_ARRAY};
+static const int32_t EDGE_SHOW[] = {SHOW_AMOUNT, SHOW_ARRAY, SHOW_TEXTURE};
 
 static void uniforms_edge_frame(gfx_test *t, clove_gfx_shader *s, const clove_gfx_reflection *r) {
     clove_gfx_builtins b;
     send(t, s, r, "amount", 2, AMOUNT_TWICE);
     send(t, s, r, "arr", (int)(sizeof ARR_LONG / sizeof ARR_LONG[0]), ARR_LONG);
+    t->gfx->shader_texture(s, 1, NULL);
     t->gfx->begin_frame();
     gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
     gt_builtins(t, &b);
@@ -779,12 +781,14 @@ static void uniforms_edge_frame(gfx_test *t, clove_gfx_shader *s, const clove_gf
 }
 
 static void uniforms_probe_edge(gfx_test *t) {
+    static const unsigned char BLACK_TEXEL[GT_RGBA] = {0, 0, 0, BYTE_MAX};
     const float amount[GT_RGBA] = {AMOUNT_SECOND, OFF[0], OFF[1], 1.0f};
     unsigned char want[GT_RGBA];
     gt_bytes(amount, want);
     expect_cell(t, SHOW_AMOUNT, want, GT_EXACT, "count 2 on a non-array: nothing written");
     gt_bytes(SHOWN_ARR_LONG, want);
     expect_cell(t, SHOW_ARRAY, want, GT_EXACT, "four values into float[3]: the first three");
+    expect_cell(t, SHOW_TEXTURE, BLACK_TEXEL, GT_EXACT, "an unset extra slot is (0, 0, 0, 1)");
 }
 
 /* User uniforms: send, persist across draws and frames, re-upload only when
