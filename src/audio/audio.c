@@ -18,9 +18,9 @@
 #include "../include/streamsource.h"
 
 static struct {
-	ALCdevice* device;
-	ALCcontext* context;
-	bool suspended;   /* audio_suspend(): the app is in the background */
+    ALCdevice *device;
+    ALCcontext *context;
+    bool suspended; /* audio_suspend(): the app is in the background */
 } moduleData;
 
 static int check_openal_alc_error(ALCdevice *device, const char *where)
@@ -35,26 +35,30 @@ static int check_openal_alc_error(ALCdevice *device, const char *where)
 
 void audio_init(bool stats) {
     audio_outputInit();
+    /* The stream list exists even when there is no sound, so the engine can
+     * run silent: on iOS the device or the context can fail to come up (a
+     * launch during an audio interruption), and the game should still start. */
+    audio_StreamInit();
     moduleData.device = alcOpenDevice(NULL);
     check_openal_alc_error(moduleData.device, "alcOpenDevice");
     if (!moduleData.device) {
         clove_error("Couldn't open OpenAL default device.\n");
         return;
     }
-	moduleData.context = alcCreateContext(moduleData.device, NULL);
+    moduleData.context = alcCreateContext(moduleData.device, NULL);
     check_openal_alc_error(moduleData.device, "alcCreateContext");
     if (!moduleData.context) {
         clove_error("Couldn't create OpenAL context.\n");
         alcCloseDevice(moduleData.device);
+        moduleData.device = NULL; /* audio_close() must not close it again */
         return;
     }
 
     alcMakeContextCurrent(moduleData.context);
     check_openal_alc_error(moduleData.device, "alcMakeContextCurrent");
 
-	audio_StreamInit();
     if (stats > 0) {
-		clove_error("OpenAL version: %s\n", alGetString(AL_VERSION));
+        clove_error("OpenAL version: %s\n", alGetString(AL_VERSION));
     }
 }
 
@@ -86,20 +90,25 @@ void audio_resume(void) {
     }
 }
 
-bool audio_isSuspended(void) {
-    return moduleData.suspended;
-}
+bool audio_isSuspended(void) { return moduleData.suspended; }
 
 void audio_setVolume(float value) {
 	alListenerf(AL_GAIN, value);
 }
 
-void audio_close () {
-	alcMakeContextCurrent(NULL);
-    check_openal_alc_error(moduleData.device, "alcMakeContextCurrent(NULL)");
-	alcDestroyContext(moduleData.context);
-    check_openal_alc_error(moduleData.device, "alcDestroyContext");
+void audio_close(void) {
+    if (moduleData.context) {
+        alcMakeContextCurrent(NULL);
+        check_openal_alc_error(moduleData.device, "alcMakeContextCurrent(NULL)");
+        alcDestroyContext(moduleData.context);
+        check_openal_alc_error(moduleData.device, "alcDestroyContext");
+        moduleData.context = NULL;
+    }
     audio_outputClose();
-    alcCloseDevice(moduleData.device);
-    check_openal_alc_error(NULL, "alcCloseDevice");
+    if (moduleData.device) {
+        alcCloseDevice(moduleData.device);
+        check_openal_alc_error(NULL, "alcCloseDevice");
+        moduleData.device = NULL;
+    }
+    moduleData.suspended = false;
 }
