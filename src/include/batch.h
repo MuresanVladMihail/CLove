@@ -16,11 +16,14 @@
 #include "image.h"
 #include "vertex.h"
 
+/* CLove's values, the graphics backend's clove_gfx_usage in the same order. */
 typedef enum {
-    graphics_BatchUsage_static = GL_STATIC_DRAW,
-    graphics_BatchUsage_dynamic = GL_DYNAMIC_DRAW,
-    graphics_BatchUsage_stream = GL_STREAM_DRAW
+    graphics_BatchUsage_static = 0,
+    graphics_BatchUsage_dynamic = 1,
+    graphics_BatchUsage_stream = 2
 } graphics_BatchUsage;
+
+struct clove_gfx_buffer;
 
 typedef struct {
     graphics_Image const *texture;
@@ -33,6 +36,10 @@ typedef struct {
     bool colorSet;
     bool colorUsed;
     graphics_BatchUsage usage;
+    /* The vertices: the backend's buffer, its GL name for the raw-GL draws
+     * of phase 0c (bridge: until 0c step 8), and the vertex array that draws
+     * them with the shared index buffer. */
+    struct clove_gfx_buffer *vertices;
     GLuint vbo;
     GLuint vao;
 } graphics_Batch;

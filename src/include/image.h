@@ -29,9 +29,6 @@ typedef struct {
   //What getFilter()/getWrap() read back (gltools.h).
   graphics_Filter filter;
   graphics_Wrap wrap;
-  unsigned int vbo;
-  unsigned int ibo;
-  GLuint vao;
   //Size the image is drawn at. For vector art this stays the size the drawing
   //was authored at, no matter how big the texture behind it currently is.
   int width;
@@ -52,7 +49,11 @@ typedef struct {
 } graphics_Image;
 
 
+//The unit quad every image and canvas draws (one vertex array and two
+//backend buffers for them all); made when the graphics start, freed before
+//they stop.
 void graphics_image_init(void);
+void graphics_image_shutdown(void);
 
 //False, with no texture made, when the backend could not make it (bigger
 //than the GPU's largest texture, out of memory, no window).

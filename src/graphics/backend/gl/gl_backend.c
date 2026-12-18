@@ -3024,6 +3024,10 @@ unsigned int clove_gfx_gl_texture_name(const clove_gfx_texture *texture) {
     return texture && gl_owned(texture->epoch) ? texture->id : 0;
 }
 
+unsigned int clove_gfx_gl_buffer_name(const clove_gfx_buffer *buffer) {
+    return buffer && gl_owned(buffer->epoch) ? buffer->id : 0;
+}
+
 unsigned int clove_gfx_gl_vertex_array(void) { return gl.up ? gl.vao : 0; }
 
 /* ==== END SECTION 10 ========================================================================== */

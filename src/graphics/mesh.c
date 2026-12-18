@@ -9,20 +9,54 @@
 
 #include "../include/mesh.h"
 #include "../include/geometry.h"
+#include "backend/backend.h"
+#include "backend/gl/gl_bridge.h" /* bridge: until 0c step 8 (the buffers' GL names) */
+
+/* `bytes` from `data` into *buffer: written over the old contents (fresh
+ * storage, DISCARD) when it is the same size, else a new buffer in its
+ * place, as master's glBufferData(GL_DYNAMIC_DRAW) re-specified it; *name
+ * follows. An index buffer is bound with the backend's vertex array, as
+ * master bound the default one for it. */
+static void graphics_Mesh_upload(struct clove_gfx_buffer **buffer, GLuint *name,
+                                 clove_gfx_buffer_kind kind, const void *data, size_t bytes,
+                                 size_t *had) {
+    if (!clove_gfx) {
+        return;
+    }
+    if (*buffer && *had == bytes && bytes > 0) {
+        clove_gfx->buffer_write(*buffer, 0, data, bytes, CLOVE_GFX_WRITE_DISCARD);
+        return;
+    }
+    struct clove_gfx_buffer *made =
+        clove_gfx->buffer_new(kind, CLOVE_GFX_USAGE_DYNAMIC, bytes, data);
+    if (!made) {
+        clove_error("Error: could not make a mesh buffer of %zu bytes\n", bytes);
+        return;
+    }
+    clove_gfx->buffer_free(*buffer);
+    *buffer = made;
+    *name = clove_gfx_gl_buffer_name(made); /* bridge: until 0c step 8 */
+    *had = bytes;
+}
 
 void graphics_Mesh_new(graphics_Mesh *mesh, int vertexCount, graphics_Vertex *vertices,
                        int indexCount, unsigned int *indices, graphics_MeshDrawMode drawMode) {
     mesh->image = NULL;
     mesh->drawMode = drawMode;
-    glGenBuffers(1, &mesh->vbo);
-    glGenBuffers(1, &mesh->ibo);
+    mesh->vertices = mesh->indices = NULL;
+    mesh->vbo = mesh->ibo = 0;
+    mesh->vertexBytes = mesh->indexBytes = 0;
     graphics_Mesh_setVertices(mesh, vertices, vertexCount);
     graphics_Mesh_setIndices(mesh, indices, indexCount);
 }
 
 void graphics_Mesh_free(graphics_Mesh *mesh) {
-    glDeleteBuffers(1, &mesh->ibo);
-    glDeleteBuffers(1, &mesh->vbo);
+    if (clove_gfx) {
+        clove_gfx->buffer_free(mesh->indices);
+        clove_gfx->buffer_free(mesh->vertices);
+    }
+    mesh->indices = mesh->vertices = NULL;
+    mesh->ibo = mesh->vbo = 0;
 }
 
 void graphics_Mesh_setTexture(graphics_Mesh *mesh, graphics_Image *image) {
@@ -30,16 +64,14 @@ void graphics_Mesh_setTexture(graphics_Mesh *mesh, graphics_Image *image) {
 }
 
 void graphics_Mesh_setVertices(graphics_Mesh *mesh, graphics_Vertex *vertices, int vertexCount) {
-    glBindBuffer(GL_ARRAY_BUFFER, mesh->vbo);
-    glBufferData(GL_ARRAY_BUFFER, vertexCount * sizeof(*vertices), vertices, GL_DYNAMIC_DRAW);
+    graphics_Mesh_upload(&mesh->vertices, &mesh->vbo, CLOVE_GFX_BUFFER_VERTEX, vertices,
+                         (size_t) vertexCount * sizeof(*vertices), &mesh->vertexBytes);
     mesh->vertexCount = vertexCount;
 }
 
 void graphics_Mesh_setIndices(graphics_Mesh *mesh, unsigned int *indices, int indexCount) {
-    // The element buffer binding belongs to the VAO, including during uploads.
-    graphics_bindDefaultVao();
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mesh->ibo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indexCount * sizeof(*indices), indices, GL_DYNAMIC_DRAW);
+    graphics_Mesh_upload(&mesh->indices, &mesh->ibo, CLOVE_GFX_BUFFER_INDEX, indices,
+                         (size_t) indexCount * sizeof(*indices), &mesh->indexBytes);
     mesh->indexCount = indexCount;
     mesh->maxIndex = 0;
     for (int i = 0; i < indexCount; i++) {
