@@ -22,9 +22,12 @@
 
 void gfx_adapter_bind(gfx_test *t);
 
-/* Frames rendered before the photograph: the ring and the texture spares are
- * being reused by then (docs 13 photographs at frame 4 for the same reason). */
-enum { SPIKE_FRAMES = 5 };
+/* reference_gl.png is the scene's frame 4 ("frame 4" on screen, the wave and
+ * the sprites' angles at t = 4/60). Frames 0 to 4 are rendered and
+ * photographed; frame 4 is then rendered twice more and photographed again,
+ * a frame that adds no glyph. By then the ring and the texture spares have
+ * been reused (docs 13 photographs at frame 4 for the same reason). */
+enum { SPIKE_PHOTO_FRAME = 4, SPIKE_REPEATS = 2 };
 
 /* Room for scene_init's message and for a path. */
 enum { SPIKE_ERROR_LEN = 1024, SPIKE_PATH_LEN = 1024 };
@@ -98,13 +101,42 @@ static void check_stat(gfx_test *t, const char *name, int64_t want) {
     gt_check(t, got == want, line);
 }
 
-/* The spike scene at frame 4, read back and compared with reference_gl.png.
- * The photographed frame has 2 passes (canvas, screen) and 1 break: its new
- * '4' glyph is written into the atlas after earlier draws of the frame
- * sampled it, and v1 counts a draw as using the whole texture, so the write
- * goes in-stream. The spikes' UV-hull refinement (a draw with the default
- * effect uses only its texels) would make it an upload and the break 0; it
- * is a phase-2 optimisation (metal-plan.md). */
+/* Reads the screen, writes it as <test>_<suffix>.png and compares it with
+ * the reference. False when the read fails. */
+static bool photograph(gfx_test *t, const char *suffix) {
+    if (!gt_read(t, CLOVE_GFX_SCREEN, GFX_W, GFX_H)) {
+        return false;
+    }
+    gt_png(t, suffix);
+    check_reference(t);
+    return true;
+}
+
+/* The first frame 4 adds its '4' glyph to the atlas after earlier draws of
+ * the frame sampled it: v1 counts a draw as using the whole texture, so the
+ * write goes in-stream (1 break, so 3 passes); the spikes' UV-hull
+ * refinement would make it an upload, a phase-2 optimisation. A repeated
+ * frame 4 adds no glyph: 2 passes (canvas, screen), 0 breaks. */
+static bool spike_frames(gfx_test *t) {
+    for (int f = 0; f <= SPIKE_PHOTO_FRAME; f++) {
+        scene_frame(f);
+    }
+    check_stat(t, "last.breaks", 1);
+    check_stat(t, "last.writes.instream", 1);
+    check_stat(t, "last.passes", 2 + 1);
+    if (!photograph(t, "first")) {
+        return false;
+    }
+    for (int i = 0; i < SPIKE_REPEATS; i++) {
+        scene_frame(SPIKE_PHOTO_FRAME);
+    }
+    check_stat(t, "last.breaks", 0);
+    check_stat(t, "last.writes.instream", 0);
+    check_stat(t, "last.passes", 2);
+    return photograph(t, NULL);
+}
+
+/* The spike scene through the backend, compared with the GL reference. */
 static bool test_spike_scene(gfx_test *t) {
     char err[SPIKE_ERROR_LEN] = "";
     gfx_adapter_bind(t);
@@ -116,19 +148,9 @@ static bool test_spike_scene(gfx_test *t) {
         printf("  scene_init: %s\n", err);
         return gt_check(t, false, "scene_init");
     }
-    for (int f = 0; f < SPIKE_FRAMES; f++) {
-        scene_frame(f);
-    }
-    check_stat(t, "last.breaks", 1);
-    check_stat(t, "last.writes.instream", 1);
-    check_stat(t, "last.passes", 2);
-    bool read = gt_read(t, CLOVE_GFX_SCREEN, GFX_W, GFX_H);
+    bool ok = spike_frames(t);
     scene_shutdown();
-    if (read) {
-        gt_png(t, NULL);
-        check_reference(t);
-    }
-    return read;
+    return ok;
 }
 
 const gt_case gt_cases_spike[] = {
