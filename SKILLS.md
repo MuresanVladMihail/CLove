@@ -32,7 +32,7 @@ Keep a reference to a repeatedly used function in a local variable inside hot
 loops. Preserve compound names such as `love.ui.begin_window` and
 `love.graphics.batch.setTexture`. `love` is the engine map. Avoid shadowing it.
 Native methods use a colon. Only call module operations whose first argument is
-the correct resource type. FH closures in [Orbit](opt/packages/orbit/README.md)
+the correct resource type. FH closures in [Orbit](opt/packages/orbit/REFERENCE.md)
 use the dot syntax and capture the receiver.
 
 ```fh

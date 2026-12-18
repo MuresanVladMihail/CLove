@@ -1,5 +1,14 @@
 version 0.8.0 not yet released
 ========================
+* changed: Orbit has its own repository, github.com/MuresanVladMihail/Orbit
+	(MIT). opt/packages/orbit is now a copy of it at the commit named in
+	opt/packages/orbit/SOURCE.json (v0.1.2; the library, examples, tests and
+	guide are the same bytes as before), so a plain clone or git archive of
+	the engine still runs Aurelia and the Orbit tests. Orbit is no longer
+	edited here: tools/sync_orbit.py copies a pinned commit in, and with
+	--check (run by CI on every push and pull request) fails on an edited,
+	added or missing file. The reference moved from the folder's README.md to
+	REFERENCE.md; README.md there says what the folder is.
 * fixed: SKILLS.md still called love.graphics.scale() and rotate() absolute
 	setters that throw an earlier translate() away. Since PR #27 they compose
 	into the current matrix, as in LÖVE, and so does shear(); the section is
