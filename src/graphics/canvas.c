@@ -48,7 +48,6 @@ void graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
 
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
 		clove_error("%s\n", "ERROR::FRAMEBUFFER:: Framebuffer is not complete!");
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
 	c->image.width = width;
 	c->image.height = height;
@@ -59,6 +58,7 @@ void graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
 	c->image.svg = NULL;
 	c->image.vectorScale = 1.0f;
 	c->image.vectorPinScale = 0.0f;
+        graphics_bindScreen();
 }
 
 void graphics_Canvas_free(graphics_Canvas *canvas) {
@@ -82,10 +82,10 @@ void graphics_setCanvas(graphics_Canvas* canvas) {
 	} else {
 		int width = graphics_getWidth();
 		int height = graphics_getHeight();
-		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		glViewport(0, 0, width, height);
 		graphics_set_camera_2d(0, width, height, 0, 0.1f, 100.0f);
-	}
+                graphics_bindScreen();
+        }
 }
 
 

@@ -8,6 +8,9 @@ import subprocess
 import sys
 import tempfile
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 ORBIT = Path(__file__).resolve().parents[1] / "opt/packages/orbit"
 
 

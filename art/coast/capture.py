@@ -18,6 +18,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 from check_art import inspect, read_glb
 from profile_aurelia import COLD_FRAMES, FRAME_BUDGET_MS, PHASES, frame_time, percentile95, stage
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 ROUTE = ROOT / "tests/aurelia/duel_route.fh"
 PROBE = """
     let draw = love.scene.draw;

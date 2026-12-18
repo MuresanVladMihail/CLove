@@ -4,35 +4,41 @@
 #
 # burst.ogg is one second: a loud tone for the first quarter, then silence. So
 # tell() can be held against the sound itself, loop after loop.
+#
+# Holding it against the tone takes two readings of tell() within 0.15 s of
+# each loop. The test used to read once a frame and stop after three loops,
+# so frames some 0.15 s apart could leave it with nothing compared: CI's
+# macOS Intel runner did now and then. Each frame now reads it about every
+# millisecond for a while, and the test goes on until it has made enough
+# comparisons of both kinds, however long the frames take, up to a limit.
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn spec() {
+    return {
+        "loops": 3,         # it goes round at least this often
+        "compared": 3,      # comparisons with the tone, and with the silence, at least
+        "per_frame": 0.05,  # seconds of each frame spent reading
+        "stall": 0.25,      # seconds: readings further apart than this compare nothing
+        "limit": 20         # seconds the test may take
+    };
+}
 
 fn love_load() {
     let s = love.audio.newSource("assets/burst.ogg", "stream");
     s:setLooping(true);
+    let now = love.timer.getTime();
     s:play();
-    return {"s": s, "before": 0.0, "after": 0.0, "loops": 0, "loud": 0, "silent": 0,
-            "start": love.timer.getTime()};
+    return {"s": s, "spec": spec(), "before": 0.0, "after": 0.0, "read_at": now,
+            "loops": 0, "loud": 0, "silent": 0, "reads": 0, "stalls": 0, "start": now};
 }
 
-fn love_update(dt, self) {
-    # Frames without vsync take no time at all, and tools/check.sh gives a test
-    # 600 of them. At this pace that is nine seconds, as on a 60 Hz screen.
-    love.timer.sleep(15);
-
-    check(love.timer.getTime() - self.start < 8, "the stream never got round three times");
-
-    # The mixer runs on its own thread, so take the position on both sides of
-    # the peak. What was heard since the last frame then covers at least
-    # self.after..before, and no more than self.before..after.
-    let before = self.s:tell();
-    let mixed = love.audio.getPeaks()[0];
-    let after = self.s:tell();
-    check(before >= 0 && before < 1.001, "tell() stays within the file, it says " + tostring(before));
-
+# Compares what was heard since the reading before with what tell() said then
+# and says now.
+fn compare(self, before, mixed, after) {
     if (after < self.before) {
-        # A new loop. A frame can take a while on a busy machine, so the last
-        # position seen need not be right at the end.
+        # A new loop. Readings are close together, so the last position seen
+        # is near the end, and this one near the start.
         check(self.before - after > 0.25,
               "tell() went back from " + tostring(self.before) + " to " + tostring(after));
         self.loops = self.loops + 1;
@@ -43,14 +49,58 @@ fn love_update(dt, self) {
         check(mixed < 0.1, "tell() says silence at " + tostring(after) + ", and there is a tone");
         self.silent = self.silent + 1;
     }
+}
+
+# The mixer runs on its own thread, so take the position on both sides of the
+# peak. What was heard since the last reading then covers at least
+# self.after..before, and no more than self.before..after.
+fn read(self) {
+    let at = love.timer.getTime();
+    let before = self.s:tell();
+    let mixed = love.audio.getPeaks()[0];
+    let after = self.s:tell();
+    check(before >= 0 && before < 1.001, "tell() stays within the file, it says " + tostring(before));
+
+    if (love.timer.getTime() - self.read_at > self.spec.stall) {
+        # The process stood still for a while: a whole loop may have been
+        # heard since the last reading, so this one starts afresh.
+        self.stalls = self.stalls + 1;
+    } else {
+        compare(self, before, mixed, after);
+    }
     self.before = before;
     self.after = after;
+    self.read_at = at;
+    self.reads = self.reads + 1;
+}
 
-    if (self.loops == 3) {
-        check(self.loud > 0 && self.silent > 0, "nothing was compared with the sound");
-        println("CLOVE_TEST_OK");
-        love.event.quit();
+fn enough(self) {
+    let need = self.spec;
+    return self.loops >= need.loops && self.loud >= need.compared && self.silent >= need.compared;
+}
+
+fn too_long(self) {
+    let need = self.spec;
+    return "in " + tostring(need.limit) + " s the stream went round " + tostring(self.loops)
+         + " times, and tell() was held against the tone " + tostring(self.loud)
+         + " times and against the silence " + tostring(self.silent) + " times (it needs "
+         + tostring(need.loops) + ", " + tostring(need.compared) + " and " + tostring(need.compared)
+         + "); of " + tostring(self.reads) + " readings, " + tostring(self.stalls)
+         + " came after a stall";
+}
+
+fn love_update(dt, self) {
+    let stop_at = love.timer.getTime() + self.spec.per_frame;
+    while (love.timer.getTime() < stop_at) {
+        read(self);
+        if (enough(self)) {
+            println("CLOVE_TEST_OK");
+            love.event.quit();
+            return;
+        }
+        love.timer.sleep(1);
     }
+    check(love.timer.getTime() - self.start < self.spec.limit, too_long(self));
 }
 
 fn main() {}

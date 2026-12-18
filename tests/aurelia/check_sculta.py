@@ -14,6 +14,9 @@ KIT = ROOT / "art/sculta"
 sys.path.insert(0, str(KIT))
 from bake import convert, indices, project, read_glb, transform, unit
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 
 def check_projection():
     # The hauler roof has a centre-crossing diagonal. Changing normalization

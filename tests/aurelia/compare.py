@@ -10,6 +10,9 @@ import tempfile
 
 from PIL import Image, ImageChops, ImageStat
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 HERE = Path(__file__).resolve().parent
 GAME = HERE.parents[1] / "opt/examples/fh/aurelia"
 REFERENCE = HERE / "reference"
