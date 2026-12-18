@@ -1,0 +1,47 @@
+# A source made right after another was collected. Freeing a static source
+# left an OpenAL error behind, and the next source made took it for its own:
+# it gave up halfway and kept whatever state malloc() handed it, as often as
+# not "playing". play() then did nothing, and it was never heard.
+#
+# Each source dropped here is played first and dropped at once, while the
+# mixer is about to start it. The mixer used to read such a source after it
+# was freed; tests/audio_free goes after that with the mixer running flat out.
+#
+# half_stereo.wav is a tone at half of full scale.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_load() {
+    let s = null;
+    for (let i = 0; i < 20; i = i + 1) {
+        let dropped = love.audio.newSource("assets/half_stereo.wav", "static");
+        dropped:setVolume(0.0);
+        dropped:play();
+        dropped = null;
+        gc();
+
+        s = love.audio.newSource("assets/half_stereo.wav", "static");
+        check(s:isStopped() && !s:isPlaying(), "a new source is stopped (round " + tostring(i) + ")");
+    }
+
+    s:setLooping(true);
+    s:play();
+    check(s:isPlaying(), "play() starts it");
+    love.audio.getPeaks();
+    return {"s": s, "start": love.timer.getTime(), "loudest": 0.0};
+}
+
+# Waits until the mixer has had it, up to a limit.
+fn love_update(dt, self) {
+    love.timer.sleep(15);
+    let mixed = love.audio.getPeaks()[0];
+    if (mixed > self.loudest) { self.loudest = mixed; }
+    if (mixed > 0.4) {
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+        return;
+    }
+    check(love.timer.getTime() - self.start < 5, "in 5 s the source was never heard, the loudest was " + tostring(self.loudest));
+}
+
+fn main() {}
