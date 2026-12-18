@@ -14,7 +14,7 @@
 #     -fobjc-arc).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-header="$here/../../src/graphics/backend/backend.h"
+backend_dir=$(cd "$here/../../src/graphics/backend" && pwd)
 out=$(mktemp -d "${TMPDIR:-/tmp}/clove-gfx-header.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 strict="-pedantic-errors -Wall -Wextra -Werror"
@@ -41,9 +41,17 @@ for compiler in $c_compilers; do
     echo "gfx_backend: backend.h is valid C99 ($compiler)"
 done
 
+# The header-only checks feed one #include line to the compiler on stdin.
+# They run inside the header's folder and name it relatively: a path written
+# into stdin is never translated, so MSYS2's /d/a/... would reach a native
+# Windows compiler unchanged and not be found.
+header_only() {
+    (cd "$backend_dir" && printf '#include "backend.h"\n' | "$@" -I. -fsyntax-only -)
+}
+
 for compiler in $(found "${CXX:-}" c++ g++ clang++); do
     # shellcheck disable=SC2086
-    printf '#include "%s"\n' "$header" | "$compiler" -x c++ -std=c++11 $strict -fsyntax-only -
+    header_only "$compiler" -x c++ -std=c++11 $strict
     echo "gfx_backend: backend.h is valid C++11 ($compiler)"
 done
 
@@ -51,7 +59,6 @@ for compiler in $(found clang); do
     runtime=""
     [ "$(uname -s)" = Darwin ] || runtime="-fobjc-runtime=macosx"
     # shellcheck disable=SC2086
-    printf '#include "%s"\n' "$header" | "$compiler" -x objective-c -fobjc-arc $runtime $strict \
-        -fsyntax-only -
+    header_only "$compiler" -x objective-c -fobjc-arc $runtime $strict
     echo "gfx_backend: backend.h is valid Objective-C with ARC ($compiler)"
 done
