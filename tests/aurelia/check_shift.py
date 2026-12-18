@@ -8,6 +8,9 @@ import tempfile
 
 from capture_shift import prepare
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 
 def check(binary, folder):
     prepare(folder)

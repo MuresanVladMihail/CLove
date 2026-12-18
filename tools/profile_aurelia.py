@@ -1,4 +1,11 @@
-"""Measure the shipped callbacks from a disposable 1080p copy of Aurelia."""
+"""Measure the shipped callbacks from a disposable 1080p copy of Aurelia.
+
+Hidden by default, like every script that starts clove (CLOVE_HIDDEN=1): its
+1080p window is never on screen and takes no focus. A hidden run swaps no
+buffers, so the "present" phase times a flush and not the swap a window on
+screen waits for. CLOVE_HIDDEN=0 profiles in a window on screen, presentation
+included; on someone's computer, only when they agree to it.
+"""
 
 import argparse
 import os
@@ -109,6 +116,7 @@ def measure(binary, output, phase, warmup=COLD_FRAMES, samples=SAMPLES, arena=Fa
             CLOVE_NO_ERROR_SCREEN="1",
             CLOVE_FRAME_TRACE="1",
         )
+        env.setdefault("CLOVE_HIDDEN", "1")
         for key in (
             "AURELIA_TEST",
             "AURELIA_TERRACE",
@@ -209,6 +217,9 @@ def report(rows):
 
 
 if __name__ == "__main__":
+    if os.environ.get("CLOVE_HIDDEN", "1") not in ("", "0"):
+        print("Hidden run (CLOVE_HIDDEN=1): nothing on screen, and 'present' times no swap;"
+              " CLOVE_HIDDEN=0 profiles in a window on screen")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", nargs="?", type=Path, default=ROOT / "build/profile.png")
     mode = parser.add_mutually_exclusive_group()

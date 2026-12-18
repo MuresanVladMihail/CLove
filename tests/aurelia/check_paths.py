@@ -9,6 +9,9 @@ import tempfile
 
 from capture_shift import prepare, ROOT
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 
 def play(binary, folder, output, phase):
     env = dict(os.environ, SDL_AUDIODRIVER="dummy", AURELIA_TEST=phase,

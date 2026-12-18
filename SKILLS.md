@@ -75,6 +75,30 @@ Use [the visual guide](opt/packages/orbit/index.html) for 2D and 3D examples.
 Run `tools/check.sh` after code changes. Regenerate editor catalogues using
 `python3 -B tools/Sublime/CLove/update_api.py` after a change to the API.
 
+On a developer's computer, run every game with `CLOVE_HIDDEN=1`: tests,
+screenshots, bots. Nothing appears on screen -- no window, no Dock icon, no
+focus taken -- and the game, its sound, injected input and screenshots work as
+usual, and the log says `Hidden window (CLOVE_HIDDEN): ...`. Hidden mode hides
+the screen only: add `SDL_AUDIO_DRIVER=dummy` too, or the game's music and
+sounds play through the speakers of whoever is working. Run the bare
+`build/clove`: started from inside a `.app` bundle, macOS gives it a Dock icon
+all the same (its log says so). `tools/check.sh`, `tests/run_tests.sh` and the
+test scripts do it unless `CLOVE_HIDDEN=0` is set. To look at a frame, take it:
+
+```sh
+CLOVE_HIDDEN=1 SDL_AUDIO_DRIVER=dummy CLOVE_SCREENSHOT=/tmp/frame.png CLOVE_SCREENSHOT_FRAME=120 ./clove
+```
+
+`CLOVE_SCREENSHOT=<png>` saves frame `CLOVE_SCREENSHOT_FRAME` (60 by default)
+and quits; `CLOVE_ERROR_SCREENSHOT=<png>` saves the error screen instead. On
+macOS and Linux (Mesa) a hidden picture is the frame the window would have
+shown, byte for byte; where the engine has to draw offscreen instead (the log
+says `drawn offscreen`), a pixel on a smoothed edge can differ by up to a
+quarter of full intensity (CLAUDE.md, "Hidden runs"). A hidden run is always
+windowed: a fullscreen game is drawn and photographed at its windowed size. A
+hidden run with a script error prints it and exits 1 without the error screen,
+unless `CLOVE_ERROR_SCREENSHOT` asks for its picture.
+
 ## F9 duel bindings
 
 The 3D build exposes five functions in `love.arena`. The [controller](opt/examples/fh/aurelia/game/arena/arena.fh)
@@ -100,7 +124,9 @@ pitch rotate the offset into world space. Read the `shot` event for the launch
 position and `state.shots[i].age` for the number of simulation steps travelled.
 
 Use `python3 tools/profile_aurelia.py --arena --samples 1200` for frame times
-and their FPS equivalents. Keep the 60 Hz simulation independent of presentation.
+and their FPS equivalents. It runs hidden, so its "present" phase times no
+swap; `CLOVE_HIDDEN=0` profiles in a window on screen, only when the person at
+the computer agrees to it. Keep the 60 Hz simulation independent of presentation.
 
 ## The shape of a game
 
@@ -275,7 +301,9 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   `love.graphics.print` loads it on demand. Pass a font first
   (`love.font.getWidth(font, text)`) to measure with that one instead.
 - **Saving an image**: `love.image.save(imageData, "out.png")` writes a PNG.
-  `love.graphics.captureScreenshot(path)` writes the framebuffer instead.
+  `love.graphics.captureScreenshot(path)` writes the screen instead: what was
+  last drawn on it, also while a canvas is bound, and in a hidden run
+  (`CLOVE_HIDDEN=1`) the frame the window would have shown.
 - **Sprite batches** (`graphics_batch.c`): `newSpriteBatch` + `batch_add` /
   `batch_set` / `batch_bind` / `batch_unbind` / `batch_flush` / `batch_clear`.
 - **Canvas / render-to-texture** (`graphics_canvas.c`): `love.graphics.newCanvas`,

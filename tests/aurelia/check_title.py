@@ -11,6 +11,9 @@ from capture_shift import GAME
 sys.path.insert(0, str(GAME.parents[3] / "tools"))
 from profile_aurelia import stage
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 TITLE = r"""
 fn love_draw(g) {
     drawGame(g);

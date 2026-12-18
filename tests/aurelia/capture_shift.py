@@ -7,6 +7,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT / "opt/examples/fh/aurelia"
 # Tick number, camera XZ and point to look at. The observer moves only after
