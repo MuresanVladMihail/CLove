@@ -30,6 +30,7 @@ if(USE_FH)
 endif()
 if(USE_LUA)
     message(STATUS "CLove scripting language: Lua")
+    message(WARNING "The Lua backend (USE_LUA) is deprecated: it still builds and CI checks that it does, but it gets no new work. FH is CLove's scripting language.")
 endif()
 
 # Defines consumed by the engine sources (e.g. main.c: #ifdef USE_FH).
