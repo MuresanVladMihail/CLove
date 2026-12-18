@@ -43,4 +43,11 @@ if(CLOVE_GFX_GL)
     if(UNIX)
         target_link_libraries(gfx_gl_test m)
     endif()
+
+    # The iOS Simulator's entry point (tests/gfx_gl/ios/build.sh builds it
+    # there): compiled here, never linked, so that compile_commands.json has
+    # it and CI's clang-tidy (tools/check_native.py) checks it.
+    add_library(gfx_gl_ios_sources OBJECT EXCLUDE_FROM_ALL tests/gfx_gl/ios/main_ios.c)
+    target_include_directories(gfx_gl_ios_sources PRIVATE src/graphics/backend)
+    target_link_libraries(gfx_gl_ios_sources PRIVATE ${SDL_LIBRARIES})
 endif()

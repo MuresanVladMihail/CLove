@@ -1012,8 +1012,12 @@ static void expect_link_error(gfx_test *t, const clove_gfx_shader_desc *desc, co
     clove_gfx_shader_result result = {CLOVE_GFX_SHADER_OK, NULL, NULL, NULL};
     clove_gfx_shader *s = t->gfx->shader_new(desc, &r, &result);
     printf("  %s: %s\n", what, gt_result_log(&result, "(no log)"));
-    bool refused =
-        s == NULL && result.status == CLOVE_GFX_SHADER_LINK_ERROR && gt_result_log(&result, NULL);
+    /* GL ES runs no GLSL_330 at all: it refuses every such pair as
+     * UNSUPPORTED (backend.h), a mismatched one too. */
+    bool unsupported =
+        desc->kind == CLOVE_GFX_SHADER_GLSL_330 && result.status == CLOVE_GFX_SHADER_UNSUPPORTED;
+    bool refused = s == NULL && (result.status == CLOVE_GFX_SHADER_LINK_ERROR || unsupported) &&
+                   gt_result_log(&result, NULL);
     gt_check(t, refused || (s != NULL && !gt_has(GT_TRAIT_STRICT_LINK)), what);
     gt_check(t, s != NULL || (r.count == 0 && r.uniforms == NULL),
              "a refused shader has no reflection");

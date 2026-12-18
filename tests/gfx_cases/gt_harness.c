@@ -23,6 +23,10 @@
 
 #include <SDL3/SDL.h>
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,7 +62,11 @@ bool gt_windowless(void) { return gt_has(GT_TRAIT_WINDOWLESS); }
 
 uint32_t gt_hidden_flags(void) {
     const char *v = getenv("GFX_TEST_OFFSCREEN");
+    const char *shown = getenv("GFX_TEST_SHOWN");
     bool offscreen = v && strcmp(v, "1") == 0;
+    if (shown && strcmp(shown, "1") == 0) {
+        return 0;
+    }
     return CLOVE_GFX_WINDOW_HIDDEN | (offscreen ? CLOVE_GFX_WINDOW_OFFSCREEN : 0u);
 }
 
@@ -340,8 +348,41 @@ static bool selected(const gt_run *run, const gt_case *c) {
     return false;
 }
 
+/* The window flags of the platform, as master asks them: on iOS the window
+ * is the device's whole screen at its pixel density (graphics.c's
+ * FULLSCREEN | BORDERLESS | HIGH_PIXEL_DENSITY); elsewhere none. */
+static uint32_t platform_flags(void) {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    return CLOVE_GFX_WINDOW_FULLSCREEN | CLOVE_GFX_WINDOW_BORDERLESS |
+           CLOVE_GFX_WINDOW_HIGH_DENSITY;
+#else
+    return 0;
+#endif
+}
+
+/* A window bigger than the cases' screen (iOS: the device's) is used
+ * through GT_WIDTH x GT_HEIGHT pixels of it: resize() gives the backend that
+ * size, which its flips and its offscreen screen follow. False (printed)
+ * for a window smaller than that. */
+static bool fit_screen(gfx_test *t, SDL_Window *window) {
+    int w = 0;
+    int h = 0;
+    if (!window || !SDL_GetWindowSizeInPixels(window, &w, &h) ||
+        (w == GT_WIDTH && h == GT_HEIGHT)) {
+        return true;
+    }
+    if (w < GT_WIDTH || h < GT_HEIGHT) {
+        printf("  the window is %dx%d pixels, smaller than the cases' %dx%d\n", w, h, GT_WIDTH,
+               GT_HEIGHT);
+        return false;
+    }
+    t->gfx->resize(GT_WIDTH, GT_HEIGHT, GT_WIDTH, GT_HEIGHT);
+    return true;
+}
+
 static bool start(gfx_test *t, const gt_case *c, gt_run *run) {
-    clove_gfx_init_desc desc = {"gfx_test", GT_WIDTH, GT_HEIGHT, gt_hidden_flags(), c->msaa, 0};
+    clove_gfx_init_desc desc = {
+        "gfx_test", GT_WIDTH, GT_HEIGHT, gt_hidden_flags() | platform_flags(), c->msaa, 0};
     SDL_Window *window = NULL;
     memset(t, 0, sizeof *t);
     t->test = c;
@@ -357,6 +398,12 @@ static bool start(gfx_test *t, const gt_case *c, gt_run *run) {
         return false;
     }
     run->started_once = true;
+    if (!fit_screen(t, window)) {
+        t->gfx->shutdown();
+        printf("FAIL %s\n", c->name);
+        run->failed++;
+        return false;
+    }
     return true;
 }
 

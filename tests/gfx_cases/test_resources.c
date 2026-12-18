@@ -372,8 +372,12 @@ static void across_frame(gfx_test *t, across *a, int frame) {
     size_t offset = 0;
     void *memory = t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, sizeof v, &unit, &offset);
     if (gt_check(t, memory != NULL, "stream_alloc of the slow quad")) {
+        /* Only a ring has frames in flight for the slow shader to hold
+         * back. Without one (GL) the quad takes the image shader: the iOS
+         * Simulator's GL ES rasterizes in software, where 3000 sin() a
+         * pixel over this canvas takes minutes a frame. */
         memcpy(memory, v, sizeof v);
-        draw(t, a->slow, unit, offset, NULL, &b);
+        draw(t, gt_has(GT_TRAIT_RING) ? a->slow : t->image, unit, offset, NULL, &b);
     }
     if (frame == 0) {
         draw_buffer(t, a->b, 0, 0, ACROSS_SLOW_TOP);
