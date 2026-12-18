@@ -212,11 +212,10 @@ with vsync on, `graphics_swap()` paces to the display's refresh rate on iOS
 FH's `os_command()` called `system()`, which the iOS SDK declares
 unavailable, so FH did not compile for iOS. Fixed upstream (FH PR #28,
 merged at 1df81790): on iOS `os_command()` runs nothing and returns false,
-and `os_getOS()` is `"iOS"`. CLove's vendored FH is re-synced to it, and the
+and `os_getOS()` is `"iOS"`. CLove's vendored FH is FH main 144e6b1 (master
+re-synced it for the networking, #48, and that includes PR #28), and the
 spike's force-included `system()` shim (`src/platform/fh_ios_compat.h`) is
-gone. Two follow-ups for FH upstream are in the vendored copy already (see
-"Integration"): the editor support regenerated from PR #28's doc change,
-and one comment in `fh.h` re-indented for CLove's clang-format check.
+gone. FH's networking (ENet) compiles for iOS too.
 
 ### 2.11 New engine API (all in `claude/ios-port` or contracted here)
 
@@ -259,8 +258,8 @@ and one comment in `fh.h` re-indented for CLove's clang-format check.
    `dlopen` path (unused, but present).
 8. **Lua** is not ported to iOS (`lua_mainactivity.c` does not call
    `platform_init`); only the FH backend is.
-9. The vendored FH is FH main 1df81790 plus two small commits not yet
-   upstream (2.10); until FH takes them, a plain re-sync undoes them.
+9. FH's network sessions are served from the main loop, which does not run
+   in the background: a session times out while the app is away.
 10. Simulator quirk: SDL logs "Unbalanced calls to begin/end appearance
     transitions" at launch; harmless.
 
@@ -351,8 +350,9 @@ on every one of those branches.
 
 Done on 2026-12-18 by the integrator. `claude/ios-port` is the spike plus,
 in this order: master 81edb3ec (#38 to #49), `claude/ios-build` 7dc38123,
-`claude/ios-render` 9ae8880a, `claude/ios-runtime` 62296d20, then the
-integration commits below. Not yet a PR.
+`claude/ios-render` 9ae8880a, `claude/ios-runtime` 62296d20, the
+integration commits below, and then master 62998c79 (#48, FH networking),
+which landed meanwhile. Not yet a PR.
 
 **Conflicts and how they were resolved**
 
@@ -385,19 +385,18 @@ integration commits below. Not yet a PR.
   comments and error strings). Editor catalogs regenerated with a new
   `touch` area, the touch/visible/lowmemory callbacks, `m[3] = istouch` and
   config.fh's `identity` / `organization`.
-- FH re-synced to FH main 1df81790 (FH PR #28: no `system()` on iOS,
-  `FH_OS` "iOS"); `src/platform/fh_ios_compat.h` and its `-include` are
-  gone. The vendored copy is FH main **plus two small commits that are not
-  upstream yet**: (1) the editor support regenerated, because PR #28 changed
-  `docs/doc.mkd` without it and `gen_editor_support.py --check` fails on FH
-  main itself; (2) one comment in `fh.h` re-indented, because
-  `tools/check_native.py` checks the FH lines PR #28 added and clang-format
-  reflows that comment with them. Both are prepared as patches against FH
-  main (`0001-Regenerate-the-editor-support-...patch`,
-  `0002-fh.h-indent-the-mt19937-comment-...patch`, scratchpad
-  `integ/fh-upstream/`); once FH takes them, a plain re-sync is a no-op.
+- FH: first re-synced to FH main 1df81790 (FH PR #28: no `system()` on
+  iOS, `FH_OS` "iOS"), which needed two local touches (the editor support
+  PR #28 forgot to regenerate, one `fh.h` comment clang-format reflows). The
+  later master merge brought FH main 144e6b1, which has PR #28 and both of
+  those already, so the vendored copy is now exactly FH main 144e6b1
+  (`diff -rq` empty, microtar headers identical,
+  `gen_editor_support.py --check` passes). `src/platform/fh_ios_compat.h`
+  and its `-include` are gone.
 - `tools/check_native.py` (clang-format + clang-tidy on changed lines) passes
-  against master and against the push baseline 4d6b14f. Long functions are
+  against master and against the push baseline 4d6b14f, with clang-format
+  18.1.8 and with the 18.1.3 the station-07 runner has (the two disagree on
+  `{ #name, fn_##name }`; touch.c's `DEF_FN` is fenced off). Long functions are
   split (`handle_event`, `graphics_Texture_setFilter`, the error screen's
   `draw`, `touch_handleEvent`, `filesystem_useSaveDirectory`, the
   lifecycle's `push_transition`, `platform_init`) and magic numbers named.
@@ -408,16 +407,19 @@ integration commits below. Not yet a PR.
 - `tools/check.sh` runs the touch, lifecycle and terminate fixtures;
   tests/README.md lists the new tests.
 
-**Verified**
+**Verified** (on the final tree, after the second master merge, unless
+noted)
 
 - Desktop, macOS: `tools/check.sh` and `tools/check.sh --2d` pass with
-  nothing skipped (108/108 FH tests, the buttons/touch/lifecycle/terminate
+  nothing skipped (110/110 FH tests, the buttons/touch/lifecycle/terminate
   and audio-format fixtures, FH's sanitized suite, the native checks, the
-  3D/Aurelia checks in the first). `tests/check_api.py`: 615 functions.
+  3D/Aurelia checks in the first). `tests/check_api.py`: 615 functions
+  (before the second merge, which added no CLove binding).
 - Stuck in the Box on desktop (`tools/shot.sh`, seed 1): title 120,
   training 300, arena autoplay 600 and 3600, shop 120, game over 120 --
-  every PNG byte-identical to master 81edb3ec's engine. A 36000-frame
-  autoplay (seed 7, box 13, score 507480) exits 0, also byte-identical.
+  every PNG byte-identical to master 62998c79's engine (and, before the
+  second merge, to 81edb3ec's). A 36000-frame autoplay (seed 7, box 13,
+  score 507480) exits 0, also byte-identical.
 - iPhone 17 Pro simulator (iOS 26.2), the game bundled (126 files, 9.1 MB:
   main.fh, config.fh, icon.png, src/, assets/): title, the start menu,
   TRAINING, PLAY with the stick, JUMP, FIRE and DASH tapped and held (two
@@ -427,8 +429,12 @@ integration commits below. Not yet a PR.
   to the other landscape. A 10-minute `STUCK_AUTOPLAY=1` run at
   `CLOVE_IOS_LOW_DPI=1`: 59-60 fps paced, box 14, no errors, RSS 293 ->
   303 MB. One 4-second launch with real audio: the device opened, no errors.
-  `platform/ios/run_tests_sim.sh`: **108/108**, none skipped, every test
-  ending by itself.
+  (These on the tree before the second master merge; on the final tree:
+  the app rebuilt with FH's networking, title, PLAY with the stick and JUMP
+  held together, HOME and back on the same pid with 0% CPU away.)
+  `platform/ios/run_tests_sim.sh`: **110/110** on the final tree (108/108
+  before the merge), none skipped, every test ending by itself, `test_net`
+  included.
 
 **Known gaps**
 
