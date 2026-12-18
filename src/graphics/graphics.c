@@ -22,17 +22,14 @@
 #include "../include/shader.h"
 #include "../include/geometry.h"
 #include "../include/svg.h"
-#include "../include/offscreen.h"
+#include "backend/backend.h"
+#include "backend/gl/gl_bridge.h" /* bridge: until 0c (graphics_bindDefaultVao) */
 
 /* The implementation lives in image/imagedata.c; this is just the declarations. */
 #include "../include/stb_image_write.h"
 
 #ifdef CLOVE_IOS
 #include <CoreFoundation/CoreFoundation.h>
-#endif
-
-#ifndef SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG
-#define SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG 0x0002
 #endif
 
 /* Samples per pixel of the window's framebuffer. Desktop asks for 4x (and
@@ -48,18 +45,16 @@
 #endif
 
 static struct {
+    /* The window and its context are the graphics backend's (clove_gfx,
+     * docs/GRAPHICS_BACKEND.md §3); shared code keeps the window's handle. */
     SDL_Window *window;
-    SDL_GLContext context;
-    SDL_WindowFlags w_flags;
-    GLuint defaultVao;
-    /* The framebuffer that draws to the window. 0 on desktop; on iOS SDL
-     * renders into an FBO of its own (EAGL has no window-system framebuffer),
-     * so "back to the screen" has to bind this, never 0. */
-    GLint defaultFramebuffer;
-    /* With MSAA on iOS, the single-sample FBO SDL resolves into before it
-     * presents (0 without MSAA, and always 0 on desktop). */
-    GLint resolveFramebuffer;
+    uint32_t gfxFlags; /* CLOVE_GFX_WINDOW_* the backend makes the window with */
     int msaaSamples;
+    /* The screen's size as the backend was last told (resize()): what a
+     * screenshot reads. */
+    int screenWidth;
+    int screenHeight;
+    bool frameOpen; /* the backend's frame is begun (graphics_frame()) */
 
 #ifdef CLOVE_IOS
     /* SDL cannot do vsync on iOS: graphics_swap() paces the loop itself
@@ -146,63 +141,12 @@ void graphics_setHidden(bool hidden, bool offscreen) {
 
 bool graphics_isHidden(void) { return moduleData.hidden; }
 
-#ifdef CLOVE_ES
-/* A multisampled framebuffer cannot be read on ES. With CLOVE_IOS_MSAA the
- * window's is resolved into the single-sample one SDL presents from (which the
- * swap is about to overwrite with the same resolve), and that is read. A blit
- * is clipped by the scissor test and maybe by the colour mask, so both are off
- * for it; they and both bindings are put back. */
-static GLuint graphics_resolveWindow(void) {
-    int w = 0;
-    int h = 0;
-    SDL_GetWindowSizeInPixels(moduleData.window, &w, &h);
-    GLint draw = 0;
-    GLint read = 0;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
-    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
-    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
-    GLboolean mask[RGBA_BYTES];
-    glGetBooleanv(GL_COLOR_WRITEMASK, mask);
-    glDisable(GL_SCISSOR_TEST);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)moduleData.defaultFramebuffer);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)moduleData.resolveFramebuffer);
-    glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-
-    if (scissor) {
-        glEnable(GL_SCISSOR_TEST);
-    }
-    glColorMask(mask[0], mask[1], mask[2], mask[RGBA_BYTES - 1]);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw);
-    return (GLuint)moduleData.resolveFramebuffer;
-}
-#endif
-
-/* The framebuffer that is the screen: the window's own, or the offscreen one
- * a hidden window draws into when its own does not keep what is drawn
- * (graphics_initHiddenScreen()). This is the one place that knows. The
- * window's own is 0 on desktop; on iOS it is the framebuffer SDL's UIKit
- * backend renders into (EAGL has no window-system framebuffer), never 0. To be
- * read, a multisampled screen is resolved first: an offscreen one by
- * offscreen_readFramebuffer(), an iOS window's by graphics_resolveWindow();
- * glReadPixels resolves a desktop window's by itself. */
-static GLuint graphics_screenFramebuffer(bool reading) {
-    GLuint offscreen = offscreen_drawFramebuffer();
-    if (offscreen != 0) {
-        return reading ? offscreen_readFramebuffer() : offscreen;
-    }
-#ifdef CLOVE_ES
-    if (reading && moduleData.resolveFramebuffer != 0) {
-        return graphics_resolveWindow();
-    }
-#endif
-    return (GLuint)moduleData.defaultFramebuffer;
-}
-
+/* The screen is the backend's: the window's own framebuffer, SDL's on iOS,
+ * or the offscreen one of a hidden run. */
 void graphics_bindScreen(void) {
-    glBindFramebuffer(GL_FRAMEBUFFER, graphics_screenFramebuffer(false));
+    if (clove_gfx) {
+        clove_gfx->set_target(CLOVE_GFX_SCREEN);
+    }
 }
 
 SDL_Window *graphics_getWindow(void) {
@@ -213,13 +157,10 @@ SDL_Window *graphics_getWindow(void) {
 }
 
 
+/* The one vertex array the backend draws with, master's default VAO (a
+ * core profile needs one bound for glVertexAttribPointer and glDraw*). */
 void graphics_bindDefaultVao(void) {
-    // In core profile (macOS), a VAO must be bound for glVertexAttribPointer / glDraw*.
-    // Create a default VAO lazily in case init path changes.
-    if (moduleData.defaultVao == 0) {
-        glGenVertexArrays(1, &moduleData.defaultVao);
-    }
-    glBindVertexArray(moduleData.defaultVao);
+    glBindVertexArray(clove_gfx_gl_vertex_array()); /* bridge: until 0c */
 }
 
 bool graphics_isGLDebug(void) { return moduleData.glDebug; }
@@ -256,88 +197,6 @@ int graphics_checkGLError(const char *where) {
     return count;
 }
 
-#ifdef CLOVE_IOS
-static float ios_refreshRate(void);
-#endif
-
-/* Runs with the screen bound, which a hidden run may have moved offscreen
- * (graphics_initHiddenScreen()): the samples are the screen's, and the
- * window's own framebuffer is printed apart from it. */
-static void printGLLimits(void) {
-    GLfloat lineRange[2] = {0.0f, 0.0f};
-    GLint maxTexture = 0, maxSamples = 0, samples = 0;
-    glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, lineRange);
-    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);
-    glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
-    glGetIntegerv(GL_SAMPLES, &samples);
-    printf("CLove GL: line width %g..%g, max texture %d, max samples %d, screen samples %d, "
-           "window framebuffer %d, screen framebuffer %u\n",
-           lineRange[0], lineRange[1], maxTexture, maxSamples, samples,
-           (int)moduleData.defaultFramebuffer, graphics_screenFramebuffer(false));
-#ifdef CLOVE_IOS
-    {
-        SDL_DisplayID display = SDL_GetDisplayForWindow(moduleData.window);
-        const SDL_DisplayMode *mode = display ? SDL_GetCurrentDisplayMode(display) : NULL;
-        printf("CLove GL: display refresh %g Hz, frames paced at %g Hz with vsync\n",
-               mode ? mode->refresh_rate : 0.0f, ios_refreshRate());
-    }
-#endif
-    graphics_checkGLError("GL limits");
-}
-
-/* Two colours a hidden window's own framebuffer is cleared to and read back
- * in, at start-up. One that keeps nothing cannot give back both. */
-static const GLubyte PROBE_COLORS[][RGBA_BYTES] = {{255, 0, 255, 255}, {0, 255, 0, 255}};
-
-static void graphics_clearTo(const GLubyte *color) {
-    GLfloat c[RGBA_BYTES];
-    for (int k = 0; k < RGBA_BYTES; k++) {
-        c[k] = (GLfloat)color[k] / UCHAR_MAX;
-    }
-    glClearColor(c[0], c[1], c[2], c[RGBA_BYTES - 1]);
-    glClear(GL_COLOR_BUFFER_BIT);
-}
-
-/* Whether the bound framebuffer reads back `color` at two corners and the middle. */
-static bool graphics_readsBack(const GLubyte *color, int width, int height) {
-    const int points[][2] = {{0, 0}, {width - 1, height - 1}, {width / 2, height / 2}};
-    for (size_t i = 0; i < SDL_arraysize(points); i++) {
-        GLubyte got[RGBA_BYTES] = {0};
-        glReadPixels(points[i][0], points[i][1], 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, got);
-        if (memcmp(got, color, RGBA_BYTES) != 0) {
-            return false;
-        }
-    }
-    return true;
-}
-
-/* Whether a hidden window's own framebuffer keeps what is drawn into it.
- *
- * OpenGL leaves the pixels of a window that is not on screen undefined. macOS
- * and Mesa keep them all the same, and then a frame drawn there is the frame
- * the window would show, to the last bit: the same drawable, pixel format and
- * sample pattern. So it is cleared to two colours in turn and each is read
- * back. An incomplete framebuffer, a GL error or another colour, and the
- * offscreen framebuffer (offscreen.c) stands in for it. */
-static bool graphics_ownScreenKeeps(int width, int height) {
-    while (glGetError() != GL_NO_ERROR) {
-    }
-    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)moduleData.defaultFramebuffer);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        return false;
-    }
-    glDisable(GL_SCISSOR_TEST);
-    bool kept = true;
-    for (size_t i = 0; i < SDL_arraysize(PROBE_COLORS) && kept; i++) {
-        graphics_clearTo(PROBE_COLORS[i]);
-        kept = graphics_readsBack(PROBE_COLORS[i], width, height);
-    }
-    graphics_Color bg = moduleData.backgroundColor;
-    glClearColor(bg.red, bg.green, bg.blue, bg.alpha);
-    glClear(GL_COLOR_BUFFER_BIT);
-    return kept && glGetError() == GL_NO_ERROR;
-}
-
 /* A .app bundle's Info.plist makes the process a regular app, Dock icon and
  * all, before SDL starts, and SDL_HINT_MAC_BACKGROUND_APP cannot undo that. */
 static void graphics_warnIfBundled(void) {
@@ -350,127 +209,41 @@ static void graphics_warnIfBundled(void) {
 #endif
 }
 
-/* WGL reports the samples of a hidden window's framebuffer but does not resolve
- * them: on Windows (Mesa llvmpipe in CI) a frame read back there has unsmoothed
- * edges. So on Windows the offscreen framebuffer, with its explicit resolve,
- * is always the screen of a hidden window. */
-#ifdef SDL_PLATFORM_WINDOWS
-static const bool OWN_SCREEN_ALLOWED = false;
-#else
-static const bool OWN_SCREEN_ALLOWED = true;
+/* The state every 2D draw expects, on the CPU: the backend's init() set it
+ * on the GPU, the initial-blend quirk included (backend.h init, spec 5.14),
+ * which a blend() here would end. */
+static void graphics_setDefaultState(void) {
+    for (int i = 0; i < RGBA_BYTES; i++) {
+        moduleData.colorMask[i] = true;
+    }
+    moduleData.blendMode = graphics_BlendMode_alpha;
+    moduleData.scissorSet = false;
+}
+
+#ifdef CLOVE_IOS
+static float ios_refreshRate(void);
 #endif
 
-/* The screen a hidden window draws into: its own framebuffer when that keeps
- * what is drawn, else an offscreen one as deep in samples as the window's,
- * asked of framebuffer 0 while it is still the one bound. CLOVE_HIDDEN=offscreen
- * skips the window's. The line it prints tells whoever reads the log that the
- * run was hidden, and on which screen. */
-static void graphics_initHiddenScreen(int width, int height) {
-    GLint samples = 0;
-    glGetIntegerv(GL_SAMPLES, &samples);
-    bool own =
-        OWN_SCREEN_ALLOWED && !moduleData.forceOffscreen && graphics_ownScreenKeeps(width, height);
-    if (!own && !offscreen_create(width, height, samples) && !offscreen_create(width, height, 0)) {
-        clove_error("Error: could not create the screen of a hidden window\n");
-    }
-    graphics_bindScreen();
-    printf("Hidden window (CLOVE_HIDDEN): frames drawn %s, %d samples\n",
-           own ? "in the window's own framebuffer" : "offscreen", (int)samples);
+/* What a hidden window paces its frames by: one refresh of the display it is
+ * on (graphics_presentHidden()). Its screen is the backend's. */
+static void graphics_initHiddenPace(void) {
     graphics_warnIfBundled();
-
     const SDL_DisplayMode *mode =
         SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(moduleData.window));
     float hz = mode && mode->refresh_rate > 0 ? mode->refresh_rate : FALLBACK_REFRESH_HZ;
     moduleData.refreshNs = (Uint64)((double)SDL_NS_PER_SECOND / hz);
 }
 
-/*
- * glewInit() is glewContextInit(), which loads the GL functions CLove calls,
- * followed by the window-system extensions (GLX on Linux, WGL on Windows),
- * which CLove never calls: creating the context and the swap interval are
- * SDL's. Under Wayland, or X11 with EGL, SDL's context is an EGL one, there is
- * no GLX display, and glewInit() returns GLEW_ERROR_NO_GLX_DISPLAY with every
- * GL function already loaded. Treating that as fatal left the renderer half
- * set up and the game crashed on its first draw, so only the context part
- * runs.
- *
- * GLEW_VERSION_3_3 is set only when the context reports 3.3 and its entry
- * points loaded: without it every draw would call a null pointer.
- */
-#ifdef CLOVE_ES
-/* OpenGL ES 3.0 is the OpenGLES framework on iOS, linked like any library:
- * no GLEW, nothing to load. */
-static bool graphics_loadGL(void) { return true; }
-#else
-static bool graphics_loadGL(void) {
-    glewExperimental = true;
-    GLenum res = glewContextInit();
-
-    if (res != GLEW_OK) {
-        clove_error("Error: Could not load OpenGL: %s\n", (const char *)glewGetErrorString(res));
-        return false;
-    }
-    if (!GLEW_VERSION_3_3) {
-        clove_error("Error: OpenGL 3.3 is needed, the driver offers %s\n",
-                    (const char *)glGetString(GL_VERSION));
-        return false;
-    }
-    return true;
-}
-#endif
-
-/* The GL state every 2D draw expects. */
-static void graphics_setDefaultState(void) {
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-
-    graphics_setColorMask(true, true, true, true);
-    graphics_setBlendMode(graphics_BlendMode_alpha);
-    glEnable(GL_BLEND);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_DEPTH_TEST);
-    glEnable(GL_SCISSOR_TEST);
-    glDepthMask(GL_FALSE);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    graphics_clearScissor();
-}
-
-/* The window's framebuffer: 0 on desktop. On iOS it is SDL's own FBO -- the
- * MSAA one when there is MSAA -- and SDL publishes it as a window property;
- * whatever is bound right after the context is made current is the fallback. */
-static void graphics_findWindowFramebuffer(void) {
-    moduleData.defaultFramebuffer = 0;
-    moduleData.resolveFramebuffer = 0;
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &moduleData.defaultFramebuffer);
-#ifdef CLOVE_IOS
-    SDL_PropertiesID props = SDL_GetWindowProperties(moduleData.window);
-    moduleData.defaultFramebuffer = (GLint)SDL_GetNumberProperty(
-        props, SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER, moduleData.defaultFramebuffer);
-    moduleData.resolveFramebuffer = (GLint)SDL_GetNumberProperty(
-        props, SDL_PROP_WINDOW_UIKIT_OPENGL_RESOLVE_FRAMEBUFFER_NUMBER, 0);
-    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)moduleData.defaultFramebuffer);
-#endif
-}
-
-/* Leaves graphics_isCreated() false when OpenGL could not be loaded. */
+/* After the backend's init(), which loaded GL, found the window's
+ * framebuffer, set the viewport, bound the default vertex array, made a
+ * hidden run's screen and printed CLOVE_GL_DEBUG's limits (master's
+ * graphics_init_window() up to its error sweep). */
 static void graphics_init_window(int width, int height) {
-    if (!graphics_loadGL()) {
-        return;
-    }
-    graphics_findWindowFramebuffer();
-
-    glViewport(0, 0, width, height);
-
-    // Default VAO required for core profile rendering.
-    glGenVertexArrays(1, &moduleData.defaultVao);
-    glBindVertexArray(moduleData.defaultVao);
-
+    moduleData.screenWidth = width;
+    moduleData.screenHeight = height;
+    moduleData.frameOpen = false;
     if (moduleData.hidden) {
-        graphics_initHiddenScreen(width, height);
-    }
-
-    // Clear any GL errors that might have been generated during context/glew init.
-    while (glGetError() != GL_NO_ERROR) {
+        graphics_initHiddenPace();
     }
 
     matrixstack_init();
@@ -490,44 +263,14 @@ static void graphics_init_window(int width, int height) {
     graphics_shader_init();
     graphics_setDefaultState();
 
-    if (moduleData.glDebug) {
-        printGLLimits();
+#ifdef CLOVE_IOS
+    if (moduleData.glDebug) { /* the backend printed the GL limits; the pace is shared */
+        SDL_DisplayID display = SDL_GetDisplayForWindow(moduleData.window);
+        const SDL_DisplayMode *mode = display ? SDL_GetCurrentDisplayMode(display) : NULL;
+        printf("CLove GL: display refresh %g Hz, frames paced at %g Hz with vsync\n",
+               mode ? mode->refresh_rate : 0.0f, ios_refreshRate());
     }
-}
-
-/*
- * SDL reads the pixel format attributes (colour sizes, depth, stencil,
- * multisampling) when the *window* is created and the context attributes
- * (version, profile, flags) when the context is created, so every attribute
- * has to be set before SDL_CreateWindow - setting them afterwards, as this
- * code used to, silently threw the multisampling and buffer sizes away.
- */
-static void graphics_setGLAttributes(int msaa_samples) {
-#ifdef CLOVE_ES
-    /* OpenGL ES 3.0 -- the highest EAGL offers, and what the shaders in
-     * list_shaders.h are written against when CLOVE_ES is set. */
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
-#else
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
 #endif
-
-    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, msaa_samples > 0 ? 1 : 0);
-    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, msaa_samples);
-
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_BUFFER_SIZE, 32);
-    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
 }
 
 /* A desktop window is created hidden and shown with the first frame
@@ -563,17 +306,52 @@ static const bool FULLSCREEN_ON_SHOW = false;
  * before graphics_init() can return without a window, so that
  * graphics_setMode() creates the first one with these flags all the same. */
 static void graphics_setWindowFlags(bool resizable) {
-    moduleData.w_flags = (SDL_WindowFlags)(SDL_WINDOW_OPENGL);
+    moduleData.gfxFlags = 0;
     moduleData.showPending = SHOW_WITH_FIRST_FRAME && !moduleData.hidden;
     moduleData.onScreen = false;
     moduleData.framePrepared = false;
     moduleData.staged = false;
-    if (moduleData.hidden || moduleData.showPending) {
-        moduleData.w_flags = (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_HIDDEN);
+    if (moduleData.hidden) {
+        moduleData.gfxFlags |= CLOVE_GFX_WINDOW_HIDDEN;
+        moduleData.gfxFlags |= moduleData.forceOffscreen ? CLOVE_GFX_WINDOW_OFFSCREEN : 0u;
+    }
+    if (moduleData.showPending) {
+        moduleData.gfxFlags |= CLOVE_GFX_WINDOW_SHOW_LATER;
     }
     if (resizable) {
-        moduleData.w_flags = (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_RESIZABLE);
+        moduleData.gfxFlags |= CLOVE_GFX_WINDOW_RESIZABLE;
     }
+}
+
+/* The backend makes the window and its context (SDL_GL attributes, the MSAA
+ * fallback, GL's loading: docs/GRAPHICS_BACKEND.md §3) with the flags
+ * graphics_setWindowFlags() chose and the swap interval asked for; then the
+ * window gets its place. False, logged, when no backend could start. */
+static bool graphics_startBackend(int width, int height, bool vsync) {
+    moduleData.swapInterval = vsync ? 1 : 0;
+    clove_gfx_init_desc desc = {moduleData.title,      width,
+                                height,                moduleData.gfxFlags,
+                                moduleData.msaaSamples, moduleData.swapInterval};
+    if (!clove_gfx_start(&desc, &moduleData.window)) {
+        clove_error("Error: Could not create the window and its graphics: %s\n", SDL_GetError());
+        moduleData.window = NULL;
+        return false;
+    }
+#ifndef CLOVE_IOS
+    SDL_SetWindowPosition(moduleData.window, moduleData.x, moduleData.y);
+#endif
+    return true;
+}
+
+/* The backend's names for what master printed with glGetString. */
+static void graphics_printStats(void) {
+    clove_gfx_caps caps;
+    clove_gfx->caps(&caps);
+    printf("Sdl version: %d.%d.%d\n", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION);
+    printf("OpenGL version: %s\n", caps.api_version);
+    printf("GLSL version: %s\n", caps.shading_version);
+    printf("Vendor: %s\n", caps.vendor);
+    printf("Renderer: %s\n", caps.renderer);
 }
 
 void graphics_init(int width, int height, bool resizable, bool stats, bool show) {
@@ -610,10 +388,10 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
      * Simulator's OpenGL ES is a software rasterizer, and at 3x it is
      * fill-bound (a full game ran at ~12 fps at 3x, ~90 fps at 1x); a device
      * GPU is not. Pass it as SIMCTL_CHILD_CLOVE_IOS_LOW_DPI=1. */
-    moduleData.w_flags =
-        (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS);
+    moduleData.gfxFlags =
+        moduleData.gfxFlags | CLOVE_GFX_WINDOW_FULLSCREEN | CLOVE_GFX_WINDOW_BORDERLESS;
     if (!SDL_getenv("CLOVE_IOS_LOW_DPI")) {
-        moduleData.w_flags = (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        moduleData.gfxFlags |= CLOVE_GFX_WINDOW_HIGH_DENSITY;
     }
     /* CLOVE_IOS_MSAA=<samples> (e.g. 4) turns multisampling on, to judge
      * the look and the cost on a device. */
@@ -627,52 +405,11 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
 #else
     moduleData.msaaSamples = CLOVE_WINDOW_MSAA;
 #endif
-    graphics_setGLAttributes(moduleData.msaaSamples);
-    /* SDL3's SDL_CreateWindow() takes no position; it is set afterwards. */
-    moduleData.window = SDL_CreateWindow(moduleData.title, width, height, moduleData.w_flags);
-    if (moduleData.window) {
-#ifndef CLOVE_IOS
-        SDL_SetWindowPosition(moduleData.window, moduleData.x, moduleData.y);
-#endif
-        moduleData.context = SDL_GL_CreateContext(moduleData.window);
+    if (!graphics_startBackend(width, height, true)) {
+        return;
     }
-
-    if (!moduleData.window || !moduleData.context) {
-        /*
-         * 4x multisampling isn't available everywhere (software renderers,
-         * remote desktops, old drivers): drop it and try once more rather
-         * than refusing to start.
-         */
-        if (moduleData.window) {
-            SDL_DestroyWindow(moduleData.window);
-            moduleData.window = NULL;
-        }
-
-        moduleData.msaaSamples = 0;
-        graphics_setGLAttributes(0);
-        moduleData.window = SDL_CreateWindow(moduleData.title, width, height, moduleData.w_flags);
-        if (!moduleData.window) {
-            clove_error("Error: Could not create window :O %s\n", SDL_GetError());
-            return;
-        }
-
-        moduleData.context = SDL_GL_CreateContext(moduleData.window);
-        if (!moduleData.context) {
-            clove_error("Error: Could not create window context! %s\n", SDL_GetError());
-            return;
-        }
-    }
-
-    //moduleData.surface = SDL_GetWindowSurface(moduleData.window);
-    /* This makes our buffer swap synchronized with the monitor's vertical refresh */
-    graphics_setVsync(true);
-
     if (stats > 0) {
-        printf("Sdl version: %d.%d.%d\n", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION);
-        printf("OpenGL version: %s\n", glGetString(GL_VERSION));
-        printf("GLSL version: %s\n", glGetString(GL_SHADING_LANGUAGE_VERSION));
-        printf("Vendor: %s\n", glGetString(GL_VENDOR));
-        printf("Renderer: %s\n", glGetString(GL_RENDERER));
+        graphics_printStats();
     }
 
 #ifdef CLOVE_IOS
@@ -687,13 +424,8 @@ void graphics_shutdown() {
     svg_shutdown();
 
     if (moduleData.hasWindow) {
-        if (moduleData.defaultVao) {
-            glDeleteVertexArrays(1, &moduleData.defaultVao);
-            moduleData.defaultVao = 0;
-        }
-        offscreen_free();
-        SDL_GL_DestroyContext(moduleData.context);
-        SDL_DestroyWindow(moduleData.window);
+        clove_gfx_stop(); /* its vertex array, screen, context and the window */
+        moduleData.window = NULL;
     }
     moduleData.hasWindow = false;
     SDL_Quit();
@@ -714,7 +446,31 @@ void graphics_setColor(float red, float green, float blue, float alpha) {
     moduleData.foregroundColor.alpha = alpha;
 }
 
+/* The backend's frame opens lazily, before the first clear or draw of a
+ * frame -- love_load, love_update and the error screen draw too -- and
+ * graphics_swap() ends it (backend.h begin_frame). */
+static void graphics_frame(void) {
+    if (!moduleData.frameOpen && clove_gfx) {
+        clove_gfx->begin_frame();
+        moduleData.frameOpen = true;
+    }
+}
+
+/* Ends the frame, opened or not: presenting is end_frame's. */
+static void graphics_endFrame(clove_gfx_frame_end how) {
+    graphics_frame();
+    clove_gfx->end_frame(how);
+    moduleData.frameOpen = false;
+}
+
+void graphics_finish(void) {
+    if (clove_gfx) {
+        clove_gfx->finish();
+    }
+}
+
 void graphics_clear(void) {
+    graphics_frame();
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
@@ -789,7 +545,7 @@ static void ios_pace(void) {
  * screen; with vsync off it runs as fast as it can, as it does on screen. A
  * screenshot reads the frame before the swap, as on screen. */
 static void graphics_presentHidden(void) {
-    SDL_GL_SwapWindow(moduleData.window);
+    graphics_endFrame(CLOVE_GFX_OFFSCREEN); /* the backend swaps, interval 0 */
     if (moduleData.swapInterval != 0) {
         Uint64 frameNs = moduleData.refreshNs * (Uint64)SDL_abs(moduleData.swapInterval);
         Uint64 elapsed = SDL_GetTicksNS() - moduleData.lastPresentNs;
@@ -908,7 +664,7 @@ static void graphics_showWithFirstFrame(void) {
     if (!moduleData.showPending) {
         return;
     }
-    glFinish();
+    graphics_finish();
     graphics_unstageFullscreen();
     graphics_showWindow();
 }
@@ -959,38 +715,10 @@ void graphics_beginFrame(void) {
     if (early) {
         graphics_clear(); /* what the window shows until the game's first frame */
     }
-    SDL_GL_SetSwapInterval(0);
-    SDL_GL_SwapWindow(moduleData.window);
-    SDL_GL_SetSwapInterval(moduleData.swapInterval);
+    clove_gfx->set_vsync(0);
+    graphics_endFrame(CLOVE_GFX_PRESENT);
+    clove_gfx->set_vsync(moduleData.swapInterval);
 }
-
-#ifdef CLOVE_IOS
-/* SDL's UIKit swap (SDL_uikitopenglview.m, swapBuffers) presents the bound
- * renderbuffer and, with MSAA (CLOVE_IOS_MSAA), first blits from the bound
- * READ framebuffer into the view's, under the scissor, then binds its MSAA
- * framebuffer for drawing. A frame may end with a canvas bound or a
- * scissor on: for the swap the window's framebuffer and renderbuffer are
- * bound and the scissor is off, and the frame's binding and scissor come
- * back after (tests/ios_present). */
-static void ios_swap(void) {
-    GLint bound = 0;
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
-    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
-    SDL_PropertiesID props = SDL_GetWindowProperties(moduleData.window);
-    GLuint renderbuffer =
-        (GLuint)SDL_GetNumberProperty(props, SDL_PROP_WINDOW_UIKIT_OPENGL_RENDERBUFFER_NUMBER, 0);
-    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)moduleData.defaultFramebuffer);
-    glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
-    if (scissor) {
-        glDisable(GL_SCISSOR_TEST);
-    }
-    SDL_GL_SwapWindow(moduleData.window);
-    if (scissor) {
-        glEnable(GL_SCISSOR_TEST);
-    }
-    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)bound);
-}
-#endif
 
 void graphics_swap(void) {
     if (!moduleData.hasWindow) {
@@ -1004,11 +732,7 @@ void graphics_swap(void) {
         ios_pace();
 #endif
         graphics_showWithFirstFrame();
-#ifdef CLOVE_IOS
-        ios_swap();
-#else
-        SDL_GL_SwapWindow(moduleData.window);
-#endif
+        graphics_endFrame(CLOVE_GFX_PRESENT); /* iOS: the backend's swap binds the screen */
     }
     moduleData.onScreen = true;
 }
@@ -1116,7 +840,7 @@ int *graphics_getDesktopDimension() {
      * mode in points and turns it with the interface orientation, so in
      * landscape this is the same as the full-screen window. */
     float density = dm->pixel_density > 0.0f ? dm->pixel_density : 1.0f;
-    if (!(moduleData.w_flags & SDL_WINDOW_HIGH_PIXEL_DENSITY)) {
+    if (!(moduleData.gfxFlags & CLOVE_GFX_WINDOW_HIGH_DENSITY)) {
         density = 1.0f; /* CLOVE_IOS_LOW_DPI: one pixel per point */
     }
     ret[0] = (int)SDL_lroundf(dm->w * density);
@@ -1203,9 +927,9 @@ int graphics_getWindowY() {
 /* A hidden window keeps SDL's swap interval at 0 and waits by itself; see
  * graphics_presentHidden(). */
 void graphics_setVsync(bool value) {
-    if (moduleData.hasWindow) {
+    if (moduleData.hasWindow && clove_gfx) {
         moduleData.swapInterval = value ? 1 : 0;
-        SDL_GL_SetSwapInterval(moduleData.hidden ? 0 : moduleData.swapInterval);
+        clove_gfx->set_vsync(moduleData.swapInterval); /* hidden: SDL's stays 0 */
     }
 }
 
@@ -1296,12 +1020,15 @@ void graphics_updateViewport(int width, int height) {
     m4x4_newOrtho(&moduleData.projectionMatrix, 0, width, height, 0, GRAPHICS_2D_Z_NEAR,
                   GRAPHICS_2D_Z_FAR);
     glViewport(0, 0, width, height);
-    /* An offscreen screen follows the window as the window's own framebuffer
-     * would, at the size the viewport gets: the window's size, which is its
-     * size in pixels as long as CLove does not ask for
-     * SDL_WINDOW_HIGH_PIXEL_DENSITY. A window that did would need
-     * SDL_GetWindowSizeInPixels() here and for the viewport alike. */
-    offscreen_resize(width, height);
+    /* The backend's screen follows the window as the window's own
+     * framebuffer would, at the size the viewport gets (docs F3: never an
+     * SDL query right after SDL_SetWindowSize): the window's size, which is
+     * its size in pixels on desktop and already pixels on iOS. */
+    if (clove_gfx) {
+        clove_gfx->resize(width, height, width, height);
+        moduleData.screenWidth = width;
+        moduleData.screenHeight = height;
+    }
 }
 
 void graphics_setWindowSize(int width, int height) {
@@ -1327,19 +1054,10 @@ void graphics_setWindowSize(int width, int height) {
  * Note: This works only on desktop
  */
 static void graphics_createWindow(int width, int height, bool vsync) {
-    moduleData.window = SDL_CreateWindow(moduleData.title, width, height, moduleData.w_flags);
-    if (moduleData.window)
-        SDL_SetWindowPosition(moduleData.window, moduleData.x, moduleData.y);
-    else
-        clove_error("Error: Could not create window :O");
-
-    moduleData.context = SDL_GL_CreateContext(moduleData.window);
-
-    if (!moduleData.context)
-        clove_error("Error: Could not create window context!");
-
+    if (!graphics_startBackend(width, height, vsync)) {
+        return;
+    }
     moduleData.hasWindow = true;
-    graphics_setVsync(vsync);
     graphics_init_window(width, height);
 }
 
@@ -1656,43 +1374,28 @@ bool graphics_getSafeArea(int *x, int *y, int *w, int *h) {
     return true;
 }
 
-/* The screen's pixels, top row first as a PNG wants them; GL hands rows back
- * bottom-up. Always the screen (graphics_screenFramebuffer()), even while a
- * canvas is bound for drawing, the way the window shows the screen and not the
- * canvas. Returns NULL when out of memory. */
+/* The screen's pixels, top row first as a PNG wants them. Always the screen,
+ * even while a canvas is bound for drawing, the way the window shows the
+ * screen and not the canvas. Returns NULL when out of memory or when the
+ * backend could not read it. */
 static unsigned char *graphics_readScreen(int w, int h) {
-    size_t row = (size_t)w * RGBA_BYTES;
-    unsigned char *pixels = malloc(row * (size_t)h);
-    unsigned char *flipped = malloc(row * (size_t)h);
-    if (!pixels || !flipped) {
-        free(pixels);
-        free(flipped);
-        return NULL;
+    unsigned char *pixels = malloc((size_t)w * RGBA_BYTES * (size_t)h);
+    const clove_gfx_rect all = {0, 0, w, h};
+    if (pixels && !clove_gfx->read_pixels(CLOVE_GFX_SCREEN, &all, pixels)) {
+        free(pixels); /* rows top-down, resolved: the backend's read */
+        pixels = NULL;
     }
-
-    GLint previous = 0;
-    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previous);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, graphics_screenFramebuffer(true));
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)previous);
     graphics_checkGLError("captureScreenshot");
-
-    for (int y = 0; y < h; y++) {
-        memcpy(flipped + (size_t)y * row, pixels + (size_t)(h - 1 - y) * row, row);
-    }
-    free(pixels);
-    return flipped;
+    return pixels;
 }
 
 int graphics_captureScreenshot(const char *path) {
     /* Reads the frame that was just drawn, so call it after the frame is
-     * drawn. An offscreen screen is as big as its framebuffer, which follows
-     * the size the game asked for. */
-    bool offscreen = offscreen_drawFramebuffer() != 0;
-    int w = offscreen ? offscreen_getWidth() : graphics_getWidth();
-    int h = offscreen ? offscreen_getHeight() : graphics_getHeight();
-    if (w <= 0 || h <= 0)
+     * drawn. The screen is as big as the backend was last told (resize()),
+     * which follows the size the game asked for. */
+    int w = moduleData.screenWidth;
+    int h = moduleData.screenHeight;
+    if (w <= 0 || h <= 0 || !clove_gfx)
         return 0;
 
     /* iOS: a relative path goes to the app's Documents folder -- the bundle

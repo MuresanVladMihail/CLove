@@ -78,6 +78,11 @@ void graphics_clear(void);
  * macOS and Linux by showing it. Nothing after. See graphics.c. */
 void graphics_beginFrame(void);
 
+/* Sends what was drawn to the GPU and waits for it: before the window is
+ * shown with its first frame, and before iOS takes the GPU away from an app
+ * going to the background. */
+void graphics_finish(void);
+
 /* Presents the frame. On iOS, with vsync on, it first waits for the next
  * display refresh (SDL cannot vsync there). A desktop window is created
  * hidden and shown here, with the first frame: nothing is on screen while

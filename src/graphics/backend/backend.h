@@ -235,7 +235,11 @@ enum {
     CLOVE_GFX_WINDOW_HIGH_DENSITY = 1u << 4, /* iOS: pixels, not points */
     /* CLOVE_HIDDEN=offscreen, with WINDOW_HIDDEN: never draw into the hidden
      * window's own framebuffer (GL; Metal never does). */
-    CLOVE_GFX_WINDOW_OFFSCREEN = 1u << 5
+    CLOVE_GFX_WINDOW_OFFSCREEN = 1u << 5,
+    /* Created hidden (SDL_WINDOW_HIDDEN) for shared code to show with the
+     * first frame, and in every other way a shown window: no hidden run,
+     * none of WINDOW_HIDDEN's screen, pacing or caps. */
+    CLOVE_GFX_WINDOW_SHOW_LATER = 1u << 6
 };
 
 /* clove_gfx_caps.flags: capabilities shared code adapts to. */

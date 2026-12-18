@@ -643,6 +643,7 @@ static SDL_WindowFlags gl_window_flags(uint32_t flags) {
         SDL_WindowFlags sdl;
     } MAP[] = {
         {CLOVE_GFX_WINDOW_HIDDEN, SDL_WINDOW_HIDDEN},
+        {CLOVE_GFX_WINDOW_SHOW_LATER, SDL_WINDOW_HIDDEN},
         {CLOVE_GFX_WINDOW_RESIZABLE, SDL_WINDOW_RESIZABLE},
         {CLOVE_GFX_WINDOW_FULLSCREEN, SDL_WINDOW_FULLSCREEN},
         {CLOVE_GFX_WINDOW_BORDERLESS, SDL_WINDOW_BORDERLESS},
@@ -2975,5 +2976,15 @@ const clove_gfx_backend clove_gfx_gl = {
     .shader_texture = gl_api_shader_texture,
     .draw = gl_api_draw,
 };
+
+/* gl_bridge.h's getters, phase 0b-c only: the GL names shared code's raw GL
+ * still needs until phase 0c moves it. */
+#include "gl_bridge.h"
+
+unsigned int clove_gfx_gl_texture_name(const clove_gfx_texture *texture) {
+    return texture && gl_owned(texture->epoch) ? texture->id : 0;
+}
+
+unsigned int clove_gfx_gl_vertex_array(void) { return gl.up ? gl.vao : 0; }
 
 /* ==== END SECTION 10 ========================================================================== */

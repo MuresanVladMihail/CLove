@@ -10,7 +10,8 @@ visible run draws into (measured with Mesa: identical). Otherwise the hidden
 frame was drawn offscreen, and the frames must be the same size and may differ
 only on edges: macOS and Mesa draw a window upside down underneath, so a pixel
 exactly on a triangle's edge can fall to the other triangle and multisamples
-along an edge lie mirrored (src/graphics/offscreen.c). Those differences are
+along an edge lie mirrored (the GL backend's screen, section 4 of
+src/graphics/backend/gl/gl_backend.c). Those differences are
 small and thin: on an 800x600 frame of tests/models, 0.2/255 on average on
 macOS and 0.003/255 with Mesa. A missing depth buffer, a frame upside down, a
 wrong size or a lost draw moves the average by whole levels.

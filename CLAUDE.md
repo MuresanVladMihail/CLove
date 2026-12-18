@@ -407,8 +407,8 @@ How it works:
   a hidden picture is the visible one byte for byte. Where the probe fails,
   on Windows (WGL reports a hidden window's samples but never resolves them,
   so its edges come back unsmoothed), or with `CLOVE_HIDDEN=offscreen`, frames
-  go to an offscreen framebuffer,
-  `src/graphics/offscreen.c`: RGBA8, depth 24 and stencil 8, as many samples
+  go to an offscreen framebuffer, the GL backend's (section 4 of
+  `src/graphics/backend/gl/gl_backend.c`): RGBA8, depth 24 and stencil 8, as many samples
   as the window's pixel format, following the size through
   `graphics_updateViewport()`. Its pictures can differ from the window's on
   edges: a driver may draw a window upside down underneath (macOS and Mesa
