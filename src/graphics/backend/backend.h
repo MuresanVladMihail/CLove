@@ -615,11 +615,14 @@ typedef struct clove_gfx_backend {
                          uint32_t flags);
     /* Deferred until no frame on the GPU uses it. NULL is ignored. */
     void (*buffer_free)(clove_gfx_buffer *buffer);
-    /* Memory for size bytes of transient vertex or index data, valid until
-     * end_frame(): fill it through the returned pointer, then draw from
-     * (*buffer, *offset). *offset is a multiple of CLOVE_GFX_RING_ALIGNMENT.
-     * For geometry that changes every draw (shapes, wide lines). NULL when
-     * out of memory. */
+    /* Memory for size bytes of transient vertex or index data: fill it
+     * through the returned pointer, then draw from (*buffer, *offset) before
+     * the next stream_alloc() of the same kind (the GL backend uploads a
+     * stream chunk at its draw, as geometry.c uploads each shape, and starts
+     * the chunk over at the next allocation; Metal keeps it until
+     * end_frame()). *offset is a multiple of CLOVE_GFX_RING_ALIGNMENT. For
+     * geometry that changes every draw (shapes, wide lines). NULL outside a
+     * frame and when out of memory. */
     void *(*stream_alloc)(clove_gfx_buffer_kind kind, size_t size, clove_gfx_buffer **buffer,
                           size_t *offset);
 
