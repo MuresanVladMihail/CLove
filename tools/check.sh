@@ -5,6 +5,12 @@
 # CLove's own sources; see CMakeLists.txt. CI runs this script on every OS.
 set -eu
 cd "$(dirname "$0")/.."
+# Agents run this on a developer's computer all day, so every clove it starts is
+# hidden (CLOVE_HIDDEN=1): no window, no Dock icon, nothing takes the focus.
+# CLOVE_HIDDEN=0 runs them in windows, as two CI jobs do; tests/hidden/run.sh
+# also checks a hidden frame against a visible one in CI, and here when
+# CLOVE_CHECK_VISIBLE=1.
+export CLOVE_HIDDEN="${CLOVE_HIDDEN:-1}"
 build="${CHECK_BUILD:-build/check}"
 mode=ON
 case "${1:-}" in
@@ -50,10 +56,15 @@ fi
 bin="$(cd "$build" && pwd)/clove"
 export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=600 CLOVE_SCREENSHOT="$bin-timeout.png"
 sh tests/run_tests.sh "$bin"
+sh tests/hidden/run.sh "$bin"
 (cd tests/input && CLOVE_TEST_INPUT=buttons "$bin") > "$build/input.log"
 grep CLOVE_TEST_OK "$build/input.log"
 (cd tests/audio_device && SDL_AUDIO_DRIVER=dummy CLOVE_TEST_INPUT=audio-format "$bin") > "$build/audio_device.log"
 grep CLOVE_TEST_OK "$build/audio_device.log"
+# The dummy device mixes without pause here, so sources are freed while the
+# mixer is at work; see tests/audio_free/main.fh.
+(cd tests/audio_free && SDL_AUDIO_DRIVER=dummy SDL_AUDIO_DUMMY_TIMESCALE=0 "$bin") > "$build/audio_free.log"
+grep CLOVE_TEST_OK "$build/audio_free.log"
 if [ "$(uname -s)" = Linux ]; then
     # Under Wayland, or X11 with EGL, SDL's GL context is an EGL one with no
     # GLX display behind it; GLEW used to fail there and the game crashed.

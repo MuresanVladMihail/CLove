@@ -24,6 +24,7 @@
 #endif
 
 extern SDL_Window* graphics_getWindow(void);
+extern bool graphics_isHidden(void);
 
 static struct {
     int x, y;
@@ -161,9 +162,30 @@ int mouse_getY(void) {
     return moduleData.y;
 }
 
-void mouse_setPosition(int x, int y) {
-    SDL_WarpMouseInWindow(graphics_getWindow(), x, y);
+/* SDL moves the real pointer, even for a window that is not on screen: on
+ * macOS it warps the pointer of whoever is at the computer. So a hidden window
+ * (CLOVE_HIDDEN=1) gets only the motion event a warp sends: the game and the
+ * built-in UI see the move when they would on screen, with the next events,
+ * and the pointer on the desktop stays where it was. */
+static void warp(int x, int y) {
+    SDL_Window *window = graphics_getWindow();
+    if (!graphics_isHidden()) {
+        SDL_WarpMouseInWindow(window, x, y);
+        return;
+    }
+    SDL_Event event;
+    SDL_zero(event);
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.windowID = SDL_GetWindowID(window);
+    event.motion.state = moduleData.buttons;
+    event.motion.x = (float)x;
+    event.motion.y = (float)y;
+    event.motion.xrel = (float)(x - moduleData.x);
+    event.motion.yrel = (float)(y - moduleData.y);
+    SDL_PushEvent(&event);
 }
+
+void mouse_setPosition(int x, int y) { warp(x, y); }
 
 void mouse_setVisible(int b) {
     moduleData.visible = !!b;
@@ -171,10 +193,6 @@ void mouse_setVisible(int b) {
     if (b) { SDL_ShowCursor(); } else { SDL_HideCursor(); }
 }
 
-void mouse_setX(int x) {
-    SDL_WarpMouseInWindow(graphics_getWindow(), x, moduleData.y);
-}
+void mouse_setX(int x) { warp(x, moduleData.y); }
 
-void mouse_setY(int y) {
-    SDL_WarpMouseInWindow(graphics_getWindow(), moduleData.x, y);
-}
+void mouse_setY(int y) { warp(moduleData.x, y); }
