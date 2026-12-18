@@ -1,0 +1,14 @@
+# What a square is on the wire. Both sides must agree on this, so it is one
+# file, and PROTOCOL changes whenever it does: a host refuses a client with
+# another number instead of misreading it.
+
+let NET_PORT = 45200;
+let PROTOCOL = 1;
+let CH_MINE = 1;          # client to host: my square, and the snapshot I have
+let CH_WORLD = 2;         # host to client: all squares
+
+fn square_fields() {
+	# name, bits, steps per pixel, bits for a small change.
+	# 3 bits of id: 8 players. 11 bits at 4 steps: 0 to 511.75 pixels.
+	return net_schema_new([["id", 3], ["x", 11, 4, 5], ["y", 11, 4, 5]]);
+}
