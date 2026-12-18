@@ -607,6 +607,8 @@ static const char UNIFORM_EFFECT[] =
     "    if (which == 3) return vec4(arr[0], arr[1], arr[2], flag ? 1.0 : 0.0);\n"
     "    if (which == 4) return vec4(k == 16777217 ? 1.0 : 0.0, kv.x == -5 ? 1.0 : 0.0,\n"
     "                                kv.y == 300 ? 1.0 : 0.0, 1.0);\n"
+    /* Never drawn: it keeps `color` and `tex` in use, so GL lists them too. */
+    "    if (which == 7) return Texel(tex, uv) * color;\n"
     "    return Texel(other, vec2(0.5, 0.5));\n"
     "}\n";
 
@@ -983,8 +985,9 @@ static bool test_fragcoord(gfx_test *t) {
 
 /* ---- shader_lifetime ------------------------------------------------------------ */
 
-/* GL refuses both at link time; so must Metal, not hand out a shader whose
- * every draw is then dropped. */
+/* GLSL 3.30 makes both link errors. Metal must refuse them, not hand out a
+ * shader whose every draw is then dropped (GT_TRAIT_STRICT_LINK); Mesa's GL
+ * links them as master does, which is also right there. */
 static const char UNWRITTEN_VARYING[] =
     "in vec3 extra;\n"
     "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n"
@@ -1005,11 +1008,11 @@ static void expect_link_error(gfx_test *t, const clove_gfx_shader_desc *desc, co
     clove_gfx_shader_result result = {CLOVE_GFX_SHADER_OK, NULL, NULL, NULL};
     clove_gfx_shader *s = t->gfx->shader_new(desc, &r, &result);
     printf("  %s: %s\n", what, gt_result_log(&result, "(no log)"));
-    gt_check(t,
-             s == NULL && result.status == CLOVE_GFX_SHADER_LINK_ERROR &&
-                 gt_result_log(&result, NULL),
-             what);
-    gt_check(t, r.count == 0 && r.uniforms == NULL, "a refused shader has no reflection");
+    bool refused =
+        s == NULL && result.status == CLOVE_GFX_SHADER_LINK_ERROR && gt_result_log(&result, NULL);
+    gt_check(t, refused || (s != NULL && !gt_has(GT_TRAIT_STRICT_LINK)), what);
+    gt_check(t, s != NULL || (r.count == 0 && r.uniforms == NULL),
+             "a refused shader has no reflection");
     if (s) {
         t->gfx->shader_free(s);
     }
