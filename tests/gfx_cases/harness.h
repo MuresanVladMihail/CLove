@@ -91,6 +91,11 @@ bool gt_has(uint32_t trait);
 
 /* GT_TRAIT_WINDOWLESS. */
 bool gt_windowless(void);
+/* The init flags of a hidden test run: CLOVE_GFX_WINDOW_HIDDEN, plus
+ * CLOVE_GFX_WINDOW_OFFSCREEN when GFX_TEST_OFFSCREEN=1, so a second run
+ * covers a backend's offscreen screen (GL: offscreen.c's framebuffer, which
+ * Xvfb's own framebuffer otherwise makes unnecessary). */
+uint32_t gt_hidden_flags(void);
 
 /* A counter of the backend under test, -1 for an unknown name, while the
  * backend is down, or when it has no counters. */

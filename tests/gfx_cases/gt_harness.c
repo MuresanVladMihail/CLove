@@ -56,6 +56,12 @@ bool gt_has(uint32_t trait) { return (gt_backend_in_use->traits & trait) == trai
 
 bool gt_windowless(void) { return gt_has(GT_TRAIT_WINDOWLESS); }
 
+uint32_t gt_hidden_flags(void) {
+    const char *v = getenv("GFX_TEST_OFFSCREEN");
+    bool offscreen = v && strcmp(v, "1") == 0;
+    return CLOVE_GFX_WINDOW_HIDDEN | (offscreen ? CLOVE_GFX_WINDOW_OFFSCREEN : 0u);
+}
+
 int64_t gt_stat(const char *name) {
     return gt_backend_in_use->stat ? gt_backend_in_use->stat(name) : -1;
 }
@@ -335,8 +341,7 @@ static bool selected(const gt_run *run, const gt_case *c) {
 }
 
 static bool start(gfx_test *t, const gt_case *c, gt_run *run) {
-    clove_gfx_init_desc desc = {"gfx_test", GT_WIDTH, GT_HEIGHT, CLOVE_GFX_WINDOW_HIDDEN,
-                                c->msaa,    0};
+    clove_gfx_init_desc desc = {"gfx_test", GT_WIDTH, GT_HEIGHT, gt_hidden_flags(), c->msaa, 0};
     SDL_Window *window = NULL;
     memset(t, 0, sizeof *t);
     t->test = c;
