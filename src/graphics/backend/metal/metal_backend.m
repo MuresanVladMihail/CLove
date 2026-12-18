@@ -857,106 +857,430 @@ int64_t clove_gfx_metal_stat(const char *name) {
 
 /* ==== SECTION 3: device (worker A) ============================================================ */
 
-/* The Metal backend's device: the function table, the window and its
- * CAMetalLayer, the screen textures, capabilities and the logging helpers.
- * Worker A (docs/GRAPHICS_BACKEND.md section 10; metal-plan.md).
+/* The Metal backend's device: init and shutdown, capabilities, the window and
+ * its CAMetalLayer, the screen textures, resize and vsync.
+ * Worker A (docs/GRAPHICS_BACKEND.md sections 9, 10; metal-plan.md).
  *
- * What init() does, in order (each step checked; on failure everything
- * already made is undone through the same code as shutdown, so a false
- * return leaves nothing behind, docs 3):
- *   1. MTLCreateSystemDefaultDevice(); nil: "no Metal device", false.
- *   2. Features (metal_features): swizzle and unified memory from the GPU
- *      family tables (supportsFamily:), lodBias where @available(macOS 26,
- *      iOS 26), max texture size, anisotropy 16. A missing alternative (no
- *      swizzle) is a fallback, not a failure (docs 10).
+ * init(), in order, each step checked; a failure undoes everything through
+ * the same code as shutdown, so false leaves nothing behind (docs 3):
+ *   1. The device; nil: "no Metal device". Only the device, the queue and
+ *      the screen textures are essential: a missing feature is a fallback.
+ *   2. Features: swizzle (every Apple family and Mac2, by Apple's feature set
+ *      tables; CLOVE_METAL_NO_SWIZZLE=1 turns it off for tests), unified
+ *      memory, lodBias (macOS/iOS 26), max texture size, anisotropy 16.
  *   3. The command queue.
- *   4. The window:
- *      - CLOVE_GFX_WINDOW_HIDDEN: no CAMetalLayer, ever. If SDL's video is up
- *        (SDL_WasInit(SDL_INIT_VIDEO)), a hidden SDL window without
- *        SDL_WINDOW_METAL, so shared code has a window to ask sizes of;
- *        otherwise no window at all (*window = NULL; tests/gfx_metal runs
- *        this way). Shared code has set SDL_HINT_MAC_BACKGROUND_APP.
- *      - Otherwise SDL_CreateWindow with SDL_WINDOW_METAL and the desc's
- *        flags, SDL_Metal_CreateView, SDL_Metal_GetLayer; the layer gets the
- *        device, BGRA8Unorm, framebufferOnly YES, displaySyncEnabled from
- *        swap_interval (macOS; iOS always syncs) and drawableSize in pixels.
- *   5. The screen (metal_screen): BGRA8Unorm colour with the samples asked
- *      for (falling back 8 -> 4 -> 2 -> 1 by supportsTextureSampleCount:), a
- *      1-sample BGRA8Unorm resolve texture when samples > 1, a Depth32Float
- *      depth texture with the same samples; all private, pixel-sized
- *      (SDL_GetWindowSizeInPixels, or the desc's size when windowless).
- *   6. metal_ring_init, metal_textures_init, metal_state_init,
- *      metal_shaders_init (the order of section 1).
- *   7. The frame semaphore (CLOVE_GFX_FRAMES_IN_FLIGHT), serial 1, the
- *      screen bound, metal_g.up = true. One log line: device name, samples,
- *      hidden or not.
+ *   4. The window. CLOVE_GFX_WINDOW_HIDDEN: no CAMetalLayer; a hidden SDL
+ *      window without SDL_WINDOW_METAL when SDL's video is up (the engine),
+ *      else none, *window = NULL (tests/gfx_metal). Test-only:
+ *      CLOVE_METAL_TEST_LAYER=1 gives a hidden run a CAMetalLayer in no
+ *      window, which still hands out drawables, to exercise present. Shown:
+ *      SDL_WINDOW_METAL and the desc's flags, SDL_Metal_CreateView and its
+ *      layer: BGRA8Unorm, framebufferOnly YES, displaySyncEnabled from
+ *      swap_interval (macOS; iOS always syncs), drawableSize in pixels.
+ *   5. The screen: BGRA8Unorm colour with the samples asked for (8, 4, 2, 1
+ *      by supportsTextureSampleCount:), a 1-sample resolve texture when
+ *      samples > 1, Depth32Float depth with the same samples; private, in
+ *      pixels (SDL_GetWindowSizeInPixels, or the desc's size windowless).
+ *   6. The frame semaphore, serial 1, the screen bound, metal_g.up = true
+ *      (so a module's init may use the table).
+ *   7. metal_ring_init, metal_textures_init, metal_state_init,
+ *      metal_shaders_init; one log line: device, family, size, samples, mode.
+ * Shutdown: the open frame ends unpresented, the GPU is waited for, deferred
+ * frees run, the modules stop in reverse, then the screen, layer and view,
+ * the window if this backend made it; metal_g is zeroed (ARC releases).
  */
 
-/* ---- device ---------------------------------------------------------------- */
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_metal.h>
+#include <SDL3/SDL_video.h>
+
+/* Section 4 helpers that this section calls (both worker A's). */
+static void metal_frame_finish(void);         /* ends an open frame, waits for the GPU */
+static void metal_frame_target_changed(void); /* the bound target's description is stale */
+
+/* Room for the strings caps() hands out; they live as long as the backend. */
+enum { METAL_NAME_LEN = 128 };
+static char metal_renderer_name[METAL_NAME_LEN];
+static char metal_api_version_name[METAL_NAME_LEN];
+
+/* The largest 2D texture of Apple3+ and Mac2 GPUs, and of the older Apple
+ * families (Apple's Metal feature set tables). */
+enum { METAL_TEXTURE_SIZE_LARGE = 16384, METAL_TEXTURE_SIZE_SMALL = 8192 };
+#define METAL_MAX_ANISOTROPY 16.0f
+
+/* Apple GPU families probed for the name in caps, newest first. */
+enum { METAL_APPLE_FAMILIES = 10 };
+
+/* ---- helpers ---------------------------------------------------------------- */
+
+static bool metal_env_on(const char *name) {
+    const char *v = getenv(name);
+    return v && v[0] == '1';
+}
+
+/* "Metal Apple9", "Metal Mac2": the newest family the GPU supports. */
+static void metal_family_name(id<MTLDevice> device) {
+    const char *name = "Metal";
+    int apple = 0;
+    for (int i = METAL_APPLE_FAMILIES - 1; i >= 0 && !apple; i--) {
+        if ([device supportsFamily:(MTLGPUFamily)(MTLGPUFamilyApple1 + i)]) {
+            apple = i + 1;
+        }
+    }
+    if (apple) {
+        snprintf(metal_api_version_name, sizeof metal_api_version_name, "%s Apple%d", name, apple);
+    } else if ([device supportsFamily:MTLGPUFamilyMac2]) {
+        snprintf(metal_api_version_name, sizeof metal_api_version_name, "%s Mac2", name);
+    } else {
+        snprintf(metal_api_version_name, sizeof metal_api_version_name, "%s", name);
+    }
+    const char *renderer = device.name.UTF8String;
+    snprintf(metal_renderer_name, sizeof metal_renderer_name, "%s", renderer ? renderer : "?");
+}
+
+static void metal_features_read(id<MTLDevice> device) {
+    metal_features *f = &metal_g.features;
+    bool apple = [device supportsFamily:MTLGPUFamilyApple1];
+    bool mac2 = [device supportsFamily:MTLGPUFamilyMac2];
+    bool large = mac2 || [device supportsFamily:MTLGPUFamilyApple3];
+    f->swizzle = (apple || mac2) && !metal_env_on("CLOVE_METAL_NO_SWIZZLE");
+#if TARGET_OS_IPHONE
+    f->unified_memory = true;
+#else
+    f->unified_memory = device.hasUnifiedMemory;
+#endif
+    f->lod_bias = false;
+    if (@available(macOS 26.0, iOS 26.0, *)) {
+        f->lod_bias = true;
+    }
+    f->max_texture_size = large ? METAL_TEXTURE_SIZE_LARGE : METAL_TEXTURE_SIZE_SMALL;
+    f->max_anisotropy = METAL_MAX_ANISOTROPY;
+    f->platform = TARGET_OS_IPHONE ? SHADERXC_MSL_IOS : SHADERXC_MSL_MACOS;
+}
+
+/* ---- the screen ------------------------------------------------------------- */
+
+/* The most samples up to `asked` that the GPU can render with: 8, 4, 2 or 1. */
+static int metal_screen_samples(int asked) {
+    for (int s = METAL_MAX_SAMPLES; s > 1; s /= 2) {
+        if (s <= asked && [metal_g.device supportsTextureSampleCount:(NSUInteger)s]) {
+            return s;
+        }
+    }
+    return 1;
+}
+
+static id<MTLTexture> metal_screen_texture(MTLPixelFormat format, int w, int h, int samples,
+                                           MTLTextureUsage usage) {
+    MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
+                                                                                 width:(NSUInteger)w
+                                                                                height:(NSUInteger)h
+                                                                             mipmapped:NO];
+    if (!d) {
+        return nil;
+    }
+    if (samples > 1) {
+        d.textureType = MTLTextureType2DMultisample;
+        d.sampleCount = (NSUInteger)samples;
+    }
+    d.storageMode = MTLStorageModePrivate;
+    d.usage = usage;
+    return [metal_g.device newTextureWithDescriptor:d];
+}
+
+/* Makes a screen of w x h pixels into *out; false (logged) leaves *out as it
+ * was, so a failed resize keeps the old screen. */
+static bool metal_screen_make(int w, int h, int samples, metal_screen *out) {
+    const MTLTextureUsage target = MTLTextureUsageRenderTarget;
+    const MTLTextureUsage sampled = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+    int max = metal_g.features.max_texture_size;
+    if (w <= 0 || h <= 0 || w > max || h > max) {
+        metal_log("the screen cannot be %d x %d pixels", w, h);
+        return false;
+    }
+    metal_screen s = {0};
+    s.width = w;
+    s.height = h;
+    s.samples = samples;
+    s.color = metal_screen_texture(MTLPixelFormatBGRA8Unorm, w, h, samples,
+                                   samples > 1 ? target : sampled);
+    if (samples > 1) {
+        s.resolve = metal_screen_texture(MTLPixelFormatBGRA8Unorm, w, h, 1, sampled);
+    }
+    s.depth = metal_screen_texture(MTLPixelFormatDepth32Float, w, h, samples, target);
+    if (!s.color || !s.depth || (samples > 1 && !s.resolve)) {
+        metal_log("the screen textures (%d x %d, %d samples) could not be made", w, h, samples);
+        return false;
+    }
+    s.color.label = @"clove screen";
+    *out = s;
+    return true;
+}
+
+/* ---- the window and the layer ----------------------------------------------- */
+
+static SDL_WindowFlags metal_window_flags(const clove_gfx_init_desc *desc) {
+    SDL_WindowFlags flags = 0;
+    flags |= (desc->flags & CLOVE_GFX_WINDOW_RESIZABLE) ? SDL_WINDOW_RESIZABLE : 0;
+    flags |= (desc->flags & CLOVE_GFX_WINDOW_FULLSCREEN) ? SDL_WINDOW_FULLSCREEN : 0;
+    flags |= (desc->flags & CLOVE_GFX_WINDOW_BORDERLESS) ? SDL_WINDOW_BORDERLESS : 0;
+    flags |= (desc->flags & CLOVE_GFX_WINDOW_HIGH_DENSITY) ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0;
+    return flags;
+}
+
+static bool metal_window_create(const clove_gfx_init_desc *desc, SDL_WindowFlags flags) {
+    const char *title = desc->title ? desc->title : "CLove";
+    metal_g.window = SDL_CreateWindow(title, desc->width, desc->height, flags);
+    if (!metal_g.window) {
+        metal_log("the window could not be made: %s", SDL_GetError());
+        return false;
+    }
+    metal_g.owns_window = true;
+    return true;
+}
+
+/* A shown window: SDL_WINDOW_METAL, its view and the view's CAMetalLayer. */
+static bool metal_window_shown(const clove_gfx_init_desc *desc) {
+    if (!SDL_WasInit(SDL_INIT_VIDEO)) {
+        metal_log("a window needs SDL's video, which is not initialised");
+        return false;
+    }
+    if (!metal_window_create(desc, SDL_WINDOW_METAL | metal_window_flags(desc))) {
+        return false;
+    }
+    metal_g.view = SDL_Metal_CreateView(metal_g.window);
+    if (!metal_g.view) {
+        metal_log("SDL_Metal_CreateView failed: %s", SDL_GetError());
+        return false;
+    }
+    void *layer = SDL_Metal_GetLayer(metal_g.view);
+    metal_g.layer = layer ? (__bridge CAMetalLayer *)layer : nil;
+    if (!metal_g.layer) {
+        metal_log("SDL_Metal_GetLayer returned no layer");
+        return false;
+    }
+    return true;
+}
+
+/* Hidden: never a layer in a window. A hidden window without
+ * SDL_WINDOW_METAL when SDL's video is up, else none. */
+static bool metal_window_hidden(const clove_gfx_init_desc *desc) {
+    metal_g.hidden = true;
+    if (SDL_WasInit(SDL_INIT_VIDEO) &&
+        !metal_window_create(desc, SDL_WINDOW_HIDDEN | metal_window_flags(desc))) {
+        return false;
+    }
+    if (metal_env_on("CLOVE_METAL_TEST_LAYER")) {
+        metal_g.layer = [CAMetalLayer layer];
+        if (!metal_g.layer) {
+            metal_log("CLOVE_METAL_TEST_LAYER: the layer could not be made");
+            return false;
+        }
+    }
+    return true;
+}
+
+/* The screen's size in pixels: the window's, or the desc's when windowless. */
+static void metal_window_pixels(const clove_gfx_init_desc *desc, int *w, int *h) {
+    *w = desc->width;
+    *h = desc->height;
+    int pw = 0;
+    int ph = 0;
+    if (metal_g.window && SDL_GetWindowSizeInPixels(metal_g.window, &pw, &ph) && pw > 0 && ph > 0) {
+        *w = pw;
+        *h = ph;
+    }
+}
+
+static void metal_layer_setup(void) {
+    CAMetalLayer *layer = metal_g.layer;
+    if (!layer) {
+        return;
+    }
+    layer.device = metal_g.device;
+    layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+    layer.framebufferOnly = YES;
+    layer.drawableSize = CGSizeMake(metal_g.screen.width, metal_g.screen.height);
+#if !TARGET_OS_IPHONE
+    layer.displaySyncEnabled = metal_g.vsync != 0;
+#endif
+}
+
+/* ---- init and shutdown ------------------------------------------------------- */
+
+static bool metal_init_device(void) {
+    metal_g.device = MTLCreateSystemDefaultDevice();
+    if (!metal_g.device) {
+        metal_log("no Metal device");
+        return false;
+    }
+    metal_features_read(metal_g.device);
+    metal_family_name(metal_g.device);
+    metal_g.queue = [metal_g.device newCommandQueue];
+    if (!metal_g.queue) {
+        metal_log("the command queue could not be made");
+        return false;
+    }
+    return true;
+}
+
+static bool metal_init_screen(const clove_gfx_init_desc *desc) {
+    bool hidden = (desc->flags & CLOVE_GFX_WINDOW_HIDDEN) != 0;
+    if (!(hidden ? metal_window_hidden(desc) : metal_window_shown(desc))) {
+        return false;
+    }
+    int w = 0;
+    int h = 0;
+    metal_window_pixels(desc, &w, &h);
+    if (!metal_screen_make(w, h, metal_screen_samples(desc->msaa_samples), &metal_g.screen)) {
+        return false;
+    }
+    metal_layer_setup();
+    return true;
+}
+
+static bool metal_init_frame(void) {
+    metal_g.frame.slots = dispatch_semaphore_create(CLOVE_GFX_FRAMES_IN_FLIGHT);
+    if (!metal_g.frame.slots) {
+        metal_log("the frame semaphore could not be made");
+        return false;
+    }
+    metal_g.frame.serial = 1;
+    metal_g.frame.target = CLOVE_GFX_SCREEN;
+    metal_frame_target_changed();
+    return true;
+}
+
+/* Undoes whatever init made, in reverse; safe at any point of a failed init. */
+static void metal_teardown(void) {
+    if (metal_g.queue && metal_g.frame.slots) {
+        metal_frame_finish();
+    }
+    metal_deferred_collect(UINT64_MAX);
+    metal_shaders_shutdown();
+    metal_state_shutdown();
+    metal_textures_shutdown();
+    metal_ring_shutdown();
+    metal_deferred_collect(UINT64_MAX);
+    metal_g.screen = (metal_screen){0};
+    metal_g.layer = nil;
+    if (metal_g.view) {
+        SDL_Metal_DestroyView(metal_g.view);
+    }
+    if (metal_g.window && metal_g.owns_window) {
+        SDL_DestroyWindow(metal_g.window);
+    }
+    metal_g = (metal_globals){0};
+}
+
+static void metal_init_report(void) {
+    const char *mode = !metal_g.hidden ? "window" : metal_g.window ? "hidden window" : "windowless";
+    metal_log("%s (%s), %d x %d, %d sample%s, %s%s", metal_renderer_name, metal_api_version_name,
+              metal_g.screen.width, metal_g.screen.height, metal_g.screen.samples,
+              metal_g.screen.samples == 1 ? "" : "s", mode,
+              metal_g.hidden && metal_g.layer ? ", test layer" : "");
+}
 
 static bool metal_api_init(const clove_gfx_init_desc *desc, struct SDL_Window **window) {
     @autoreleasepool {
         if (window) {
             *window = NULL;
         }
-        (void)desc;
-        /* Worker A: the steps in this section's opening comment. Until then init
-         * fails, which the registry reads as "this backend cannot run here"
-         * and leaves nothing behind. */
-        metal_not_implemented("metal_api_init");
-        return false;
+        if (!desc || metal_g.up) {
+            metal_log(desc ? "init: the backend is already up" : "init: no description");
+            return false;
+        }
+        metal_g.vsync = desc->swap_interval;
+        if (!metal_init_device() || !metal_init_screen(desc) || !metal_init_frame()) {
+            metal_teardown();
+            return false;
+        }
+        metal_g.up = true;
+        if (!metal_ring_init() || !metal_textures_init() || !metal_state_init() ||
+            !metal_shaders_init()) {
+            metal_log("init: a module failed to start");
+            metal_teardown();
+            return false;
+        }
+        metal_init_report();
+        if (window) {
+            *window = metal_g.window;
+        }
+        return true;
     }
 }
 
 static void metal_api_shutdown(void) {
     @autoreleasepool {
-        /* Worker A: metal_pass_end, end an open frame without presenting,
-         * metal_frame_wait_idle, metal_deferred_collect(UINT64_MAX), the
-         * *_shutdown functions in reverse order, the screen, the layer and
-         * view (SDL_Metal_DestroyView), the window if this backend made it,
-         * then metal_g zeroed (ARC releases every strong field). Safe when
-         * init failed or never ran. */
         if (!metal_g.up) {
             return;
         }
-        metal_not_implemented("metal_api_shutdown");
+        metal_teardown();
     }
 }
+
+/* ---- caps, resize, vsync, projection ------------------------------------------ */
 
 static void metal_api_caps(clove_gfx_caps *out) {
     if (!out) {
         return;
     }
-    /* Worker A: name "metal", api_version "Metal" + the GPU family,
-     * shading_version "MSL 2.1", vendor "Apple", renderer = device.name,
-     * max_texture_size and max_anisotropy from metal_features,
-     * max_texture_slots CLOVE_GFX_MAX_TEXTURE_SLOTS, screen_samples, flags
-     * PRESENT_PACES | ANISOTROPY, LOD_BIAS when features.lod_bias,
-     * WIDE_LINES_AS_TRIANGLES on iOS only (docs 5.13). */
     memset(out, 0, sizeof *out);
     out->name = "metal";
-    metal_not_implemented("metal_api_caps");
+    out->api_version = metal_g.up ? metal_api_version_name : "Metal";
+    out->shading_version = "MSL 2.1";
+    out->vendor = "Apple";
+    out->renderer = metal_g.up ? metal_renderer_name : "";
+    out->max_texture_size = metal_g.features.max_texture_size;
+    out->max_texture_slots = CLOVE_GFX_MAX_TEXTURE_SLOTS;
+    out->max_anisotropy = metal_g.up ? metal_g.features.max_anisotropy : 1.0f;
+    out->screen_samples = metal_g.screen.samples > 1 ? metal_g.screen.samples : 1;
+    out->flags = CLOVE_GFX_CAP_PRESENT_PACES | CLOVE_GFX_CAP_ANISOTROPY;
+    if (metal_g.features.lod_bias) {
+        out->flags |= CLOVE_GFX_CAP_LOD_BIAS;
+    }
+#if TARGET_OS_IPHONE
+    out->flags |= CLOVE_GFX_CAP_WIDE_LINES_AS_TRIANGLES;
+#endif
 }
 
+/* The screen is recreated at the new pixel size; the old textures live on
+ * while queued command buffers retain them. A pass open on the screen ends
+ * first (its pending clear runs on the old textures, as glClear would have
+ * done before the resize). Contents are undefined after. */
 static void metal_api_resize(int width, int height, int pixel_width, int pixel_height) {
     @autoreleasepool {
-        /* Worker A: end an open pass on the screen, recreate the screen
-         * textures at pixel size (the old ones stay alive while queued
-         * command buffers retain them), set layer.drawableSize, refresh the
-         * bound target's description. Contents are undefined after. */
         (void)width;
         (void)height;
-        (void)pixel_width;
-        (void)pixel_height;
-        metal_not_implemented("metal_api_resize");
+        if (!metal_g.up) {
+            return;
+        }
+        if (metal_g.frame.target == CLOVE_GFX_SCREEN) {
+            metal_pass_end();
+        }
+        metal_screen next;
+        if (!metal_screen_make(pixel_width, pixel_height, metal_g.screen.samples, &next)) {
+            return;
+        }
+        metal_g.screen = next;
+        if (metal_g.layer) {
+            metal_g.layer.drawableSize = CGSizeMake(pixel_width, pixel_height);
+        }
+        if (metal_g.frame.target == CLOVE_GFX_SCREEN) {
+            metal_frame_target_changed();
+        }
     }
 }
 
+/* macOS: the layer's display sync. iOS presents always wait for the display,
+ * so there it is only remembered. */
 static void metal_api_set_vsync(int interval) {
-    /* Worker A: layer.displaySyncEnabled = interval != 0 on macOS; on iOS
-     * presents always wait for the display, so it is only remembered. */
     metal_g.vsync = interval;
-    metal_not_implemented("metal_api_set_vsync");
+#if !TARGET_OS_IPHONE
+    if (metal_g.layer) {
+        metal_g.layer.displaySyncEnabled = interval != 0;
+    }
+#endif
 }
 
 /* Metal's framebuffer and texture rows both start at the top, so a canvas
@@ -978,15 +1302,14 @@ static void metal_api_device_projection(const float projection[16], const clove_
  * state machine, targets as passes see them, present and readback.
  * Worker A (docs/GRAPHICS_BACKEND.md 5.7, 5.8, 9, 10; metal-plan.md).
  *
- * Frames. begin_frame() waits on the semaphore for a free slot (at most
- * CLOVE_GFX_FRAMES_IN_FLIGHT frames queued), sets slot = serial % frames,
- * calls metal_deferred_collect(completed) and metal_ring_begin_frame(slot),
- * and makes the render command buffer. The frame's last committed render
- * command buffer carries a completion handler that stores the serial into
- * metal_g.frame.completed (atomic, release) and signals the semaphore; any
- * earlier one (read_pixels splits a frame) has none. If the command buffer
- * cannot be made, the frame is inactive: everything is dropped, logged once,
- * and end_frame() signals the semaphore itself.
+ * Frames. begin_frame() commits uploads made outside a frame, waits on the
+ * semaphore for a free slot (CLOVE_GFX_FRAMES_IN_FLIGHT), collects deferred
+ * frees, rewinds the slot's ring and makes the render command buffer. The
+ * frame's last render command buffer has a completion handler that stores
+ * the serial into metal_g.frame.completed (atomic, never backwards) and
+ * signals the semaphore; an earlier one (read_pixels splits a frame) has
+ * none. Without a command buffer the frame is inactive: everything is
+ * dropped (logged once) and end_frame() signals the semaphore itself.
  *
  * The encoder state machine (metal_encoder_state):
  *
@@ -995,40 +1318,56 @@ static void metal_api_device_projection(const float projection[16], const clove_
  *     |                             |  +----metal_pass_render()----+
  *     +------metal_pass_end()-------+------------------------------+
  *
- *   - metal_pass_render(): from NONE or BLIT opens a render encoder on the
- *     bound target (load CLEAR when a clear is pending, else LOAD; colour
- *     store STORE, or STORE_AND_MULTISAMPLE_RESOLVE into screen.resolve on an
- *     MSAA screen; depth load CLEAR/LOAD, store STORE), counts a pass, marks
- *     a canvas used, calls metal_draw_on_new_encoder().
- *   - metal_pass_blit(): from RENDER ends the encoder (a break), from NONE
- *     with a pending clear first runs it in an empty pass, then opens a blit
- *     encoder in the render command buffer.
- *   - metal_pass_end(): ends either; a pending clear with no draw runs in an
- *     empty pass. set_target (to another target), read_pixels, end_frame,
- *     resize and metal_frame_forget_target call it. A clear never does
- *     (docs 5.8).
+ * (contracts in section 1). Opening a render pass marks a canvas's texture
+ * and target used; a pending clear becomes its load action. A clear never
+ * ends a pass; set_target to another target, read_pixels, end_frame, resize
+ * and metal_frame_forget_target do.
  *
- * Uploads. The upload command buffer is made on the first upload of a frame
- * and committed before the render command buffer (end_frame, read_pixels),
- * so its blits run before every draw of the frame; Metal's hazard tracking
- * orders them after earlier frames' reads (tracked resources, one queue).
+ * Uploads: one upload command buffer, made on the first upload and committed
+ * before the render command buffer (end_frame, read_pixels), so its blits
+ * run before every draw of the frame; Metal's hazard tracking orders them
+ * after earlier frames' reads. Outside a frame metal_upload_flush() commits
+ * it, and at the latest the next begin_frame or read_pixels.
  *
- * Present (end_frame(PRESENT)), the drawable taken as late as possible
- * (docs 5.7): metal_pass_end(); drawable = [layer nextDrawable]; nil: skip
- * the copy and the present (count present_skipped), still commit. Otherwise
- * a render pass on drawable.texture (load DONT_CARE) draws a full-screen
- * triangle with metal_shader_internal(METAL_SHADER_PRESENT) sampling the
- * resolved screen (linear, clamp; scaled when the drawable's size differs
- * during a live resize), then presentDrawable. Hidden runs have no layer.
+ * Present (end_frame(PRESENT)), the drawable taken as late as possible:
+ * nextDrawable nil skips the copy and the present (present_skipped) and
+ * still commits. Otherwise a pass on the drawable (load DONT_CARE, counted
+ * in passes) draws a full-screen triangle with the PRESENT shader: vPos in
+ * clip space, written as gl_Position = vec4(vPos, 0, 1); vUV with v = 0 at
+ * the top, sampling the resolved screen (linear, clamp, so a drawable of
+ * another size during a live resize is scaled). A hidden run has no layer
+ * (except section 3's test-only CLOVE_METAL_TEST_LAYER=1): PRESENT commits
+ * like OFFSCREEN and present_skipped stays 0.
  *
- * read_pixels(target, rect, rgba): rect inside the target or false;
- * metal_pass_end(); a blit copies rect of the readable texture (canvas
- * colour, screen.resolve, or screen.color without MSAA) into the shared
- * readback buffer; commit upload then render command buffers, wait; BGRA to
- * RGBA for the screen; rows are already top-down. Mid-frame, a new render
- * command buffer (same serial) continues the frame and the next draw opens
- * with LOAD. Outside a frame, a command buffer of its own.
+ * read_pixels, any time after init: the pass ends (a break if a render
+ * encoder was open); a blit copies the rect of the canvas, screen.resolve or
+ * screen.color into a shared buffer; uploads and the render command buffer
+ * are committed and waited for; BGRA becomes RGBA; rows are top-down. A new
+ * render command buffer (same serial) continues the frame; outside a frame
+ * the read has a command buffer of its own.
  */
+
+/* Section 4's own state: begin_frame() ran and its end_frame() has not (also
+ * for an inactive frame, which still holds a semaphore slot). */
+static bool metal_frame_begun;
+
+/* Readback pixels: bytes per pixel, the BGRA byte that holds red, and the
+ * alpha channel's index in both orders. */
+enum { METAL_PIXEL_BYTES = 4, METAL_BGRA_RED = 2, METAL_ALPHA = 3 };
+
+/* Vertices of the present pass's full-screen triangle. */
+enum { METAL_PRESENT_VERTICES = 3 };
+
+/* Every colour channel, for a pipeline key's mask. */
+#define METAL_MASK_ALL 0xFu
+
+/* Logs `what` once per run of the process: per-call failures that would flood. */
+static void metal_frame_log_once(bool *done, const char *what) {
+    if (!*done) {
+        *done = true;
+        metal_log("%s", what);
+    }
+}
 
 /* ---- serials --------------------------------------------------------------- */
 
@@ -1040,46 +1379,71 @@ static uint64_t metal_frame_completed(void) {
 
 static bool metal_frame_active(void) { return metal_g.frame.active; }
 
+/* One queue: the last committed command buffer completes last. The semaphore
+ * is then drained and refilled, so every completion handler has run (and the
+ * completed serial is final) when this returns; a frame being recorded holds
+ * one slot of its own. */
 static void metal_frame_wait_idle(void) {
-    /* Worker A: [metal_g.frame.last_committed waitUntilCompleted] (one queue,
-     * so the last committed command buffer completes last). */
-    metal_not_implemented("metal_frame_wait_idle");
-}
-
-/* ---- table: frame ---------------------------------------------------------- */
-
-static void metal_api_begin_frame(void) {
-    @autoreleasepool {
-        metal_not_implemented("metal_api_begin_frame");
+    metal_frame *f = &metal_g.frame;
+    if (f->last_committed) {
+        [f->last_committed waitUntilCompleted];
+    }
+    if (!f->slots) {
+        return;
+    }
+    int free_slots = CLOVE_GFX_FRAMES_IN_FLIGHT - (metal_frame_begun ? 1 : 0);
+    for (int i = 0; i < free_slots; i++) {
+        dispatch_semaphore_wait(f->slots, DISPATCH_TIME_FOREVER);
+    }
+    for (int i = 0; i < free_slots; i++) {
+        dispatch_semaphore_signal(f->slots);
     }
 }
 
-static void metal_api_end_frame(clove_gfx_frame_end how) {
-    @autoreleasepool {
-        (void)how;
-        metal_not_implemented("metal_api_end_frame");
+/* ---- uploads --------------------------------------------------------------- */
+
+static id<MTLBlitCommandEncoder> metal_upload_blit(void) {
+    static bool logged;
+    metal_frame *f = &metal_g.frame;
+    if (!metal_g.up) {
+        return nil;
+    }
+    if (!f->upload) {
+        f->upload = [metal_g.queue commandBuffer];
+        f->upload.label = @"clove uploads";
+    }
+    if (f->upload && !f->upload_blit) {
+        f->upload_blit = [f->upload blitCommandEncoder];
+    }
+    if (!f->upload_blit) {
+        metal_frame_log_once(&logged, "the upload command buffer or its encoder failed");
+    }
+    return f->upload_blit;
+}
+
+static void metal_upload_barrier(void) {
+    metal_frame *f = &metal_g.frame;
+    if (f->upload_blit) {
+        [f->upload_blit endEncoding];
+        f->upload_blit = nil;
     }
 }
 
-static bool metal_api_read_pixels(clove_gfx_target *target, const clove_gfx_rect *rect,
-                                  unsigned char *rgba) {
-    @autoreleasepool {
-        (void)target;
-        (void)rect;
-        (void)rgba;
-        metal_not_implemented("metal_api_read_pixels");
-        return false;
+/* Commits the upload command buffer, if any, so it runs before whatever is
+ * committed next. */
+static void metal_upload_commit(void) {
+    metal_frame *f = &metal_g.frame;
+    metal_upload_barrier();
+    if (f->upload) {
+        [f->upload commit];
+        f->last_committed = f->upload;
+        f->upload = nil;
     }
 }
 
-static void metal_api_set_target(clove_gfx_target *target) {
-    @autoreleasepool {
-        /* Worker A: same target: nothing. Otherwise metal_pass_end(), bind,
-         * describe it (metal_target_describe), mark viewport and scissor
-         * dirty -- shared code re-sends both (docs 5.1). The binding persists
-         * across frames, as a GL framebuffer binding does. */
-        (void)target;
-        metal_not_implemented("metal_api_set_target");
+static void metal_upload_flush(void) {
+    if (!metal_g.frame.active) {
+        metal_upload_commit();
     }
 }
 
@@ -1089,10 +1453,26 @@ static void metal_target_describe(const clove_gfx_target *target, metal_target_d
     if (!out) {
         return;
     }
-    *out = (metal_target_desc){0};
-    out->handle = target;
-    out->samples = 1;
-    metal_not_implemented("metal_target_describe");
+    *out = (metal_target_desc){.handle = target, .samples = 1};
+    if (target == CLOVE_GFX_SCREEN) {
+        const metal_screen *s = &metal_g.screen;
+        out->color = s->color;
+        out->resolve = s->resolve;
+        out->depth = s->depth;
+        out->width = s->width;
+        out->height = s->height;
+        out->color_format = METAL_COLOR_BGRA8;
+        out->samples = s->samples > 1 ? s->samples : 1;
+    } else {
+        clove_gfx_texture *texture = target->color;
+        out->texture = texture;
+        out->color = texture ? texture->mtl : nil;
+        out->depth = target->depth;
+        out->width = texture ? texture->width : 0;
+        out->height = texture ? texture->height : 0;
+        out->color_format = METAL_COLOR_RGBA8;
+    }
+    out->depth_format = out->depth ? METAL_DEPTH_FLOAT32 : METAL_DEPTH_NONE;
 }
 
 static const metal_target_desc *metal_current_target(void) {
@@ -1103,46 +1483,463 @@ static const metal_target_desc *metal_current_target(void) {
     return &metal_g.frame.target_desc;
 }
 
+/* The cached description drops its references and is made again on use. */
+static void metal_frame_target_changed(void) {
+    metal_g.frame.target_desc = (metal_target_desc){0};
+    metal_g.frame.target_desc_valid = false;
+}
+
 static void metal_frame_forget_target(const clove_gfx_target *target) {
-    (void)target;
-    metal_not_implemented("metal_frame_forget_target");
+    if (target == CLOVE_GFX_SCREEN || metal_g.frame.target != target) {
+        return;
+    }
+    metal_pass_end();
+    metal_g.frame.target = CLOVE_GFX_SCREEN;
+    metal_frame_target_changed();
+}
+
+static void metal_api_set_target(clove_gfx_target *target) {
+    @autoreleasepool {
+        if (!metal_g.up || target == metal_g.frame.target) {
+            return;
+        }
+        if (target && (!target->color || !target->color->mtl)) {
+            metal_log("set_target: the canvas has no colour texture; the target stays");
+            return;
+        }
+        metal_pass_end();
+        metal_g.frame.target = target;
+        metal_frame_target_changed();
+    }
 }
 
 /* ---- passes ---------------------------------------------------------------- */
 
+static MTLRenderPassDescriptor *metal_pass_descriptor(const metal_target_desc *d) {
+    const metal_frame *f = &metal_g.frame;
+    MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+    if (!rp) {
+        return nil;
+    }
+    MTLRenderPassColorAttachmentDescriptor *c = rp.colorAttachments[0];
+    c.texture = d->color;
+    bool clear = (f->pending_clear & CLOVE_GFX_CLEAR_COLOR) != 0;
+    c.loadAction = clear ? MTLLoadActionClear : MTLLoadActionLoad;
+    c.clearColor = MTLClearColorMake(f->pending_rgba[0], f->pending_rgba[1], f->pending_rgba[2],
+                                     f->pending_rgba[METAL_ALPHA]);
+    c.storeAction = MTLStoreActionStore;
+    if (d->resolve) {
+        c.resolveTexture = d->resolve;
+        c.storeAction = MTLStoreActionStoreAndMultisampleResolve;
+    }
+    if (d->depth) {
+        MTLRenderPassDepthAttachmentDescriptor *z = rp.depthAttachment;
+        z.texture = d->depth;
+        clear = (f->pending_clear & CLOVE_GFX_CLEAR_DEPTH) != 0;
+        z.loadAction = clear ? MTLLoadActionClear : MTLLoadActionLoad;
+        z.clearDepth = f->pending_depth;
+        z.storeAction = MTLStoreActionStore;
+    }
+    return rp;
+}
+
+/* Ends the open encoder, if any, without running a pending clear. */
+static void metal_pass_close(void) {
+    metal_frame *f = &metal_g.frame;
+    if (f->state == METAL_ENCODER_RENDER) {
+        [f->render_encoder endEncoding];
+    } else if (f->state == METAL_ENCODER_BLIT) {
+        [f->blit_encoder endEncoding];
+    }
+    f->render_encoder = nil;
+    f->blit_encoder = nil;
+    f->state = METAL_ENCODER_NONE;
+}
+
+/* The bookkeeping of a render encoder just opened on the bound target. */
+static void metal_pass_opened(const metal_target_desc *d) {
+    metal_frame *f = &metal_g.frame;
+    f->pending_clear = 0;
+    f->state = METAL_ENCODER_RENDER;
+    f->pass_had_draws = false;
+    metal_g.stats.frame.passes++;
+    if (d->texture) {
+        metal_texture_mark_used(d->texture, NULL);
+        ((clove_gfx_target *)d->handle)->last_used = f->serial;
+    }
+    metal_draw_on_new_encoder();
+}
+
 static id<MTLRenderCommandEncoder> metal_pass_render(void) {
-    metal_not_implemented("metal_pass_render");
-    return nil;
+    static bool outside_logged;
+    static bool failed_logged;
+    metal_frame *f = &metal_g.frame;
+    if (!f->active) {
+        metal_frame_log_once(&outside_logged, "a draw or clear outside a frame is dropped");
+        return nil;
+    }
+    if (f->state == METAL_ENCODER_RENDER) {
+        return f->render_encoder;
+    }
+    metal_pass_close();
+    const metal_target_desc *d = metal_current_target();
+    MTLRenderPassDescriptor *rp = d->color ? metal_pass_descriptor(d) : nil;
+    f->render_encoder = rp ? [f->render renderCommandEncoderWithDescriptor:rp] : nil;
+    if (!f->render_encoder) {
+        metal_frame_log_once(&failed_logged, "a render encoder could not be made; draws dropped");
+        return nil;
+    }
+    metal_pass_opened(d);
+    return f->render_encoder;
 }
 
 static id<MTLBlitCommandEncoder> metal_pass_blit(void) {
-    metal_not_implemented("metal_pass_blit");
-    return nil;
+    static bool failed_logged;
+    metal_frame *f = &metal_g.frame;
+    if (!f->active) {
+        return nil;
+    }
+    if (f->state == METAL_ENCODER_BLIT) {
+        return f->blit_encoder;
+    }
+    if (f->state == METAL_ENCODER_RENDER) {
+        metal_g.stats.frame.breaks++;
+    } else if (f->pending_clear) {
+        metal_pass_render(); /* the clear comes before the write */
+    }
+    metal_pass_close();
+    f->blit_encoder = [f->render blitCommandEncoder];
+    if (!f->blit_encoder) {
+        metal_frame_log_once(&failed_logged, "an in-stream blit encoder could not be made");
+        return nil;
+    }
+    f->state = METAL_ENCODER_BLIT;
+    return f->blit_encoder;
 }
 
-static void metal_pass_end(void) { metal_not_implemented("metal_pass_end"); }
+static void metal_pass_end(void) {
+    metal_frame *f = &metal_g.frame;
+    if (f->active && f->state == METAL_ENCODER_NONE && f->pending_clear) {
+        metal_pass_render();
+    }
+    metal_pass_close();
+    f->pending_clear = 0;
+}
 
 static bool metal_pass_open(void) { return metal_g.frame.state == METAL_ENCODER_RENDER; }
 
 static bool metal_pass_clear_pending(void) { return metal_g.frame.pending_clear != 0; }
 
 static void metal_pass_set_pending_clear(uint32_t flags, const float rgba[4], float depth) {
-    (void)flags;
-    (void)rgba;
-    (void)depth;
-    metal_not_implemented("metal_pass_set_pending_clear");
+    static bool open_logged;
+    metal_frame *f = &metal_g.frame;
+    if (!f->active || flags == 0) {
+        return;
+    }
+    if (f->state == METAL_ENCODER_RENDER) {
+        metal_frame_log_once(&open_logged, "a load-action clear with a pass open is dropped");
+        return;
+    }
+    if ((flags & CLOVE_GFX_CLEAR_COLOR) && rgba) {
+        memcpy(f->pending_rgba, rgba, sizeof f->pending_rgba);
+    }
+    if (flags & CLOVE_GFX_CLEAR_DEPTH) {
+        f->pending_depth = depth;
+    }
+    f->pending_clear |= flags & (CLOVE_GFX_CLEAR_COLOR | CLOVE_GFX_CLEAR_DEPTH);
 }
 
-/* ---- uploads --------------------------------------------------------------- */
+/* ---- present --------------------------------------------------------------- */
 
-static id<MTLBlitCommandEncoder> metal_upload_blit(void) {
-    metal_not_implemented("metal_upload_blit");
-    return nil;
+/* A full-screen triangle in clip space; v = 0 is the top row. */
+static const clove_gfx_vertex_2d METAL_PRESENT_TRIANGLE[METAL_PRESENT_VERTICES] = {
+    {{-1.0f, -1.0f}, {0.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}},
+    {{3.0f, -1.0f}, {2.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}},
+    {{-1.0f, 3.0f}, {0.0f, -1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}},
+};
+
+/* What the present pass draws with: the PRESENT shader's pipeline for the
+ * drawable, and the linear clamping sampler. False (logged once) if either
+ * is missing. */
+static bool metal_present_state(__strong id<MTLRenderPipelineState> *pipeline,
+                                __strong id<MTLSamplerState> *sampler) {
+    static bool logged;
+    static const clove_gfx_sampler linear = {
+        .min = CLOVE_GFX_FILTER_LINEAR, .mag = CLOVE_GFX_FILTER_LINEAR, .max_anisotropy = 1.0f};
+    metal_pipeline_key key = {.layout = CLOVE_GFX_LAYOUT_2D,
+                              .blend = CLOVE_GFX_BLEND_REPLACE,
+                              .color_mask = METAL_MASK_ALL,
+                              .color_format = METAL_COLOR_BGRA8,
+                              .samples = 1,
+                              .depth_format = METAL_DEPTH_NONE};
+    clove_gfx_shader *shader = metal_shader_internal(METAL_SHADER_PRESENT);
+    *pipeline = shader ? metal_pipeline_get(shader, &key) : nil;
+    *sampler = metal_sampler_get(&linear);
+    if (!*pipeline || !*sampler) {
+        metal_frame_log_once(&logged, "present: no PRESENT pipeline or sampler; nothing shown");
+        return false;
+    }
+    return true;
 }
 
-static void metal_upload_barrier(void) { metal_not_implemented("metal_upload_barrier"); }
+/* Copies the resolved screen into the drawable and presents it. */
+static void metal_present(void) {
+    metal_frame *f = &metal_g.frame;
+    id<MTLRenderPipelineState> pipeline = nil;
+    id<MTLSamplerState> sampler = nil;
+    id<CAMetalDrawable> drawable = [metal_g.layer nextDrawable];
+    id<MTLTexture> target = drawable ? drawable.texture : nil;
+    if (!target || !metal_present_state(&pipeline, &sampler)) {
+        metal_g.stats.frame.present_skipped++;
+        return;
+    }
+    MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+    rp.colorAttachments[0].texture = target;
+    rp.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+    rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+    id<MTLRenderCommandEncoder> encoder = [f->render renderCommandEncoderWithDescriptor:rp];
+    if (!encoder) {
+        metal_g.stats.frame.present_skipped++;
+        return;
+    }
+    id<MTLTexture> screen = metal_g.screen.resolve ? metal_g.screen.resolve : metal_g.screen.color;
+    [encoder setRenderPipelineState:pipeline];
+    [encoder setVertexBytes:METAL_PRESENT_TRIANGLE
+                     length:sizeof METAL_PRESENT_TRIANGLE
+                    atIndex:METAL_BUFFER_VERTICES];
+    [encoder setFragmentTexture:screen atIndex:METAL_TEXTURE_BASE];
+    [encoder setFragmentSamplerState:sampler atIndex:METAL_TEXTURE_BASE];
+    [encoder drawPrimitives:MTLPrimitiveTypeTriangle
+                vertexStart:0
+                vertexCount:METAL_PRESENT_VERTICES];
+    [encoder endEncoding];
+    [f->render presentDrawable:drawable];
+    metal_g.stats.frame.passes++;
+}
 
-static void metal_upload_flush(void) { metal_not_implemented("metal_upload_flush"); }
+/* ---- table: frame ---------------------------------------------------------- */
+
+static void metal_api_begin_frame(void) {
+    @autoreleasepool {
+        static bool nested_logged;
+        static bool failed_logged;
+        metal_frame *f = &metal_g.frame;
+        if (metal_frame_begun) {
+            metal_frame_log_once(&nested_logged, "begin_frame inside a frame is ignored");
+        }
+        if (!metal_g.up || metal_frame_begun) {
+            return;
+        }
+        metal_upload_commit();
+        dispatch_semaphore_wait(f->slots, DISPATCH_TIME_FOREVER);
+        metal_frame_begun = true;
+        f->slot = (int)(f->serial % CLOVE_GFX_FRAMES_IN_FLIGHT);
+        f->state = METAL_ENCODER_NONE;
+        f->pending_clear = 0;
+        metal_deferred_collect(metal_frame_completed());
+        metal_ring_begin_frame(f->slot);
+        f->render = [metal_g.queue commandBuffer];
+        f->active = f->render != nil;
+        if (!f->active) {
+            metal_frame_log_once(&failed_logged, "a frame's command buffer could not be made; the "
+                                                 "frame is dropped");
+        }
+    }
+}
+
+/* Commits the frame's render command buffer with the handler that publishes
+ * the serial and frees the slot. */
+static void metal_frame_commit(void) {
+    metal_frame *f = &metal_g.frame;
+    uint64_t serial = f->serial;
+    uint64_t *completed = &f->completed;
+    dispatch_semaphore_t slots = f->slots;
+    [f->render addCompletedHandler:^(id<MTLCommandBuffer> done) {
+      NSError *error = done.error;
+      if (error) {
+          fprintf(stderr, "metal: frame %llu failed on the GPU: %s\n", (unsigned long long)serial,
+                  error.localizedDescription.UTF8String);
+      }
+      uint64_t seen = __atomic_load_n(completed, __ATOMIC_ACQUIRE);
+      while (seen < serial && !__atomic_compare_exchange_n(completed, &seen, serial, false,
+                                                           __ATOMIC_RELEASE, __ATOMIC_ACQUIRE)) {
+      }
+      dispatch_semaphore_signal(slots);
+    }];
+    [f->render commit];
+    f->last_committed = f->render;
+    f->render = nil;
+}
+
+static void metal_api_end_frame(clove_gfx_frame_end how) {
+    @autoreleasepool {
+        static bool unopened_logged;
+        metal_frame *f = &metal_g.frame;
+        if (metal_g.up && !metal_frame_begun) {
+            metal_frame_log_once(&unopened_logged, "end_frame without begin_frame is ignored");
+        }
+        if (!metal_g.up || !metal_frame_begun) {
+            return;
+        }
+        if (f->active) {
+            metal_pass_end();
+            if (how == CLOVE_GFX_PRESENT && metal_g.layer) {
+                metal_present();
+            }
+        }
+        metal_upload_commit();
+        if (f->active) {
+            metal_frame_commit();
+        } else {
+            dispatch_semaphore_signal(f->slots);
+        }
+        f->active = false;
+        metal_frame_begun = false;
+        metal_g.stats.last = metal_g.stats.frame;
+        metal_g.stats.frame = (metal_frame_stats){0};
+        metal_g.stats.frames++;
+        f->serial++;
+    }
+}
+
+/* Section 3's shutdown: ends an open frame without presenting, commits
+ * uploads and waits until the GPU is idle. */
+static void metal_frame_finish(void) {
+    if (metal_frame_begun) {
+        metal_api_end_frame(CLOVE_GFX_OFFSCREEN);
+    }
+    metal_upload_commit();
+    metal_frame_wait_idle();
+    metal_g.frame.readback = nil;
+}
+
+/* ---- read_pixels ----------------------------------------------------------- */
+
+static bool metal_read_rect_ok(const metal_target_desc *d, const clove_gfx_rect *r) {
+    return d->color && r->x >= 0 && r->y >= 0 && r->w > 0 && r->h > 0 && r->x <= d->width - r->w &&
+           r->y <= d->height - r->h;
+}
+
+static bool metal_readback_reserve(size_t bytes) {
+    metal_frame *f = &metal_g.frame;
+    if (f->readback && f->readback.length >= bytes) {
+        return true;
+    }
+    f->readback = [metal_g.device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+    if (!f->readback || !f->readback.contents) {
+        metal_log("read_pixels: no readback buffer of %zu bytes", bytes);
+        f->readback = nil;
+        return false;
+    }
+    return true;
+}
+
+/* Encodes the copy of rect of src into the readback buffer. */
+static bool metal_read_encode(id<MTLCommandBuffer> cb, id<MTLTexture> src,
+                              const clove_gfx_rect *r) {
+    id<MTLBlitCommandEncoder> blit = cb ? [cb blitCommandEncoder] : nil;
+    if (!blit) {
+        metal_log("read_pixels: no blit encoder");
+        return false;
+    }
+    NSUInteger row = (NSUInteger)r->w * METAL_PIXEL_BYTES;
+    [blit copyFromTexture:src
+                     sourceSlice:0
+                     sourceLevel:0
+                    sourceOrigin:MTLOriginMake((NSUInteger)r->x, (NSUInteger)r->y, 0)
+                      sourceSize:MTLSizeMake((NSUInteger)r->w, (NSUInteger)r->h, 1)
+                        toBuffer:metal_g.frame.readback
+               destinationOffset:0
+          destinationBytesPerRow:row
+        destinationBytesPerImage:row * (NSUInteger)r->h];
+    [blit endEncoding];
+    return true;
+}
+
+/* Commits cb (uploads first) and waits for it. */
+static bool metal_read_wait(id<MTLCommandBuffer> cb) {
+    metal_upload_commit();
+    [cb commit];
+    metal_g.frame.last_committed = cb;
+    [cb waitUntilCompleted];
+    if (cb.status != MTLCommandBufferStatusCompleted) {
+        NSError *error = cb.error;
+        metal_log("read_pixels: the GPU failed: %s",
+                  error ? error.localizedDescription.UTF8String : "unknown error");
+        return false;
+    }
+    return true;
+}
+
+/* Mid-frame: the frame so far is committed and read; a new render command
+ * buffer of the same serial continues it. */
+static bool metal_read_in_frame(id<MTLTexture> src, const clove_gfx_rect *r) {
+    metal_frame *f = &metal_g.frame;
+    if (f->state == METAL_ENCODER_RENDER) {
+        metal_g.stats.frame.breaks++;
+    }
+    metal_pass_end();
+    id<MTLCommandBuffer> cb = f->render;
+    if (!metal_read_encode(cb, src, r)) {
+        return false;
+    }
+    f->render = nil;
+    bool ok = metal_read_wait(cb);
+    f->render = [metal_g.queue commandBuffer];
+    f->active = f->render != nil;
+    if (!f->active) {
+        metal_log("read_pixels: no command buffer to continue the frame; it is dropped");
+    }
+    return ok;
+}
+
+static bool metal_read_alone(id<MTLTexture> src, const clove_gfx_rect *r) {
+    id<MTLCommandBuffer> cb = [metal_g.queue commandBuffer];
+    if (!cb || !metal_read_encode(cb, src, r)) {
+        return false;
+    }
+    return metal_read_wait(cb);
+}
+
+/* The readback buffer's rows into rgba, swapping BGRA to RGBA. */
+static void metal_read_copy(unsigned char *rgba, size_t pixels, bool bgra) {
+    const unsigned char *src = metal_g.frame.readback.contents;
+    if (!bgra) {
+        memcpy(rgba, src, pixels * METAL_PIXEL_BYTES);
+        return;
+    }
+    for (size_t i = 0; i < pixels; i++, src += METAL_PIXEL_BYTES, rgba += METAL_PIXEL_BYTES) {
+        rgba[0] = src[METAL_BGRA_RED];
+        rgba[1] = src[1];
+        rgba[METAL_BGRA_RED] = src[0];
+        rgba[METAL_ALPHA] = src[METAL_ALPHA];
+    }
+}
+
+static bool metal_api_read_pixels(clove_gfx_target *target, const clove_gfx_rect *rect,
+                                  unsigned char *rgba) {
+    @autoreleasepool {
+        metal_target_desc d;
+        if (!metal_g.up || !rect || !rgba) {
+            return false;
+        }
+        metal_target_describe(target, &d);
+        if (!metal_read_rect_ok(&d, rect)) {
+            return false;
+        }
+        size_t pixels = (size_t)rect->w * (size_t)rect->h;
+        if (!metal_readback_reserve(pixels * METAL_PIXEL_BYTES)) {
+            return false;
+        }
+        id<MTLTexture> src = d.resolve ? d.resolve : d.color;
+        bool ok =
+            metal_g.frame.active ? metal_read_in_frame(src, rect) : metal_read_alone(src, rect);
+        if (ok) {
+            metal_read_copy(rgba, pixels, d.color_format == METAL_COLOR_BGRA8);
+        }
+        return ok;
+    }
+}
 
 /* ==== END SECTION 4 =========================================================================== */
 
