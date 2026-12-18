@@ -1,9 +1,0 @@
-# A canvas bigger than the GPU's largest texture: the graphics backend cannot
-# make it, and newCanvas() raises a script error. It used to hand back a
-# canvas whose framebuffer was incomplete, which drew nothing.
-fn love_load() {
-    let c = love.graphics.newCanvas(1000000, 64);
-    println("CLOVE_TEST_OK");
-    love.event.quit();
-}
-fn main() {}

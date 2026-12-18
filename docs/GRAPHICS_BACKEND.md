@@ -967,9 +967,17 @@ GL calls that change in phase 0b and draw no pixel differently
   queried the window's framebuffer binding on desktop too; the backend
   knows it is 0 there and asks only on iOS.
 - `init()` makes the 1x1 white texture (above, "A draw without a
-  texture") and `shutdown()` deletes it, so every later GL texture name is
-  one higher than master's; a `glGet` of a texture binding (render.c's
-  save and restore) reads the higher name.
+  texture"), unbinds it so unit 0 holds nothing as on master, and
+  `shutdown()` deletes it, so every later GL texture name is one higher
+  than master's; a `glGet` of a texture binding (render.c's save and
+  restore) reads the higher name.
+- A screenshot is the screen's size as shared code last told the backend,
+  or the window's where SDL kept the window smaller; master read the window's
+  size, or an offscreen screen's. They differ only for an offscreen screen
+  in a window SDL kept smaller than asked.
+- `CLOVE_GL_DEBUG`: `texture_new` takes the GL errors pending before it,
+  so one left by raw GL is reported there, and the GL limits line comes
+  before the modules start.
 - The default state (the initial blend quirk, the enables, the pixel
   stores) is sent inside `init()`, before the modules make their shaders
   and quads, instead of after them, and `init()` ends with the screen
@@ -977,11 +985,13 @@ GL calls that change in phase 0b and draw no pixel differently
   the same.
 - A canvas is made texture first, then its framebuffer (master: the
   framebuffer first), from zeros instead of a `NULL` upload, with the
-  unpack alignment set before the upload; `target_new()` binds back what was
-  bound before shared code binds the screen (one bind more). Freed, its
-  framebuffer goes before its texture, and the bound one leaves the screen
-  bound instead of framebuffer 0 (the same on desktop; on iOS 0 is not the
-  screen).
+  unpack alignment set before the upload (a texture past 4 MiB in bands
+  of rows); `target_new()` binds back what was bound before shared code
+  binds the screen (one bind more). Freed, its framebuffer goes before its
+  texture, and the bound one leaves the screen bound instead of framebuffer
+  0. That is the same where the window's own framebuffer is the screen; in
+  a hidden offscreen run (every hidden run on Windows) and on iOS 0 is not
+  the screen, and master's next draws went where no screenshot saw them.
 - The clear colour goes with each clear (`clear()` sends `glClearColor`
   every time) instead of when the background colour is set; every
   `glClear` gets the colour it got on master, GL's initial (0, 0, 0, 0)

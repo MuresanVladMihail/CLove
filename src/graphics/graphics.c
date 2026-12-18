@@ -271,6 +271,28 @@ static void graphics_setDefaultState(void) {
     moduleData.scissorSet = false;
 }
 
+/* The screen's size, in pixels, as shared code has it -- the size master
+ * gave glViewport and its offscreen screen -- told to the backend, whose
+ * flips then use the same height as graphics_glRect(). In points as well:
+ * on iOS the window's (SDL keeps it in points), elsewhere the same numbers,
+ * since no desktop window asks for SDL_WINDOW_HIGH_PIXEL_DENSITY. */
+static void graphics_resizeScreen(int width, int height) {
+    if (!clove_gfx || width <= 0 || height <= 0) {
+        return;
+    }
+    int points_w = width;
+    int points_h = height;
+#ifdef CLOVE_IOS
+    if (!SDL_GetWindowSize(moduleData.window, &points_w, &points_h)) {
+        points_w = width;
+        points_h = height;
+    }
+#endif
+    clove_gfx->resize(points_w, points_h, width, height);
+    moduleData.screenWidth = width;
+    moduleData.screenHeight = height;
+}
+
 #ifdef CLOVE_IOS
 static float ios_refreshRate(void);
 #endif
@@ -294,6 +316,7 @@ static void graphics_init_window(int width, int height) {
     moduleData.screenHeight = height;
     moduleData.frameOpen = false;
     moduleData.target = CLOVE_GFX_SCREEN; /* init() bound the screen */
+    graphics_resizeScreen(width, height); /* the screen's size is ours, as master's was */
     if (moduleData.hidden) {
         graphics_initHiddenPace();
     }
@@ -390,8 +413,9 @@ static bool graphics_startBackend(int width, int height, bool vsync) {
         .swap_interval = moduleData.swapInterval,
     };
     if (!clove_gfx_start(&desc, &moduleData.window)) {
-        clove_error("Error: Could not create the window and its graphics: %s\n", SDL_GetError());
+        clove_error("Error: no graphics backend could make the window (see above)\n");
         moduleData.window = NULL;
+        moduleData.hasWindow = false;
         return false;
     }
 #ifndef CLOVE_IOS
@@ -514,6 +538,9 @@ static void graphics_frame(void) {
 
 /* Ends the frame, opened or not: presenting is end_frame's. */
 static void graphics_endFrame(clove_gfx_frame_end how) {
+    if (!clove_gfx) {
+        return;
+    }
     graphics_frame();
     clove_gfx->end_frame(how);
     moduleData.frameOpen = false;
@@ -778,9 +805,11 @@ void graphics_beginFrame(void) {
     if (early) {
         graphics_clear(); /* what the window shows until the game's first frame */
     }
-    clove_gfx->set_vsync(0);
-    graphics_endFrame(CLOVE_GFX_PRESENT);
-    clove_gfx->set_vsync(moduleData.swapInterval);
+    if (clove_gfx) {
+        clove_gfx->set_vsync(0);
+        graphics_endFrame(CLOVE_GFX_PRESENT);
+        clove_gfx->set_vsync(moduleData.swapInterval);
+    }
 }
 
 void graphics_swap(void) {
@@ -795,7 +824,7 @@ void graphics_swap(void) {
         ios_pace();
 #endif
         graphics_showWithFirstFrame();
-        graphics_endFrame(CLOVE_GFX_PRESENT); /* iOS: the backend's swap binds the screen */
+        graphics_endFrame(CLOVE_GFX_PRESENT); /* iOS: the backend binds SDL's framebuffer */
     }
     moduleData.onScreen = true;
 }
@@ -1091,11 +1120,7 @@ void graphics_updateViewport(int width, int height) {
      * its size in pixels on desktop and already pixels on iOS. Then the
      * viewport, on whatever is bound as master's glViewport was, and the
      * scissor sent again for the screen's new height. */
-    clove_gfx->resize(width, height, width, height);
-    if (width > 0 && height > 0) {
-        moduleData.screenWidth = width;
-        moduleData.screenHeight = height;
-    }
+    graphics_resizeScreen(width, height);
     graphics_setViewport(0, 0, width, height);
     if (moduleData.scissorSet) {
         graphics_sendScissor();
@@ -1125,6 +1150,13 @@ void graphics_setWindowSize(int width, int height) {
  * Note: This works only on desktop
  */
 static void graphics_createWindow(int width, int height, bool vsync) {
+    /* graphics_init(show = false) left SDL's video down; master's
+     * SDL_CreateWindow() started it by itself, the backend's init() wants it
+     * up. */
+    if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+        clove_error("Error: Could not init SDL video: %s\n", SDL_GetError());
+        return;
+    }
     if (!graphics_startBackend(width, height, vsync)) {
         return;
     }
@@ -1202,8 +1234,8 @@ static void graphics_getSize(int *width, int *height) {
 
 int graphics_getWidth(void) {
     if (moduleData.hasWindow) {
-        int w;
-        int h;
+        int w = 0;
+        int h = 0;
         graphics_getSize(&w, &h);
         return w;
     }
@@ -1212,8 +1244,8 @@ int graphics_getWidth(void) {
 
 int graphics_getHeight(void) {
     if (moduleData.hasWindow) {
-        int w;
-        int h;
+        int w = 0;
+        int h = 0;
         graphics_getSize(&w, &h);
         return h;
     }
@@ -1417,13 +1449,14 @@ bool graphics_getSafeArea(int *x, int *y, int *w, int *h) {
     return true;
 }
 
-/* The screen's pixels, top row first as a PNG wants them. Always the screen,
- * even while a canvas is bound for drawing, the way the window shows the
- * screen and not the canvas. Returns NULL when out of memory or when the
+/* The screen's pixels, top row first as a PNG wants them, w x h from GL's
+ * row 0 up, as master's glReadPixels(0, 0, w, h) read them. Always the
+ * screen, even while a canvas is bound for drawing, the way the window shows
+ * the screen and not the canvas. Returns NULL when out of memory or when the
  * backend could not read it. */
 static unsigned char *graphics_readScreen(int w, int h) {
-    unsigned char *pixels = malloc((size_t)w * RGBA_BYTES * (size_t)h);
-    const clove_gfx_rect all = {0, 0, w, h};
+    unsigned char *pixels = calloc((size_t)w * RGBA_BYTES, (size_t)h);
+    const clove_gfx_rect all = {0, moduleData.screenHeight - h, w, h};
     if (pixels && !clove_gfx->read_pixels(CLOVE_GFX_SCREEN, &all, pixels)) {
         free(pixels); /* rows top-down, resolved: the backend's read */
         pixels = NULL;
@@ -1435,9 +1468,15 @@ static unsigned char *graphics_readScreen(int w, int h) {
 int graphics_captureScreenshot(const char *path) {
     /* Reads the frame that was just drawn, so call it after the frame is
      * drawn. The screen is as big as the backend was last told (resize()),
-     * which follows the size the game asked for. */
+     * which follows the size the game asked for; a window SDL kept smaller
+     * (setMode() past the maximum size an earlier setMode() set) shows only
+     * its own size, which master read there. */
     int w = moduleData.screenWidth;
     int h = moduleData.screenHeight;
+    int windowW = graphics_getWidth();
+    int windowH = graphics_getHeight();
+    w = windowW > 0 && windowW < w ? windowW : w;
+    h = windowH > 0 && windowH < h ? windowH : h;
     if (w <= 0 || h <= 0 || !clove_gfx)
         return 0;
 

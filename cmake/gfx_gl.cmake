@@ -11,9 +11,9 @@
 # src/graphics/backend/gl/gl_backend.c, for desktop GL 3.3 core (GLEW) and
 # OpenGL ES 3.0 (CLOVE_ES: iOS, Android; no GLEW).
 #
-# Until phase 0b-c puts shared code behind the interface, nothing links the
-# library: it and its test driver are EXCLUDE_FROM_ALL, so a plain build
-# builds neither. tests/gfx_gl/run.sh builds the driver (Linux, Xvfb, Mesa
+# clove links the library (CMakeLists.txt, phase 0b); it is EXCLUDE_FROM_ALL
+# so that a build of another target builds it only when that needs it, and
+# its test driver is built only on demand. tests/gfx_gl/run.sh builds the driver (Linux, Xvfb, Mesa
 # llvmpipe; in Docker off Linux). CMakeLists.txt includes this file after
 # GLEW, SDL and cmake/shaderxc.cmake.
 

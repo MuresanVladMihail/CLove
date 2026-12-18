@@ -586,9 +586,11 @@ static bool test_windowless_opt_in(gfx_test *t) {
 
 /* CLOVE_GFX_WINDOW_SHOW_LATER: the window is made hidden, for shared code to
  * show with its first frame (graphics_showWithFirstFrame()), and is in every
- * other way a shown window, not a hidden run (no hidden screen, no interval
- * 0, PRESENT_PACES on desktop). It is never shown here. It needs SDL's
- * video; iOS shows its one window as it starts and never asks for this. */
+ * other way a shown window, not a hidden run: desktop GL and Metal report
+ * PRESENT_PACES, which a hidden run never does (GL ES never sets it: no ES
+ * run but iOS's reaches this case). The window is never shown here. It
+ * needs SDL's video; iOS shows its one window as it starts and never asks
+ * for this. */
 static bool test_show_later(gfx_test *t) {
 #ifdef SDL_PLATFORM_IOS
     printf("  skipped: iOS never makes a window to show later\n");

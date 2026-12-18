@@ -66,6 +66,7 @@ bool graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
         return false;
     }
     setup_quad(c);
+    c->gfx = clove_gfx;
     const clove_gfx_texture_desc desc = {width, height, CLOVE_GFX_FORMAT_RGBA8, false, true, NULL};
     c->color = clove_gfx->texture_new(&desc);
     c->target = c->color ? clove_gfx->target_new(c->color, false) : NULL;
@@ -74,6 +75,7 @@ bool graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
     if (!c->target) { /* the backend said why; the caller reports it */
         clove_gfx->texture_free(c->color);
         c->color = NULL;
+        c->gfx = NULL;
         free_quad(c);
         return false;
     }
@@ -92,16 +94,21 @@ bool graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
 }
 
 /* The target before its texture; the bound canvas leaves the screen bound
- * (backend.h target_free). Once the graphics have shut down (a canvas the
- * script's garbage collector frees last) there is no GL to call. */
+ * (backend.h target_free). Freed after the graphics shut down (by a script's
+ * garbage collector that runs last), there is no GL for the quad, and the
+ * backend that made it frees its handles without GL (backend.h shutdown). */
 void graphics_Canvas_free(graphics_Canvas *canvas) {
-    if (!clove_gfx) {
+    const clove_gfx_backend *gfx = canvas->gfx;
+    if (!gfx) {
         return;
     }
-    free_quad(canvas);
-    graphics_releaseTarget(canvas->target);
-    clove_gfx->target_free(canvas->target);
-    clove_gfx->texture_free(canvas->color);
+    if (clove_gfx) {
+        free_quad(canvas);
+        graphics_releaseTarget(canvas->target);
+    }
+    gfx->target_free(canvas->target);
+    gfx->texture_free(canvas->color);
+    canvas->gfx = NULL;
     canvas->target = NULL;
     canvas->color = NULL;
     canvas->image.texID = 0;

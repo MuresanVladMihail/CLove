@@ -19,9 +19,12 @@ struct clove_gfx_target;
 /* A canvas is the graphics backend's: a render-target texture and the
  * target that draws into it (docs/GRAPHICS_BACKEND.md §5.8). `image` draws
  * it, with the colour texture's GL name, until phase 0c moves drawing. */
+struct clove_gfx_backend;
+
 typedef struct
 {
     graphics_Image image;
+    const struct clove_gfx_backend *gfx; /* the backend that made it */
     struct clove_gfx_texture *color;
     struct clove_gfx_target *target;
 } graphics_Canvas;

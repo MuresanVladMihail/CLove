@@ -238,7 +238,8 @@ enum {
     CLOVE_GFX_WINDOW_OFFSCREEN = 1u << 5,
     /* Created hidden (SDL_WINDOW_HIDDEN) for shared code to show with the
      * first frame, and in every other way a shown window: no hidden run,
-     * none of WINDOW_HIDDEN's screen, pacing or caps. */
+     * none of WINDOW_HIDDEN's screen, pacing or caps. With WINDOW_HIDDEN it
+     * changes nothing: that is a hidden run. */
     CLOVE_GFX_WINDOW_SHOW_LATER = 1u << 6
 };
 
