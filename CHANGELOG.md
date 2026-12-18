@@ -1,5 +1,16 @@
 version 0.8.0 not yet released
 ========================
+* fixed: a crash at startup on Linux under Wayland (the default desktop
+	session on most distributions now), after "Error: Could not init
+	glew!". SDL's OpenGL context there is an EGL one, with no GLX display,
+	and glewInit() fails without one although every GL function is already
+	loaded. CLove now calls glewContextInit(), the part of glewInit() that
+	loads the GL functions; the GLX/WGL part was never used. X11 with EGL
+	(SDL_VIDEO_FORCE_EGL=1) crashed the same way. When OpenGL 3.3 really is
+	missing (no window, no context, no 3.3), the game now stops with a
+	message box and exit code 1 instead of a segmentation fault.
+	tools/check.sh draws tests/fh/test_graphics_2d_render.fh on EGL and
+	checks the pixels, and checks the message under Mesa limited to GL 3.2.
 * changed: stb_image, the image decoder, is v2.34 (November 2026), and
 	stb_image_write v1.19; they were v2.06 (2015) and v1.02 (2016). Both are
 	vendored unmodified, as stb_vorbis is: the old copies were upstream plus
