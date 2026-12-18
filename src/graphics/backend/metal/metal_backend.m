@@ -352,7 +352,15 @@ static void metal_ring_shutdown(void); /* metal_api_shutdown, after the GPU is i
  * device, the queue and the screen exist; metal_api_shutdown() calls the
  * *_shutdown functions in reverse, after waiting for the GPU. A failed init
  * logs why and returns false; init then shuts down what had started. Every
- * *_shutdown is safe after a failed or skipped *_init. */
+ * *_shutdown is safe after a failed or skipped *_init.
+ *
+ * Ownership at shutdown, one rule for buffers, textures, targets and shaders
+ * (review 2026-12-18): shutdown destroys only the backend's own objects
+ * (internal shaders, the white and black textures, caches, the ring, the
+ * draw filter's references) after waiting for the GPU, and runs the
+ * deferred-free queue. The game's objects stay as they are; a free of one
+ * after shutdown destroys it at once (nothing is on the GPU any more), never
+ * twice. Objects the game never frees are the game's leak, as on GL. */
 
 static bool metal_textures_init(void); /* section 6: samplers, the 1x1 white texture */
 static void metal_textures_shutdown(void);
@@ -372,8 +380,12 @@ static void metal_shaders_shutdown(void);
 static void metal_texture_mark_used(clove_gfx_texture *texture, const clove_gfx_rect *rect);
 
 /* The 1x1 white RGBA8 texture that slot 0 samples for a draw with texture
- * NULL, and any unset slot (section 6). Never NULL after init. */
+ * NULL (section 6). Never NULL after init. */
 static clove_gfx_texture *metal_white_texture(void);
+
+/* The 1x1 (0, 0, 0, 1) RGBA8 texture that an unset extra slot (1..) samples,
+ * as an unbound GL texture unit does (section 6). Never NULL after init. */
+static clove_gfx_texture *metal_black_texture(void);
 
 /* texture_free() calls it before deferring: every shader slot that holds
  * `texture` is cleared (section 8), as GL forgets a deleted name. */
