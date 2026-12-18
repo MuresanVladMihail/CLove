@@ -1,0 +1,33 @@
+# Making a canvas binds the screen (docs/GRAPHICS_BACKEND.md §5.14, kept for
+# parity until phase 2): master's graphics_Canvas_new() ends with
+# graphics_bindScreen() and sends no viewport, so a canvas made while
+# canvas A is bound sends the next draws to the screen, through A's
+# viewport (the window's bottom-left 120 x 90) and A's projection, which is
+# not flipped. Each frame makes one small canvas in the middle of drawing
+# into A; the green rectangle drawn after it lands on the screen.
+include "golden.fh"
+
+fn love_load() { return {"a": love.graphics.newCanvas(120, 90), "extra": null}; }
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setCanvas();
+    love.graphics.setBackgroundColor(24, 24, 32);
+    love.graphics.clear();
+
+    love.graphics.setCanvas(self.a);
+    love.graphics.setBackgroundColor(230, 230, 200);
+    love.graphics.clear();
+    love.graphics.setColor(200, 40, 40);
+    love.geometry.rectangle("fill", 5, 5, 50, 30);
+    self.extra = love.graphics.newCanvas(16, 16);
+    love.graphics.setColor(40, 160, 60);
+    love.geometry.rectangle("fill", 60, 40, 50, 40);
+
+    love.graphics.setCanvas();
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.a, 200, 150);
+    golden_reset();
+}
+
+fn main() {}

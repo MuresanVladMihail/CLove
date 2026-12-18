@@ -182,7 +182,21 @@ of type switches.
   Switching backend needs a restart. `graphics_setMode()` creating a window
   later (the window was disabled in config) goes through `clove_gfx_start()`
   too. Everything else about the window (title, icon, position, size,
-  fullscreen) stays in shared `graphics.c`.
+  fullscreen) stays in shared `graphics.c`, and so does when it is shown:
+  `init()` creates a desktop window with `SDL_WINDOW_HIDDEN` in every run,
+  and shared code calls `SDL_ShowWindow()` once, after the first frame is
+  drawn and finished and before `end_frame(CLOVE_GFX_PRESENT)` presents it,
+  never with `CLOVE_GFX_WINDOW_HIDDEN`. A fullscreen request is pending until
+  then (SDL applies it on showing): on Windows the hidden window is first
+  given the full-screen size for that frame and its windowed one back before
+  the show; on macOS and Linux it is shown before the first frame is drawn.
+  Before that first frame it presents one cleared frame with vsync off, so
+  the screen follows the size `love_load` set (GL: the swap is where Mesa
+  and macOS resize the window's framebuffer; the backend's `resize` is the
+  clean way to do the same).
+  So on Metal the first `nextDrawable` comes after the window is shown.
+  iOS and the web create their windows shown, as on master; see CLAUDE.md,
+  "The window appears with the first frame".
 
 ## 4. Build options
 
@@ -1366,13 +1380,14 @@ What is left, and who does it:
 
 `tests/golden/` (README there):
 
-- 20 FH scenes, one frame each, 400 x 300, photographed at frame 4 (so every
+- 25 FH scenes, one frame each, 400 x 300, photographed at frame 4 (so every
   per-frame-in-flight buffer is being reused): `blend_modes`, `canvas`,
   `scissor_screen`, `scissor_canvas`, `clear_scissor`, `color_mask`, `fonts`,
   `batch`, `buffer_lifetime`, `mesh`, `shapes`, `shader_hdr`,
   `shader_uniforms`, `line_widths`, `images`, `initial_state`,
-  `transforms_z`, `ui_particles`, `error_screen`, and `3d_world`
-  (CLOVE_3D=ON).
+  `transforms_z`, `ui_particles`, `error_screen`, `mip_filters`,
+  `canvas_at_end`, `load_canvas`, `canvas_new_binds_screen`,
+  `scissor_negative`, and `3d_world` (CLOVE_3D=ON).
 - `run_golden.sh` builds (or takes `--clove`) and runs each scene on **Linux,
   under Xvfb, with Mesa llvmpipe**. Off Linux it re-runs itself in Docker
   (`clove-ci-u24`), so no window opens on a Mac. `CLOVE_HIDDEN=0` is pinned:
@@ -1418,28 +1433,31 @@ What is left, and who does it:
   `main.fh:21:15` (its string argument), and the shorter line wraps
   differently. The other 19 are identical, twice with `--3d` and once
   2D-only, before and after.
-- **Not covered yet, on purpose**:
-  - mip sampling, anisotropy and a non-zero LOD bias: master's mipmapped
-    image draws black (it builds the chain while `GL_TEXTURE_MAX_LEVEL` is 0).
-    A separate PR is fixing it, with the `love.image.refresh` crash (§18
-    items 7 and 8); ios-port has a fix of its own. **Added at the pre-0b
-    re-record**, to `images`: a mip draw with bias 1.5 and a 16x anisotropic
-    mip draw of a checker squeezed 8:1;
-  - reading the screen while a canvas is bound: master reads the screen
-    since #65 (it read the bound canvas, and past its edges, before).
-    **Added at the pre-0b re-record**: a scene that ends `love_draw` with a
-    canvas bound;
-  - the deliberate changes of §5.14 depend on what GL happens to have bound,
-    or on undefined behaviour: no golden.
-- **Re-record before phase 0b**, after ios-port and the mipmap fix land
-  (CLOVE_HIDDEN already has, changing nothing), and review every changed
-  picture. Expected changes: the mipmap fix turns the mipmapped checker in
-  `images` from black to grey; ios-port removes the per-draw quad upload (no
-  pixel change). The re-recorded set is the baseline phase 0b-c must keep.
+- **Added before phase 0b** (recorded on 2b20bfaa; the 20 earlier pictures
+  unchanged, so no re-record was needed after #70 and #71):
+  - `mip_filters`: a checker squeezed 8:1 drawn with linear mips at LOD
+    bias 0 and 1.5, 16x anisotropic, and with nearest mips;
+  - `canvas_at_end`: `love_draw` ends with a canvas bound. The screenshot
+    reads the screen (since #65), and the next frame's engine clear clears
+    the bound canvas;
+  - `load_canvas`: drawing in `love_load`, before the first frame (the lazy
+    `begin_frame()` of §5.7 must cover it);
+  - `canvas_new_binds_screen`: §5.14's kept quirk, a canvas made while
+    another is bound;
+  - `scissor_negative`: a box of negative size keeps the previous one
+    (backend.h `scissor`).
+- **Not covered, on purpose**: the deliberate changes of §5.14 depend on
+  what GL happens to have bound, or on undefined behaviour: no golden.
+- **The baseline phase 0b-c must keep**: the 25 pictures on 2b20bfaa. The
+  mipmap fix (#67) re-recorded `images` (its checker went from black to
+  grey); ios-port (#70) and the GL backend (#71) changed no picture, so the
+  planned pre-0b re-record was not needed.
 - Determinism: the first 15 recorded once and compared twice more (plus a
-  separate 2D-only build); the 5 new ones recorded once, then compared in a
+  separate 2D-only build); the next 5 recorded once, then compared in a
   fresh build in another folder; then the whole set twice more with
-  `--3d`. Identical, every scene, every run.
+  `--3d`. The 5 added before phase 0b: recorded once each, then the whole
+  set compared once 2D-only and twice with `--3d`. Identical, every scene,
+  every run.
 
 ## 14. File ownership
 
@@ -1505,7 +1523,7 @@ W3's).
 | pre-0b | Owner, then architect | CLOVE_HIDDEN is merged (PR #65). The owner merges ios-port and the separate PR fixing the mipmaps and the `love.image.refresh` crash (§18 items 7 and 8); the architect re-records the goldens on the new master, adds the deferred cases (§13), and the owner reviews the changed pictures | – |
 | 0b | Architect | `backend.c` registry and GL device, frame, targets and state behind the interface; `graphics.c`/`canvas.c` through it; headers opaque (§7). Goldens bit-exact | 1 |
 | 0c | Architect | Buffers, textures, shaders and draws through the interface; fan/loop conversion; CPU-side state; the 2D near plane moved; fhapi/luaapi de-GL'd; `finish()` in `fh_mainactivity.c`; shaderxc's 2D z (asked of W1, §11); the reflection comparison test (§11); `tests/gfx_backend/gl_paths` (§12); `CLOVE_GFX_METAL` still off by default, guarded in `CMakeLists.txt` until W1's `gfx_metal.cmake` is on master (§4). Goldens bit-exact. **Interface frozen (v1)** | 1-2 |
-| 1 | W1 (already under way), W3, in parallel | **W1**: every 2D scene (`blend_modes`, `canvas`, `scissor_screen`, `scissor_canvas`, `clear_scissor`, `color_mask`, `fonts`, `batch`, `buffer_lifetime`, `mesh`, `shapes`, `shader_hdr`, `shader_uniforms`, `line_widths`, `images`, `initial_state`, `transforms_z`, `ui_particles`, `error_screen`: 19, the translated custom shaders and colours above 1.0 of `shader_hdr` included) within tolerance on Metal, built with `-DCLOVE_GFX_METAL=ON`, run with `CLOVE_GFX=metal`, `CLOVE_HIDDEN=1`, `MTL_DEBUG_LAYER=1`, in CI on the macOS runners (§10); GL still the default. **W3**: render.c on the interface, bit-exact on GL | 2-3 |
+| 1 | W1 (already under way), W3, in parallel | **W1**: every 2D scene (`blend_modes`, `canvas`, `scissor_screen`, `scissor_canvas`, `clear_scissor`, `color_mask`, `fonts`, `batch`, `buffer_lifetime`, `mesh`, `shapes`, `shader_hdr`, `shader_uniforms`, `line_widths`, `images`, `initial_state`, `transforms_z`, `ui_particles`, `error_screen`, `mip_filters`, `canvas_at_end`, `load_canvas`, `canvas_new_binds_screen`, `scissor_negative`: 24, the translated custom shaders and colours above 1.0 of `shader_hdr` included) within tolerance on Metal, built with `-DCLOVE_GFX_METAL=ON`, run with `CLOVE_GFX=metal`, `CLOVE_HIDDEN=1`, `MTL_DEBUG_LAYER=1`, in CI on the macOS runners (§10); GL still the default. **W3**: render.c on the interface, bit-exact on GL | 2-3 |
 | 2 | Architect (with W1 and W3) | `3d_world` within tolerance on Metal; all goldens within tolerance; perf check; W1's asynchronous pipeline pre-build and on-disk cache of the translated MSL and of Metal binary archives (§5.9); `CLOVE_GFX_METAL` on by default on Apple (`CMakeLists.txt`), so Metal is the macOS default with GL fallback; the `macos-15` jobs then start on Metal | 1-2 |
 | 3 | Architect | iOS on Metal **in the Simulator** (correction 12). GLES stays iOS's backend until Metal also passes on a device (the owner's decision, §1); device tests listed separately, later, as IOS_PORT.md has real devices as "later, not now" | 1-2 |
 

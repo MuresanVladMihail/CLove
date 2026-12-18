@@ -166,6 +166,22 @@ int fn_love_window_hasMouseFocus(struct fh_program *prog, struct fh_value *ret, 
     return 0;
 }
 
+/* love.window.isVisible() -> bool: whether the window is on screen, shown and
+ * not minimized. A desktop window is shown with the game's first frame, so
+ * it is false in love_load and true from the next love_update on; on macOS
+ * and Linux a window that asked for full screen is shown as that frame
+ * starts, so true in its love_draw already. In a hidden run (CLOVE_HIDDEN) it
+ * answers what a window on screen would. LOVE has love.window.isVisible. */
+int fn_love_window_isVisible(struct fh_program *prog, struct fh_value *ret, struct fh_value *args,
+                             int n_args) {
+    (void)args;
+    if (n_args != 0) {
+        return fh_set_error(prog, "love.window.isVisible(): expected no arguments, got %d", n_args);
+    }
+    *ret = fh_new_bool(graphics_isVisible());
+    return 0;
+}
+
 int fn_love_window_setMode(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 2)
         return fh_set_error(
@@ -227,6 +243,9 @@ int fn_love_window_getSafeArea(struct fh_program *prog, struct fh_value *ret, st
 }
 
 #define DEF_FN(name) { #name, fn_##name }
+/* One binding a line, as in the other modules: clang-format would pack them
+ * two to a line. */
+// clang-format off
 static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_window_getWidth),
     DEF_FN(love_window_getHeight),
@@ -243,11 +262,12 @@ static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_window_setPosition),
     DEF_FN(love_window_hasFocus),
     DEF_FN(love_window_hasMouseFocus),
+    DEF_FN(love_window_isVisible),
     DEF_FN(love_window_setMode),
     DEF_FN(love_window_setVsync),
     DEF_FN(love_window_getSafeArea),
 };
-
+// clang-format on
 
 void fh_graphics_window_register(struct fh_program *prog) {
     fh_add_c_funcs(prog, c_funcs, sizeof(c_funcs)/sizeof(c_funcs[0]));
