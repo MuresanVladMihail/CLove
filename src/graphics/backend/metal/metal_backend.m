@@ -391,6 +391,9 @@ static void metal_shader_forget_texture(const clove_gfx_texture *texture);
  * bound, the pass ends (pending clears run) and the screen is bound, as GL
  * falls back to framebuffer 0 when the bound FBO is deleted. */
 static void metal_frame_forget_target(const clove_gfx_target *target);
+/* The bound target's description is stale (section 4): resize, and section 6
+ * when the bound canvas's colour gets a new backing (texture_mipmaps). */
+static void metal_frame_target_changed(void);
 
 /* shader_free() calls it before deferring (section 9 and section 8
  * forget it as the current shader). */
@@ -2490,6 +2493,8 @@ static void *metal_api_stream_alloc(clove_gfx_buffer_kind kind, size_t size,
 #define METAL_SAMPLER_CACHE 64
 /* Staged rows are padded to this (copyFromBuffer's row stride). */
 #define METAL_STAGING_ROW_ALIGN 4
+/* Bytes of zeros staged for a new canvas; its rows are copied in bands. */
+#define METAL_ZERO_BAND ((size_t)1 << 20)
 
 /* Texel channels and the RGBA8 texel. */
 enum { TEXEL_R, TEXEL_G, TEXEL_B, TEXEL_A, TEXEL_RGBA };
@@ -2821,14 +2826,14 @@ static int metal_mip_levels(int w, int h) {
 
 /* texture_mipmaps on a texture made without a chain: as glGenerateMipmap, it
  * gets one. A backing with every level takes level 0 by a blit ordered like
- * any write (path); the old one stays with the draws that used it. Not for a
- * canvas: section 4 renders into the backing it described. */
+ * any write (path); the old one stays with the draws that used it. A canvas
+ * keeps RenderTarget usage; when it is the bound target's colour, its pass
+ * ends (the copy came after its draws and pending clear) and section 4
+ * describes the new backing at the next pass. */
 static bool metal_texture_add_chain(clove_gfx_texture *t, metal_write_path path) {
     const clove_gfx_rect all = {0, 0, t->width, t->height};
-    if (t->render_target) {
-        metal_log("texture_mipmaps: a canvas made without mipmaps keeps one level");
-        return false;
-    }
+    const clove_gfx_target *bound = metal_g.frame.target;
+    bool drawn_into = bound != CLOVE_GFX_SCREEN && bound->color == t;
     t->mip_levels = metal_mip_levels(t->width, t->height);
     id<MTLTexture> fresh = t->mip_levels > 1 ? metal_texture_backing(t) : nil;
     id<MTLBlitCommandEncoder> blit = fresh ? metal_write_encoder(t, &all, path) : nil;
@@ -2844,7 +2849,13 @@ static bool metal_texture_add_chain(clove_gfx_texture *t, metal_write_path path)
          destinationLevel:0
                sliceCount:1
                levelCount:1];
+    if (drawn_into) {
+        metal_pass_end();
+    }
     t->mtl = fresh;
+    if (drawn_into) {
+        metal_frame_target_changed();
+    }
     for (int i = 0; i < METAL_TEXTURE_SPARES; i++) {
         t->spare[i] = nil; /* one level: no longer a rename candidate */
     }
@@ -2937,6 +2948,53 @@ static bool metal_texture_desc_ok(const clove_gfx_texture_desc *desc) {
     return true;
 }
 
+/* texture_new's zeros (pixels NULL; a new MTLTexture is not zeroed). Nothing
+ * uses a new texture yet. A canvas (RGBA8, private) takes them by UPLOAD,
+ * before every draw of the frame (or committed now outside one), in bands of
+ * rows from one zeroed staging region of at most METAL_ZERO_BAND bytes. */
+static bool metal_texture_zero_canvas(clove_gfx_texture *t) {
+    const clove_gfx_rect all = {0, 0, t->width, t->height};
+    size_t row = (size_t)t->width * TEXEL_RGBA; /* a multiple of METAL_STAGING_ROW_ALIGN */
+    int band = row < METAL_ZERO_BAND ? (int)(METAL_ZERO_BAND / row) : 1;
+    band = band < t->height ? band : t->height;
+    metal_region zeros = {0};
+    if (!metal_staging_alloc(row * (size_t)band, &zeros)) {
+        return false;
+    }
+    memset(zeros.cpu, 0, row * (size_t)band);
+    id<MTLBlitCommandEncoder> blit = metal_write_encoder(t, &all, METAL_WRITE_UPLOAD);
+    for (int y = 0; blit && y < t->height; y += band) {
+        int rows = t->height - y < band ? t->height - y : band;
+        [blit copyFromBuffer:zeros.buffer
+                   sourceOffset:zeros.offset
+              sourceBytesPerRow:row
+            sourceBytesPerImage:row * (size_t)rows
+                     sourceSize:MTLSizeMake((NSUInteger)t->width, (NSUInteger)rows, 1)
+                      toTexture:t->mtl
+               destinationSlice:0
+               destinationLevel:0
+              destinationOrigin:MTLOriginMake(0, (NSUInteger)y, 0)];
+    }
+    metal_upload_flush();
+    return blit != nil;
+}
+
+/* Any other texture takes them DIRECT, in its own format, so an expanded
+ * ALPHA8 holds (255, 255, 255, 0), what GL's swizzled R8 samples. */
+static bool metal_texture_zero(clove_gfx_texture *t) {
+    const clove_gfx_rect all = {0, 0, t->width, t->height};
+    void *zeros = t->render_target ? NULL
+                                   : calloc((size_t)t->width * (size_t)t->height,
+                                            metal_texel_bytes(t->format, false));
+    bool ok =
+        t->render_target ? metal_texture_zero_canvas(t) : zeros && metal_write_cpu(t, &all, zeros);
+    free(zeros);
+    if (!ok) {
+        metal_log("texture_new: the new %dx%d texture could not be zeroed", t->width, t->height);
+    }
+    return ok;
+}
+
 static clove_gfx_texture *metal_api_texture_new(const clove_gfx_texture_desc *desc) {
     static const MTLPixelFormat FORMATS[] = {MTLPixelFormatRGBA8Unorm, MTLPixelFormatR8Unorm,
                                              MTLPixelFormatRG8Unorm}; /* by clove_gfx_format */
@@ -2954,11 +3012,11 @@ static clove_gfx_texture *metal_api_texture_new(const clove_gfx_texture_desc *de
         t->mip_levels = desc->mipmaps ? metal_mip_levels(t->width, t->height) : 1;
         t->sampler = metal_sampler_get(&METAL_SAMPLER_DEFAULT);
         t->mtl = metal_texture_backing(t);
-        if (!t->mtl || !t->sampler) {
+        if (!t->mtl || !t->sampler || (!desc->pixels && !metal_texture_zero(t))) {
             metal_texture_destroy(t);
             return NULL;
         }
-        metal_api_texture_write(t, NULL, desc->pixels); /* NULL: undefined contents */
+        metal_api_texture_write(t, NULL, desc->pixels); /* NULL: zeroed above */
         return t;
     }
 }
@@ -3010,7 +3068,11 @@ static void metal_api_texture_mipmaps(clove_gfx_texture *texture) {
 static void metal_api_texture_sampler(clove_gfx_texture *texture,
                                       const clove_gfx_sampler *sampler) {
     @autoreleasepool {
-        id<MTLSamplerState> state = texture ? metal_sampler_get(sampler) : nil;
+        if (!texture || !sampler) {
+            metal_log("texture_sampler: no texture or no sampler; nothing changes");
+            return;
+        }
+        id<MTLSamplerState> state = metal_sampler_get(sampler);
         texture->sampler = state ? state : texture->sampler;
     }
 }
