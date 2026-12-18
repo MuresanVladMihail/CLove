@@ -10,6 +10,8 @@
   CLOVE_IOS_LAUNCH_COLOR) is what makes iOS run the app at the screen's native
   size instead of in a letterboxed compatibility mode, and it is what shows
   until the game draws.
+  CLOVE_IOS_PLIST_FILES: the Files app's keys, or nothing (ios.cmake,
+  CLOVE_IOS_FILES).
   ITSAppUsesNonExemptEncryption: CLove uses no encryption beyond what iOS
   itself provides, so App Store Connect does not ask on every upload.
   UIDeviceFamily (iPhone + iPad) comes from TARGETED_DEVICE_FAMILY in
@@ -62,5 +64,6 @@
 	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	${CLOVE_IOS_PLIST_FILES}
 </dict>
 </plist>

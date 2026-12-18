@@ -8,12 +8,15 @@
 */
 #include "config.h"
 
+#include "callback.h"
+
 #include "../3rdparty/FH/src/value.h"
 
 #include "../include/love.h"
 #include "../include/graphics.h"
 #include "../include/filesystem.h"
 #include "../include/error_screen.h"
+#include "../platform/platform.h"
 
 int fh_config(struct fh_program *prog) {
 
@@ -24,8 +27,10 @@ int fh_config(struct fh_program *prog) {
 
     struct fh_value config = fh_new_map(prog);
 
-    if (fh_call_function(prog, "love_config", &config, 1, NULL) < 0) {
-        return fh_set_error(prog, "ERROR in love_config: %s\n", fh_get_error(prog));
+    /* On a failure the error stays as FH set it, for fh_main_activity_load()
+     * to report. */
+    if (fh_callback_call(prog, "love_config", &config, 1) < 0) {
+        return -1;
     }
 
     struct fh_map* map = GET_VAL_MAP(&config);
@@ -156,6 +161,25 @@ int fh_config(struct fh_program *prog) {
         }
         if (named) {
             filesystem_useSaveDirectory();
+        }
+    }
+
+    /* How the game's sound gets along with Silent mode and the player's own
+     * music on iOS (platform_setAudioCategory). There the audio device
+     * opens after config.fh, so this decides the session it opens with. A
+     * wrong name is an error on every platform, so a typo shows up on
+     * desktop too. */
+    key = fh_new_string(prog, "audio_category");
+    if (fh_get_map_object_value(map, &key, &ret) == 0) {
+        if (!fh_is_string(&ret)) {
+            return fh_set_error(prog, "love_config: c.audio_category must be a string");
+        }
+        const char *category = GET_VAL_STRING_DATA(&ret);
+        if (!platform_setAudioCategory(category)) {
+            return fh_set_error(prog,
+                                "love_config: c.audio_category must be \"mix\", \"solo\", "
+                                "\"ambient\" or \"soloambient\", got '%s'",
+                                category);
         }
     }
 

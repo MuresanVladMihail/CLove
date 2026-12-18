@@ -1,0 +1,47 @@
+# The 3D scenes on OpenGL ES 3.0 (CLOVE_3D on iOS). tests/ios_3d/run.sh builds
+# this with platform/ios/build_ios.sh --3d, next to a copy of the Orbit
+# harbor (opt/packages/orbit/examples/3d/harbor.glb), and runs it in the
+# iOS Simulator: love.scene.load compiles the scene shaders, so a shader the
+# GL ES driver refuses is a script error here. The screen is cleared red and
+# the lit sea and cape, seen from straight above as Artisan Workshop sees its
+# bench, cover all of it; run.sh takes the simulator's screenshot after
+# IOS_3D_READY and wants almost no red left. A 2D bar is drawn after the
+# pass, as in tests/golden/scenes/3d_world.fh.
+
+let T = { "t": 0.0, "said": false };
+let dayPalette = ["#4C8DD6", "#BFE6EC", "#FFF3D6", "#4A6FA5"];
+let duskPalette = ["#17153A", "#8E5BA6", "#A58BD6", "#1F4A5C"];
+
+fn love_load() {
+	love.scene.load("harbor.glb");
+	println("IOS_3D_START");
+	return {};
+}
+
+fn love_update(dt, s) {
+	T.t = T.t + dt;
+	if (T.t > 60.0) {
+		println("IOS_3D_END");
+		love.event.quit();
+	}
+	return 0;
+}
+
+fn love_draw(s) {
+	love.graphics.setColor(255, 0, 0, 255);
+	love.geometry.rectangle("fill", 0, 0, love.graphics.getWidth(), love.graphics.getHeight());
+	love.scene.begin(0, 7, 0, 0, -1.570796327, 12.5);
+	love.scene.lighting(dayPalette, duskPalette, 0.35, 0.6, 0.35, 0.05, 0.2, [0.4, 0.3, 0.25, 0.04]);
+	love.scene.draw("sea", 0, 0, 0, 0, 0, 1, 2);
+	love.scene.draw("cape", 0, 0, 0, 0, 0, 1, 0);
+	love.scene.finish();
+	love.graphics.setColor(16, 43, 62, 208);
+	love.geometry.rectangle("fill", 0, 0, 400, 38);
+	if (T.t > 3.0 && !T.said) {
+		println("IOS_3D_READY");
+		T.said = true;
+	}
+	return 0;
+}
+
+fn main() {}

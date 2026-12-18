@@ -219,7 +219,7 @@
         "c",
         "CLove callback"
       ],
-      "details": "j is the array [id, button]"
+      "details": "j is the array [id, button]; button is a name (\"a\", \"dpup\") on a gamepad, a number on a plain joystick"
     },
     {
       "trigger": "love_joystickreleased",
@@ -230,7 +230,7 @@
         "c",
         "CLove callback"
       ],
-      "details": "j is the array [id, button]"
+      "details": "j is the array [id, button]; button is a name on a gamepad, a number on a plain joystick"
     },
     {
       "trigger": "OrbitActor2D",
@@ -505,6 +505,17 @@
         "CLove config"
       ],
       "details": "string -- save directory parent folder"
+    },
+    {
+      "trigger": "audio_category",
+      "contents": "c.audio_category = \"${1:mix}\";$0",
+      "annotation": "config.fh",
+      "kind": [
+        "variable",
+        "k",
+        "CLove config"
+      ],
+      "details": "string -- iOS audio session: mix, solo, ambient or soloambient"
     },
     {
       "trigger": "clovegame",

@@ -1,0 +1,37 @@
+# love.timer.sleep(ms) read args[0] when it was given no argument, and cast
+# the milliseconds to a short on their way to SDL_Delay's unsigned 32 bits:
+# sleep(-1), or sleep(40000), slept for about 49 days. A negative count
+# sleeps 0 ms now, as LOVE's does (a frame limiter's sleep(budget - spent)
+# dips below 0 when a frame runs long); no count, a non-finite one or one
+# past 2^32 - 1 is an error. And a sleep still sleeps.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_load() {
+    let sleep = love.timer.sleep;
+    check(!pcall(sleep).ok, "sleep() without milliseconds must error");
+    check(!pcall(sleep, 10, 20).ok, "sleep takes one argument");
+    check(!pcall(sleep, "10").ok, "the milliseconds are a number");
+    check(!pcall(sleep, math_huge()).ok, "an infinite sleep must error");
+    check(!pcall(sleep, -math_huge()).ok, "so must minus infinity");
+    check(!pcall(sleep, math_huge() - math_huge()).ok, "NaN must error");
+    check(!pcall(sleep, 4294967296).ok, "2^32 ms does not fit SDL_Delay");
+
+    let before = love.timer.getTime();
+    check(pcall(sleep, -1).ok, "a negative sleep is no error");
+    sleep(-0.3);
+    let negative = love.timer.getTime() - before;
+    check(negative < 1, "a negative sleep sleeps 0 ms, not 49 days; took " + negative + " s");
+
+    before = love.timer.getTime();
+    sleep(20);
+    let slept = love.timer.getTime() - before;
+    check(slept >= 0.015, "sleep(20) waits about 20 ms, waited " + slept + " s");
+    sleep(0);
+    sleep(2.5);   # a fraction is fine: 2 ms
+
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

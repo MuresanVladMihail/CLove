@@ -9,6 +9,10 @@
 #include <limits.h>
 #include <math.h>
 
+// The largest image side a GLB may carry (OpenGL ES 3.0 guarantees 2048; every
+// iPhone and Mac takes 4096), and the channels every image is decoded to.
+enum { MAX_IMAGE_SIDE = 4096, RGBA_CHANNELS = 4 };
+
 typedef struct {
     float xyz[3], uv[2], rgb[4];
 } Vertex;
@@ -44,9 +48,18 @@ static struct {
     GLint offset, rotation, size, tint, layer, lit, sky, sun, eclipse;
 } v;
 
+// GLSL 3.30 core on desktop GL, GLSL ES 3.00 on OpenGL ES 3.0 (iOS): the same
+// language here apart from the version line and ES's precision qualifiers.
+// Both stages declare `layer` and the floats, so both get highp: a uniform
+// the two stages see with different precisions fails to link on ES.
+#ifdef CLOVE_ES
+#define SCENE_GLSL "#version 300 es\nprecision highp float;\nprecision highp int;\n"
+#else
+#define SCENE_GLSL "#version 330 core\n"
+#endif
+
 // Layers: 0 world, 1 sky, 2 moving water, 3 view model, 4 painted sky.
-static const char *vs =
-    "#version 330 core\n"
+static const char *vs = SCENE_GLSL
     "layout(location=0) in vec3 p; layout(location=1) in vec2 uv; layout(location=2) in vec4 rgb;"
     "uniform vec3 eye, offset; uniform mat3 basis; uniform vec2 lens; uniform vec4 rotation;"
     "uniform float size, clockTime; uniform int layer;"
@@ -61,8 +74,7 @@ static const char *vs =
     " ray=world-eye;"
     " paint=rgb; mist=layer==1 ? 0. : smoothstep(18.,115.,layer==4 ? 50. : length(q))*.87;"
     "}";
-static const char *fs =
-    "#version 330 core\n"
+static const char *fs = SCENE_GLSL
     "in vec2 st; in vec4 paint; in float mist; uniform sampler2D atlas; uniform vec4 tint;"
     "uniform bool lit; uniform int layer; uniform vec3 sky[4]; uniform vec4 sun;"
     "uniform float eclipse, grain; uniform vec4 parent; in vec3 ray; out vec4 color;"
@@ -259,9 +271,12 @@ static bool upload(cgltf_data *d, Library *lib) {
         cgltf_buffer_view *bv = d->images[i - 1].buffer_view;
         if (!bv || bv->size > INT_MAX) return false;
         const unsigned char *src = cgltf_buffer_view_data(bv);
-        int w, h, ch;
-        if (!src || !stbi_info_from_memory(src, bv->size, &w, &h, &ch) || w > 4096 || h > 4096) return false;
-        unsigned char *pixels = stbi_load_from_memory(src, bv->size, &w, &h, &ch, 4);
+        // Checked against INT_MAX above: stb_image takes an int length.
+        int w, h, ch, bytes = (int)bv->size;
+        if (!src || !stbi_info_from_memory(src, bytes, &w, &h, &ch) || w > MAX_IMAGE_SIDE ||
+            h > MAX_IMAGE_SIDE)
+            return false;
+        unsigned char *pixels = stbi_load_from_memory(src, bytes, &w, &h, &ch, RGBA_CHANNELS);
         if (!pixels) return false;
         upload_texture(lib->textures[i], w, h, pixels);
         stbi_image_free(pixels);

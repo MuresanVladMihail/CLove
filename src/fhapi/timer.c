@@ -7,6 +7,9 @@
 #   under the terms of the MIT license. See LICENSE.md for details.
 */
 
+#include <math.h>
+#include <stdint.h>
+
 #include "timer.h"
 
 #include "../3rdparty/FH/src/value.h"
@@ -43,13 +46,24 @@ int fn_love_timer_getAverageDelta(struct fh_program *prog, struct fh_value *ret,
     return 1;
 }
 
+/* love.timer.sleep(ms). It read args[0] with no argument at all, and cast
+ * the milliseconds to a short on their way to SDL_Delay's Uint32: -1 or
+ * 40000 came out as about 49 days. A negative count sleeps 0 ms, as LOVE's
+ * sleep does: a frame limiter's sleep(budget - spent) dips below 0 when the
+ * frame ran long. */
 int fn_love_timer_sleep(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
-    if (!fh_is_number(&args[0])) {
-        return fh_set_error(prog,"Expected number, got: %s\n", fh_type_to_str(prog, args[0].type));
-    }
-    timer_sleep((short)fh_get_number(&args[0]));
+    if (n_args != 1)
+        return fh_set_error(prog, "love.timer.sleep(): expected 1 argument (ms), got %d", n_args);
+    if (!fh_is_number(&args[0]))
+        return fh_set_error(prog, "love.timer.sleep(): expected a number of milliseconds, got %s",
+                            fh_type_to_str(prog, args[0].type));
+    double ms = fh_get_number(&args[0]);
+    if (!isfinite(ms) || ms > UINT32_MAX)
+        return fh_set_error(prog, "love.timer.sleep(): %g ms is not a finite count up to %u", ms,
+                            UINT32_MAX);
+    timer_sleep(ms > 0 ? (uint32_t)ms : 0);
     *ret = fh_new_null();
-    return 1;
+    return 0;
 }
 
 

@@ -16,10 +16,14 @@
 #                      else platform/ios/icon.png
 #  --icon-background RRGGBB   behind transparent icon pixels   default 000000
 #  --launch-color RRGGBB      launch screen colour             default 000000
+#  --files             the app's Documents folder shows in the Files app
+#                      (UIFileSharingEnabled): what the game writes there
 #  --version X.Y       CFBundleShortVersionString              default 1.0
 #  --build-number N    CFBundleVersion                         default 1
 #
 #  How it is built
+#  --3d                with the 3D scenes (CLOVE_3D: love.scene, love.model,
+#                      GLB models, Box3D) on OpenGL ES 3.0
 #  --sdk SDK           iphonesimulator (default) or iphoneos. iphoneos is an
 #                      arm64 device build: compiled and linked, not signed
 #                      (unless --team), not installed
@@ -63,6 +67,8 @@ launch_color="000000"
 version="1.0"
 build_number="1"
 sdk="iphonesimulator"
+three_d="OFF"
+files="OFF"
 team=""
 build_dir=""
 config="Release"
@@ -85,6 +91,8 @@ while [ $# -gt 0 ]; do
 		--launch-color)    launch_color=$2; shift 2 ;;
 		--version)         version=$2; shift 2 ;;
 		--build-number)    build_number=$2; shift 2 ;;
+		--3d)              three_d="ON"; shift ;;
+		--files)           files="ON"; shift ;;
 		--sdk)             sdk=$2; shift 2 ;;
 		--team)            team=$2; shift 2 ;;
 		--build-dir)       build_dir=$2; shift 2 ;;
@@ -93,7 +101,7 @@ while [ $# -gt 0 ]; do
 		--no-run)          run=0; shift ;;
 		--console)         console=1; shift ;;
 		*=*)               envs+=("SIMCTL_CHILD_$1"); shift ;;
-		-h|--help)         sed -n '3,49p' "$0" | sed 's/^#//'; exit 0 ;;
+		-h|--help)         sed -n '3,53p' "$0" | sed 's/^#//'; exit 0 ;;
 		*)                 echo "build_ios.sh: unknown argument '$1'" >&2; exit 2 ;;
 	esac
 done
@@ -120,6 +128,8 @@ cmake -S "$root" -B "$build_dir" -G Xcode \
 	-DCMAKE_OSX_ARCHITECTURES=arm64 \
 	-DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
 	-DSTATIC_LIB=OFF \
+	-DCLOVE_3D="$three_d" \
+	-DCLOVE_IOS_FILES="$files" \
 	-DCLOVE_IOS_GAME_DIR="$game" \
 	-DCLOVE_IOS_APP_NAME="$name" \
 	-DCLOVE_IOS_DISPLAY_NAME="$display_name" \

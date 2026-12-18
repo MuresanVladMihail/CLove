@@ -97,10 +97,12 @@ if [ "${CLOVE_CHECK_VISIBLE:-0}" = 1 ] || [ "${GITHUB_ACTIONS:-}" = true ]; then
 fi
 (cd tests/input && CLOVE_TEST_INPUT=buttons "$bin") > "$build/input.log"
 grep CLOVE_TEST_OK "$build/input.log"
-# Touch and the app lifecycle (iOS), driven by the same fixture. The plain
-# suite above runs these tests with no events; here they get them.
+# Touch and the app lifecycle (iOS), and virtual gamepads plugged in through
+# SDL's virtual joystick driver (tests/input/gamepad.c), driven by the same
+# fixture. The plain suite above runs these tests with no events; here they
+# get them.
 for scenario in touch:test_touch_events lifecycle:test_lifecycle_background \
-                terminate:test_lifecycle_terminate; do
+                terminate:test_lifecycle_terminate gamepad:test_gamepad; do
     name=${scenario%%:*}
     dir="$build/input-$name"
     rm -rf "$dir" && mkdir -p "$dir"
@@ -108,6 +110,9 @@ for scenario in touch:test_touch_events lifecycle:test_lifecycle_background \
     (cd "$dir" && CLOVE_TEST_INPUT="$name" "$bin") > "$dir.log"
     grep CLOVE_TEST_OK "$dir.log"
 done
+# One failing callback, among a burst of input, stops the game with its own
+# message reported once, and nothing runs after it.
+sh tests/callback_error/run.sh "$bin"
 (cd tests/audio_device && SDL_AUDIO_DRIVER=dummy CLOVE_TEST_INPUT=audio-format "$bin") > "$build/audio_device.log"
 grep CLOVE_TEST_OK "$build/audio_device.log"
 # The dummy device mixes without pause here, so sources are freed while the

@@ -461,7 +461,10 @@ static bool restart(gfx_test *t, bool layer) {
     } else {
         unsetenv("CLOVE_METAL_TEST_LAYER");
     }
-    return gt_check(t, t->gfx->init(&desc, &window) && (window == NULL) == gt_windowless(),
+    /* A window whenever SDL's video is up (GFX_TEST_VIDEO=1 too); none only
+     * on a windowless start. */
+    bool video = SDL_WasInit(SDL_INIT_VIDEO) != 0;
+    return gt_check(t, t->gfx->init(&desc, &window) && (window != NULL) == video,
                     "the backend restarts");
 }
 
@@ -556,6 +559,29 @@ static bool test_present_window(gfx_test *t) {
     return true;
 }
 
+/* ---- windowless_opt_in ------------------------------------------------------------ */
+
+/* Without SDL's video a hidden init() is refused, as GL refuses it, unless
+ * the backend's own tests opt in: CLOVE_METAL_TEST_WINDOWLESS=1, which the
+ * driver sets. */
+static bool test_windowless_opt_in(gfx_test *t) {
+    clove_gfx_init_desc desc = {"gfx_test", GT_WIDTH, GT_HEIGHT, gt_hidden_flags(), 0, 0};
+    struct SDL_Window *window = NULL;
+    if (SDL_WasInit(SDL_INIT_VIDEO)) {
+        printf("  skipped: SDL's video is up (GFX_TEST_VIDEO=1)\n");
+        return true;
+    }
+    backend_stop(t);
+    unsetenv("CLOVE_METAL_TEST_WINDOWLESS");
+    bool up = t->gfx->init(&desc, &window);
+    gt_check(t, !up && window == NULL, "without the opt-in, init() is refused");
+    if (up) {
+        t->gfx->shutdown();
+    }
+    setenv("CLOVE_METAL_TEST_WINDOWLESS", "1", 1);
+    return restart(t, false);
+}
+
 /* ---- outside_frame ----------------------------------------------------------------- */
 
 /* Made before any frame: a 4x4 orange texture, a vertex buffer holding a
@@ -637,7 +663,7 @@ static bool test_outside_frame(gfx_test *t) {
     return true;
 }
 
-/* ---- dropped_frame, background ------------------------------------------------------ */
+/* ---- dropped_frame, background, finish_background ----------------------------------- */
 
 enum { DROP_FRAMES = 5, DROP_SERIAL = 3, DROP_BOX = 20 };
 
@@ -691,28 +717,92 @@ static void app_event(Uint32 type) {
     SDL_PushEvent(&event);
 }
 
-/* iOS backgrounding: from WILL_ENTER_BACKGROUND to DID_ENTER_FOREGROUND no
- * GPU work is submitted: frames are dropped and reads refused. */
-static bool test_background(gfx_test *t) {
+/* A canvas of BG_CANVAS pixels square; the top half of it. */
+enum { BG_CANVAS = 8, BG_HALF = 4 };
+
+/* Writes one colour over `rect` of a BG_CANVAS-square texture (NULL: all). */
+static void canvas_write(gfx_test *t, clove_gfx_texture *texture, const clove_gfx_rect *rect,
+                         const float rgba[GT_RGBA]) {
+    unsigned char pixels[BG_CANVAS * BG_CANVAS * GT_RGBA];
+    gt_bytes(rgba, pixels);
+    for (int i = 1; i < BG_CANVAS * BG_CANVAS; i++) {
+        memcpy(pixels + i * GT_RGBA, pixels, GT_RGBA);
+    }
+    t->gfx->texture_write(texture, rect, pixels);
+}
+
+/* Back from the background: frame 1 is still on the screen, and the canvas
+ * has the write held in the background (blue, top half) over the frame's
+ * write from before it (green). */
+static void background_check(gfx_test *t, clove_gfx_target *canvas) {
     float grey[GT_RGBA];
     float box[GT_RGBA];
-    unsigned char pixel[GT_RGBA];
-    const clove_gfx_rect one = {0, 0, 1, 1};
-    if (!gt_shaders(t)) {
-        return false;
-    }
-    drop_frame(t, 1, false);
-    app_event(SDL_EVENT_WILL_ENTER_BACKGROUND);
-    drop_frame(t, 2, true);
-    check_stat(t, "last.passes", 0);
-    gt_check(t, !t->gfx->read_pixels(CLOVE_GFX_SCREEN, &one, pixel), "no read in the background");
-    app_event(SDL_EVENT_DID_ENTER_FOREGROUND);
     flight_colors(1, grey, box);
     if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
         expect(t, t->width - 1, t->height - 1, grey, "frame 1 is still on screen");
     }
+    if (gt_read(t, canvas, BG_CANVAS, BG_CANVAS)) {
+        expect(t, 1, 1, BLUE, "the write held in the background");
+        expect(t, 1, BG_CANVAS - 1, GREEN, "the frame's write from before the background");
+    }
+}
+
+/* iOS backgrounding, in the order iOS sends it. From DID_ENTER_BACKGROUND to
+ * WILL_ENTER_FOREGROUND no GPU work is submitted: the open frame's work so
+ * far is committed and the rest of it dropped, as later frames are; reads are
+ * refused; writes are held until the app is back, never lost. */
+static bool test_background(gfx_test *t) {
+    unsigned char pixel[GT_RGBA];
+    const clove_gfx_rect one = {0, 0, 1, 1};
+    const clove_gfx_rect half = {0, 0, BG_CANVAS, BG_HALF};
+    clove_gfx_texture *color = NULL;
+    clove_gfx_target *canvas = canvas_new(t, BG_CANVAS, BG_CANVAS, &color);
+    if (!gt_shaders(t) || !canvas) {
+        return false;
+    }
+    drop_frame(t, 1, false);
+    t->gfx->begin_frame();
+    canvas_write(t, color, NULL, GREEN);
+    app_event(SDL_EVENT_WILL_ENTER_BACKGROUND);
+    app_event(SDL_EVENT_DID_ENTER_BACKGROUND);
+    canvas_write(t, color, &half, BLUE);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    drop_frame(t, 2, true);
+    check_stat(t, "last.passes", 0);
+    gt_check(t, !t->gfx->read_pixels(CLOVE_GFX_SCREEN, &one, pixel), "no read in the background");
+    app_event(SDL_EVENT_WILL_ENTER_FOREGROUND);
+    app_event(SDL_EVENT_DID_ENTER_FOREGROUND);
+    background_check(t, canvas);
     drop_frame(t, DROP_SERIAL, false);
     check_stat(t, "last.passes", 1);
+    canvas_free(t, canvas, color);
+    return true;
+}
+
+/* WILL_ENTER_BACKGROUND alone (the app resigning active: a call, the Control
+ * Center) leaves the GPU on. finish() there, as shared code calls it on the
+ * way to the background, commits the frame's uploads and then its draws: a
+ * canvas write made in the frame, by upload, is kept. */
+static bool test_finish_background(gfx_test *t) {
+    clove_gfx_texture *color = NULL;
+    clove_gfx_target *canvas = canvas_new(t, BG_CANVAS, BG_CANVAS, &color);
+    if (!canvas) {
+        return false;
+    }
+    canvas_write(t, color, NULL, BLUE);
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    int64_t uploads = stat("writes.upload");
+    canvas_write(t, color, NULL, GREEN);
+    gt_check_counter(t, stat("writes.upload") == uploads + 1, "the write is the frame's upload");
+    app_event(SDL_EVENT_WILL_ENTER_BACKGROUND);
+    t->gfx->finish();
+    app_event(SDL_EVENT_DID_ENTER_FOREGROUND);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (gt_read(t, canvas, BG_CANVAS, BG_CANVAS)) {
+        expect(t, BG_HALF, BG_HALF, GREEN, "the frame's write is kept through finish()");
+    }
+    canvas_free(t, canvas, color);
     return true;
 }
 
@@ -727,8 +817,10 @@ const gt_case gt_cases_frame[] = {
     {"present_hidden", "A", 0, test_present_hidden, 0},
     {"present_layer", "A", GT_MSAA, test_present_layer, GT_TRAIT_TEST_LAYER},
     {"present_window", "A", GT_MSAA, test_present_window, GT_TRAIT_TEST_LAYER},
+    {"windowless_opt_in", "A", 0, test_windowless_opt_in, GT_TRAIT_WINDOWLESS},
     {"dropped_frame", "A", 0, test_dropped_frame, GT_TRAIT_TEST_DROP_FRAME},
     {"background", "A", 0, test_background, GT_TRAIT_APP_EVENTS},
+    {"finish_background", "A", 0, test_finish_background, GT_TRAIT_APP_EVENTS},
     {"outside_frame", "A", 0, test_outside_frame, 0},
 };
 const int gt_cases_frame_count = (int)(sizeof gt_cases_frame / sizeof gt_cases_frame[0]);

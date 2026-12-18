@@ -47,6 +47,7 @@ if(IOS)
         "Apple developer team ID (DEVELOPMENT_TEAM). Empty: no code signing (simulator, or a device build that only has to compile)")
     set(CLOVE_IOS_CODE_SIGN_IDENTITY "Apple Development" CACHE STRING
         "Code signing identity, used only with CLOVE_IOS_TEAM_ID")
+    option(CLOVE_IOS_FILES "Show the app's Documents folder in the Files app (UIFileSharingEnabled)" OFF)
 
     if(NOT CLOVE_IOS_APP_NAME MATCHES "^[A-Za-z0-9._-]+$")
         message(FATAL_ERROR "CLOVE_IOS_APP_NAME '${CLOVE_IOS_APP_NAME}' must be letters, digits, '.', '_' or '-' "
@@ -423,6 +424,10 @@ if(CLOVE_GFX_GL)
     set(CLOVE_GFX_LIBRARIES clove_gfx_gl)
 endif()
 
+# The Metal backend and its test driver (CLOVE_GFX_METAL, Apple only, off by
+# default until phase 2; not linked into clove until phase 1).
+include(cmake/gfx_metal.cmake)
+
 # ----------------------------------------------------------------------------
 # Targets
 # ----------------------------------------------------------------------------
@@ -475,15 +480,16 @@ message(STATUS "Copyright (c) 2015-2026, Mureşan Vlad-Mihail.")
 
 option(CLOVE_TEST_INPUT "Enable the SDL input regression fixture" OFF)
 if(CLOVE_TEST_INPUT)
-    target_sources(clove PRIVATE tests/input/events.c)
+    target_sources(clove PRIVATE tests/input/events.c tests/input/gamepad.c)
     target_compile_definitions(clove PRIVATE CLOVE_TEST_INPUT)
 endif()
 
-# Optional desktop 3D demo. Box3D builds only its C17 core as a subproject.
+# Optional 3D scenes (desktop GL 3.3, or OpenGL ES 3.0 on iOS: build_ios.sh
+# --3d). Box3D builds only its C17 core as a subproject.
 option(CLOVE_3D "Enable FH 3D scenes, GLB and native Box3D physics" OFF)
 if(CLOVE_3D)
     if(NOT USE_FH OR EMSCRIPTEN)
-        message(FATAL_ERROR "CLOVE_3D requires desktop OpenGL and USE_FH")
+        message(FATAL_ERROR "CLOVE_3D requires USE_FH and OpenGL 3.3 or OpenGL ES 3.0 (iOS)")
     endif()
     add_subdirectory(src/3rdparty/box3d EXCLUDE_FROM_ALL)
     file(GLOB DUEL_SOURCES CONFIGURE_DEPENDS native/aurelia/*.c)
@@ -530,7 +536,8 @@ if(CLOVE_STRICT_PORTABILITY)
     else()
         set(CLOVE_OWN_SOURCES ${SOURCE_FILES} ${SOURCE_FH_FILES} ${SOURCE_LUA_FILES})
         if(CLOVE_TEST_INPUT)
-            list(APPEND CLOVE_OWN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/input/events.c)
+            list(APPEND CLOVE_OWN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/input/events.c
+                                          ${CMAKE_CURRENT_SOURCE_DIR}/tests/input/gamepad.c)
         endif()
         list(FILTER CLOVE_OWN_SOURCES INCLUDE REGEX "\\.c$")
         list(FILTER CLOVE_OWN_SOURCES EXCLUDE REGEX "/src/3rdparty/")

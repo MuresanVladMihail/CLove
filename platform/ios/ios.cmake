@@ -51,6 +51,21 @@ string(REPLACE "<" "&lt;"  CLOVE_IOS_PLIST_DISPLAY_NAME "${CLOVE_IOS_PLIST_DISPL
 string(REPLACE ">" "&gt;"  CLOVE_IOS_PLIST_DISPLAY_NAME "${CLOVE_IOS_PLIST_DISPLAY_NAME}")
 
 # ----------------------------------------------------------------------------
+# The Files app. With CLOVE_IOS_FILES the app's Documents folder
+# (love.filesystem.getHomeDirectory() .. "/Documents") is "On My iPhone" ->
+# the app in the Files app, so what a game writes there (a photo of the
+# player's work, say) can be opened, shared or deleted. Saves belong in the
+# save directory, which the Files app never shows.
+# ----------------------------------------------------------------------------
+set(CLOVE_IOS_PLIST_FILES "")
+if(CLOVE_IOS_FILES)
+    set(CLOVE_IOS_PLIST_FILES "<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>")
+endif()
+
+# ----------------------------------------------------------------------------
 # Launch screen: a storyboard whose only view is CLOVE_IOS_LAUNCH_COLOR,
 # compiled by ibtool in Xcode's resources phase (UILaunchStoryboardName in
 # Info.plist). iOS shows it from the tap until the app draws, and SDL keeps a
@@ -170,6 +185,14 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 target_sources(clove PRIVATE "${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOARD}")
 set_source_files_properties("${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOARD}"
     PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+
+# The engine's one Objective-C file: it makes the AVAudioSession Playback
+# and reads it back (platform_audioOpened, src/platform/platform.c).
+# SDL3-static links AVFoundation already; named here because this file uses
+# it too.
+find_library(CLOVE_IOS_AVFOUNDATION_LIB AVFoundation REQUIRED)
+target_sources(clove PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/audio_session.m")
+target_link_libraries(clove "${CLOVE_IOS_AVFOUNDATION_LIB}")
 
 # ----------------------------------------------------------------------------
 # Bundle properties

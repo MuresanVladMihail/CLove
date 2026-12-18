@@ -47,6 +47,14 @@ Audio goes to SDL's dummy driver, which mixes without playing, unless
 - `fh/configs/<test>.fh` — the `config.fh` of a test that needs one; the
   runner (and `platform/ios/run_tests_sim.sh`) copies it next to that test
   as `config.fh`.
+- `# ios-console: <line>` — a comment line in a test names a whole line its
+  console must have on iOS, besides the marker: `platform/ios/run_tests_sim.sh`
+  checks it (the desktop runner does not). The engine's own iOS reports are
+  seen that way, such as the audio session it opened with. The audio ones
+  (`test_audio_session*`) need SDL's CoreAudio driver: under
+  `SIMCTL_CHILD_SDL_AUDIO_DRIVER=dummy` SDL sets no session up, the line
+  ends in "(audio driver dummy: SDL did not set it up)" and they fail, so
+  leave them out of a run with the dummy driver and run them on their own.
 
 The runner copies each test to a scratch dir as `main.fh` (CLove loads
 `main.fh` from the current directory) and runs the engine there.
@@ -87,9 +95,13 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_render_points` | `points()` draws one pixel per point (ES needs `gl_PointSize`); a mipmapped image drawn small keeps its colour |
 | `test_render_shader` | LOVE-style shaders with every kind of `extern` uniform, one uniform in both stages, on GLSL 3.30 and GLSL ES 3.00 |
 | `test_touch_events` | `love.touch` bindings with no touch screen; with `CLOVE_TEST_INPUT=touch`, finger ids, positions in pixels, cancel, polling and `istouch` on the mouse callbacks |
+| `test_gamepad` | `love.joystick` with no pad: `getJoysticks()` agrees with `getCount()`, every binding refuses a missing pad, a number that is no id (-1, 1.5, 2^40, NaN) and bad arguments; with `CLOVE_TEST_INPUT=gamepad`, five virtual pads from SDL's virtual joystick driver (`tests/input/gamepad.c`), two of them there before the engine starts: `love_load` sees those two, `getJoysticks()` lists all five in the order they came (past the four the list starts with), `getGamepadType` ps5/xboxone/switchpro/unknown, `getButtonLabel` cross/a/A-on-east, presses by name from a gamepad and by number from a stick and never twice, `isDown` through the mapping of a pad in DirectInput's button order, rumble strengths reaching the motors, a 10 s rumble still going 0.3 s later, 0 seconds stopping it, a 0.1 s rumble lasting 0.1 s by SDL's clock, `false` from a pad with no motors even to a stop, a gamepad button released once by name, and the first pad in the list and one in the middle unplugged: they leave the list and release their buttons, the others still answer for themselves |
+| `test_timer_sleep` | `love.timer.sleep()` refuses no argument, an infinite or NaN count and one past 2^32 - 1 (a cast to `short` made -1 and 40000 about 49 days), sleeps 0 ms for a negative one as LOVE does, and still sleeps |
 | `test_lifecycle_background` | lifecycle callbacks change nothing on desktop; with `CLOVE_TEST_INPUT=lifecycle`, background and back are each reported once, nothing runs while away, the first `dt` back is one frame |
 | `test_lifecycle_terminate` | with `CLOVE_TEST_INPUT=terminate`, `love_quit` is told once and cannot veto the OS |
 | `test_save_directory` | `getSaveDirectory()` with no arguments, a save round trip, and a missing save read as a catchable error |
+| `test_audio_session`, `test_audio_session_mix`, `test_audio_session_solo`, `test_audio_session_ambient`, `test_audio_session_soloambient` | on iOS, the audio session the engine ended with, read back from `AVAudioSession`: with no `config.fh` choice, and with `"mix"` named, it is Playback mixed with other audio and not ducking it, which Silent mode does not mute (it was Ambient: no sound at all in Silent mode); `"solo"`, `"ambient"` and `"soloambient"` get theirs. `test_audio_session` also checks that the device plays on after the session changes. On desktop they only run |
+| `xfail_config_audio_category` | a `c.audio_category` that is not `"mix"`, `"solo"`, `"ambient"` or `"soloambient"` is a script error, on every platform |
 | `test_save_identity` | with a `config.fh` naming `c.organization` / `c.identity`, `getSaveDirectory()` with no arguments is that directory, where `love.filesystem.write()` puts the file |
 | `test_window_safearea` | `love.window.getSafeArea()` is inside the window, and the whole window on desktop |
 | `test_window_visible` | `love.window.isVisible()`: on desktop false in `config.fh` (its own, in `fh/configs/`), in `love_load` after `setMode`, and in the first `love_draw`; true from the next `love_update` on, at `love_load`'s size. A hidden run answers as a window on screen would; with `CLOVE_HIDDEN=0` (which `tools/check.sh` runs too, in CI on every OS) it reads SDL's flags |
@@ -173,6 +185,15 @@ the mixer is at work, which used to crash. And `tests/audio_none`, with
 `SDL_AUDIO_DRIVER=nosuchdriver`: with no audio device the game must run
 silent, every source loading and none playing, where a stream used to crash
 it.
+
+`tests/callback_error/run.sh` is run by `tools/check.sh` as well. Its scripts
+fail in every input, window and lifecycle callback and in `love_config`, and
+the fixture sends a burst of each kind of input (mouse, keyboard, touch,
+gamepads, going to the background): the first callback must be the only one
+that runs, and its error must be reported once, as FH made it, with one
+traceback. The callbacks used to set the error again from its own rendered
+text, which gave `error: main.fh:...: error: boom` with two tracebacks, and
+the rest of the frame's input still ran the script.
 
 On Linux, `tools/check.sh` runs `tests/linux_libs/check.sh` right after its
 build, and so do `tests/golden/run_golden.sh` and the lua CI job on theirs:

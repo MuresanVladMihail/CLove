@@ -1056,6 +1056,492 @@ static bool test_shader_lifetime(gfx_test *t) {
     return kept != NULL;
 }
 
+/* ---- z_range_2d ------------------------------------------------------------------ */
+
+/* The model matrix's z column and z scale (column-major), and the moves. */
+enum { MODEL_Z_SCALE = 10, MODEL_Z_MOVE = 14, Z_CASES = 6 };
+static const float Z_MOVE[Z_CASES] = {0, 60.0f, -60.0f, 0, 150.0f, -150.0f};
+static const float Z_SCALE[Z_CASES] = {1.0f, 1.0f, 1.0f, 2.0f, 1.0f, 1.0f};
+/* Every 2D vertex sits at eye z CLOVE_GFX_2D_Z (0.1) and the projection
+ * keeps -100..100: the first four are inside, the last two past a plane. */
+static const bool Z_DRAWN[Z_CASES] = {true, true, true, true, false, false};
+
+/* 2D moved in z with translate(0, 0, z) and scale(1, 1, 2), through the
+ * harness's ortho (near -100, far 100): drawn on every backend while the
+ * eye z stays inside, clipped past it (docs 5.3). */
+static bool test_z_range_2d(gfx_test *t) {
+    static const unsigned char LIT[GT_RGBA] = {BYTE_MAX, BYTE_MAX, BYTE_MAX, BYTE_MAX};
+    static const unsigned char DARK[GT_RGBA] = {0, 0, 0, BYTE_MAX};
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, (const float[GT_RGBA]){0, 0, 0, 1.0f}, 1.0f);
+    for (int i = 0; i < Z_CASES; i++) {
+        clove_gfx_builtins b;
+        clove_gfx_rect r = cell(i);
+        gt_builtins(t, &b);
+        b.model[MODEL_Z_MOVE] = Z_MOVE[i];
+        b.model[MODEL_Z_SCALE] = Z_SCALE[i];
+        quad_draw(t, t->plain, &r, WHITE, &b);
+    }
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (!gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        return false;
+    }
+    for (int i = 0; i < Z_CASES; i++) {
+        char what[CELL_STEP * 2];
+        snprintf(what, sizeof what, "translate z %g, scale z %g: %s", (double)Z_MOVE[i],
+                 (double)Z_SCALE[i], Z_DRAWN[i] ? "drawn" : "clipped");
+        expect_cell(t, i, Z_DRAWN[i] ? LIT : DARK, GT_EXACT, what);
+    }
+    gt_png(t, NULL);
+    return true;
+}
+
+/* ---- sampler_types --------------------------------------------------------------- */
+
+/* Types the enum cannot name (backend.h): reflected as OTHER with no slot,
+ * so shader_texture() never reaches them; a plain sampler2D after them
+ * still gets slot 1. highp: GLSL ES has no default precision for them. */
+static const char SAMPLER_TYPES_EFFECT[] =
+    "uniform highp samplerCube cube;\n"
+    "uniform highp sampler2DShadow shadow;\n"
+    "uniform highp sampler2DArray layers;\n"
+    "uniform highp sampler3D volume;\n"
+    "uniform sampler2D zeta;\n"
+    "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n"
+    "    float s = texture(shadow, vec3(uv, 0.5));\n"
+    "    return texture(cube, vec3(uv, 1.0)) * s * texture(layers, vec3(uv, 0.0)) *\n"
+    "           texture(volume, vec3(uv, 0.5)) * texture(zeta, uv) * Texel(tex, uv) * color;\n"
+    "}\n";
+
+/* One sampler of a kind each: sampling it with nothing bound gives GL's
+ * incomplete texture, black (0, 0, 0, 1). Only `tex` unused, so on GL the
+ * sampler is alone on unit 0. The shadow one is drawn but not probed: GL
+ * compares against the 2D texture unit 0 holds, which is undefined. */
+enum { KINDS = 4, KIND_SHADOW = 3 };
+static const char *const KIND_EFFECTS[KINDS] = {
+    "uniform highp samplerCube s;\n"
+    "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {\n"
+    "    return texture(s, vec3(uv, 1.0));\n"
+    "}\n",
+    "uniform highp sampler2DArray s;\n"
+    "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {\n"
+    "    return texture(s, vec3(uv, 0.0));\n"
+    "}\n",
+    "uniform highp sampler3D s;\n"
+    "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {\n"
+    "    return texture(s, vec3(uv, 0.5));\n"
+    "}\n",
+    "uniform highp sampler2DShadow s;\n"
+    "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {\n"
+    "    return vec4(texture(s, vec3(uv, 0.5)), 0.0, 0.0, 1.0);\n"
+    "}\n",
+};
+
+static void expect_other_sampler(gfx_test *t, const clove_gfx_reflection *r, const char *name) {
+    char what[CELL_STEP * 2];
+    int i = uniform_index(t, r, name);
+    if (i >= 0) {
+        snprintf(what, sizeof what, "%s: OTHER with slot -1 (type %d, slot %d)", name,
+                 (int)r->uniforms[i].type, r->uniforms[i].slot);
+        gt_check(t, r->uniforms[i].type == CLOVE_GFX_UNIFORM_OTHER && r->uniforms[i].slot == -1,
+                 what);
+    }
+}
+
+/* Draws each kind's shader in a cell, red underneath, REPLACE. */
+static void sampler_kinds_frame(gfx_test *t, clove_gfx_shader *kinds[KINDS]) {
+    clove_gfx_builtins b;
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, RED, 1.0f);
+    t->gfx->blend(CLOVE_GFX_BLEND_REPLACE);
+    gt_builtins(t, &b);
+    for (int i = 0; i < KINDS; i++) {
+        clove_gfx_rect c = cell(i);
+        if (kinds[i]) {
+            quad_draw(t, kinds[i], &c, WHITE, &b);
+        }
+    }
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+}
+
+/* samplerCube, sampler2DShadow, sampler2DArray and sampler3D are OTHER
+ * without a slot; drawn, they sample black (Metal: a stand-in of their own
+ * type, so the debug layer sees no type error). */
+static bool test_sampler_types(gfx_test *t) {
+    static const unsigned char INCOMPLETE[GT_RGBA] = {0, 0, 0, BYTE_MAX};
+    clove_gfx_reflection r;
+    clove_gfx_reflection kr;
+    clove_gfx_shader *kinds[KINDS];
+    clove_gfx_shader *s = love_shader(t, SAMPLER_TYPES_EFFECT, &r);
+    if (!s || !gt_shaders(t)) {
+        return false;
+    }
+    expect_other_sampler(t, &r, "cube");
+    expect_other_sampler(t, &r, "shadow");
+    expect_other_sampler(t, &r, "layers");
+    expect_other_sampler(t, &r, "volume");
+    int zeta = uniform_index(t, &r, "zeta");
+    gt_check(t,
+             zeta >= 0 && r.uniforms[zeta].type == CLOVE_GFX_UNIFORM_SAMPLER_2D &&
+                 r.uniforms[zeta].slot == 1,
+             "zeta: a sampler2D after them, slot 1");
+    t->gfx->shader_free(s);
+    for (int i = 0; i < KINDS; i++) {
+        kinds[i] = love_shader(t, KIND_EFFECTS[i], &kr);
+    }
+    sampler_kinds_frame(t, kinds);
+    bool read = gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    for (int i = 0; read && i < KINDS; i++) {
+        if (i != KIND_SHADOW) {
+            expect_cell(t, i, INCOMPLETE, GT_EXACT, "nothing bound: black, alpha 1");
+        }
+    }
+    gt_png(t, NULL);
+    for (int i = 0; i < KINDS; i++) {
+        t->gfx->shader_free(kinds[i]);
+    }
+    return read;
+}
+
+/* ---- shader_logs ----------------------------------------------------------------- */
+
+static const char LOG_VERTEX_ERROR[] =
+    "vec4 position(mat4 transform_projection, vec4 vertex_position) {\n"
+    "    return nope;\n"
+    "}\n";
+static const char LOG_FRAGMENT_ERROR[] =
+    "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n"
+    "    return oops;\n"
+    "}\n";
+static const char LOG_ONE_FLOAT[] =
+    "extern float k;\n"
+    "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n"
+    "    return color * k;\n"
+    "}\n";
+/* 4097 vec4: 65,552 bytes, past the 64 KB a user block may take. */
+static const char LOG_BIG_BLOCK[] =
+    "extern vec4 big[4097];\n"
+    "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n"
+    "    return color * big[4096];\n"
+    "}\n";
+
+static bool log_empty(const char *log) { return !log || !log[0]; }
+
+static bool log_has(const char *log, const char *needle) {
+    return log && strstr(log, needle) != NULL;
+}
+
+static clove_gfx_shader *log_shader(gfx_test *t, const char *vertex, const char *fragment,
+                                    clove_gfx_reflection *r, clove_gfx_shader_result *result) {
+    clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_LOVE_2D, vertex, fragment, NULL};
+    *result = (clove_gfx_shader_result){CLOVE_GFX_SHADER_OK, NULL, NULL, NULL};
+    return t->gfx->shader_new(&desc, r, result);
+}
+
+/* A stage's compile error lands in that stage's log, not in the program log
+ * (backend.h: the log of the step that failed says why). */
+static void logs_of_errors(gfx_test *t) {
+    clove_gfx_reflection r;
+    clove_gfx_shader_result result;
+    clove_gfx_shader *s = log_shader(t, LOG_VERTEX_ERROR, NULL, &r, &result);
+    gt_check(t, !s && result.status == CLOVE_GFX_SHADER_VERTEX_ERROR, "a vertex error: refused");
+    gt_check(t,
+             log_has(result.vertex_log, "nope") && log_empty(result.fragment_log) &&
+                 log_empty(result.program_log),
+             "a vertex error: in vertex_log only");
+    gt_result_free(&result);
+    s = log_shader(t, NULL, LOG_FRAGMENT_ERROR, &r, &result);
+    gt_check(t, !s && result.status == CLOVE_GFX_SHADER_FRAGMENT_ERROR,
+             "a fragment error: refused");
+    gt_check(t,
+             log_has(result.fragment_log, "oops") && !log_has(result.vertex_log, "oops") &&
+                 log_empty(result.program_log),
+             "a fragment error: in fragment_log only");
+    gt_result_free(&result);
+}
+
+/* Success, twice (a translating backend's second is a cache hit): the logs
+ * are the same both times and the program log empty. A backend with a user
+ * block rounds it to 16 bytes and refuses one over 64 KB as UNSUPPORTED,
+ * the size in the program log. */
+static void logs_of_success(gfx_test *t) {
+    clove_gfx_reflection r;
+    clove_gfx_shader_result first;
+    clove_gfx_shader_result again;
+    clove_gfx_shader *a = log_shader(t, NULL, LOG_ONE_FLOAT, &r, &first);
+    clove_gfx_shader *b = log_shader(t, NULL, LOG_ONE_FLOAT, &r, &again);
+    gt_check(t, a && b && first.status == CLOVE_GFX_SHADER_OK, "a good shader, made twice");
+    gt_check(t,
+             strcmp(first.vertex_log ? first.vertex_log : "",
+                    again.vertex_log ? again.vertex_log : "") == 0 &&
+                 strcmp(first.fragment_log ? first.fragment_log : "",
+                        again.fragment_log ? again.fragment_log : "") == 0,
+             "the same stage logs the second time");
+    gt_check(t, log_empty(first.program_log) && log_empty(again.program_log),
+             "success: the program log is empty");
+    gt_check(t, r.user_block_size % (GT_RGBA * GT_RGBA) == 0,
+             "the user block size is a multiple of 16");
+    bool block = r.user_block_size > 0;
+    gt_result_free(&first);
+    gt_result_free(&again);
+    t->gfx->shader_free(a);
+    t->gfx->shader_free(b);
+    clove_gfx_shader *big = log_shader(t, NULL, LOG_BIG_BLOCK, &r, &first);
+    gt_check(t,
+             !block || (!big && first.status == CLOVE_GFX_SHADER_UNSUPPORTED &&
+                        log_has(first.program_log, "65552")),
+             "a user block over 64 KB: UNSUPPORTED, its size in the program log");
+    gt_check(t, big || !log_empty(gt_result_log(&first, NULL)), "a refusal says why");
+    gt_result_free(&first);
+    t->gfx->shader_free(big);
+}
+
+/* The three logs of shader_new (docs 5.10), each where it belongs. */
+static bool test_shader_logs(gfx_test *t) {
+    logs_of_errors(t);
+    logs_of_success(t);
+    return true;
+}
+
+/* ---- struct_uniforms ------------------------------------------------------------- */
+
+static const char STRUCT_EFFECT[] =
+    "struct L { vec3 c; float k; };\n"
+    "extern L lights[2];\n"
+    "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n"
+    "    return vec4(lights[0].c.x, lights[1].c.y, lights[0].k, lights[1].k);\n"
+    "}\n";
+
+enum { STRUCT_MEMBERS = 4 };
+static const char *const STRUCT_NAMES[STRUCT_MEMBERS] = {"lights[0].c", "lights[0].k",
+                                                         "lights[1].c", "lights[1].k"};
+static const clove_gfx_uniform_type STRUCT_TYPES[STRUCT_MEMBERS] = {
+    CLOVE_GFX_UNIFORM_VEC3, CLOVE_GFX_UNIFORM_FLOAT, CLOVE_GFX_UNIFORM_VEC3,
+    CLOVE_GFX_UNIFORM_FLOAT};
+static const float LIGHT0_C[3] = {0.2f, 0.9f, 0.9f};
+static const float LIGHT1_C[3] = {0.9f, 0.4f, 0.9f};
+static const float LIGHT0_K = 0.6f;
+static const float LIGHT1_K = 0.8f;
+
+/* A struct array's members keep GL's names in the reflection, each with
+ * its own type (docs 5.14), and a send to one reaches that member. */
+static bool test_struct_uniforms(gfx_test *t) {
+    static const float SHOWN[GT_RGBA] = {0.2f, 0.4f, 0.6f, 0.8f};
+    clove_gfx_reflection r;
+    clove_gfx_builtins b;
+    clove_gfx_rect c = cell(0);
+    clove_gfx_shader *s = love_shader(t, STRUCT_EFFECT, &r);
+    if (!s) {
+        return false;
+    }
+    for (int i = 0; i < r.count; i++) {
+        gt_check(t, strcmp(r.uniforms[i].name, "lights") != 0, "no entry for the struct itself");
+    }
+    for (int i = 0; i < STRUCT_MEMBERS; i++) {
+        int at = uniform_index(t, &r, STRUCT_NAMES[i]);
+        gt_check(t,
+                 at < 0 || (r.uniforms[at].type == STRUCT_TYPES[i] && r.uniforms[at].elements == 1),
+                 STRUCT_NAMES[i]);
+    }
+    send(t, s, &r, "lights[0].c", 1, LIGHT0_C);
+    send(t, s, &r, "lights[1].c", 1, LIGHT1_C);
+    send(t, s, &r, "lights[0].k", 1, &LIGHT0_K);
+    send(t, s, &r, "lights[1].k", 1, &LIGHT1_K);
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, BLACK, 1.0f);
+    t->gfx->blend(CLOVE_GFX_BLEND_REPLACE);
+    gt_builtins(t, &b);
+    quad_draw(t, s, &c, WHITE, &b);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    bool read = gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    if (read) {
+        unsigned char want[GT_RGBA];
+        gt_bytes(SHOWN, want);
+        expect_cell(t, 0, want, GT_EXACT, "each member got its own send");
+    }
+    t->gfx->shader_free(s);
+    return read;
+}
+
+/* ---- clear_null_rgba ------------------------------------------------------------- */
+
+static const clove_gfx_rect NULL_CLEAR_RECT = {100, 100, 50, 50};
+static const int NULL_CLEAR_IN[2] = {125, 125};
+static const int NULL_CLEAR_OUT[2] = {20, 200};
+
+/* clear(COLOR, NULL) clears no colour, as a load action and as a quad; with
+ * DEPTH too, the depth is still cleared (GL: no glClearColor, no
+ * COLOR_BUFFER_BIT). */
+static bool test_clear_null_rgba(gfx_test *t) {
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, RED, 1.0f);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, NULL, 1.0f); /* before any draw: a load action */
+    t->gfx->depth(true, true, CLOVE_GFX_COMPARE_LESS);
+    t->gfx->clear(CLOVE_GFX_CLEAR_DEPTH, NULL, 1.0f);
+    rect_at_depth(t, &NULL_CLEAR_RECT, BLUE, NEAR_DEPTH);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR | CLOVE_GFX_CLEAR_DEPTH, NULL, 1.0f); /* mid-pass: a quad */
+    rect_at_depth(t, &NULL_CLEAR_RECT, GREEN, FAR_DEPTH);
+    t->gfx->depth(false, false, CLOVE_GFX_COMPARE_LESS);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (!gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        return false;
+    }
+    expect_float(t, NULL_CLEAR_OUT[0], NULL_CLEAR_OUT[1], RED, "the colour is kept");
+    expect_float(t, NULL_CLEAR_IN[0], NULL_CLEAR_IN[1], GREEN,
+                 "COLOR | DEPTH with NULL rgba: the depth is cleared");
+    gt_png(t, NULL);
+    return true;
+}
+
+/* ---- state_across_targets -------------------------------------------------------- */
+
+/* The scissor box set on a canvas, kept with a negative box after
+ * set_target(SCREEN): GL keeps it in GL space, so on the screen it counts
+ * from the bottom. */
+static const clove_gfx_rect KEPT_BOX = {10, 10, 20, 20};
+static const clove_gfx_rect NEGATIVE_BOX = {0, 0, -1, -1};
+/* The viewport a canvas's bind leaves for canvas.c's set_target(SCREEN),
+ * which sends none: on the screen, the bottom-left of it. */
+enum { KEPT_VIEWPORT = 64, INIT_RECT = 8, PROBE_IN = 20, PROBE_BESIDE = 45 };
+static const clove_gfx_rect SMALL_VIEWPORT = {0, 0, 100, 100};
+
+/* Before any viewport(): the viewport is the screen at init, also with a
+ * canvas bound. An 8x8 rect in the canvas's 64x64 units then covers 60x40
+ * pixels of it (480x320 / 8), from its top-left. */
+static void viewport_at_init(gfx_test *t, clove_gfx_target *canvas) {
+    clove_gfx_builtins b;
+    clove_gfx_rect r = {0, 0, INIT_RECT, INIT_RECT};
+    int w = t->width * INIT_RECT / CANVAS;
+    int h = t->height * INIT_RECT / CANVAS;
+    t->gfx->begin_frame();
+    t->gfx->set_target(canvas);
+    t->target = canvas;
+    t->target_w = CANVAS;
+    t->target_h = CANVAS;
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, BLACK, 1.0f);
+    gt_builtins(t, &b);
+    quad_draw(t, t->plain, &r, WHITE, &b);
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (gt_read(t, canvas, CANVAS, CANVAS)) {
+        expect_float(t, w - 2, h - 2, WHITE, "init's viewport on a canvas: the screen's size");
+        expect_float(t, w + 2, h - 2, BLACK, "beside it");
+        expect_float(t, w - 2, h + 2, BLACK, "below it");
+    }
+}
+
+static void scissor_kept(gfx_test *t, clove_gfx_target *canvas) {
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, BLACK, 1.0f);
+    gt_bind(t, canvas, CANVAS, CANVAS);
+    t->gfx->scissor(&KEPT_BOX);
+    t->gfx->set_target(CLOVE_GFX_SCREEN);
+    t->gfx->scissor(&NEGATIVE_BOX);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, WHITE, 1.0f);
+    t->gfx->scissor(NULL);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        int bottom = t->height - KEPT_BOX.y - KEPT_BOX.h; /* GL's box, top-left */
+        expect_float(t, KEPT_BOX.x + 1, bottom + 1, WHITE, "the kept box, counted from the bottom");
+        expect_float(t, KEPT_BOX.x + 1, KEPT_BOX.y + 1, BLACK, "nothing at its top-left reading");
+        gt_png(t, "scissor");
+    }
+}
+
+/* canvas.c's parity bind: a canvas bound with its viewport, then the screen
+ * with none; then viewport(NULL), which changes nothing. */
+static void viewport_kept(gfx_test *t, clove_gfx_target *canvas) {
+    clove_gfx_rect all = {0, 0, t->width, t->height};
+    t->gfx->begin_frame();
+    gt_bind(t, canvas, KEPT_VIEWPORT, KEPT_VIEWPORT);
+    t->gfx->set_target(CLOVE_GFX_SCREEN);
+    t->target = CLOVE_GFX_SCREEN;
+    t->target_w = t->width;
+    t->target_h = t->height;
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, BLACK, 1.0f);
+    gt_rect(t, 0, 0, (float)t->width, (float)t->height, WHITE);
+    t->gfx->viewport(&SMALL_VIEWPORT);
+    t->gfx->viewport(NULL);
+    gt_rect(t, 0, 0, (float)t->width, (float)t->height, GREEN);
+    t->gfx->viewport(&all);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        expect_float(t, PROBE_IN, PROBE_IN, GREEN, "viewport(NULL) keeps the one before");
+        expect_float(t, PROBE_IN, t->height - PROBE_IN, WHITE,
+                     "the kept 64x64 viewport: the screen's bottom-left");
+        expect_float(t, PROBE_IN, PROBE_BESIDE + KEPT_VIEWPORT, BLACK, "above it, outside both");
+        expect_float(t, SMALL_VIEWPORT.w + PROBE_IN, t->height - PROBE_IN, BLACK,
+                     "right of it, outside both");
+        gt_png(t, "viewport");
+    }
+}
+
+/* Viewport and scissor kept across a target change mean what they mean on
+ * GL, which keeps them in GL space (docs 5.14, backend.h). */
+static bool test_state_across_targets(gfx_test *t) {
+    clove_gfx_texture *color = NULL;
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    clove_gfx_target *canvas = canvas_new(t, false, &color);
+    if (!canvas) {
+        return false;
+    }
+    viewport_at_init(t, canvas);
+    scissor_kept(t, canvas);
+    viewport_kept(t, canvas);
+    canvas_free(t, canvas, color);
+    return true;
+}
+
+/* ---- unknown_enums --------------------------------------------------------------- */
+
+enum { UNKNOWN_ENUM = 99 };
+static const float HALF_WHITE[GT_RGBA] = {1.0f, 1.0f, 1.0f, 0.5f};
+static const clove_gfx_rect UNKNOWN_NEAR = {100, 100, 60, 60};
+static const clove_gfx_rect UNKNOWN_FAR = {130, 100, 60, 60};
+static const int UNKNOWN_OVERLAP[2] = {145, 130};
+
+/* blend() with an unknown mode selects REPLACE (and ends the initial
+ * quirk); depth() with an unknown compare changes nothing at all. */
+static bool test_unknown_enums(gfx_test *t) {
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, BLACK, 1.0f);
+    t->gfx->blend((clove_gfx_blend)UNKNOWN_ENUM);
+    gt_rect(t, CELL_MARGIN, CELL_MARGIN, CELL, CELL, HALF_WHITE);
+    t->gfx->depth(true, true, CLOVE_GFX_COMPARE_LESS);
+    t->gfx->clear(CLOVE_GFX_CLEAR_DEPTH, NULL, 1.0f);
+    rect_at_depth(t, &UNKNOWN_NEAR, RED, NEAR_DEPTH);
+    t->gfx->depth(false, false, (clove_gfx_compare)UNKNOWN_ENUM);
+    rect_at_depth(t, &UNKNOWN_FAR, BLUE, FAR_DEPTH);
+    t->gfx->depth(false, false, CLOVE_GFX_COMPARE_LESS);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (!gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        return false;
+    }
+    expect_float(t, CELL_MARGIN + CELL_PROBE, CELL_MARGIN + CELL_PROBE, HALF_WHITE,
+                 "blend(99): REPLACE, alpha written as it is");
+    expect_float(t, UNKNOWN_OVERLAP[0], UNKNOWN_OVERLAP[1], RED,
+                 "depth with a bad compare: the test stays on");
+    gt_png(t, NULL);
+    return true;
+}
+
 const gt_case gt_cases_draw[] = {
     {"blend_modes", "C", 0, test_blend_modes, 0},
     {"clear_scissor_mask", "C", 0, test_clear_scissor_mask, 0},
@@ -1066,5 +1552,12 @@ const gt_case gt_cases_draw[] = {
     {"pipeline_cache", "C", 0, test_pipeline_cache, GT_TRAIT_PIPELINE_CACHE},
     {"fragcoord", "C", 0, test_fragcoord, 0},
     {"shader_lifetime", "C", 0, test_shader_lifetime, 0},
+    {"z_range_2d", "C", 0, test_z_range_2d, 0},
+    {"sampler_types", "C", 0, test_sampler_types, 0},
+    {"shader_logs", "C", 0, test_shader_logs, 0},
+    {"struct_uniforms", "C", 0, test_struct_uniforms, 0},
+    {"clear_null_rgba", "C", 0, test_clear_null_rgba, 0},
+    {"state_across_targets", "C", 0, test_state_across_targets, 0},
+    {"unknown_enums", "C", 0, test_unknown_enums, 0},
 };
 const int gt_cases_draw_count = (int)(sizeof gt_cases_draw / sizeof gt_cases_draw[0]);

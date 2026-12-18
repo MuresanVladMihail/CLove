@@ -110,10 +110,10 @@ CALLBACKS = [
      'y is a number'),
     ('love_joystickpressed',
      'fn love_joystickpressed(j) {\n\t# j = [id, button]\n\t$0\n}',
-     'j is the array [id, button]'),
+     'j is the array [id, button]; button is a name ("a", "dpup") on a gamepad, a number on a plain joystick'),
     ('love_joystickreleased',
      'fn love_joystickreleased(j) {\n\t# j = [id, button]\n\t$0\n}',
-     'j is the array [id, button]'),
+     'j is the array [id, button]; button is a name on a gamepad, a number on a plain joystick'),
 ]
 
 # config.fh keys read by fh_config_load() in src/fhapi/config.c.
@@ -137,6 +137,7 @@ CONFIG_KEYS = [
     ('version', '"${1:0.0.0}"', 'string -- expected CLove version'),
     ('identity', '"${1:mygame}"', 'string -- save directory folder name'),
     ('organization', '"${1:MyStudio}"', 'string -- save directory parent folder'),
+    ('audio_category', '"${1:mix}"', 'string -- iOS audio session: mix, solo, ambient or soloambient'),
 ]
 
 

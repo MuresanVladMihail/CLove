@@ -137,7 +137,7 @@ static bool counter(gfx_test *t, const char *name, int64_t want) {
     return gt_check_counter(t, got == want, line);
 }
 
-/* A texture of w x h in `format` from `pixels` (NULL: undefined). */
+/* A texture of w x h in `format` from `pixels` (NULL: zeros). */
 static clove_gfx_texture *texture(gfx_test *t, int w, int h, clove_gfx_format format,
                                   const void *pixels, bool mipmaps) {
     clove_gfx_texture_desc desc = {w, h, format, mipmaps, false, pixels};
@@ -146,8 +146,8 @@ static clove_gfx_texture *texture(gfx_test *t, int w, int h, clove_gfx_format fo
     return made;
 }
 
-/* A canvas of side x side: its colour texture (filled from rgba, or
- * undefined) and target. */
+/* A canvas of side x side: its colour texture (filled from rgba, or zeros)
+ * and target. */
 static clove_gfx_target *canvas(gfx_test *t, int side, const void *rgba,
                                 clove_gfx_texture **color) {
     clove_gfx_texture_desc desc = {side, side, CLOVE_GFX_FORMAT_RGBA8, false, true, rgba};
@@ -802,6 +802,8 @@ static void samplers_normalised(gfx_test *t, clove_gfx_texture *a) {
     t->gfx->texture_sampler(a, &s);
     s.max_anisotropy = strtof("inf", NULL);
     t->gfx->texture_sampler(a, &s);
+    t->gfx->texture_sampler(NULL, &s); /* both ignored (logged), as GL does */
+    t->gfx->texture_sampler(a, NULL);
     gt_check_counter(t, gt_stat("samplers") == before,
                      "bias without mips, NaN and infinite anisotropy share the default state");
 }
@@ -844,6 +846,213 @@ static bool test_samplers(gfx_test *t) {
     samplers_shared(t, tex, other);
     t->gfx->texture_free(tex);
     t->gfx->texture_free(other);
+    return true;
+}
+
+/* ---- new contents -------------------------------------------------------------- */
+
+/* texture_new with pixels NULL: zeros on every backend (backend.h, spec 5.6). */
+enum { ZERO_CANVASES = 8, ZERO_SIDE = 128, ZERO_FRAMES = 4 };
+enum { ZERO_TEX = 4, ZERO_DRAWN = 10, ZERO_STEP = 20, ZERO_MID = 5 };
+
+/* Bytes of the last read that are not 0. */
+static size_t nonzero_bytes(const gfx_test *t) {
+    size_t count = 0;
+    for (size_t i = 0; i < (size_t)t->pixels_w * (size_t)t->pixels_h * GT_RGBA; i++) {
+        count += t->pixels[i] != 0;
+    }
+    return count;
+}
+
+/* Canvases cleared to magenta and freed, the frees run over a few frames:
+ * memory a new canvas may be given. */
+static void zeros_dirty(gfx_test *t) {
+    clove_gfx_texture *color[ZERO_CANVASES];
+    clove_gfx_target *target[ZERO_CANVASES];
+    t->gfx->begin_frame();
+    for (int i = 0; i < ZERO_CANVASES; i++) {
+        target[i] = canvas(t, ZERO_SIDE, NULL, &color[i]);
+        gt_bind(t, target[i], ZERO_SIDE, ZERO_SIDE);
+        t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, MAGENTA, 1.0f);
+    }
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    for (int i = 0; i < ZERO_CANVASES; i++) {
+        t->gfx->target_free(target[i]);
+        t->gfx->texture_free(color[i]);
+    }
+    for (int i = 0; i < ZERO_FRAMES; i++) {
+        t->gfx->begin_frame();
+        t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    }
+    t->gfx->finish();
+}
+
+/* New canvases made with pixels NULL, half outside a frame and half in one,
+ * read back with nothing drawn: zeros, never a freed canvas's magenta. */
+static void zeros_canvases(gfx_test *t) {
+    clove_gfx_texture *color[ZERO_CANVASES];
+    clove_gfx_target *target[ZERO_CANVASES];
+    size_t dirty = 0;
+    char line[LINE];
+    zeros_dirty(t);
+    for (int i = 0; i < ZERO_CANVASES; i++) {
+        if (i == ZERO_CANVASES / 2) {
+            t->gfx->begin_frame();
+        }
+        target[i] = canvas(t, ZERO_SIDE, NULL, &color[i]);
+    }
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    for (int i = 0; i < ZERO_CANVASES; i++) {
+        if (target[i] && gt_read(t, target[i], ZERO_SIDE, ZERO_SIDE)) {
+            dirty += nonzero_bytes(t);
+        }
+        t->gfx->target_free(target[i]);
+        t->gfx->texture_free(color[i]);
+    }
+    snprintf(line, sizeof line, "new canvases read zeros (%zu bytes are not)", dirty);
+    gt_check(t, dirty == 0, line);
+}
+
+/* RGBA8, ALPHA8 and LUMINANCE_ALPHA8 images and a canvas made in the frame,
+ * all with pixels NULL, drawn with REPLACE: (0, 0, 0, 0), but ALPHA8 gives
+ * (255, 255, 255, 0), what GL's swizzled R8 of zeros samples. */
+static void zeros_drawn(gfx_test *t) {
+    static const clove_gfx_format FORMATS[] = {CLOVE_GFX_FORMAT_RGBA8, CLOVE_GFX_FORMAT_ALPHA8,
+                                               CLOVE_GFX_FORMAT_LUMINANCE_ALPHA8};
+    static const unsigned char WANT[][GT_RGBA] = {
+        {0, 0, 0, 0}, {255, 255, 255, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}};
+    enum { IMAGES = sizeof FORMATS / sizeof FORMATS[0] };
+    clove_gfx_texture *tex[IMAGES + 1];
+    for (int i = 0; i < IMAGES; i++) {
+        tex[i] = texture(t, ZERO_TEX, ZERO_TEX, FORMATS[i], NULL, false);
+    }
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    clove_gfx_target *target = canvas(t, ZERO_TEX, NULL, &tex[IMAGES]);
+    t->gfx->blend(CLOVE_GFX_BLEND_REPLACE);
+    for (int i = 0; i <= IMAGES; i++) {
+        draw_texture(t, tex[i], (float)(i * ZERO_STEP), 0, ZERO_DRAWN, ZERO_DRAWN, 1.0f);
+    }
+    frame_read(t);
+    gt_png(t, NULL);
+    for (int i = 0; i <= IMAGES; i++) {
+        gt_expect(t, i * ZERO_STEP + ZERO_MID, ZERO_MID, WANT[i], GT_EXACT,
+                  "a new texture's zeros");
+    }
+    t->gfx->target_free(target);
+    for (int i = 0; i <= IMAGES; i++) {
+        t->gfx->texture_free(tex[i]);
+    }
+}
+
+static bool test_texture_new_zeros(gfx_test *t) {
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    zeros_canvases(t);
+    zeros_drawn(t);
+    return true;
+}
+
+/* ---- a canvas's mip chain ------------------------------------------------------ */
+
+/* 64x64 in 8x8 blocks, each black but its centre 2x2 white: every texel of
+ * the 16x16 and 8x8 levels is 1/16 white. Drawn at 8x8, level 0 alone gives
+ * the white centres. */
+enum { CMIP_SIDE = 64, CMIP_BLOCK = 8, CMIP_LO = 3, CMIP_HI = 4, CMIP_DRAWN = 8 };
+enum { CMIP_GREY = 16, CMIP_TOLERANCE = 3, CMIP_STEP = 20, CMIP_MARK = 2 };
+
+static void cmip_pattern(unsigned char *texels) {
+    for (int y = 0; y < CMIP_SIDE; y++) {
+        for (int x = 0; x < CMIP_SIDE; x++) {
+            bool lit = (x % CMIP_BLOCK == CMIP_LO || x % CMIP_BLOCK == CMIP_HI) &&
+                       (y % CMIP_BLOCK == CMIP_LO || y % CMIP_BLOCK == CMIP_HI);
+            memcpy(texels + ((size_t)y * CMIP_SIDE + (size_t)x) * GT_RGBA,
+                   lit ? TEXEL_WHITE : TEXEL_BLACK, GT_RGBA);
+        }
+    }
+}
+
+/* As shared code does: a mip filter, then texture_mipmaps(). */
+static void cmip_chain(gfx_test *t, clove_gfx_texture *tex) {
+    sampler(t, tex, CLOVE_GFX_FILTER_LINEAR, CLOVE_GFX_MIP_LINEAR, CLOVE_GFX_WRAP_CLAMP);
+    t->gfx->texture_mipmaps(tex);
+}
+
+/* The pattern drawn into the bound canvas, its chain built with the pass
+ * open, then a red mark drawn into it: the mark lands in level 0 after the
+ * chain was built. */
+static void cmip_drawn_in(gfx_test *t, clove_gfx_texture *image, clove_gfx_target *target,
+                          clove_gfx_texture *color) {
+    frame_begin(t, target, CMIP_SIDE, CMIP_SIDE);
+    t->gfx->blend(CLOVE_GFX_BLEND_REPLACE);
+    sampler(t, image, CLOVE_GFX_FILTER_NEAREST, CLOVE_GFX_MIP_NONE, CLOVE_GFX_WRAP_CLAMP);
+    draw_texture(t, image, 0, 0, CMIP_SIDE, CMIP_SIDE, 1.0f);
+    cmip_chain(t, color);
+    gt_rect(t, 0, 0, CMIP_MARK, CMIP_MARK, RED);
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+}
+
+/* The image and both canvases drawn at 1/8 with MIP_LINEAR: the image gives
+ * the mip average, and each canvas what the image gives. */
+static void cmip_frame(gfx_test *t, clove_gfx_texture *const drawn[], int count) {
+    static const unsigned char GREY[GT_RGBA] = {CMIP_GREY, CMIP_GREY, CMIP_GREY, 255};
+    unsigned char image[GT_RGBA];
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->blend(CLOVE_GFX_BLEND_REPLACE);
+    for (int i = 0; i < count; i++) {
+        draw_texture(t, drawn[i], (float)(i * CMIP_STEP), 0, CMIP_DRAWN, CMIP_DRAWN, 1.0f);
+    }
+    frame_read(t);
+    gt_png(t, NULL);
+    gt_expect(t, 1, 1, GREY, CMIP_TOLERANCE, "the image at 1/8: the mip average");
+    memcpy(image, t->pixels + ((size_t)t->pixels_w + 1) * GT_RGBA, GT_RGBA);
+    for (int i = 1; i < count; i++) {
+        gt_expect(t, i * CMIP_STEP + 1, 1, image, CMIP_TOLERANCE, "a canvas at 1/8: as the image");
+    }
+}
+
+/* Level 0 of each canvas after its new chain: the pattern kept, and on the
+ * last one the mark drawn after the chain. */
+static void cmip_level0(gfx_test *t, clove_gfx_target *const target[], int count) {
+    for (int i = 0; i < count; i++) {
+        if (gt_read(t, target[i], CMIP_SIDE, CMIP_SIDE)) {
+            gt_expect(t, CMIP_HI, CMIP_LO, TEXEL_WHITE, GT_EXACT, "level 0 kept: a white centre");
+            gt_expect(t, CMIP_BLOCK, CMIP_BLOCK, TEXEL_BLACK, GT_EXACT, "level 0 kept: black");
+        }
+    }
+    gt_png(t, "level0");
+    gt_expect(t, 1, 1, TEXEL_RED, GT_EXACT, "a draw after the chain lands in the canvas");
+}
+
+/* A canvas made without mipmaps gets a chain from texture_mipmaps(), as an
+ * image does: one filled from pixels (its chain built outside a frame), one
+ * drawn into while bound (built mid-pass), both drawn at 1/8. */
+static bool test_canvas_mipmaps(gfx_test *t) {
+    static unsigned char texels[CMIP_SIDE * CMIP_SIDE * GT_RGBA];
+    clove_gfx_texture *tex[] = {NULL, NULL, NULL}; /* the image, then the canvases */
+    clove_gfx_target *target[2];
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    cmip_pattern(texels);
+    tex[0] = texture(t, CMIP_SIDE, CMIP_SIDE, CLOVE_GFX_FORMAT_RGBA8, texels, false);
+    target[0] = canvas(t, CMIP_SIDE, texels, &tex[1]);
+    target[1] = canvas(t, CMIP_SIDE, NULL, &tex[2]);
+    if (tex[0] && target[0] && target[1]) {
+        cmip_chain(t, tex[1]);
+        cmip_drawn_in(t, tex[0], target[1], tex[2]);
+        cmip_chain(t, tex[0]);
+        cmip_frame(t, tex, (int)(sizeof tex / sizeof tex[0]));
+        cmip_level0(t, target, (int)(sizeof target / sizeof target[0]));
+    }
+    for (int i = 0; i < 2; i++) {
+        t->gfx->target_free(target[i]);
+    }
+    for (int i = 0; i < (int)(sizeof tex / sizeof tex[0]); i++) {
+        t->gfx->texture_free(tex[i]);
+    }
     return true;
 }
 
@@ -1015,6 +1224,63 @@ static bool test_free_after_shutdown(gfx_test *t) {
     return true;
 }
 
+/* Objects of an earlier init() (the ownership rule, GL's epochs): after a
+ * shutdown and a new init(), a draw with them, set_target() of their canvas
+ * and a write into their buffer are refused; their frees destroy at once. */
+static void across_inits_use(gfx_test *t, const owned *o, clove_gfx_target *fresh) {
+    enum { MID = FREE_SIDE / 2 };
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_builtins b;
+    frame_begin(t, fresh, FREE_SIDE, FREE_SIDE);
+    builtins(t, &b, 0, 0, 1.0f, 1.0f, 1.0f);
+    draw(t, o->shader, o->buffer, 0, o->texture, &b); /* the old red texture: refused */
+    quad(v, 0, 0, FREE_SIDE, FREE_SIDE, WHITE);
+    t->gfx->buffer_write(o->buffer, 0, v, sizeof v, 0);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (gt_read(t, fresh, FREE_SIDE, FREE_SIDE)) {
+        probe(t, MID, MID, BLACK, "a draw with an earlier init()'s objects is refused");
+    }
+    t->gfx->begin_frame();
+    t->gfx->set_target(o->target[0]); /* refused: the new canvas stays bound */
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, RED, 1.0f);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (gt_read(t, fresh, FREE_SIDE, FREE_SIDE)) {
+        probe(t, MID, MID, RED, "set_target of an earlier init()'s canvas is refused");
+    }
+}
+
+static bool test_objects_across_inits(gfx_test *t) {
+    clove_gfx_init_desc desc = {"gfx_test", GT_WIDTH, GT_HEIGHT, gt_hidden_flags(), 0, 0};
+    struct SDL_Window *window = NULL;
+    clove_gfx_texture *color = NULL;
+    owned o;
+    if (!owned_make(t, &o)) {
+        return false;
+    }
+    owned_draw(t, &o);
+    t->gfx->shutdown();
+    if (!gt_check(t, t->gfx->init(&desc, &window), "init again")) {
+        return false;
+    }
+    clove_gfx_target *fresh = canvas(t, FREE_SIDE, NULL, &color);
+    if (gt_check(t, fresh != NULL, "a canvas of the new init()")) {
+        across_inits_use(t, &o, fresh);
+    }
+    t->gfx->shader_free(o.shader);
+    t->gfx->buffer_free(o.buffer);
+    t->gfx->texture_free(o.texture);
+    for (int i = 0; i < 2; i++) {
+        t->gfx->target_free(o.target[i]);
+        t->gfx->texture_free(o.color[i]);
+    }
+    t->gfx->target_free(fresh);
+    t->gfx->texture_free(color);
+    t->gfx->begin_frame();
+    counter(t, "deferred_pending", 0); /* the reads waited; the old objects went at once */
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    return true;
+}
+
 const gt_case gt_cases_resources[] = {
     {"buffer_rename", "B", 0, test_buffer_rename, 0},
     {"ring_reuse", "B", 0, test_ring_reuse, GT_TRAIT_RING},
@@ -1022,10 +1288,13 @@ const gt_case gt_cases_resources[] = {
     {"stream_alloc", "B", 0, test_stream_alloc, 0},
     {"texture_write_after_use", "B", 0, test_texture_write_after_use, 0},
     {"texture_formats", "B", 0, test_texture_formats, 0},
+    {"texture_new_zeros", "B", 0, test_texture_new_zeros, 0},
     {"mipmaps", "B", 0, test_mipmaps, 0},
+    {"canvas_mipmaps", "B", 0, test_canvas_mipmaps, 0},
     {"samplers", "B", 0, test_samplers, 0},
     {"deferred_free", "B", 0, test_deferred_free, 0},
     {"free_after_shutdown", "B", 0, test_free_after_shutdown, 0},
+    {"objects_across_inits", "B", 0, test_objects_across_inits, 0},
 };
 const int gt_cases_resources_count =
     (int)(sizeof gt_cases_resources / sizeof gt_cases_resources[0]);

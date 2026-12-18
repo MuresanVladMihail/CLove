@@ -1,0 +1,5 @@
+# tests/callback_error/run.sh: love_config fails, before main.fh runs.
+fn love_config(c) {
+    println("CALLBACK_RAN love_config");
+    error("boom from love_config");
+}
