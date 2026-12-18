@@ -940,7 +940,8 @@ static int metal_screen_samples(int asked) {
         return 1;
     }
     for (int s = METAL_MAX_SAMPLES; s > 1; s /= 2) {
-        if (s <= asked && [metal_g.device supportsTextureSampleCount:(NSUInteger)s]) {
+        bool refused = TARGET_OS_SIMULATOR && s == 2; /* docs 10: never 2 in the Simulator */
+        if (s <= asked && !refused && [metal_g.device supportsTextureSampleCount:(NSUInteger)s]) {
             return s;
         }
     }
