@@ -1816,8 +1816,8 @@ static bool gl_texture_upload(const clove_gfx_texture_desc *desc, const gl_forma
                  GL_UNSIGNED_BYTE, NULL);
     for (size_t y = 0; y < (size_t)desc->height; y += rows) {
         size_t band = (size_t)desc->height - y < rows ? (size_t)desc->height - y : rows;
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, (GLint)y, desc->width, (GLsizei)band,
-                        format->format, GL_UNSIGNED_BYTE, zeros);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, (GLint)y, desc->width, (GLsizei)band, format->format,
+                        GL_UNSIGNED_BYTE, zeros);
     }
     free(zeros);
     return true;

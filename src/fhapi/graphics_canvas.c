@@ -41,8 +41,8 @@ static int fn_love_graphics_newCanvas(struct fh_program *prog, struct fh_value *
     }
     if (!graphics_Canvas_new(c, width, height)) {
         free(c);
-        return fh_set_error(prog, "Could not make a %dx%d canvas (past the GPU's largest texture, or no window)",
-                            width, height);
+        return fh_set_error(prog, "Could not make a %dx%d canvas (too big, or no window)", width,
+                            height);
     }
 
     *ret = fh_new_c_obj(prog, c, gcCanvas, FH_GRAPHICS_CANVAS);
