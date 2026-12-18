@@ -31,7 +31,7 @@ Audio goes to SDL's dummy driver, which mixes without playing, unless
 
 - `fh/test_*.fh` — positive tests. Each is a standalone CLove program whose
   `love_load()` runs assertions (failing via FH's `error()`), prints
-  `CLOVE_TEST_OK`, then calls `love_event_quit()`. Pass = exit 0 **and** the
+  `CLOVE_TEST_OK`, then calls `love.event.quit()`. Pass = exit 0 **and** the
   marker was printed.
 - `fh/xfail_*.fh` — negative tests, expected to exit non-zero. These lock in
   the argument-validation guards in the bindings (e.g. `setPixel` with too few
@@ -51,11 +51,11 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_imagedata` | `newImageData` + `setPixel`/`getPixel` round-trip and pixel independence |
 | `test_math_noise` | simplex noise is deterministic, bounded to [-1,1], works in 1..4 D |
 | `test_window` | window getters are self-consistent |
-| `test_version` | `love_getVersion()` shape |
+| `test_version` | `love.getVersion()` shape |
 | `test_svg` | vector art: `.svg` loads through `newImage`, reports its authored size, pins/reads its rasterization scale, and re-rasterizes when drawn 8x |
 | `test_optional_callbacks` | a game that defines neither `love_load` nor `love_update` still runs its frame instead of erroring out on the missing callback |
-| `test_keyboard_isdown` | `love_keyboard_isDown()` answers false for key names the engine doesn't know instead of reading past the end of the key-name table |
-| `test_fh_std_namespaces` | FH's `math.`/`string.`/`io.tar.`/`os.`/`json.` spellings are the same functions as the flat names and work next to the `love_*` API |
+| `test_keyboard_isdown` | `love.keyboard.isDown()` answers false for key names the engine doesn't know instead of reading past the end of the key-name table |
+| `test_fh_std_namespaces` | FH's `math.`/`string.`/`io.tar.`/`os.`/`json.` spellings are the same functions as the flat names and work next to the `love.*` API |
 | `test_fh_gc_frames` | FH keeps collecting while a game allocates every frame: 60 frames of temporaries leave the live heap small (an earlier collector stopped after its first automatic run) |
 | `test_audio_ogg_stream` | an Ogg Vorbis file opens as a `"stream"` source (an uninitialised error code rejected every stream), plays, stops and reports its duration |
 | `test_audio_stream_replay` | a stream plays from the top after `stop()`, after `stop()` and `play()` in one frame, and after its end; pause and resume keep the place |
@@ -80,8 +80,8 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 ## Adding a test
 
 Copy an existing `fh/test_*.fh`, keep the `check()` helper and the
-`love_load()` → `CLOVE_TEST_OK` → `love_event_quit()` shape, and assert
-through the `love_*` API. Pure-logic and data bindings (math, image data,
+`love_load()` → `CLOVE_TEST_OK` → `love.event.quit()` shape, and assert
+through the `love.*` API. Pure-logic and data bindings (math, image data,
 quads, timers, window/version metadata) are the most reliable to assert on;
 drawing output isn't checked.
 
@@ -89,9 +89,10 @@ drawing output isn't checked.
 
 Run `tools/check.sh` with CMake in PATH. It creates a separate release build,
 runs every CLove test, pushes events through SDL in a test-only executable
-and times four equivalent FH calls. In `API_NS` the columns are the legacy
-function, namespace, receiver method and cached function, in ns/iteration.
-All four must compute the same result. Timings are descriptive, with no
+and times three equivalent FH calls. In `API_NS` the columns are the
+namespace (`love.image.getWidth(img)`), the receiver method (`img:getWidth()`)
+and a function cached in a local, in ns/iteration. All three must compute the
+same result. Timings are descriptive, with no
 machine-specific pass threshold. For the standalone interpreter, run
 `src/3rdparty/FH/run_tests` for the full ASan + UBSan suite or
 `make -C src/3rdparty/FH test-gc` for a quick collector check.

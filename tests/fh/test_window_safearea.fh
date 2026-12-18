@@ -1,30 +1,30 @@
-# love_window_getSafeArea(): [x, y, w, h] inside the window. On desktop there
+# love.window.getSafeArea(): [x, y, w, h] inside the window. On desktop there
 # is no system UI over the window, so it is the whole window; on a phone it
 # is a non-empty rectangle that stays inside it (notch, home indicator).
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
 fn run() {
-    let w = love_window_getWidth();
-    let h = love_window_getHeight();
-    let a = love_window_getSafeArea();
+    let w = love.window.getWidth();
+    let h = love.window.getHeight();
+    let a = love.window.getSafeArea();
     check(type(a) == "array" && len(a) == 4, "getSafeArea returns [x, y, w, h]");
     check(a[0] >= 0 && a[1] >= 0, "safe area starts inside the window");
     check(a[2] > 0 && a[3] > 0, "safe area is not empty");
     check(a[0] + a[2] <= w && a[1] + a[3] <= h, "safe area ends inside the window");
-    let os = love_system_getOS();
+    let os = love.system.getOS();
     if (os != "iOS" && os != "Android") {
         check(a[0] == 0 && a[1] == 0 && a[2] == w && a[3] == h,
               "on desktop the safe area is the whole window");
     }
-    let r = pcall(love_window_getSafeArea, 1);
+    let r = pcall(love.window.getSafeArea, 1);
     check(!r.ok, "getSafeArea takes no arguments");
 }
 
 fn love_load() {
     run();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

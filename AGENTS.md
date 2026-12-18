@@ -39,7 +39,7 @@ It uses a dedicated test executable. The regular shipping build is documented in
 [the game README](opt/examples/fh/aurelia/README.md). Run `python3 tools/profile_aurelia.py`
 against the regular release build for a 1080p baseline. A screenshot is not an input test.
 When an API changes, run `python3 -B tools/Sublime/CLove/update_api.py`, check generated
-diffs and test the aliases with `python3 -B tests/check_api.py build/clove`.
+diffs and test the API names with `python3 -B tests/check_api.py build/clove`.
 Use Python 3.9+ with Pillow, clang-format and clang-tidy 18. The check script
 runs negative probes, validates game data, and checks changed native lines
 against the PR target (integrated master 4d6b14f locally). The original

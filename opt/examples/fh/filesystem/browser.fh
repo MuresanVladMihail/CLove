@@ -1,7 +1,7 @@
 # The directory listing on the left: where you are, what is in it, and which
 # entry the arrows have landed on.
 #
-# love_filesystem_list() reads through PhysFS, so it only sees what has been
+# love.filesystem.list() reads through PhysFS, so it only sees what has been
 # mounted -- main.fh mounts the working directory before this is asked
 # anything.
 
@@ -9,7 +9,7 @@ fn Browser(start) {
 	let self = { "dir": start, "entries": [], "selected": 0 };
 
 	self.refresh = fn() {
-		let list = love_filesystem_list(self.dir);
+		let list = love.filesystem.list(self.dir);
 		if (list == null) { list = []; }
 		self.entries = list;
 		if (self.selected >= len(self.entries)) { self.selected = 0; }
@@ -58,8 +58,8 @@ fn Browser(start) {
 	};
 
 	self.draw = fn(x, y, rows, row_height) {
-		love_graphics_setColor(120, 200, 255);
-		love_graphics_print("listing  " + self.dir, x, y);
+		love.graphics.setColor(120, 200, 255);
+		love.graphics.print("listing  " + self.dir, x, y);
 
 		let first = self.first_visible(rows);
 		for (let i = 0; i < rows; i++) {
@@ -70,18 +70,18 @@ fn Browser(start) {
 			let row_y = y + 26 + i * row_height;
 
 			if (index == self.selected) {
-				love_graphics_setColor(50, 62, 84);
-				love_geometry_rectangle("fill", x - 4, row_y - 3, 420, 20);
+				love.graphics.setColor(50, 62, 84);
+				love.geometry.rectangle("fill", x - 4, row_y - 3, 420, 20);
 			}
 
 			let mark = "  ";
 			if (entry.dir) {
 				mark = "> ";
-				love_graphics_setColor(255, 200, 110);
+				love.graphics.setColor(255, 200, 110);
 			} else {
-				love_graphics_setColor(210, 214, 224);
+				love.graphics.setColor(210, 214, 224);
 			}
-			love_graphics_print(mark + entry.name, x + 4, row_y);
+			love.graphics.print(mark + entry.name, x + 4, row_y);
 		}
 		return 0;
 	};

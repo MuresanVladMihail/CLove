@@ -1,9 +1,9 @@
-# love_getVersion returns [major, minor, revision, codename].
+# love.getVersion returns [major, minor, revision, codename].
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
 fn run() {
-    let v = love_getVersion();
+    let v = love.getVersion();
     check(len(v) == 4, "version should have 4 fields");
     check(v[0] >= 0, "major should be a non-negative number");
     check(v[1] >= 0, "minor should be a non-negative number");
@@ -14,7 +14,7 @@ fn run() {
 fn love_load() {
     run();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

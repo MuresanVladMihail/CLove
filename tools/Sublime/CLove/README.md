@@ -4,7 +4,7 @@ Highlighting, completions and a build system for CLove games written in FH.
 
 CLove games *are* FH scripts, so this package does not redefine the language: it
 inherits the FH grammar (`extends: Packages/FH/FH.sublime-syntax`) and adds the
-engine's `love_*` API on top. That means **the FH package is required** -- it
+engine's `love.*` API on top. That means **the FH package is required** -- it
 lives in the FH repository at `tools/Sublime/FH` and must be installed as
 `Packages/FH`. Sublime Text 4 build 4075 or newer is needed for `extends`.
 
@@ -78,14 +78,25 @@ fn love_wheelmoved(y)        { }   # a number
 fn love_focus(focused)       { }   # a bool
 ```
 
-`love_joystick_*` query functions do not exist yet -- `joystick.c` registers an
-empty `c_funcs[]` table -- so only the two joystick callbacks are offered.
+The `love.joystick.*` query functions are offered like the rest of the API,
+along with the two joystick callbacks.
+
+## Completing love.*
+
+Sublime treats `.` as a word separator, so a plain completion list cannot
+offer `love.graphics.draw` (it would replace only the word being typed).
+`clove_api.py` reads the `love.` path before the caret and offers the next
+level instead: after `love.` the areas, after `love.graphics.` that area's
+functions (and `batch.`), after `love.graphics.batch.` the batch functions.
+Typing `.` opens the list (see `CLove.sublime-settings`). Its data,
+`clove_api.json`, is generated. `test_clove_api.py` checks the plugin's logic
+without Sublime.
 
 ## Keeping the API list in sync
 
-Both the syntax's name lists and the completions are generated from the
-`c_funcs[]` tables in `src/fhapi/*.c`. After adding, renaming or removing a
-binding, run:
+The syntax's name lists, `clove_api.json` and the completions are generated
+from the `c_funcs[]` tables in `src/fhapi/*.c`. After adding, renaming or
+removing a binding, run:
 
 ```sh
 python3 tools/Sublime/CLove/update_api.py
@@ -108,4 +119,4 @@ The generator also writes the VS Code injection and VSIX in
 FH's built-in catalogue and language packages stay upstream. Flat and dotted calls,
 resource methods and Orbit constructors share a source list. Run
 `python3 -B tests/check_api.py build/clove` with a 3D-enabled build to
-compare each registered alias in the VM with the editor list.
+compare each registered `love.*` function in the VM with the editor list.

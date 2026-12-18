@@ -42,7 +42,9 @@ static void imageDataFreeCallback(void *ptr) {
 static int fn_love_graphics_newImageData(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_graphics_newImageData(): expected 2 arguments (width, height), got %d", n_args);
+        return fh_set_error(
+            prog, "love.graphics.newImageData(): expected 2 arguments (width, height), got %d",
+            n_args);
 
     if (!fh_is_number(&args[0]) || !fh_is_number(&args[1]))
         return fh_set_error(prog, "Expected width & height");
@@ -67,7 +69,9 @@ static int fn_love_graphics_newImage(struct fh_program *prog,
     double scale = 0.0;
     if (n_args > 1) {
         if (!fh_is_number(&args[1]))
-            return fh_set_error(prog, "love_graphics_newImage(): expected a number as second argument (vector scale)");
+            return fh_set_error(
+                prog,
+                "love.graphics.newImage(): expected a number as second argument (vector scale)");
         scale = fh_get_number(&args[1]);
     }
 
@@ -121,7 +125,7 @@ static int fn_love_graphics_newImage(struct fh_program *prog,
 static int fn_love_image_getWidth(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_image_getWidth(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getWidth(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
         // img->img->width, not img->data->w: for vector art the two differ,
@@ -140,7 +144,7 @@ static int fn_love_image_getWidth(struct fh_program *prog,
 static int fn_love_image_getHeight(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_image_getHeight(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getHeight(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
         fh_image_t *img = fh_get_c_obj_value(&args[0]);
@@ -156,7 +160,8 @@ static int fn_love_image_getHeight(struct fh_program *prog,
 static int fn_love_image_getDimensions(struct fh_program *prog,
                                        struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_image_getDimensions(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getDimensions(): expected 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image");
@@ -183,7 +188,7 @@ static int fn_love_image_getDimensions(struct fh_program *prog,
 static int fn_love_image_getPath(struct fh_program *prog,
                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_image_getPath(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getPath(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
         fh_image_t *img = fh_get_c_obj_value(&args[0]);
@@ -200,7 +205,7 @@ static int fn_love_image_getPath(struct fh_program *prog,
 static int fn_love_image_getChannels(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_image_getChannels(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getChannels(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
         fh_image_t *img = fh_get_c_obj_value(&args[0]);
@@ -216,7 +221,7 @@ static int fn_love_image_getChannels(struct fh_program *prog,
 static int fn_love_image_refresh(struct fh_program *prog,
                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_image_refresh(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.image.refresh(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image");
@@ -353,7 +358,7 @@ static int fn_love_image_getPixel(struct fh_program *prog,
 static int fn_love_image_getWrap(struct fh_program *prog,
                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_image_getWrap(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getWrap(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image");
@@ -392,7 +397,7 @@ static int fn_love_image_getWrap(struct fh_program *prog,
 static int fn_love_image_setWrap(struct fh_program *prog,
                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_image_setWrap(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.image.setWrap(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE) || !fh_is_string(&args[1]) || !fh_is_string(&args[2]))
         return fh_set_error(prog, "Expected image, horizontal and veritical string mode");
@@ -424,7 +429,7 @@ static int fn_love_image_setWrap(struct fh_program *prog,
 static int fn_love_image_getFilter(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_image_getFilter(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getFilter(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image");
@@ -467,7 +472,8 @@ static int fn_love_image_getFilter(struct fh_program *prog,
 static int fn_love_image_setFilter(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 3)
-        return fh_set_error(prog, "love_image_setFilter(): expected at least 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.image.setFilter(): expected at least 3 arguments, got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE) || !fh_is_string(&args[1]) || !fh_is_string(&args[2]))
         return fh_set_error(prog, "Expected image, min and mag string mode");
@@ -506,7 +512,8 @@ static int fn_love_image_setFilter(struct fh_program *prog,
 static int fn_love_image_setMipmapFilter(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 2)
-        return fh_set_error(prog, "love_image_setMipmapFilter(): expected at least 2 arguments, got %d", n_args);
+        return fh_set_error(
+            prog, "love.image.setMipmapFilter(): expected at least 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image, min and mag string mode");
@@ -545,7 +552,8 @@ static int fn_love_image_setMipmapFilter(struct fh_program *prog,
 static int fn_love_image_getMipmapFilter(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_image_getMipmapFilter(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getMipmapFilter(): expected 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image");
@@ -579,7 +587,7 @@ static int fn_love_image_getMipmapFilter(struct fh_program *prog,
 }
 
 /*
- * love_image_getVectorContours(image, [tolerance]) -> [contour, ...]
+ * love.image.getVectorContours(image, [tolerance]) -> [contour, ...]
  *
  * Each contour is { "points": [x0, y0, x1, y1, ...], "closed": bool }, in the
  * drawing's own coordinates (0..width, 0..height), so the caller scales them
@@ -592,8 +600,8 @@ static int fn_love_image_getMipmapFilter(struct fh_program *prog,
 static int fn_love_image_getVectorContours(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love_image_getVectorContours(): expected at least 1 argument, got %d",
-                            n_args);
+        return fh_set_error(
+            prog, "love.image.getVectorContours(): expected at least 1 argument, got %d", n_args);
 
     svg_Document *doc = NULL;
     if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
@@ -607,7 +615,7 @@ static int fn_love_image_getVectorContours(struct fh_program *prog,
     }
 
     if (!doc)
-        return fh_set_error(prog, "love_image_getVectorContours(): this image is not vector art");
+        return fh_set_error(prog, "love.image.getVectorContours(): this image is not vector art");
 
     float tolerance = (float) fh_optnumber(args, n_args, 1, 0.0);
 
@@ -649,7 +657,7 @@ static int fn_love_image_getVectorContours(struct fh_program *prog,
 static int fn_love_image_isVector(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_image_isVector(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.isVector(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
         fh_image_t *img = fh_get_c_obj_value(&args[0]);
@@ -666,7 +674,8 @@ static int fn_love_image_isVector(struct fh_program *prog,
 static int fn_love_image_getVectorScale(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_image_getVectorScale(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.image.getVectorScale(): expected 1 argument, got %d",
+                            n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
         fh_image_t *img = fh_get_c_obj_value(&args[0]);
@@ -683,7 +692,8 @@ static int fn_love_image_getVectorScale(struct fh_program *prog,
 static int fn_love_image_setVectorScale(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_image_setVectorScale(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.image.setVectorScale(): expected 2 arguments, got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image");
@@ -698,22 +708,23 @@ static int fn_love_image_setVectorScale(struct fh_program *prog,
     return 0;
 }
 
-/* love_image_save(imageData, path) -> bool
+/* love.image.save(imageData, path) -> bool
  *
  * image_ImageData_save() has been in the engine writing PNGs through
  * stb_image_write for as long as the module has existed, and nothing exposed
  * it -- so a game could read and edit pixels but never write them out. That is
  * what a level thumbnail, a photo mode, or a paint tool needs.
  *
- * love_graphics_captureScreenshot() writes the framebuffer; this writes an
+ * love.graphics.captureScreenshot() writes the framebuffer; this writes an
  * ImageData a script built or edited itself. */
 static int fn_love_image_save(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_image_save(): expected 2 arguments (imageData, path), got %d", n_args);
+        return fh_set_error(
+            prog, "love.image.save(): expected 2 arguments (imageData, path), got %d", n_args);
 
     if (!fh_is_string(&args[1]))
-        return fh_set_error(prog, "love_image_save(): the path must be a string");
+        return fh_set_error(prog, "love.image.save(): the path must be a string");
 
     image_ImageData *data = NULL;
     if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_DATA_TYPE)) {
@@ -725,11 +736,11 @@ static int fn_love_image_save(struct fh_program *prog,
         fh_image_t *img = fh_get_c_obj_value(&args[0]);
         data = img->data;
     } else {
-        return fh_set_error(prog, "love_image_save(): expected image data or an image");
+        return fh_set_error(prog, "love.image.save(): expected image data or an image");
     }
 
     if (!data || !data->surface)
-        return fh_set_error(prog, "love_image_save(): this image has no pixels to save");
+        return fh_set_error(prog, "love.image.save(): this image has no pixels to save");
 
     const char *path = fh_get_string(&args[1]);
     *ret = fh_new_bool(image_ImageData_save(data, "png", path) != 0);

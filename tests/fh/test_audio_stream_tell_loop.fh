@@ -1,4 +1,4 @@
-# love_audio_tell() on a looping stream says what is heard. It used to go back
+# love.audio.tell() on a looping stream says what is heard. It used to go back
 # to 0 when the decoder reached the end of the file, up to three seconds before
 # the speaker did, and to run at half speed within each buffer.
 #

@@ -30,17 +30,17 @@ fn NavBlockedOverlay() {
 				let x = c[0] * m.tile_w;
 				let y = c[1] * m.tile_h;
 				if (c[2]) {
-					love_graphics_setColor(230, 80, 80, 90);
-					love_geometry_rectangle("fill", x, y, m.tile_w, m.tile_h);
-					love_graphics_setColor(240, 110, 110, 220);
+					love.graphics.setColor(230, 80, 80, 90);
+					love.geometry.rectangle("fill", x, y, m.tile_w, m.tile_h);
+					love.graphics.setColor(240, 110, 110, 220);
 				} else {
-					love_graphics_setColor(240, 150, 120, 150);
+					love.graphics.setColor(240, 150, 120, 150);
 				}
-				love_geometry_line([x + 3, y + 3, x + m.tile_w - 3, y + m.tile_h - 3]);
-				love_geometry_line([x + m.tile_w - 3, y + 3, x + 3, y + m.tile_h - 3]);
+				love.geometry.line([x + 3, y + 3, x + m.tile_w - 3, y + m.tile_h - 3]);
+				love.geometry.line([x + m.tile_w - 3, y + 3, x + 3, y + m.tile_h - 3]);
 			}
 		});
-		love_graphics_setColor(255, 255, 255, 255);
+		love.graphics.setColor(255, 255, 255, 255);
 		return 0;
 	};
 

@@ -1,4 +1,4 @@
-# love_audio_seek() on a "stream" source lands on the sample asked for. The
+# love.audio.seek() on a "stream" source lands on the sample asked for. The
 # stb_vorbis CLove had until 1.25 (it was 1.04, from 2014) landed 1024 frames
 # late past the first Ogg page, 32 ms at 32 kHz, and some 45 ms early in
 # shorter files.

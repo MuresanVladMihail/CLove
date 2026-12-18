@@ -254,7 +254,7 @@ fn run(ed) {
     check(patrol != null && len(patrol.points) == 3 && patrol.loop, "the route, by name");
 
     # the grid a game would build from it, as scene.fh's comment shows
-    let grid = love_nav_newGrid(sa[2] - sa[0] + 1, sa[3] - sa[1] + 1, scene.nav_diagonal());
+    let grid = love.nav.newGrid(sa[2] - sa[0] + 1, sa[3] - sa[1] + 1, scene.nav_diagonal());
     let cells = scene.nav_blocked_cells();
     for (let i = 0; i < len(cells); i++) { grid:setBlocked(cells[i][0] - sa[0], cells[i][1] - sa[1], true); }
     let p = patrol.points;
@@ -284,7 +284,7 @@ fn love_update(dt, g) {
     if (g.frames == 4) {
         check(g.ed.nav_preview.pending() == 0, "the preview finished within a few frames");
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
 }
 

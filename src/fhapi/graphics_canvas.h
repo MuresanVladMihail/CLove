@@ -11,7 +11,7 @@
 #include "../3rdparty/FH/src/fh.h"
 
 // 7 was also FH_GRAPHICS_QUAD, so a canvas passed every `is this a quad?`
-// check and vice versa -- love_quad_getViewport(canvas) read four floats out
+// check and vice versa -- love.quad.getViewport(canvas) read four floats out
 // of a graphics_Canvas and handed them back as a viewport.
 #define FH_GRAPHICS_CANVAS 18
 

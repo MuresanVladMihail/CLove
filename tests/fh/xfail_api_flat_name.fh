@@ -1,0 +1,10 @@
+# The engine API has one spelling, love.area.name. The flat love_area_name
+# that the binding tables register internally is not reachable from a script:
+# naming it is "unknown variable or function" when the script is compiled,
+# so this file must fail to load, cleanly.
+fn love_load() {
+    let w = love_graphics_getWidth();  # dotted-convert: keep
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}

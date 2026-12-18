@@ -20,7 +20,7 @@ include "packages/editor/editor.fh"
 let HOST = { "ed": null };
 
 fn love_load() {
-	love_graphics_setBackgroundColor(30, 32, 38, 255);
+	love.graphics.setBackgroundColor(30, 32, 38, 255);
 
 	# standalone: the editor is the program, so it starts switched on and Esc
 	# quits rather than switching it off

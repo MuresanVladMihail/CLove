@@ -49,8 +49,8 @@
 #
 #  Only authored data goes in the file. A sprite is stored as a path and, when
 #  it is one tile of a sheet, the rectangle it was cut from -- nothing else:
-#  love_graphics_newImage() loads .svg and .png through the same call and
-#  love_image_isVector() tells them apart at runtime. Anything derived from an
+#  love.graphics.newImage() loads .svg and .png through the same call and
+#  love.image.isVector() tells them apart at runtime. Anything derived from an
 #  asset (a collision outline traced from an SVG, a sheet's column count, the
 #  quads that cut it up) is recomputed on load rather than saved.
 #
@@ -588,7 +588,7 @@ fn doc_delete_selected(app) {
 # --- save / load ---------------------------------------------------
 #
 #  io_* writes straight to the path given, next to the project. The
-#  love_filesystem_* calls go through PhysFS and land in the application's
+#  love.filesystem.* calls go through PhysFS and land in the application's
 #  save directory instead -- right for a game's save games, wrong for a
 #  level file that belongs in the repository beside its assets.
 

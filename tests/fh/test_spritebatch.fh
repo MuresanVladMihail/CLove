@@ -6,13 +6,13 @@
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
 fn run() {
-    let data = love_graphics_newImageData(8, 8);
-    let img = love_graphics_newImage(data);
-    let batch = love_graphics_newSpriteBatch(img, 16);
+    let data = love.graphics.newImageData(8, 8);
+    let img = love.graphics.newImage(data);
+    let batch = love.graphics.newSpriteBatch(img, 16);
 
-    love_graphics_batch_clear(batch);
-    love_graphics_batch_add(batch, 1, 2);
-    love_graphics_batch_flush(batch);
+    love.graphics.batch.clear(batch);
+    love.graphics.batch.add(batch, 1, 2);
+    love.graphics.batch.flush(batch);
 
     check(batch != null, "batch should be created");
     # the real assertion is implicit: teardown must not double-free img->img
@@ -21,7 +21,7 @@ fn run() {
 fn love_load() {
     run();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

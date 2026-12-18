@@ -1,7 +1,7 @@
-# love_filesystem_list() must check its argument count before touching args[0]
+# love.filesystem.list() must check its argument count before touching args[0]
 fn love_load() {
-    love_filesystem_list();
+    love.filesystem.list();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 fn main() {}

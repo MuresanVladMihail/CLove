@@ -17,12 +17,12 @@ fn EventLog(limit) {
 	};
 
 	self.draw = fn(x, y, step) {
-		love_graphics_setColor(120, 200, 255);
-		love_graphics_print("events", x, y);
+		love.graphics.setColor(120, 200, 255);
+		love.graphics.print("events", x, y);
 
-		love_graphics_setColor(190, 195, 208);
+		love.graphics.setColor(190, 195, 208);
 		for (let i = 0; i < len(self.lines); i++) {
-			love_graphics_print(self.lines[i], x, y + 24 + i * step);
+			love.graphics.print(self.lines[i], x, y + 24 + i * step);
 		}
 		return 0;
 	};

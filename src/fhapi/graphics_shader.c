@@ -47,7 +47,8 @@ bool static isSingleFragmentShader(char const* str) {
 static int fn_love_graphics_newShader(struct fh_program *prog,
                                       struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love_graphics_newShader(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.newShader(): expected at least 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Expected vertex source");
@@ -167,7 +168,7 @@ static int fn_love_graphics_getShader(struct fh_program *prog,
 static int fn_love_graphics_setShader(struct fh_program *prog,
                                       struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_graphics_setShader(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.setShader(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_SHADER)) {
         moduleData.currentShader = fh_get_c_obj_value(&args[0]);
@@ -206,7 +207,8 @@ static char *pushShaderInfoLog(graphics_Shader const* shader) {
 static int fn_love_graphics_getShaderWarnings(struct fh_program *prog,
                                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_graphics_getShaderWarnings(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.getShaderWarnings(): expected 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_SHADER))
         return fh_set_error(prog, "Expected shader");
@@ -382,9 +384,10 @@ static int fn_love_shader_sendMatrice(struct fh_program *prog,
     } else if (arr->len == 16) {
         info.type = GL_FLOAT_MAT4;
     } else
-        return fh_set_error(prog,
-                "love_shader_sendMatrice(): expected 4, 9 or 16 numbers (mat2, mat3 or mat4), got %d",
-                (int)arr->len);
+        return fh_set_error(
+            prog,
+            "love.shader.sendMatrice(): expected 4, 9 or 16 numbers (mat2, mat3 or mat4), got %d",
+            (int)arr->len);
 
     float *v = malloc(sizeof(float) * arr->len);
     if (!v)
@@ -451,7 +454,8 @@ static int fn_love_graphics_getMaxTextureUnits(struct fh_program *prog,
 static int fn_love_shader_send(struct fh_program *prog,
                                struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_shader_send(): expected 3 arguments (shader, name, value), got %d", n_args);
+        return fh_set_error(
+            prog, "love.shader.send(): expected 3 arguments (shader, name, value), got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_SHADER) || !fh_is_string(&args[1]))
         return fh_set_error(prog, "Expected shader and the 'extern' aka uniform name");
@@ -469,7 +473,7 @@ static int fn_love_shader_send(struct fh_program *prog,
         return fn_love_shader_sendVector(prog, ret, args, n_args);
     }
 
-    return fh_set_error(prog, "love_shader_send(): don't know how to send a '%s'",
+    return fh_set_error(prog, "love.shader.send(): don't know how to send a '%s'",
                         fh_type_to_str(prog, args[2].type));
 }
 

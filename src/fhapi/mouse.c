@@ -75,10 +75,10 @@ void fh_mouse_wheelmoved(int y) {
 
 static int fn_love_mouse_isDown(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_mouse_isDown(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.mouse.isDown(): expected 1 argument, got %d", n_args);
 
     // LOVE numbers the buttons; CLove has always named them. Accept both, so
-    // love_mouse_isDown(1) does what a reader of LOVE's docs expects instead
+    // love.mouse.isDown(1) does what a reader of LOVE's docs expects instead
     // of failing a type check.
     const char *name;
     if (fh_is_number(&args[0])) {
@@ -89,7 +89,7 @@ static int fn_love_mouse_isDown(struct fh_program *prog, struct fh_value *ret, s
         case 4:  name = "x1"; break;
         case 5:  name = "x2"; break;
         default:
-            return fh_set_error(prog, "love_mouse_isDown(): button %d is not one of 1..5",
+            return fh_set_error(prog, "love.mouse.isDown(): button %d is not one of 1..5",
                                 (int)fh_get_number(&args[0]));
         }
     } else if (fh_is_string(&args[0])) {
@@ -103,8 +103,10 @@ static int fn_love_mouse_isDown(struct fh_program *prog, struct fh_value *ret, s
     // below could never fire, because mouse_isDown() returned 0 both for
     // "not pressed" and for "no such button".
     if (!mouse_isButtonName(name)) {
-        return fh_set_error(prog, "love_mouse_isDown(): '%s' is not a button "
-                                  "(use \"l\", \"r\", \"m\", \"x1\", \"x2\" or 1..5)", name);
+        return fh_set_error(prog,
+                            "love.mouse.isDown(): '%s' is not a button "
+                            "(use \"l\", \"r\", \"m\", \"x1\", \"x2\" or 1..5)",
+                            name);
     }
 
     *ret = fh_new_bool(mouse_isDown(name) != 0);
@@ -177,7 +179,7 @@ static int fn_love_mouse_isVisible(struct fh_program *prog, struct fh_value *ret
 static int fn_love_mouse_setVisible(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args)  {
     UNUSED(ret);
     if (n_args != 1)
-        return fh_set_error(prog, "love_mouse_setVisible(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.mouse.setVisible(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_bool(&args[0])) {
         return fh_set_error(prog, "Expected type boolean, got %s\n", fh_type_to_str(prog, args[0].type));
@@ -190,7 +192,7 @@ static int fn_love_mouse_setVisible(struct fh_program *prog, struct fh_value *re
 static int fn_love_mouse_setX(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args)  {
     UNUSED(ret);
     if (n_args != 1)
-        return fh_set_error(prog, "love_mouse_setX(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.mouse.setX(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_number(&args[0])) {
         return fh_set_error(prog, "Expected type number, got %s\n", fh_type_to_str(prog, args[0].type));
@@ -202,7 +204,7 @@ static int fn_love_mouse_setX(struct fh_program *prog, struct fh_value *ret, str
 static int fn_love_mouse_setY(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
     UNUSED(ret);
     if (n_args != 1)
-        return fh_set_error(prog, "love_mouse_setY(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.mouse.setY(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_number(&args[0])) {
         return fh_set_error(prog, "Expected type number, got %s\n", fh_type_to_str(prog, args[0].type));

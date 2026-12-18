@@ -35,14 +35,14 @@ fn love_load() {
 }
 
 fn love_update(dt, app) {
-	app.scene.drag_to(love_mouse_getX(), love_mouse_getY());
+	app.scene.drag_to(love.mouse.getX(), love.mouse.getY());
 	app.scene.update(dt);
 	return 0;
 }
 
 fn love_keypressed(key) {
 	let k = key[0];
-	if (k == "escape") { love_event_quit(); }
+	if (k == "escape") { love.event.quit(); }
 	elif (k == "r") { APP.scene = build_scene(); }
 	elif (k == "j") { APP.show_joints = !APP.show_joints; }
 	elif (k == "space") { APP.scene.reverse_motors(); }
@@ -50,7 +50,7 @@ fn love_keypressed(key) {
 }
 
 fn love_mousepressed(m) {
-	APP.scene.grab_at(love_mouse_getX(), love_mouse_getY());
+	APP.scene.grab_at(love.mouse.getX(), love.mouse.getY());
 	return 0;
 }
 
@@ -60,24 +60,24 @@ fn love_mousereleased(m) {
 }
 
 fn draw_hud(app) {
-	love_graphics_setColor(235, 235, 245);
-	love_graphics_print("love.physics -- every joint kind CLove has", 20, 16);
+	love.graphics.setColor(235, 235, 245);
+	love.graphics.print("love.physics -- every joint kind CLove has", 20, 16);
 
-	love_graphics_setColor(150, 155, 170);
-	love_graphics_print("drag with the mouse    SPACE reverse motors    R reset    " +
+	love.graphics.setColor(150, 155, 170);
+	love.graphics.print("drag with the mouse    SPACE reverse motors    R reset    " +
 		"J joints    escape quit", 20, 36);
 
 	# ${...} interpolates a *variable*, not an expression -- so the counts are
 	# named first, which reads better than a chain of concatenations anyway
 	let joints = len(app.scene.joints);
 	let bodies = len(app.scene.bodies);
-	let fps = love_timer_getFPS();
-	love_graphics_print("${joints} joints, ${bodies} bodies, ${fps} fps", 20, 660);
+	let fps = love.timer.getFPS();
+	love.graphics.print("${joints} joints, ${bodies} bodies, ${fps} fps", 20, 660);
 	return 0;
 }
 
 fn love_draw(app) {
-	love_graphics_setBackgroundColor(20, 22, 30);
+	love.graphics.setBackgroundColor(20, 22, 30);
 
 	app.scene.draw_bodies();
 	if (app.show_joints) { app.scene.draw_joints(); }

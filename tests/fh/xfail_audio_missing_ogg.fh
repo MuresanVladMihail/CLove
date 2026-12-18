@@ -3,8 +3,8 @@
 # the upgrade a missing file loaded as if it were there, from a buffer that
 # stb_vorbis never filled in.
 fn love_load() {
-    love_audio_newSource("assets/there_is_no_such.ogg", "static");
+    love.audio.newSource("assets/there_is_no_such.ogg", "static");
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 fn main() {}

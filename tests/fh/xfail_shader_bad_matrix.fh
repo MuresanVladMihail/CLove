@@ -5,9 +5,9 @@ fn love_load() {
                "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen) {" +
                "  return warp * Texel(tex, uv) * color;" +
                "}";
-    let s = love_graphics_newShader(frag);
-    love_shader_sendMatrice(s, "warp", [1.0, 2.0, 3.0]);
+    let s = love.graphics.newShader(frag);
+    love.shader.sendMatrice(s, "warp", [1.0, 2.0, 3.0]);
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 fn main() {}

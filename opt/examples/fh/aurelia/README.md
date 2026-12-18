@@ -163,24 +163,24 @@ Units are metres, seconds and radians. Y is up. At zero yaw and pitch, the camer
 
 | Call | Result or effect |
 |---|---|
-| `love_scene_load(file)` | Load a self-contained GLB and create a fresh physics world. Previous body IDs expire. |
-| `love_scene_body(kind, x, y, z, hx, hy, hz, yaw)` | Return an integer ID. Supply the centre and half-extents. Kinds are 0 static, 1 player capsule, 2 dynamic cargo, 3 rover and 4 kinematic patrol. For a capsule, hx is the radius and hy is half the total height. |
-| `love_scene_position(id)` | Return an array `[x, y, z]` containing the body centre. |
-| `love_scene_place(id, x, y, z, yaw, enabled)` | Use 0 to disable the body. Use 1 to enable it, teleport it and zero its velocities. |
-| `love_scene_move(id, vx, vz, jump, yaw[, graceSeconds])` | Set horizontal velocity. A positive jump sets vertical speed if grounded or within the optional ledge grace period (0–1 s). Yaw turns rovers and patrols. The player's view turns separately. |
-| `love_scene_step()` | Advance Box3D by 1/60 s in four substeps. Accumulate elapsed time as in `minimal.fh`. |
-| `love_scene_trace(x, y, z, dx, dy, dz, skip, impulse)` | Cast a segment from the origin along the displacement. Return `[id, fraction]`, or `[0, 1]` on a miss. Skip bits are 1 for static, 2 player, 4 cargo, 8 rover and 16 patrol. Use 0 impulse for a read-only query. A positive impulse pushes hit cargo. |
-| `love_scene_capture(enabled)` | Use 1 to capture the mouse or 0 to release it. Screenshot mode keeps it free. |
-| `love_scene_mouse()` | Return relative motion `[dx, dy]` since the previous read. |
-| `love_scene_begin(x, y, z, yaw, pitch, time)` | Set the camera, clear depth and start the 3D pass. Time drives the ocean texture. |
-| `love_scene_lighting(a, b, blend, azimuth, elevation, radius, eclipse[, twilight])` | Set lighting for this pass before drawing. Each palette is an array of four `#RRGGBB` strings ordered by sky top, horizon, light and shadow. Blend and eclipse are fractions in [0, 1]. The sun angles use radians with a radius in [0, 1]. Optional `twilight` holds `[parentAzimuth, parentElevation, parentRadius, grain]` in radians with radius in (0, 1] and grain in [0, 1]. Omit it for the original sky. |
-| `love_scene_draw(mesh, x, y, z, yaw, pitch, scale, layer)` | Draw a named GLB mesh. Layers are 0 world, 1 procedural sky, 2 water, 3 first-person overlay and 4 painted sky at the far plane. Draw the overlay last because it clears depth. |
-| `love_scene_drawBody(id, mesh)` | Draw the mesh at the body's current position and rotation. |
-| `love_scene_finish()` | Restore 2D render state for the HUD. |
+| `love.scene.load(file)` | Load a self-contained GLB and create a fresh physics world. Previous body IDs expire. |
+| `love.scene.body(kind, x, y, z, hx, hy, hz, yaw)` | Return an integer ID. Supply the centre and half-extents. Kinds are 0 static, 1 player capsule, 2 dynamic cargo, 3 rover and 4 kinematic patrol. For a capsule, hx is the radius and hy is half the total height. |
+| `love.scene.position(id)` | Return an array `[x, y, z]` containing the body centre. |
+| `love.scene.place(id, x, y, z, yaw, enabled)` | Use 0 to disable the body. Use 1 to enable it, teleport it and zero its velocities. |
+| `love.scene.move(id, vx, vz, jump, yaw[, graceSeconds])` | Set horizontal velocity. A positive jump sets vertical speed if grounded or within the optional ledge grace period (0–1 s). Yaw turns rovers and patrols. The player's view turns separately. |
+| `love.scene.step()` | Advance Box3D by 1/60 s in four substeps. Accumulate elapsed time as in `minimal.fh`. |
+| `love.scene.trace(x, y, z, dx, dy, dz, skip, impulse)` | Cast a segment from the origin along the displacement. Return `[id, fraction]`, or `[0, 1]` on a miss. Skip bits are 1 for static, 2 player, 4 cargo, 8 rover and 16 patrol. Use 0 impulse for a read-only query. A positive impulse pushes hit cargo. |
+| `love.scene.capture(enabled)` | Use 1 to capture the mouse or 0 to release it. Screenshot mode keeps it free. |
+| `love.scene.mouse()` | Return relative motion `[dx, dy]` since the previous read. |
+| `love.scene.begin(x, y, z, yaw, pitch, time)` | Set the camera, clear depth and start the 3D pass. Time drives the ocean texture. |
+| `love.scene.lighting(a, b, blend, azimuth, elevation, radius, eclipse[, twilight])` | Set lighting for this pass before drawing. Each palette is an array of four `#RRGGBB` strings ordered by sky top, horizon, light and shadow. Blend and eclipse are fractions in [0, 1]. The sun angles use radians with a radius in [0, 1]. Optional `twilight` holds `[parentAzimuth, parentElevation, parentRadius, grain]` in radians with radius in (0, 1] and grain in [0, 1]. Omit it for the original sky. |
+| `love.scene.draw(mesh, x, y, z, yaw, pitch, scale, layer)` | Draw a named GLB mesh. Layers are 0 world, 1 procedural sky, 2 water, 3 first-person overlay and 4 painted sky at the far plane. Draw the overlay last because it clears depth. |
+| `love.scene.drawBody(id, mesh)` | Draw the mesh at the body's current position and rotation. |
+| `love.scene.finish()` | Restore 2D render state for the HUD. |
 
 ### Model instances and Orbit
 
-All `love_scene_*` calls also work through `love.scene.*`. Create a model once in
+Scene calls are `love.scene.*`. Create a model once in
 `love_load`. Position and scale belong to the instance, mesh data to the scene.
 Use a GLB path alone for a single named mesh, or specify both the path and the
 mesh name. After loading a library, a bare mesh name selects the primary GLB.
@@ -200,7 +200,7 @@ love.scene.finish();
 
 Rotation is pitch, yaw, roll in radians. A native resource uses a colon.
 The same call can be written as `love.model.draw(rover)` or
-`love_graphics_drawModel(rover)`. [Orbit](../../../packages/orbit/README.md)
+`love.graphics.drawModel(rover)`. [Orbit](../../../packages/orbit/README.md)
 uses bound closures. For a mesh in the primary library, use `OrbitModel("station").setScale(1.5)`.
 Open [the offline guide](../../../packages/orbit/index.html) for two full examples.
 The package link in this directory resolves to the shared source. On filesystems

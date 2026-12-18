@@ -72,9 +72,9 @@ queries allocates only each result's path.
 
 ## The FH API
 
-Every function is `love_nav_*`, also reachable as `love.nav.*`, and the three
+Every function is `love.nav.*`, and the three
 object kinds take their methods from the `love.nav` table, so
-`grid:setBlocked(x, y, true)` is `love_nav_setBlocked(grid, x, y, true)`.
+`grid:setBlocked(x, y, true)` is `love.nav.setBlocked(grid, x, y, true)`.
 Indices are zero-based.
 
 ```fh

@@ -3,8 +3,8 @@
 # SVG measures about a millisecond, so there is nothing to win. Saying so beats
 # quietly handing back a broken image.
 fn love_load() {
-    love_asset_loadImage("assets/vector.svg");
+    love.asset.loadImage("assets/vector.svg");
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 fn main() {}

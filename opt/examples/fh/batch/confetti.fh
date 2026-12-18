@@ -23,10 +23,10 @@ fn Confetti(image_path) {
 	let self = { "mode": MODE_ONCE, "count": 100000, "stale": true,
 	             "samples": [0.0, 0.0, 0.0] };
 
-	self.image = love_graphics_newImage(image_path);
-	self.batch = love_graphics_newSpriteBatch(self.image, CAPACITY);
-	self.w = love_window_getWidth();
-	self.h = love_window_getHeight();
+	self.image = love.graphics.newImage(image_path);
+	self.batch = love.graphics.newSpriteBatch(self.image, CAPACITY);
+	self.w = love.window.getWidth();
+	self.h = love.window.getHeight();
 
 	self.name = fn() { return MODE_NAMES[self.mode]; };
 
@@ -51,14 +51,14 @@ fn Confetti(image_path) {
 	};
 
 	self.fill = fn() {
-		love_graphics_batch_clear(self.batch);
+		love.graphics.batch.clear(self.batch);
 		for (let i = 0; i < self.count; i++) {
-			love_graphics_batch_add(self.batch,
+			love.graphics.batch.add(self.batch,
 				math_random(0, self.w), math_random(0, self.h), 0, SCALE, SCALE);
 		}
 		# flush uploads what was added. draw() would do it too, but doing it
 		# here keeps the cost where it belongs when you are measuring.
-		love_graphics_batch_flush(self.batch);
+		love.graphics.batch.flush(self.batch);
 		self.stale = false;
 		return 0;
 	};
@@ -69,24 +69,24 @@ fn Confetti(image_path) {
 	};
 
 	self.update = fn() {
-		self.w = love_window_getWidth();
-		self.h = love_window_getHeight();
+		self.w = love.window.getWidth();
+		self.h = love.window.getHeight();
 
 		if (self.mode == MODE_REFILL || self.stale) { self.fill(); }
-		self.samples[self.mode] = love_timer_getFPS();
+		self.samples[self.mode] = love.timer.getFPS();
 		return 0;
 	};
 
 	self.draw = fn() {
-		love_graphics_setColor(255, 255, 255);
+		love.graphics.setColor(255, 255, 255);
 		if (self.mode != MODE_UNBATCHED) {
-			love_graphics_draw(self.batch);
+			love.graphics.draw(self.batch);
 			return 0;
 		}
 
 		let n = self.drawn_count();
 		for (let i = 0; i < n; i++) {
-			love_graphics_draw(self.image, math_random(0, self.w),
+			love.graphics.draw(self.image, math_random(0, self.w),
 				math_random(0, self.h), 0, SCALE, SCALE);
 		}
 		return 0;

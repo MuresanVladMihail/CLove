@@ -8,7 +8,7 @@
 #  the drawing exactly where someone took the trouble to draw a notch.
 #
 #  So the outline is decomposed instead. Ear clipping cuts it into triangles --
-#  love_math_triangulate does that in the engine now, it used to be sixty lines
+#  love.math.triangulate does that in the engine now, it used to be sixty lines
 #  of FH here -- then adjacent triangles are merged back together for as long
 #  as the result stays convex and short enough. That is Hertel-Mehlhorn: not
 #  the fewest possible pieces, but close, and simple enough to read.
@@ -24,19 +24,19 @@
 # --- ear clipping, now the engine's --------------------------------------------
 
 fn poly_triangulate(points) {
-	# Ear clipping lives in the engine now (love_math_triangulate, which is
-	# what love_geometry_polygon("fill") uses too), so this is a thin wrapper
+	# Ear clipping lives in the engine now (love.math.triangulate, which is
+	# what love.geometry.polygon("fill") uses too), so this is a thin wrapper
 	# that keeps the shape the rest of this file expects and turns a
 	# self-crossing outline into an empty list rather than an error.
 	if (len(points) < 6) { return []; }
-	return love_math_triangulate(points);
+	return love.math.triangulate(points);
 }
 
 # --- merging back up ---------------------------------------------------------
 
 fn poly_is_convex(points) {
 	if (len(points) < 6) { return false; }
-	return love_math_isConvex(points);
+	return love.math.isConvex(points);
 }
 
 # Joins two pieces across a shared edge, if they have one. Returns the merged

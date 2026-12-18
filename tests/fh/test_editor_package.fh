@@ -173,14 +173,14 @@ fn run() {
 
     # --- the layout follows the window, not a constant ---
     editor_layout(ed);
-    check(ed.screen_w == love_window_getWidth(), "the layout takes the real width");
+    check(ed.screen_w == love.window.getWidth(), "the layout takes the real width");
     check(ed.vp_w > 0 && ed.vp_h > 0, "the viewport is never negative");
 }
 
 fn love_load() {
     run();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

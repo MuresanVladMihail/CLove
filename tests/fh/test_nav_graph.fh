@@ -25,7 +25,7 @@ fn decks(ramp_down) {
                  [3, 4], [4, 3], [4, 5], [5, 4],
                  [2, 5]];
     if (ramp_down) { append(links, [5, 2]); }
-    return love_nav_newGraph(nodes, links);
+    return love.nav.newGraph(nodes, links);
 }
 
 fn test_floors_and_ramps() {
@@ -33,7 +33,7 @@ fn test_floors_and_ramps() {
     check(g:getNodeCount() == 6 && g:getLinkCount() == 9, "six points, nine links");
     let p = g:getNode(4);
     check(p[0] == 4 && p[1] == 0 && p[2] == 3, "a point reads back as [x, y, z]");
-    check(love_nav_getHeuristic(g) == "euclidean", "links at their length keep Euclidean");
+    check(love.nav.getHeuristic(g) == "euclidean", "links at their length keep Euclidean");
     check(g:getLinkCost(2, 5) == 3, "a link costs its length unless told otherwise");
 
     let up = g:request(0, 3);
@@ -81,19 +81,19 @@ fn test_cheap_link() {
 
     g:setLinkCost(2, 5, 0.5);
     check(g:getLinkCost(2, 5) == 0.5, "a fast lift");
-    check(love_nav_getHeuristic(g) == "zero", "one link under its length turns Euclidean off");
+    check(love.nav.getHeuristic(g) == "zero", "one link under its length turns Euclidean off");
     let lift = g:request(0, 5);
     run_to_end(lift, 10);
     check(close(lift:getCost(), 8.5), "and the cheap link is still found: " + lift:getCost());
-    check(love_nav_getHeuristic(lift) == "zero", "the query used no heuristic");
+    check(love.nav.getHeuristic(lift) == "zero", "the query used no heuristic");
 
     g:setLinkCost(2, 5, null);
     check(g:getLinkCost(2, 5) == 3, "null puts it back to its length");
-    check(love_nav_getHeuristic(g) == "euclidean", "and Euclidean comes back");
+    check(love.nav.getHeuristic(g) == "euclidean", "and Euclidean comes back");
 
     # an explicit cost above the length keeps the heuristic
-    let slow = love_nav_newGraph([[0, 0], [1, 0]], [[0, 1, 5]]);
-    check(love_nav_getHeuristic(slow) == "euclidean", "a dear link is still fine");
+    let slow = love.nav.newGraph([[0, 0], [1, 0]], [[0, 1, 5]]);
+    check(love.nav.getHeuristic(slow) == "euclidean", "a dear link is still fine");
     check(slow:getNode(1)[2] == 0, "a 2D point gets z = 0");
     return 0;
 }
@@ -161,7 +161,7 @@ fn test_oracle() {
                 append(model, [a, b, length, true]);
             }
         }
-        let g = love_nav_newGraph(nodes, links);
+        let g = love.nav.newGraph(nodes, links);
         let blocked = [];
         for (let i = 0; i < n; i++) { append(blocked, false); }
         if (round % 4 == 1) {
@@ -216,7 +216,7 @@ fn test_slices_and_invalidation() {
             if (y < 11) { append(links, [id, id + 12]); append(links, [id + 12, id]); }
         }
     }
-    let g = love_nav_newGraph(nodes, links);
+    let g = love.nav.newGraph(nodes, links);
     let whole = g:request(0, 143);
     run_to_end(whole, 100000);
     let sliced = g:request(0, 143);
@@ -244,7 +244,7 @@ fn love_load() {
     test_oracle();
     test_slices_and_invalidation();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

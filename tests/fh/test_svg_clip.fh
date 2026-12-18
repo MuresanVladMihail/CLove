@@ -12,22 +12,22 @@
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
 fn opaque(img, x, y, msg) {
-    let p = love_image_getPixel(img, x, y);
+    let p = love.image.getPixel(img, x, y);
     check(p[3] > 250, msg + ": expected an opaque pixel, got alpha " + p[3]);
     return p;
 }
 
 fn clear(img, x, y, msg) {
-    let p = love_image_getPixel(img, x, y);
+    let p = love.image.getPixel(img, x, y);
     check(p[3] < 5, msg + ": expected a clipped-away pixel, got alpha " + p[3]);
 }
 
 fn love_load() {
-    let img = love_graphics_newImage("assets/clip.svg");
+    let img = love.graphics.newImage("assets/clip.svg");
 
-    check(love_image_isVector(img), "clip.svg should load as vector art");
-    check(love_image_getWidth(img) == 40, "authored width should be 40");
-    check(love_image_getHeight(img) == 60, "authored height should be 60");
+    check(love.image.isVector(img), "clip.svg should load as vector art");
+    check(love.image.getWidth(img) == 40, "authored width should be 40");
+    check(love.image.getHeight(img) == 60, "authored height should be 60");
 
     # Row 1: the red band is clipped to x < 20.
     let red = opaque(img, 5, 10, "inside a userSpaceOnUse clip");
@@ -54,7 +54,7 @@ fn love_load() {
           + blue[0] + "," + blue[1] + "," + blue[2]);
 
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

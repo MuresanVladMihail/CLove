@@ -328,7 +328,7 @@ fn nav_release(app) {
 }
 
 fn nav_shift_held() {
-	return love_keyboard_isDown("lshift") || love_keyboard_isDown("rshift");
+	return love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift");
 }
 
 fn nav_cursor_label(app) {
@@ -345,7 +345,7 @@ fn nav_update(app) {
 	let id = -1;
 	if (route != null) { id = route.id; }
 	if (id != app.nav_route_seen) {
-		love_ui_clear_textbox(nav_name_box());
+		love.ui.clear_textbox(nav_name_box());
 		app.nav_route_seen = id;
 	}
 
@@ -393,12 +393,12 @@ fn nav_mode_buttons(app) {
 	let widths = [];
 	for (let i = 0; i < len(ids); i++) { append(widths, 80); }
 	widths[len(widths) - 1] = -1;
-	love_ui_layout_row(len(ids), widths, 0);
+	love.ui.layout_row(len(ids), widths, 0);
 	for (let i = 0; i < len(ids); i++) {
 		let mode = app.nav_modes[ids[i]];
 		let caption = "  " + mode.label;
 		if (app.nav_mode == ids[i]) { caption = "> " + mode.label; }
-		if (love_ui_button(caption, ALIGN_CENTER)) { app.nav_mode = ids[i]; }
+		if (love.ui.button(caption, ALIGN_CENTER)) { app.nav_mode = ids[i]; }
 		tip(app, mode.tip);
 	}
 	return 0;
@@ -427,24 +427,24 @@ fn nav_routes_section(app) {
 	for (let i = 0; i < len(routes); i++) {
 		let route = routes[i];
 		# 7000 + id keeps these rows' ids apart from the layer rows' ones
-		love_ui_pushId(7000 + route.id);
-		love_ui_layout_row(2, [-64, -1], 0);
+		love.ui.pushId(7000 + route.id);
+		love.ui.layout_row(2, [-64, -1], 0);
 		let mark = "  ";
 		if (current != null && current.id == route.id) { mark = "> "; }
-		if (love_ui_button(mark + route.name + " (" + len(route.points) + ")", ALIGN_LEFT)) {
+		if (love.ui.button(mark + route.name + " (" + len(route.points) + ")", ALIGN_LEFT)) {
 			app.nav_route = route.id;
 		}
-		if (love_ui_checkbox("loop", route.loop, nav_check_base() + 2)) {
+		if (love.ui.checkbox("loop", route.loop, nav_check_base() + 2)) {
 			doc_begin_edit(app);
 			route.loop = !route.loop;
 		}
 		tip(app, "A looping route goes from its last waypoint back to the " +
 			"first, the way a patrol does.");
-		love_ui_popId();
+		love.ui.popId();
 	}
 
-	love_ui_layout_row(3, [58, 58, -1], 0);
-	if (love_ui_button("New", ALIGN_CENTER)) { nav_add_route(app); }
+	love.ui.layout_row(3, [58, 58, -1], 0);
+	if (love.ui.button("New", ALIGN_CENTER)) { nav_add_route(app); }
 	if (ui_button_enabled("Delete", current != null, ALIGN_CENTER)) {
 		nav_delete_route(app, current.id);
 		current = nav_current_route(app);
@@ -457,31 +457,31 @@ fn nav_routes_section(app) {
 		"give it waypoints. Clear empties the current one.");
 
 	if (current != null) {
-		love_ui_layout_row(2, [64, -1], 0);
-		love_ui_label("Name:");
-		let box = love_ui_textbox(nav_name_box(), current.name);
+		love.ui.layout_row(2, [64, -1], 0);
+		love.ui.label("Name:");
+		let box = love.ui.textbox(nav_name_box(), current.name);
 		if (box[0] != 0 && len(box[1]) > 0 && box[1] != current.name) {
 			doc_begin_edit(app);
 			current.name = box[1];
 		}
-		love_ui_layout_row(1, [-1], 0);
-		love_ui_text(nav_summary_text(app, current));
+		love.ui.layout_row(1, [-1], 0);
+		love.ui.text(nav_summary_text(app, current));
 	}
 	return 0;
 }
 
 fn nav_overlay_section(app) {
 	let ids = app.nav_overlay_kinds.ids();
-	love_ui_layout_row(2, [110, -1], 0);
+	love.ui.layout_row(2, [110, -1], 0);
 	for (let i = 0; i < len(ids); i++) {
 		let overlay = app.nav_overlays[ids[i]];
-		if (love_ui_checkbox(overlay.label, overlay.visible, nav_check_base() + 10 + i)) {
+		if (love.ui.checkbox(overlay.label, overlay.visible, nav_check_base() + 10 + i)) {
 			overlay.visible = !overlay.visible;
 		}
 		tip(app, overlay.tip);
 	}
-	love_ui_layout_row(1, [-1], 0);
-	if (love_ui_checkbox("with other tools too", app.nav_always, nav_check_base() + 3)) {
+	love.ui.layout_row(1, [-1], 0);
+	if (love.ui.checkbox("with other tools too", app.nav_always, nav_check_base() + 3)) {
 		app.nav_always = !app.nav_always;
 	}
 	tip(app, "Keep the navigation overlays on screen while another tool is up.");
@@ -491,37 +491,37 @@ fn nav_overlay_section(app) {
 fn nav_panel(app) {
 	let opt = 0;
 	if (app.tool == "nav") { opt = OPT_EXPANDED; }
-	if (!love_ui_header("Navigation", opt)) { return 0; }
+	if (!love.ui.header("Navigation", opt)) { return 0; }
 
 	let nav = nav_doc(app);
 
-	love_ui_layout_row(1, [-1], 0);
-	if (love_ui_button("Edit navigation", ALIGN_CENTER)) { nav_select_tool(app); }
+	love.ui.layout_row(1, [-1], 0);
+	if (love.ui.button("Edit navigation", ALIGN_CENTER)) { nav_select_tool(app); }
 	tip(app, "The Navigation tool: mark cells a walker may not enter, lay " +
 		"down routes, and see the A* path between their waypoints.");
 	if (app.tool == "nav") { nav_mode_buttons(app); }
 
-	love_ui_layout_row(1, [-1], 0);
-	if (love_ui_checkbox("diagonal moves", nav.diagonal, nav_check_base())) {
+	love.ui.layout_row(1, [-1], 0);
+	if (love.ui.checkbox("diagonal moves", nav.diagonal, nav_check_base())) {
 		doc_begin_edit(app);
 		nav.diagonal = !nav.diagonal;
 	}
 	tip(app, "Let a walker move diagonally too -- never past the corner of a " +
 		"blocked cell.");
-	if (love_ui_checkbox("solid tiles block", nav.solid, nav_check_base() + 1)) {
+	if (love.ui.checkbox("solid tiles block", nav.solid, nav_check_base() + 1)) {
 		doc_begin_edit(app);
 		nav.solid = !nav.solid;
 	}
 	tip(app, "Cells that collide when Play runs (a solid layer, a solid tile) " +
 		"are blocked for navigation as well. Sensors are not.");
 
-	love_ui_layout_row(2, [-64, -1], 0);
-	love_ui_label(len(nav.blocked) + " cells marked");
+	love.ui.layout_row(2, [-64, -1], 0);
+	love.ui.label(len(nav.blocked) + " cells marked");
 	if (ui_button_enabled("Clear", len(nav.blocked) > 0, ALIGN_CENTER)) {
 		nav_clear_marked(app);
 	}
 
-	if (love_ui_header("Routes", OPT_EXPANDED)) { nav_routes_section(app); }
-	if (love_ui_header("Show", 0)) { nav_overlay_section(app); }
+	if (love.ui.header("Routes", OPT_EXPANDED)) { nav_routes_section(app); }
+	if (love.ui.header("Show", 0)) { nav_overlay_section(app); }
 	return 0;
 }

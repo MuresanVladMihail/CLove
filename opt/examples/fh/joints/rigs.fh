@@ -17,10 +17,10 @@ fn rig_revolute(scene) {
 	let hub = scene.box(150, 150, 16, 16, "static", 0);
 	let arm = scene.box(150, 150, 150, 14, "dynamic", 2);
 
-	let j = scene.joint(love_physics_newRevoluteJoint(hub.body, arm.body, 150, 150));
-	love_revolutejoint_setMotorEnabled(j, true);
-	love_revolutejoint_setMotorSpeed(j, 3.0);
-	love_revolutejoint_setMaxMotorTorque(j, 8000);
+	let j = scene.joint(love.physics.newRevoluteJoint(hub.body, arm.body, 150, 150));
+	love.revolutejoint.setMotorEnabled(j, true);
+	love.revolutejoint.setMotorSpeed(j, 3.0);
+	love.revolutejoint.setMaxMotorTorque(j, 8000);
 
 	scene.label("revolute + motor", 80, 80);
 	return 0;
@@ -31,13 +31,13 @@ fn rig_prismatic(scene) {
 	let rail = scene.box(430, 150, 16, 16, "static", 0);
 	let lift = scene.box(430, 150, 120, 18, "dynamic", 3);
 
-	let j = scene.joint(love_physics_newPrismaticJoint(rail.body, lift.body,
+	let j = scene.joint(love.physics.newPrismaticJoint(rail.body, lift.body,
 		430, 150, 0, 1));
-	love_prismaticjoint_setLimitsEnabled(j, true);
-	love_prismaticjoint_setLimits(j, -60, 60);
-	love_prismaticjoint_setMotorEnabled(j, true);
-	love_prismaticjoint_setMotorSpeed(j, 80);
-	love_prismaticjoint_setMaxMotorForce(j, 9000);
+	love.prismaticjoint.setLimitsEnabled(j, true);
+	love.prismaticjoint.setLimits(j, -60, 60);
+	love.prismaticjoint.setMotorEnabled(j, true);
+	love.prismaticjoint.setMotorSpeed(j, 80);
+	love.prismaticjoint.setMaxMotorForce(j, 9000);
 
 	scene.label("prismatic + limits + motor", 350, 80);
 	return 0;
@@ -54,13 +54,13 @@ fn rig_wheel(scene) {
 	              scene.ball(780, 180, 22, "dynamic", 3)];
 
 	for (let i = 0; i < len(wheels); i++) {
-		let j = scene.joint(love_physics_newWheelJoint(chassis.body,
+		let j = scene.joint(love.physics.newWheelJoint(chassis.body,
 			wheels[i].body, wheels[i]:x(), wheels[i]:y(), 0, 1));
-		love_wheeljoint_setSpringFrequency(j, 4.0);
-		love_wheeljoint_setSpringDampingRatio(j, 0.7);
-		love_wheeljoint_setMotorEnabled(j, true);
-		love_wheeljoint_setMotorSpeed(j, -6.0);
-		love_wheeljoint_setMaxMotorTorque(j, 4000);
+		love.wheeljoint.setSpringFrequency(j, 4.0);
+		love.wheeljoint.setSpringDampingRatio(j, 0.7);
+		love.wheeljoint.setMotorEnabled(j, true);
+		love.wheeljoint.setMotorSpeed(j, -6.0);
+		love.wheeljoint.setMaxMotorTorque(j, 4000);
 	}
 
 	scene.label("wheel: hinge on a spring", 660, 80);
@@ -72,10 +72,10 @@ fn rig_distance(scene) {
 	let anchor = scene.box(1000, 120, 16, 16, "static", 0);
 	let bob = scene.ball(1000, 260, 20, "dynamic", 2);
 
-	let j = scene.joint(love_physics_newDistanceJoint(anchor.body, bob.body,
+	let j = scene.joint(love.physics.newDistanceJoint(anchor.body, bob.body,
 		1000, 120, 1000, 260));
-	love_distancejoint_setFrequency(j, 2.0);
-	love_distancejoint_setDampingRatio(j, 0.2);
+	love.distancejoint.setFrequency(j, 2.0);
+	love.distancejoint.setDampingRatio(j, 0.2);
 
 	scene.label("distance: a spring", 940, 80);
 	return 0;
@@ -86,7 +86,7 @@ fn rig_rope(scene) {
 	let hook = scene.box(160, 380, 16, 16, "static", 0);
 	let weight = scene.box(230, 430, 40, 40, "dynamic", 4);
 
-	scene.joint(love_physics_newRopeJoint(hook.body, weight.body,
+	scene.joint(love.physics.newRopeJoint(hook.body, weight.body,
 		160, 380, 230, 430, 140));
 
 	scene.label("rope: a hard maximum, swinging", 90, 340);
@@ -101,8 +101,8 @@ fn rig_weld(scene) {
 	let left = scene.box(400, 420, 70, 24, "dynamic", 2);
 	let right = scene.box(470, 420, 70, 24, "dynamic", 2);
 
-	let j = scene.joint(love_physics_newWeldJoint(left.body, right.body, 435, 420));
-	love_weldjoint_setFrequency(j, 0.0);        # 0 = perfectly rigid
+	let j = scene.joint(love.physics.newWeldJoint(left.body, right.body, 435, 420));
+	love.weldjoint.setFrequency(j, 0.0);        # 0 = perfectly rigid
 
 	scene.label("weld: rigidly glued, so it tips as one", 350, 380);
 	return 0;
@@ -119,12 +119,12 @@ fn rig_friction(scene) {
 	# Anchored to a static peg beside it rather than to the distant ground, so
 	# the joint's own line stays inside this demo's area.
 	let peg = scene.box(660, 580, 10, 10, "static", 0);
-	let j = scene.joint(love_physics_newFrictionJoint(peg.body, muddy.body, 680, 580));
-	love_frictionjoint_setMaxForce(j, 900);
-	love_frictionjoint_setMaxTorque(j, 400);
+	let j = scene.joint(love.physics.newFrictionJoint(peg.body, muddy.body, 680, 580));
+	love.frictionjoint.setMaxForce(j, 900);
+	love.frictionjoint.setMaxTorque(j, 400);
 
-	love_body_applyLinearImpulse(icy.body, 420, 0);
-	love_body_applyLinearImpulse(muddy.body, 420, 0);
+	love.body.applyLinearImpulse(icy.body, 420, 0);
+	love.body.applyLinearImpulse(muddy.body, 420, 0);
 
 	scene.label("friction: the top box drags, the bottom one slides", 620, 545);
 	return 0;
@@ -137,11 +137,11 @@ fn rig_motor(scene) {
 	let leader = scene.ball(1000, 500, 18, "dynamic", 2);
 	let follower = scene.ball(1080, 500, 14, "dynamic", 1);
 
-	let j = scene.joint(love_physics_newMotorJoint(leader.body, follower.body));
-	love_motorjoint_setLinearOffset(j, 70, -50);
-	love_motorjoint_setMaxForce(j, 2500);
-	love_motorjoint_setMaxTorque(j, 800);
-	love_motorjoint_setCorrectionFactor(j, 0.4);
+	let j = scene.joint(love.physics.newMotorJoint(leader.body, follower.body));
+	love.motorjoint.setLinearOffset(j, 70, -50);
+	love.motorjoint.setMaxForce(j, 2500);
+	love.motorjoint.setMaxTorque(j, 800);
+	love.motorjoint.setCorrectionFactor(j, 0.4);
 
 	scene.label("motor: the small ball holds an offset", 960, 430);
 	return 0;

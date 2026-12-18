@@ -9,27 +9,27 @@ fn advance(g,frames,f,a){
 fn check_scene(g,which){
     if(which=="pause"){ g.paused=true; return; }
     advance(g,30,0,0);
-    let p=love_scene_position(g.player);
+    let p=love.scene.position(g.player);
     assert(math_abs(p[1]-0.9)<0.02);
     g.jump=g.rules.jumpMps;
     advance(g,19,0,0);
-    assert(love_scene_position(g.player)[1]>1.95);
+    assert(love.scene.position(g.player)[1]>1.95);
     advance(g,58,0,0);
-    assert(math_abs(love_scene_position(g.player)[1]-0.9)<0.02);
+    assert(math_abs(love.scene.position(g.player)[1]-0.9)<0.02);
     g.yaw=0;
-    love_scene_place(g.player,13.4,0.91,0,0,1);
+    love.scene.place(g.player,13.4,0.91,0,0,1);
     advance(g,100,1,0);
-    let stop=love_scene_position(g.player);
+    let stop=love.scene.position(g.player);
     assert(stop[2] > -4.5 && stop[2] < -4);
-    let blocked=love_scene_trace(13.4,1.5,0,0,0,-12,2,0);
+    let blocked=love.scene.trace(13.4,1.5,0,0,0,-12,2,0);
     assert(blocked[1]<0.42);
     print("PASS  jump, landing, impact and wall occlusion\n");
     reset(g);
-    love_scene_place(g.player,2.5,0.92,8,0,1);
+    love.scene.place(g.player,2.5,0.92,8,0,1);
     car_toggle(g);
     assert(g.driving);
     advance(g,40,1,1);
-    let r=love_scene_position(g.car);
+    let r=love.scene.position(g.car);
     assert(r[2]<2 && g.heading>0 && g.wheelRoll<0);
     if(which=="drive"){ return; }
     car_toggle(g);
@@ -51,18 +51,18 @@ fn check_scene(g,which){
     assert(nose < -7,"Hauler blocked at hangar entrance");
     print("PASS  six-wheel transport and hangar clearance\n");
     reset(g);
-    love_scene_place(g.player,1.7,0.9,1,0,1);
+    love.scene.place(g.player,1.7,0.9,1,0,1);
     g.yaw=0;
     g.pitch=-0.37;
     pulse(g);
     advance(g,20,0,0);
-    assert(love_scene_position(g.cargo[2].id)[2]<-2.25);
+    assert(love.scene.position(g.cargo[2].id)[2]<-2.25);
     print("PASS  cargo impulse\n");
     reset(g);
     let i=0;
     while(i<len(g.stations)){
         let s=g.stations[i];
-        love_scene_place(g.player,s.pos[0],0.9,s.pos[2]+4,0,1);
+        love.scene.place(g.player,s.pos[0],0.9,s.pos[2]+4,0,1);
         g.yaw=0;
         g.pitch=0;
         pulse(g);
@@ -79,7 +79,7 @@ fn check_scene(g,which){
            "Station 07 online    /    R to restart");
     print("PASS  3/3 single activations\n");
     if(which=="inside"){
-        love_scene_place(g.player,10.7,0.9,-10,0,1);
+        love.scene.place(g.player,10.7,0.9,-10,0,1);
         g.yaw=-1.24;
         g.pitch=0.07;
         return;

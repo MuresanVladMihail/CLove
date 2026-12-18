@@ -129,54 +129,54 @@ fn props_remove(app, e, key) {
 # --- the inspector section --------------------------------------------------
 
 fn props_panel(app, e) {
-	if (!love_ui_header("Properties", OPT_EXPANDED)) { return 0; }
+	if (!love.ui.header("Properties", OPT_EXPANDED)) { return 0; }
 
 	let keys = props_keys(app, e);
 	let props = props_of(app, e);
 
-	love_ui_layout_row(1, [-1], 0);
+	love.ui.layout_row(1, [-1], 0);
 	for (let i = 0; i < len(keys); i++) {
 		let k = keys[i];
 		let v = props[k];
 		let row = k + " = " + props_to_text(v) + "   (" + props_type_name(v) + ")";
 
 		# a button's id comes from its label, and two rows can read alike
-		love_ui_pushId(i);
-		if (love_ui_button(row, ALIGN_LEFT)) {
-			love_ui_clear_textbox(PROP_KEY_BOX);
-			love_ui_clear_textbox(PROP_VAL_BOX);
+		love.ui.pushId(i);
+		if (love.ui.button(row, ALIGN_LEFT)) {
+			love.ui.clear_textbox(PROP_KEY_BOX);
+			love.ui.clear_textbox(PROP_VAL_BOX);
 			app.prop_key = k;
 			app.prop_value = props_to_text(v);
 		}
-		love_ui_popId();
+		love.ui.popId();
 	}
 
-	if (len(keys) == 0) { love_ui_label("none yet -- add one below"); }
+	if (len(keys) == 0) { love.ui.label("none yet -- add one below"); }
 
-	love_ui_layout_row(2, [56, -1], 0);
-	love_ui_label("key:");
-	let kbox = love_ui_textbox(PROP_KEY_BOX, app.prop_key);
-	love_ui_label("value:");
-	let vbox = love_ui_textbox(PROP_VAL_BOX, app.prop_value);
+	love.ui.layout_row(2, [56, -1], 0);
+	love.ui.label("key:");
+	let kbox = love.ui.textbox(PROP_KEY_BOX, app.prop_key);
+	love.ui.label("value:");
+	let vbox = love.ui.textbox(PROP_VAL_BOX, app.prop_value);
 
 	# the boxes hold the truth; the app copy only seeds them
 	app.prop_key = kbox[1];
 	app.prop_value = vbox[1];
 
-	love_ui_layout_row(2, [-95, -1], 0);
-	if (love_ui_button("Set", ALIGN_CENTER)) {
+	love.ui.layout_row(2, [-95, -1], 0);
+	if (love.ui.button("Set", ALIGN_CENTER)) {
 		props_set(app, e, app.prop_key, app.prop_value);
 	}
 	tip(app, "Add the key, or overwrite it. true/false becomes a bool, " +
 		"anything numeric a number, the rest text -- so a game can use the " +
 		"value without converting it.");
-	if (love_ui_button("Remove", ALIGN_CENTER)) {
+	if (love.ui.button("Remove", ALIGN_CENTER)) {
 		props_remove(app, e, app.prop_key);
 	}
 	tip(app, "Delete the property named in the key box.");
 
-	love_ui_layout_row(1, [-1], 0);
-	love_ui_label("true/false and numbers are typed, the rest is text");
+	love.ui.layout_row(1, [-1], 0);
+	love.ui.label("true/false and numbers are typed, the rest is text");
 	return 0;
 }
 
@@ -218,64 +218,64 @@ fn links_remove(app, e, key) {
 # begun from the same window, since mu_get_container() hashes a popup's name
 # with the top of the id stack.
 fn links_panel(app, e) {
-	if (!love_ui_header("Links", 0)) { return 0; }
+	if (!love.ui.header("Links", 0)) { return 0; }
 
 	let keys = links_keys(app, e);
 	let links = doc_links(app, e);
 
-	love_ui_layout_row(1, [-1], 0);
+	love.ui.layout_row(1, [-1], 0);
 	for (let i = 0; i < len(keys); i++) {
 		let k = keys[i];
 		let to = doc_find(app, links[k]);
 		let name = "(gone)";
 		if (to != null) { name = to.name; }
 
-		love_ui_layout_row(2, [-64, -1], 0);
-		love_ui_label(k + " -> " + name);
-		love_ui_pushId(i);
-		if (love_ui_button("Unlink", ALIGN_CENTER)) { links_remove(app, e, k); }
-		love_ui_popId();
+		love.ui.layout_row(2, [-64, -1], 0);
+		love.ui.label(k + " -> " + name);
+		love.ui.pushId(i);
+		if (love.ui.button("Unlink", ALIGN_CENTER)) { links_remove(app, e, k); }
+		love.ui.popId();
 	}
 	if (len(keys) == 0) {
-		love_ui_layout_row(1, [-1], 0);
-		love_ui_label("none yet");
+		love.ui.layout_row(1, [-1], 0);
+		love.ui.label("none yet");
 	}
 
-	love_ui_layout_row(2, [56, -1], 0);
-	love_ui_label("name:");
-	let box = love_ui_textbox(LINK_KEY_BOX, app.link_key);
+	love.ui.layout_row(2, [56, -1], 0);
+	love.ui.label("name:");
+	let box = love.ui.textbox(LINK_KEY_BOX, app.link_key);
 	app.link_key = box[1];
 
-	love_ui_layout_row(1, [-1], 0);
-	if (love_ui_button("Link to...", ALIGN_CENTER)) {
-		love_ui_open_popup("link_target");
+	love.ui.layout_row(1, [-1], 0);
+	if (love.ui.button("Link to...", ALIGN_CENTER)) {
+		love.ui.open_popup("link_target");
 	}
 	tip(app, "Point this name at another entity. A game follows it with " +
 		"scene.link(e, name), and the editor drops it if that entity is " +
 		"deleted.");
 
 	let picked = -1;
-	if (love_ui_begin_popup("link_target")) {
-		love_ui_layout_row(1, [200], 0);
+	if (love.ui.begin_popup("link_target")) {
+		love.ui.layout_row(1, [200], 0);
 		let entities = doc_entities(app);
 		for (let i = 0; i < len(entities); i++) {
 			if (entities[i].id == e.id) { continue; }
-			love_ui_pushId(entities[i].id);
-			if (love_ui_button(entities[i].name, ALIGN_LEFT)) {
+			love.ui.pushId(entities[i].id);
+			if (love.ui.button(entities[i].name, ALIGN_LEFT)) {
 				picked = entities[i].id;
 			}
-			love_ui_popId();
+			love.ui.popId();
 		}
-		if (len(entities) < 2) { love_ui_label("nothing else to link to"); }
-		love_ui_end_popup();
+		if (len(entities) < 2) { love.ui.label("nothing else to link to"); }
+		love.ui.end_popup();
 	}
 
 	if (picked >= 0) {
 		links_set(app, e, app.link_key, picked);
-		love_ui_setWindowOpen("link_target", false);
-		love_ui_clear_textbox(LINK_KEY_BOX);
+		love.ui.setWindowOpen("link_target", false);
+		love.ui.clear_textbox(LINK_KEY_BOX);
 		app.link_key = "";
 	}
-	if (love_ui_popup_open("link_target")) { app.popup_open = true; }
+	if (love.ui.popup_open("link_target")) { app.popup_open = true; }
 	return 0;
 }

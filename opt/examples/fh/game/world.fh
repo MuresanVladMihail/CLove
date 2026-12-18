@@ -7,28 +7,28 @@
 fn GameWorld(scene) {
 	let self = { "scene": scene, "bodies": [], "tile_shapes": 0 };
 
-	love_physics_setMeter(scene.meter());
+	love.physics.setMeter(scene.meter());
 	let gravity = scene.gravity();
-	self.world = love_physics_newWorld(gravity[0], gravity[1]);
+	self.world = love.physics.newWorld(gravity[0], gravity[1]);
 
 	self.add_entity = fn(e) {
 		let f = scene.fixture(e);
 		let centre = scene.center(e);
 		let size = scene.size(e);
 
-		let body = love_physics_newBody(self.world, centre[0], centre[1],
+		let body = love.physics.newBody(self.world, centre[0], centre[1],
 			scene.body_type(e));
-		love_body_setAngle(body, scene.angle(e));
+		love.body.setAngle(body, scene.angle(e));
 
-		let shape = love_physics_newRectangleShape(size[0], size[1]);
-		if (f.shape == "circle") { shape = love_physics_newCircleShape(size[0] * 0.5); }
+		let shape = love.physics.newRectangleShape(size[0], size[1]);
+		if (f.shape == "circle") { shape = love.physics.newCircleShape(size[0] * 0.5); }
 
-		let fixture = love_physics_newFixture(body, shape, f.density);
-		love_fixture_setFriction(fixture, f.friction);
-		love_fixture_setRestitution(fixture, f.restitution);
+		let fixture = love.physics.newFixture(body, shape, f.density);
+		love.fixture.setFriction(fixture, f.friction);
+		love.fixture.setRestitution(fixture, f.restitution);
 
-		love_body_setUserData(body, scene.id(e));
-		love_fixture_setUserData(fixture, scene.id(e));
+		love.body.setUserData(body, scene.id(e));
+		love.fixture.setUserData(fixture, scene.id(e));
 
 		append(self.bodies, [scene.id(e), body]);
 		return body;
@@ -41,20 +41,20 @@ fn GameWorld(scene) {
 	# them. Each run carries what it collides as, because only cells that
 	# collide alike are merged into one.
 	self.add_tile_run = fn(run) {
-		let body = love_physics_newBody(self.world,
+		let body = love.physics.newBody(self.world,
 			run.x + run.w * 0.5, run.y + run.h * 0.5, "static");
-		let fixture = love_physics_newFixture(body,
-			love_physics_newRectangleShape(run.w, run.h), 1);
+		let fixture = love.physics.newFixture(body,
+			love.physics.newRectangleShape(run.w, run.h), 1);
 
-		love_fixture_setFriction(fixture, run.friction);
-		love_fixture_setRestitution(fixture, run.restitution);
-		love_fixture_setSensor(fixture, run.sensor);
-		love_fixture_setFilterData(fixture, run.category, run.mask, run.group);
+		love.fixture.setFriction(fixture, run.friction);
+		love.fixture.setRestitution(fixture, run.restitution);
+		love.fixture.setSensor(fixture, run.sensor);
+		love.fixture.setFilterData(fixture, run.category, run.mask, run.group);
 
 		# The map has no entity behind it, so a contact callback would read
 		# null and know only that it hit something. The tile's name is what it
 		# reads instead -- a string, where an entity's user data is its id.
-		if (len(run.name) > 0) { love_fixture_setUserData(fixture, run.name); }
+		if (len(run.name) > 0) { love.fixture.setUserData(fixture, run.name); }
 		return body;
 	};
 
@@ -69,7 +69,7 @@ fn GameWorld(scene) {
 	};
 
 	self.update = fn(dt) {
-		love_world_update(self.world, dt);
+		love.world.update(self.world, dt);
 		return 0;
 	};
 

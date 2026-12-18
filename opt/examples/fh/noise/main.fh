@@ -1,6 +1,6 @@
 # love.math: simplex noise, and the convexity test.
 #
-# love_math_noise(x [, y [, z [, w]]]) is simplex noise in one to four
+# love.math.noise(x [, y [, z [, w]]]) is simplex noise in one to four
 # dimensions, in roughly -1..1. Feeding it a coordinate grid gives a texture;
 # feeding it time as an extra dimension animates it without any state.
 #
@@ -12,7 +12,7 @@
 #   cd opt/examples/fh/noise && ../../../../build/clove
 #
 #   field.fh  the noise field and the canvas it is painted into
-#   shape.fh  the draggable polygon behind love_math_isConvex
+#   shape.fh  the draggable polygon behind love.math.isConvex
 
 include "field.fh"
 include "shape.fh"
@@ -27,7 +27,7 @@ fn love_load() {
 
 fn love_keypressed(key) {
 	let k = key[0];
-	if (k == "escape") { love_event_quit(); }
+	if (k == "escape") { love.event.quit(); }
 
 	for (let mode = 0; mode < len(MODE_NAMES); mode++) {
 		if (k == "" + (mode + 1)) { APP.field.set_mode(mode); }
@@ -47,13 +47,13 @@ fn love_mousereleased(m) {
 
 fn love_update(dt, app) {
 	# Held keys, so the scale and the speed slide rather than step.
-	if (love_keyboard_isDown("up")) { app.field.zoom(1.0 + dt); }
-	if (love_keyboard_isDown("down")) { app.field.zoom(1.0 / (1.0 + dt)); }
-	if (love_keyboard_isDown("right")) { app.field.speed = app.field.speed + dt; }
-	if (love_keyboard_isDown("left")) { app.field.speed = app.field.speed - dt; }
+	if (love.keyboard.isDown("up")) { app.field.zoom(1.0 + dt); }
+	if (love.keyboard.isDown("down")) { app.field.zoom(1.0 / (1.0 + dt)); }
+	if (love.keyboard.isDown("right")) { app.field.speed = app.field.speed + dt; }
+	if (love.keyboard.isDown("left")) { app.field.speed = app.field.speed - dt; }
 
-	if (love_mouse_isDown("l")) {
-		app.shape.drag_to(love_mouse_getX(), love_mouse_getY());
+	if (love.mouse.isDown("l")) {
+		app.shape.drag_to(love.mouse.getX(), love.mouse.getY());
 	}
 
 	app.field.update(dt);
@@ -61,27 +61,27 @@ fn love_update(dt, app) {
 }
 
 fn love_draw(app) {
-	love_graphics_setBackgroundColor(22, 24, 32);
+	love.graphics.setBackgroundColor(22, 24, 32);
 	app.field.draw(20, 60);
 
-	love_graphics_setColor(235, 235, 245);
-	love_graphics_print("love.math -- simplex noise", 20, 16);
-	love_graphics_setColor(200, 205, 215);
-	love_graphics_print(app.field.name(), 20, 36);
+	love.graphics.setColor(235, 235, 245);
+	love.graphics.print("love.math -- simplex noise", 20, 16);
+	love.graphics.setColor(200, 205, 215);
+	love.graphics.print(app.field.name(), 20, 36);
 
 	let scale = app.field.scale;
 	let speed = app.field.speed;
 
-	love_graphics_setColor(150, 155, 170);
-	love_graphics_print("scale ${scale}", 20, 434);
-	love_graphics_print("speed ${speed}", 200, 434);
-	love_graphics_print("1..4 mode   UP/DOWN scale   LEFT/RIGHT speed   escape quit",
+	love.graphics.setColor(150, 155, 170);
+	love.graphics.print("scale ${scale}", 20, 434);
+	love.graphics.print("speed ${speed}", 200, 434);
+	love.graphics.print("1..4 mode   UP/DOWN scale   LEFT/RIGHT speed   escape quit",
 		20, 458);
 
-	love_graphics_setColor(235, 235, 245);
-	love_graphics_print("love_math_isConvex -- drag a corner", 540, 380);
+	love.graphics.setColor(235, 235, 245);
+	love.graphics.print("love.math.isConvex -- drag a corner", 540, 380);
 	app.shape.draw();
-	love_graphics_print(app.shape.verdict(), 540, 560);
+	love.graphics.print(app.shape.verdict(), 540, 560);
 	return 0;
 }
 

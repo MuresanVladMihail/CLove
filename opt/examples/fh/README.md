@@ -25,7 +25,7 @@ Roughly in the order they are worth reading.
 | --- | --- |
 | [`hello`](hello) | the smallest complete program: `love_load`, `love_update(dt, state)`, `love_draw(state)`, and how `state` gets from one to the others |
 | [`config`](config) | `config.fh`, the window settings CLove reads before it opens a window — the file next to `main.fh` lists every key |
-| [`draw_image`](draw_image) | `love_graphics_draw`: position, rotation about an origin, scale, shear, tint, flip, and drawing part of an image through a Quad |
+| [`draw_image`](draw_image) | `love.graphics.draw`: position, rotation about an origin, scale, shear, tint, flip, and drawing part of an image through a Quad |
 | [`sunset`](sunset) | a whole scene from `love.geometry` shapes: sky bands, stars, a sun and two mountain ridges, in about 50 lines |
 | [`sunflower`](sunflower) | 1500 circles a frame at the golden angle, and why a hot loop copies `math.sin` and `love.geometry.circle` into locals first |
 | [`shapes`](shapes) | `love.geometry`: circles, rectangles, points and polygons, filled or outlined |
@@ -39,9 +39,9 @@ Roughly in the order they are worth reading.
 | [`async`](async) | `love.asset`: eight large PNGs loaded the blocking way and through a worker pool, with the frame-time graph of each |
 | [`canvas`](canvas) | render-to-texture: draw once into a canvas, then draw the canvas |
 | [`particles`](particles) | particle systems: five presets covering the emission areas, the size and colour curves, spin, and `moveTo` for trails |
-| [`shaders`](shaders) | GLSL through LÖVE's `position`/`effect` pair, `extern` uniforms, and `love_shader_send` |
+| [`shaders`](shaders) | GLSL through LÖVE's `position`/`effect` pair, `extern` uniforms, and `love.shader.send` |
 | [`mesh`](mesh) | your own vertices, with per-vertex colour and texture coordinates |
-| [`noise`](noise) | `love_math_noise` in one and two dimensions, animated on a third, summed into octaves — plus `love_math_isConvex` |
+| [`noise`](noise) | `love.math.noise` in one and two dimensions, animated on a third, summed into octaves — plus `love.math.isConvex` |
 | [`vector_art`](vector_art) | `.svg` loaded like any other image, re-rasterized as it is drawn bigger |
 | [`physics`](physics) | Box2D through `love.physics`: a world, bodies, fixtures, and a mouse joint to drag them |
 | [`bounce`](bounce) | a hundred balls poured onto two ramps: `love.physics` in about 50 lines, with bodies, fixtures and the world called as methods |
@@ -72,7 +72,7 @@ closures over its own state — the same shape `opt/packages/scene` uses:
 ```fh
 fn Body(world, x, y) {
     let self = { "x": x, "y": y };
-    self.body = love_physics_newBody(world, x, y, "dynamic");
+    self.body = love.physics.newBody(world, x, y, "dynamic");
 
     self.draw = fn() { ... reads self ... };
     return self;
@@ -111,7 +111,7 @@ than including its dependency again.
 * `${x}` in a string interpolates a **variable**, not an expression: `${a.b}`,
   `${f()}` and `${a + b}` are looked up as one long variable name and fail.
   Name the value first — which is why the HUD lines here read
-  `let fps = love_timer_getFPS();` and then `"${fps} fps"`.
+  `let fps = love.timer.getFPS();` and then `"${fps} fps"`.
 * A string that is *only* `"${x}"` is the value itself, not text — for a
   bool or a number that has to be a string, keep the explicit `"" + x`.
 * Optional chaining is the bracket form only: `m?.["key"]`, not `m?.key`. It
@@ -136,7 +136,7 @@ arguments. Anything a key event has to touch therefore lives in a
 module-level map, as in [`audio`](audio); a global `let` binding is constant
 in FH, but the map it points at is not.
 
-Poll a held key with `love_keyboard_isDown("left")`; handle a press once in
+Poll a held key with `love.keyboard.isDown("left")`; handle a press once in
 `love_keypressed(key)`, where `key[0]` is the name. The names are the ones in
 `src/keyboard.c` — `"escape"`, not `"esc"`.
 

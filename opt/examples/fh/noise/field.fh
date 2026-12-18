@@ -1,4 +1,4 @@
-# The noise field on the left: four ways of asking love_math_noise() for a
+# The noise field on the left: four ways of asking love.math.noise() for a
 # picture, and the canvas the three two-dimensional ones are painted into.
 #
 # A canvas is the right home for a field that only changes when a parameter
@@ -28,7 +28,7 @@ fn fbm(x, y, octaves) {
 	let total = 0.0;
 
 	for (let i = 0; i < octaves; i++) {
-		sum = sum + love_math_noise(x * frequency, y * frequency) * amplitude;
+		sum = sum + love.math.noise(x * frequency, y * frequency) * amplitude;
 		total = total + amplitude;
 		amplitude = amplitude * 0.5;
 		frequency = frequency * 2.0;
@@ -38,7 +38,7 @@ fn fbm(x, y, octaves) {
 
 fn NoiseField() {
 	let self = { "mode": MODE_1D, "time": 0.0, "scale": 0.02, "speed": 0.5,
-	             "dirty": true, "canvas": love_graphics_newCanvas(FIELD_W, FIELD_H) };
+	             "dirty": true, "canvas": love.graphics.newCanvas(FIELD_W, FIELD_H) };
 
 	self.name = fn() { return MODE_NAMES[self.mode]; };
 
@@ -56,30 +56,30 @@ fn NoiseField() {
 
 	self.sample = fn(x, y) {
 		if (self.mode == MODE_2D) {
-			return love_math_noise(x * self.scale, y * self.scale);
+			return love.math.noise(x * self.scale, y * self.scale);
 		}
 		if (self.mode == MODE_ANIMATED) {
-			return love_math_noise(x * self.scale, y * self.scale, self.time);
+			return love.math.noise(x * self.scale, y * self.scale, self.time);
 		}
 		return fbm(x * self.scale, y * self.scale, 5);
 	};
 
 	self.paint = fn() {
-		love_graphics_setCanvas(self.canvas);
-		love_graphics_setBackgroundColor(0, 0, 0);
-		love_graphics_clear();
+		love.graphics.setCanvas(self.canvas);
+		love.graphics.setBackgroundColor(0, 0, 0);
+		love.graphics.clear();
 
 		for (let y = 0; y < FIELD_H; y = y + CELL) {
 			for (let x = 0; x < FIELD_W; x = x + CELL) {
 				# noise() is about -1..1; map it onto a colour ramp
 				let g = (self.sample(x, y) + 1.0) * 0.5;
-				love_graphics_setColor(40 + g * 90, 70 + g * 150, 110 + g * 145);
-				love_geometry_rectangle("fill", x, y, CELL, CELL);
+				love.graphics.setColor(40 + g * 90, 70 + g * 150, 110 + g * 145);
+				love.geometry.rectangle("fill", x, y, CELL, CELL);
 			}
 		}
 
-		love_graphics_setColor(255, 255, 255);
-		love_graphics_setCanvas();
+		love.graphics.setColor(255, 255, 255);
+		love.graphics.setCanvas();
 		self.dirty = false;
 		return 0;
 	};
@@ -93,28 +93,28 @@ fn NoiseField() {
 	# 1D noise is drawn as a curve, sampled straight rather than through the
 	# canvas: one dimension is a line, not a picture.
 	self.draw_curve = fn(x0, y0) {
-		love_graphics_setColor(60, 64, 78);
-		love_geometry_rectangle("line", x0, y0, FIELD_W, FIELD_H);
+		love.graphics.setColor(60, 64, 78);
+		love.geometry.rectangle("line", x0, y0, FIELD_W, FIELD_H);
 
-		love_graphics_setColor(120, 200, 255);
+		love.graphics.setColor(120, 200, 255);
 		let points = [];
 		for (let i = 0; i <= 120; i++) {
 			# Step size matters: simplex noise is smooth only if consecutive
 			# samples are close together. A step near 1 looks like static.
-			let v = love_math_noise(i * self.scale * 2.0 + self.time);
+			let v = love.math.noise(i * self.scale * 2.0 + self.time);
 			append(points, x0 + i * 4);
 			append(points, y0 + FIELD_H * 0.5 + v * 150);
 		}
-		love_geometry_polygon("line", points);
+		love.geometry.polygon("line", points);
 		return 0;
 	};
 
 	self.draw = fn(x, y) {
-		love_graphics_setColor(255, 255, 255);
+		love.graphics.setColor(255, 255, 255);
 		if (self.mode == MODE_1D) {
 			self.draw_curve(x, y);
 		} else {
-			love_graphics_draw(self.canvas, x, y);
+			love.graphics.draw(self.canvas, x, y);
 		}
 		return 0;
 	};

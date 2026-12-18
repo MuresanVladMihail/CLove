@@ -34,8 +34,8 @@ fn sim_body_of(app, id) {
 }
 
 fn sim_build(app) {
-	love_physics_setMeter(app.doc_data.meter);
-	app.world = love_physics_newWorld(app.doc_data.gravity[0], app.doc_data.gravity[1]);
+	love.physics.setMeter(app.doc_data.meter);
+	app.world = love.physics.newWorld(app.doc_data.gravity[0], app.doc_data.gravity[1]);
 	app.runtime = [];
 
 	let entities = doc_entities(app);
@@ -45,10 +45,10 @@ fn sim_build(app) {
 
 		# the document stores a top-left corner, Box2D wants the centre
 		let c = doc_center(app, e);
-		let body = love_physics_newBody(app.world, c[0], c[1], e.body.type);
-		love_body_setAngle(body, e.transform.angle);
-		love_body_setFixedRotation(body, e.body.fixed_rotation);
-		love_body_setGravityScale(body, e.body.gravity_scale);
+		let body = love.physics.newBody(app.world, c[0], c[1], e.body.type);
+		love.body.setAngle(body, e.transform.angle);
+		love.body.setFixedRotation(body, e.body.fixed_rotation);
+		love.body.setGravityScale(body, e.body.gravity_scale);
 
 		# One shape, except for a polygon: Box2D only has convex ones, so a
 		# drawn outline is cut into convex pieces and each becomes a fixture
@@ -57,35 +57,35 @@ fn sim_build(app) {
 		# matching the drawing exactly where someone drew a notch.
 		let shapes = [];
 		if (f.shape == "circle") {
-			append(shapes, love_physics_newCircleShape(f.w * 0.5));
+			append(shapes, love.physics.newCircleShape(f.w * 0.5));
 		} else if (f.shape == "traced" || f.shape == "polygon") {
 			let pieces = sim_pieces(app, e);
 			for (let k = 0; k < len(pieces); k++) {
-				append(shapes, love_physics_newPolygonShape(pieces[k]));
+				append(shapes, love.physics.newPolygonShape(pieces[k]));
 			}
 			if (len(shapes) == 0) {
 				log_line(app, e.name + ": no usable polygon, using its box");
-				append(shapes, love_physics_newRectangleShape(f.w, f.h));
+				append(shapes, love.physics.newRectangleShape(f.w, f.h));
 			}
 		} else {
-			append(shapes, love_physics_newRectangleShape(f.w, f.h));
+			append(shapes, love.physics.newRectangleShape(f.w, f.h));
 		}
 
 		for (let k = 0; k < len(shapes); k++) {
-			let fixture = love_physics_newFixture(body, shapes[k], f.density);
-			love_fixture_setFriction(fixture, f.friction);
-			love_fixture_setRestitution(fixture, f.restitution);
-			love_fixture_setSensor(fixture, f.sensor);
-			love_fixture_setFilterData(fixture, f.category, f.mask, f.group);
+			let fixture = love.physics.newFixture(body, shapes[k], f.density);
+			love.fixture.setFriction(fixture, f.friction);
+			love.fixture.setRestitution(fixture, f.restitution);
+			love.fixture.setSensor(fixture, f.sensor);
+			love.fixture.setFilterData(fixture, f.category, f.mask, f.group);
 
 			# The entity's id, on every fixture. A collision callback is handed
 			# fixtures and nothing else, so without this there is no way back
 			# from a contact to the thing in the scene that caused it -- and
 			# that is where any game logic starts. A game building its own
 			# world from the scene package wants to do the same.
-			love_fixture_setUserData(fixture, e.id);
+			love.fixture.setUserData(fixture, e.id);
 		}
-		love_body_setUserData(body, e.id);
+		love.body.setUserData(body, e.id);
 
 		append(app.runtime, [e.id, body]);
 	}
@@ -95,7 +95,7 @@ fn sim_build(app) {
 
 	# Collision callbacks are looked up by *name* from C and handed no state
 	# map, which is what EDITOR_INPUT.app is for.
-	love_world_setCallbacks(app.world, "sim_begin_contact", null);
+	love.world.setCallbacks(app.world, "sim_begin_contact", null);
 	app.contacts = [];
 
 	log_line(app, "play: " + len(app.runtime) + " bodies, gravity " +
@@ -117,15 +117,15 @@ fn sim_tile_bodies(app) {
 	let runs = tiles_solid_runs(app);
 	for (let i = 0; i < len(runs); i++) {
 		let r = runs[i];
-		let body = love_physics_newBody(app.world,
+		let body = love.physics.newBody(app.world,
 			r.x + r.w * 0.5, r.y + r.h * 0.5, "static");
-		let shape = love_physics_newRectangleShape(r.w, r.h);
-		let fixture = love_physics_newFixture(body, shape, 1);
-		love_fixture_setFriction(fixture, r.friction);
-		love_fixture_setRestitution(fixture, r.restitution);
-		love_fixture_setSensor(fixture, r.sensor);
-		love_fixture_setFilterData(fixture, r.category, r.mask, r.group);
-		if (len(r.name) > 0) { love_fixture_setUserData(fixture, r.name); }
+		let shape = love.physics.newRectangleShape(r.w, r.h);
+		let fixture = love.physics.newFixture(body, shape, 1);
+		love.fixture.setFriction(fixture, r.friction);
+		love.fixture.setRestitution(fixture, r.restitution);
+		love.fixture.setSensor(fixture, r.sensor);
+		love.fixture.setFilterData(fixture, r.category, r.mask, r.group);
+		if (len(r.name) > 0) { love.fixture.setUserData(fixture, r.name); }
 	}
 	if (len(runs) > 0) {
 		log_line(app, "tiles: " + len(runs) + " static shapes");
@@ -148,13 +148,13 @@ fn sim_build_joints(app) {
 		}
 
 		if (j.type == "revolute") {
-			love_physics_newRevoluteJoint(a, b, j.anchor[0], j.anchor[1], j.collide);
+			love.physics.newRevoluteJoint(a, b, j.anchor[0], j.anchor[1], j.collide);
 		} else {
 			# a distance joint takes an anchor per body; the rest length is
 			# whatever the two are apart when Play starts
-			let ca = love_body_getPosition(a);
-			let cb = love_body_getPosition(b);
-			love_physics_newDistanceJoint(a, b, ca[0], ca[1], cb[0], cb[1], j.collide);
+			let ca = love.body.getPosition(a);
+			let cb = love.body.getPosition(b);
+			love.physics.newDistanceJoint(a, b, ca[0], ca[1], cb[0], cb[1], j.collide);
 		}
 	}
 	return 0;
@@ -173,9 +173,9 @@ fn sim_begin_contact(a, b, contact) {
 	let app = EDITOR_INPUT.app;
 	if (app == null || app.mode != "play") { return 0; }
 
-	let ida = love_fixture_getUserData(a);
-	let idb = love_fixture_getUserData(b);
-	let points = love_contact_getPositions(contact);
+	let ida = love.fixture.getUserData(a);
+	let idb = love.fixture.getUserData(b);
+	let points = love.contact.getPositions(contact);
 
 	for (let i = 0; i + 1 < len(points); i = i + 2) {
 		append(app.contacts, {
@@ -210,7 +210,7 @@ fn sim_contact_names(app, c) {
 
 fn sim_destroy(app) {
 	if (app.world != null) {
-		love_world_destroy(app.world);
+		love.world.destroy(app.world);
 		app.world = null;
 	}
 	app.runtime = [];
@@ -239,7 +239,7 @@ fn sim_stop(app) {
 fn sim_update(app) {
 	if (app.mode != "play") { return 0; }
 	# a fixed step keeps the simulation stable when a frame runs long
-	love_world_update(app.world, 1.0 / 60.0);
+	love.world.update(app.world, 1.0 / 60.0);
 	sim_age_contacts(app, 1.0 / 60.0);
 	return 0;
 }
@@ -255,9 +255,9 @@ fn sim_pose(app, e) {
 	if (app.mode == "play") {
 		let body = sim_body_of(app, e.id);
 		if (body != null) {
-			cx = love_body_getX(body);
-			cy = love_body_getY(body);
-			a = love_body_getAngle(body);
+			cx = love.body.getX(body);
+			cy = love.body.getY(body);
+			a = love.body.getAngle(body);
 		}
 	}
 	return [cx, cy, a];

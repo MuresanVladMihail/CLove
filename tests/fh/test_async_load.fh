@@ -11,17 +11,17 @@ let T = {"n": 0, "jobs": [], "imgs": [], "queuedAt": 0.0};
 
 fn love_load() {
     # Queueing must not block: that is the whole point.
-    T.queuedAt = love_timer_getTime();
-    append(T.jobs, love_asset_loadImage("assets/async_a.png"));
-    append(T.jobs, love_asset_loadImage("assets/async_b.png"));
-    let queueCost = love_timer_getTime() - T.queuedAt;
+    T.queuedAt = love.timer.getTime();
+    append(T.jobs, love.asset.loadImage("assets/async_a.png"));
+    append(T.jobs, love.asset.loadImage("assets/async_b.png"));
+    let queueCost = love.timer.getTime() - T.queuedAt;
 
     check(queueCost < 0.005, "queueing should return at once, took " + queueCost + "s");
     check(T.jobs[0] > 0 && T.jobs[1] > 0, "each request gives a job handle");
     check(T.jobs[0] != T.jobs[1], "and the handles are distinct");
 
     # A job that was never issued is unknown, not pending.
-    check(love_asset_status(99999) == "unknown", "an unknown handle says so");
+    check(love.asset.status(99999) == "unknown", "an unknown handle says so");
 
     return T;
 }
@@ -32,17 +32,17 @@ fn love_update(dt, self) {
     for (let i = 0; i < len(T.jobs); i++) {
         if (T.jobs[i] == 0) { continue; }
 
-        let s = love_asset_status(T.jobs[i]);
+        let s = love.asset.status(T.jobs[i]);
         check(s == "pending" || s == "ready", "a live job is pending or ready, got " + s);
 
         if (s == "ready") {
-            let img = love_asset_take(T.jobs[i]);
+            let img = love.asset.take(T.jobs[i]);
             check(img != null, "take() hands back an image");
-            check(love_image_getWidth(img) == 64, "with the right width");
-            check(love_image_getHeight(img) == 64, "and height");
+            check(love.image.getWidth(img) == 64, "with the right width");
+            check(love.image.getHeight(img) == 64, "and height");
 
             # Taking it again is an error, not a second image.
-            check(love_asset_status(T.jobs[i]) == "unknown", "a taken job is gone");
+            check(love.asset.status(T.jobs[i]) == "unknown", "a taken job is gone");
 
             append(T.imgs, img);
             T.jobs[i] = 0;
@@ -50,17 +50,17 @@ fn love_update(dt, self) {
     }
 
     if (len(T.imgs) == 2) {
-        check(love_asset_pending() == 0, "nothing is left pending");
+        check(love.asset.pending() == 0, "nothing is left pending");
 
         # The pixels really came through, not just the dimensions: async_b is a
         # red and black checker with an 8px cell, so (0,0) is black and (8,0) red.
         let b = T.imgs[1];
-        let p1 = love_image_getPixel(b, 2, 2);
-        let p2 = love_image_getPixel(b, 10, 2);
+        let p1 = love.image.getPixel(b, 2, 2);
+        let p2 = love.image.getPixel(b, 10, 2);
         check(p1[0] < 60 && p2[0] > 200, "the decoded pixels are the ones in the file");
 
         println("CLOVE_TEST_OK");
-        love_event_quit();
+        love.event.quit();
     }
 
     if (T.n > 600) { error("the workers never finished"); }

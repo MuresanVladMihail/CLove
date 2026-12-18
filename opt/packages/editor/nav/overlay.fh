@@ -26,10 +26,10 @@ fn NavOverlay(spec) {
 
 	# A line `px` screen pixels wide whatever the zoom, then put back.
 	overlay.with_width = fn(app, px, body) {
-		let old = love_geometry_getLineWidth();
-		love_geometry_setLineWidth(px * 1.0 / app.cam.zoom);
+		let old = love.geometry.getLineWidth();
+		love.geometry.setLineWidth(px * 1.0 / app.cam.zoom);
 		body();
-		love_geometry_setLineWidth(old);
+		love.geometry.setLineWidth(old);
 		return 0;
 	};
 

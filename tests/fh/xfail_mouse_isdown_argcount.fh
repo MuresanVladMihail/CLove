@@ -1,7 +1,7 @@
-# love_mouse_isDown() read args[0] without ever looking at n_args.
+# love.mouse.isDown() read args[0] without ever looking at n_args.
 fn love_load() {
-    love_mouse_isDown();
+    love.mouse.isDown();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 fn main() {}

@@ -15,9 +15,9 @@ fn EventLog(limit) {
 	};
 
 	self.draw = fn(x, y, step) {
-		love_graphics_setColor(190, 195, 208);
+		love.graphics.setColor(190, 195, 208);
 		for (let i = 0; i < len(self.lines); i++) {
-			love_graphics_print(self.lines[i], x, y + i * step);
+			love.graphics.print(self.lines[i], x, y + i * step);
 		}
 		return 0;
 	};

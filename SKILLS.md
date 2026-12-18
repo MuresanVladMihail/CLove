@@ -2,8 +2,12 @@
 
 Before editing, read [AGENTS.md](AGENTS.md) and [the current milestone](docs/PROGRES.md).
 The source of truth is the registration table of each file in `src/fhapi/` and
-the optional desktop modules in `src/scene3d/`. Most examples below use the original
-flat spelling. Both forms call the same C function.
+the optional desktop modules in `src/scene3d/`. A script calls every engine function
+as `love.area.name(...)` (`love.graphics.draw`, `love.ui.begin_window`,
+`love.graphics.batch.add`), or as a method on the resource it returns
+(`image:draw(x, y)`). The tables register internal names such as
+`love_graphics_draw`, which no script can call: writing one is the error <!-- dotted-convert: keep -->
+"unknown variable or function".
 
 ## Reusing the 3D guide
 
@@ -18,7 +22,7 @@ supply `SKILL.md` together with the two reference files as Markdown.
 
 ```fh
 let pixels = love.graphics.newImageData(32, 16);
-assert(love_image_getWidth(pixels) == love.image.getWidth(pixels));
+assert(love.image.getWidth(pixels) == 32);
 assert(pixels:getWidth() == 32);
 let width = love.image.getWidth;
 assert(width(pixels) == 32);
@@ -105,7 +109,7 @@ fn love_load() {
     # called once; return value is passed to love_update/love_draw as the game
     # state ("self")
     let self = {};
-    self.img = love_graphics_newImage("player.png");
+    self.img = love.graphics.newImage("player.png");
     return self;
 }
 
@@ -115,7 +119,7 @@ fn love_update(dt, self) {
 
 fn love_draw(self) {
     # called every frame after update
-    love_graphics_draw(self.img, 100, 100);
+    love.graphics.draw(self.img, 100, 100);
 }
 
 fn main() {}   # required entry point
@@ -153,26 +157,26 @@ game got sixty identical calls a second. Diffing the value would have stopped
 the flood but not fixed the design — a poll cannot see a transition that
 begins and ends inside one frame (alt-tab away and back quickly), and it
 reports the change a frame late, because the event pump runs at the end of
-the loop. `love_window_hasFocus()` / `hasMouseFocus()` still answer the
+the loop. `love.window.hasFocus()` / `hasMouseFocus()` still answer the
 current state when that is what you want.
 
 A resizable window (`c.window_resizable` in `config.fh`) now updates the 2D
 projection and the GL viewport for you when the user drags its edge — before,
 only a script-driven resize did, so a dragged window kept drawing the scene
-into a corner of itself. `love_window_getWidth()`/`getHeight()` ask SDL
+into a corner of itself. `love.window.getWidth()`/`getHeight()` ask SDL
 directly and are correct either way; `love_resize` exists because polling a
 size cannot tell you *that* it changed.
 
 The engine pumps SDL events at the *end* of a frame, after `love_update` and
 `love_draw` (`fh_main_loop` in `src/fh_mainactivity.c`), so a press reaches
 these callbacks and is acted on by the next update. That matters for anything
-click-precise: `love_mouse_isDown()` only reports the button's state at the
+click-precise: `love.mouse.isDown()` only reports the button's state at the
 moment `love_update` ran, which drops a click whose press and release fall in
 one frame and reads whatever position the pointer has drifted to since. Latch
 the event and use the position it carries. `opt/examples/fh/editor` does this
 for its gizmo handles.
 
-The same holds for the keyboard, and it bites twice. `love_keyboard_isDown()`
+The same holds for the keyboard, and it bites twice. `love.keyboard.isDown()`
 misses a key tapped between two frames, so one-shot commands belong in
 `love_keypressed`; and a modifier read *later*, when the shortcut is handled,
 may already have been released — Ctrl+S arrives as a bare S. Read the modifier
@@ -180,7 +184,7 @@ inside the callback, where the key that triggered it is still down, and carry
 it with the event. Keep polling for what is genuinely held, like an arrow key
 panning a camera.
 
-`love_event_quit()` ends the game; `love_event_reload()` requests a reload.
+`love.event.quit()` ends the game; `love.event.reload()` requests a reload.
 
 ## Surviving an error — `pcall`
 
@@ -197,12 +201,12 @@ is caught exactly like a script error:
 fn love_load() {
     let self = {};
 
-    let r = pcall(love_graphics_newImage, "level3/bg.png");
+    let r = pcall(love.graphics.newImage, "level3/bg.png");
     if (r.ok) {
         self.bg = r.value;
     } else {
         println("background missing, using the placeholder: " + r.error);
-        self.bg = love_graphics_newImage("art/missing.png");
+        self.bg = love.graphics.newImage("art/missing.png");
     }
 
     return self;
@@ -228,7 +232,7 @@ Two places this earns its keep in a game:
 - **Loading.** Level files, mods, user-supplied art and save games are all
   things that can be wrong through no fault of your code. `pcall` around the
   load lets you fall back instead of dying.
-- **A live-reload loop.** `love_event_reload()` plus `pcall` around whatever
+- **A live-reload loop.** `love.event.reload()` plus `pcall` around whatever
   the reloaded script does means a typo costs you a frame, not the session.
 
 CLove itself does *not* wrap `love_update` / `love_draw` in a `pcall` — an
@@ -247,51 +251,51 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
 
 ## Graphics — `src/fhapi/graphics*.c`
 
-- **Drawing & transforms** (`graphics.c`): `love_graphics_draw`,
-  `love_graphics_clear`, `love_graphics_push` / `love_graphics_pop`,
-  `love_graphics_translate` / `rotate` / `scale` / `shear` / `origin` / `reset`.
-- **Primitives** (`graphics_geometry.c`): `love_geometry_rectangle`, `circle`,
+- **Drawing & transforms** (`graphics.c`): `love.graphics.draw`,
+  `love.graphics.clear`, `love.graphics.push` / `love.graphics.pop`,
+  `love.graphics.translate` / `rotate` / `scale` / `shear` / `origin` / `reset`.
+- **Primitives** (`graphics_geometry.c`): `love.geometry.rectangle`, `circle`,
   `line`, `polygon`, `points`.
-- **Images** (`image.c`): `love_graphics_newImage(path | imagedata [, scale])`,
-  `love_graphics_newImageData(w, h)`, `love_image_setPixel(d,x,y,r,g,b,a)`,
-  `love_image_getPixel(d,x,y) -> [r,g,b,a]`, width/height/filter/wrap getters.
+- **Images** (`image.c`): `love.graphics.newImage(path | imagedata [, scale])`,
+  `love.graphics.newImageData(w, h)`, `love.image.setPixel(d,x,y,r,g,b,a)`,
+  `love.image.getPixel(d,x,y) -> [r,g,b,a]`, width/height/filter/wrap getters.
 - **Vector art** (`image.c`, `graphics/svg.c`): a `.svg` path given to
-  `love_graphics_newImage()` is loaded as vector art - same function, same
-  `love_graphics_draw()`, see the section below.
-- **Quads** (`graphics_quad.c`): `love_graphics_newQuad(x,y,w,h,sw,sh)` (stores
-  normalised coords), `love_quad_setViewport(q,x,y,w,h)`,
-  `love_quad_getViewport(q) -> [x,y,w,h]`.
-- **Text** (`graphics_font.c`, `graphics_bitmapfont.c`): `love_graphics_newFont`,
-  `love_graphics_setFont` / `getFont`, `love_graphics_print(text, x, y, ...)`.
-  `love_graphics_printf(text, x, y, limit [, align [, r, sx, sy, ...]])` wraps
+  `love.graphics.newImage()` is loaded as vector art - same function, same
+  `love.graphics.draw()`, see the section below.
+- **Quads** (`graphics_quad.c`): `love.graphics.newQuad(x,y,w,h,sw,sh)` (stores
+  normalised coords), `love.quad.setViewport(q,x,y,w,h)`,
+  `love.quad.getViewport(q) -> [x,y,w,h]`.
+- **Text** (`graphics_font.c`, `graphics_bitmapfont.c`): `love.graphics.newFont`,
+  `love.graphics.setFont` / `getFont`, `love.graphics.print(text, x, y, ...)`.
+  `love.graphics.printf(text, x, y, limit [, align [, r, sx, sy, ...]])` wraps
   to `limit` pixels and aligns each line inside that width — `"left"`,
   `"center"`, `"right"`. It works with a bitmap font too.
-  Metrics work without a font of your own: `love_font_getWidth(text)` and
-  `love_font_getHeight()` measure with the default font, and
-  `love_graphics_print` loads it on demand. Pass a font first
-  (`love_font_getWidth(font, text)`) to measure with that one instead.
-- **Saving an image**: `love_image_save(imageData, "out.png")` writes a PNG.
-  `love_graphics_captureScreenshot(path)` writes the framebuffer instead.
+  Metrics work without a font of your own: `love.font.getWidth(text)` and
+  `love.font.getHeight()` measure with the default font, and
+  `love.graphics.print` loads it on demand. Pass a font first
+  (`love.font.getWidth(font, text)`) to measure with that one instead.
+- **Saving an image**: `love.image.save(imageData, "out.png")` writes a PNG.
+  `love.graphics.captureScreenshot(path)` writes the framebuffer instead.
 - **Sprite batches** (`graphics_batch.c`): `newSpriteBatch` + `batch_add` /
   `batch_set` / `batch_bind` / `batch_unbind` / `batch_flush` / `batch_clear`.
-- **Canvas / render-to-texture** (`graphics_canvas.c`): `love_graphics_newCanvas`,
-  `love_graphics_setCanvas` (with no argument to go back to the screen), and
-  `love_canvas_getWidth` / `getHeight` / `getDimensions`.
-- **Shaders** (`graphics_shader.c`): `love_graphics_newShader(vertexSrc,
+- **Canvas / render-to-texture** (`graphics_canvas.c`): `love.graphics.newCanvas`,
+  `love.graphics.setCanvas` (with no argument to go back to the screen), and
+  `love.canvas.getWidth` / `getHeight` / `getDimensions`.
+- **Shaders** (`graphics_shader.c`): `love.graphics.newShader(vertexSrc,
   fragmentSrc)` — either argument may be GLSL source or a path to a file
   holding it, and a fragment shader may be passed on its own. Uniforms are
   declared with LOVE's `extern` (it maps to `uniform`) and set with
-  `love_shader_send(shader, name, value)`, which dispatches on the value:
+  `love.shader.send(shader, name, value)`, which dispatches on the value:
   a number, a bool, an image, a 2-4 element array (vec2/3/4) or a 4/9/16
-  element array (mat2/3/4). The typed forms — `love_shader_sendFloat`,
+  element array (mat2/3/4). The typed forms — `love.shader.sendFloat`,
   `sendInteger`, `sendBool`, `sendVector`, `sendMatrice`, `sendTexture` —
-  are still there when you want to be explicit. `love_graphics_setShader`
+  are still there when you want to be explicit. `love.graphics.setShader`
   with `null` goes back to the default one.
 - **Meshes** (`graphics_mesh.c`).
 - **Particle systems** (`graphics_particlesystem.c`) — see below.
-- **Window** (`graphics_window.c`): `love_window_getWidth` / `getHeight` /
+- **Window** (`graphics_window.c`): `love.window.getWidth` / `getHeight` /
   `getDimensions`, `setTitle`, `setVsync`, `setIcon`, `getDisplayCount`, ...
-  `love_window_getSafeArea()` -> `[x, y, w, h]`: the part of the window no
+  `love.window.getSafeArea()` -> `[x, y, w, h]`: the part of the window no
   system UI covers (a phone's notch / Dynamic Island and home indicator); the
   whole window on desktop.
 
@@ -301,22 +305,22 @@ real game, not headless.
 ## Particle systems — `src/graphics/particlesystem.c`
 
 ```fh
-self.ps = love_graphics_newParticleSystem(spark, 512);  # texture, buffer size
-love_particleSystem_setParticleLifetime(self.ps, 0.4, 1.2);
-love_particleSystem_setEmissionRate(self.ps, 200);
-love_particleSystem_setSpeed(self.ps, 40, 120);
-love_particleSystem_setSpread(self.ps, 6.28);
-love_particleSystem_setSizes(self.ps, [1.0, 0.6, 0.0]);        # over a life
-love_particleSystem_setColors(self.ps, [1,1,0.5,1,  1,0.2,0,0]); # flat r,g,b,a
-love_particleSystem_setLinearAcceleration(self.ps, 0, 200, 0, 400);
-love_particleSystem_start(self.ps);
+self.ps = love.graphics.newParticleSystem(spark, 512);  # texture, buffer size
+love.particleSystem.setParticleLifetime(self.ps, 0.4, 1.2);
+love.particleSystem.setEmissionRate(self.ps, 200);
+love.particleSystem.setSpeed(self.ps, 40, 120);
+love.particleSystem.setSpread(self.ps, 6.28);
+love.particleSystem.setSizes(self.ps, [1.0, 0.6, 0.0]);        # over a life
+love.particleSystem.setColors(self.ps, [1,1,0.5,1,  1,0.2,0,0]); # flat r,g,b,a
+love.particleSystem.setLinearAcceleration(self.ps, 0, 200, 0, 400);
+love.particleSystem.start(self.ps);
 ```
 
 Then drive it and draw it like any other drawable:
 
 ```fh
-fn love_update(dt) { love_particleSystem_update(self.ps, dt); }
-fn love_draw()     { love_graphics_draw(self.ps, x, y); }
+fn love_update(dt) { love.particleSystem.update(self.ps, dt); }
+fn love_draw()     { love.graphics.draw(self.ps, x, y); }
 ```
 
 Emission, lifetime and shape:
@@ -370,9 +374,9 @@ just the system and returns a new one.
 ## Tweening — `src/tween/tween.c`
 
 ```fh
-let t = love_tween_new(0, 100, 1.5, "outBack");   # from, to, seconds, easing
-love_tween_update(t, dt);                          # true once it is finished
-let v = love_tween_get(t);
+let t = love.tween.new(0, 100, 1.5, "outBack");   # from, to, seconds, easing
+love.tween.update(t, dt);                          # true once it is finished
+let v = love.tween.get(t);
 ```
 
 A tween carries a number **or an array of them**, and reports back in the
@@ -380,26 +384,26 @@ shape it was given — so a point, a colour or a rectangle is one tween, not
 four:
 
 ```fh
-let move = love_tween_new([x, y], [x2, y2], 0.8, "outCubic");
-let fade = love_tween_new([255, 255, 255, 255], [255, 90, 60, 0], 1.2);
+let move = love.tween.new([x, y], [x2, y2], 0.8, "outCubic");
+let fade = love.tween.new([255, 255, 255, 255], [255, 90, 60, 0], 1.2);
 ```
 
-- `love_tween_new(from, to, duration [, easing [, delay]])`. The delay comes
+- `love.tween.new(from, to, duration [, easing [, delay]])`. The delay comes
   before the movement and counts toward the duration.
-- `love_tween_then(t, to, duration [, easing [, delay]])` queues another leg
+- `love.tween.then(t, to, duration [, easing [, delay]])` queues another leg
   and returns the tween, so a chain reads as one expression. The next leg
   starts from where the last one ended.
-- `love_tween_update(t, dt)` advances it and returns `true` on the frame it
-  finishes; `love_tween_isDone`, `love_tween_getProgress` (0..1 across the
-  whole chain) and `love_tween_getDuration` ask without advancing.
-- `love_tween_setLoops(t, n [, yoyo])` — `n` more passes, `-1` for forever.
+- `love.tween.update(t, dt)` advances it and returns `true` on the frame it
+  finishes; `love.tween.isDone`, `love.tween.getProgress` (0..1 across the
+  whole chain) and `love.tween.getDuration` ask without advancing.
+- `love.tween.setLoops(t, n [, yoyo])` — `n` more passes, `-1` for forever.
   With `yoyo` every other pass runs backwards, retracing the chain rather
   than jumping to the far end.
-- `love_tween_seek(t, 0..1)`, `love_tween_reset`, `love_tween_setPaused` /
+- `love.tween.seek(t, 0..1)`, `love.tween.reset`, `love.tween.setPaused` /
   `isPaused`.
-- `love_tween_ease(name, t)` is the curve on its own, for when you want the
+- `love.tween.ease(name, t)` is the curve on its own, for when you want the
   shape without a tween — a shader uniform, a camera shake, a bar that fills.
-  `love_tween_getEasings()` lists the 31 names.
+  `love.tween.getEasings()` lists the 31 names.
 
 The easings are the usual Penner set: `linear`, then `in`/`out`/`inOut` of
 `Quad`, `Cubic`, `Quart`, `Quint`, `Sine`, `Expo`, `Circ`, `Back`, `Elastic`
@@ -414,9 +418,9 @@ LOVE has no `love.tween` — this is CLove's, and it is deliberately small. See
 ## Gamepads — `src/joystick.c`
 
 ```fh
-if (love_joystick_getCount() > 0 && love_joystick_isConnected(0)) {
-    let x = love_joystick_getAxis(0, 0);      # -1..1
-    if (love_joystick_isDown(0, "a")) { ... }
+if (love.joystick.getCount() > 0 && love.joystick.isConnected(0)) {
+    let x = love.joystick.getAxis(0, 0);      # -1..1
+    if (love.joystick.isDown(0, "a")) { ... }
 }
 ```
 
@@ -431,33 +435,33 @@ answers `false` — that is the question it is being asked.
 ## Vector art (SVG) — `src/graphics/svg.c`
 
 ```fh
-self.logo = love_graphics_newImage("logo.svg");   # nothing special
-love_graphics_draw(self.logo, 100, 100, 0, 8, 8); # still sharp at 8x
+self.logo = love.graphics.newImage("logo.svg");   # nothing special
+love.graphics.draw(self.logo, 100, 100, 0, 8, 8); # still sharp at 8x
 ```
 
-`love_graphics_newImage()` recognises `.svg` files and loads them as vector
+`love.graphics.newImage()` recognises `.svg` files and loads them as vector
 art: the drawing is kept around and rasterized on demand, so drawing the image
-bigger (through `sx`/`sy`, or through `love_graphics_scale()`) re-rasterizes it
+bigger (through `sx`/`sy`, or through `love.graphics.scale()`) re-rasterizes it
 instead of magnifying pixels. Everything else — quads, filters, wrap, batches,
-`love_image_getPixel` — keeps working on the pixels as usual.
+`love.image.getPixel` — keeps working on the pixels as usual.
 
 - The image reports the size the drawing was **authored** at
-  (`love_image_getWidth/getHeight/getDimensions`), not the size of the current
+  (`love.image.getWidth/getHeight/getDimensions`), not the size of the current
   rasterization, so layout code does not change when the resolution does.
 - Re-rasterization is quantised to powers of two and capped at 4096 px on the
   longest side, so a growing sprite re-rasterizes a handful of times, not every
   frame.
-- `love_graphics_newImage(path, scale)` pins the scale instead (`1` = the
+- `love.graphics.newImage(path, scale)` pins the scale instead (`1` = the
   authored size, `2` = twice the resolution, ...): no automatic work at all.
-- `love_image_setVectorScale(img, scale)` pins it later, `scale = 0` hands the
-  image back to automatic; `love_image_getVectorScale(img)` reads it back and
-  `love_image_isVector(img)` says whether the image is vector art at all.
+- `love.image.setVectorScale(img, scale)` pins it later, `scale = 0` hands the
+  image back to automatic; `love.image.getVectorScale(img)` reads it back and
+  `love.image.isVector(img)` says whether the image is vector art at all.
 - Sprite batches, meshes and particle systems draw the texture the image
   currently holds — pin a scale with `newImage(path, scale)` when a vector
   image feeds one of those.
-- `love_image_getPixel` reads the rasterization made when the image was loaded,
+- `love.image.getPixel` reads the rasterization made when the image was loaded,
   not the one currently on the GPU.
-- Editing the pixels of a vector image (`love_image_refresh` with plain image
+- Editing the pixels of a vector image (`love.image.refresh` with plain image
   data) turns it into an ordinary raster image, as you would expect.
 
 ### Inkscape
@@ -512,8 +516,8 @@ next to the automatic one, zooming in and out).
 
 ## Audio — `src/fhapi/audio.c`
 
-`love_audio_getDuration(src)`, `love_audio_tell(src)` and
-`love_audio_seek(src, seconds)` are all in seconds. They work for both static
+`love.audio.getDuration(src)`, `love.audio.tell(src)` and
+`love.audio.seek(src, seconds)` are all in seconds. They work for both static
 and streaming sources. `tell` is what is heard, also across the loop point of
 a looping stream. Seeking a stream tears the queue down and re-decodes from the
 new point, so it is not free — a rhythm game should seek once and then read
@@ -525,8 +529,8 @@ dry in a long hitch carries on from where it fell silent.
 
 **Limiter.** Sounds that add up to more than full scale are turned down
 together while they do, instead of clipping; a mix that fits is not changed.
-On by default, 2.9 ms of delay: `love_audio_setLimiterEnabled(bool)`,
-`love_audio_isLimiterEnabled()`. `love_audio_getPeaks()` -> `[mixed, output]`
+On by default, 2.9 ms of delay: `love.audio.setLimiterEnabled(bool)`,
+`love.audio.isLimiterEnabled()`. `love.audio.getPeaks()` -> `[mixed, output]`
 is the loudest sample since the last call, before and after the limiter, 1
 being full scale: `mixed` above 1 says how far over a game's mix goes.
 
@@ -537,7 +541,7 @@ centred mono source at 0.596 (-4.5 dB), so CLove is already the louder one, and
 0 dB would make a sound dip as it moves to the side. A sound that should play
 at full level and never moves can be a stereo file.
 
-`love_audio_newSource(path, "static" | "stream")` then `love_audio_play`,
+`love.audio.newSource(path, "static" | "stream")` then `love.audio.play`,
 `pause`, `resume`, `stop`. Vorbis (.ogg) and Wav are supported; streaming is for
 .ogg. (mojoAL/OpenAL over SDL.)
 
@@ -545,26 +549,26 @@ at full level and never moves can be a stereo file.
 
 Gamepads have their own section above. For the rest, the thing worth
 remembering is that polling and events are different tools:
-`love_keyboard_isDown("left")` answers *is it held now*, which is right for
+`love.keyboard.isDown("left")` answers *is it held now*, which is right for
 movement and wrong for a toggle; `love_keypressed(key)` fires once per press.
 And the input callbacks do **not** receive `love_load`'s state — they take
 only their own arguments — so anything they touch has to live in a
 module-level map. See `opt/examples/fh/input`.
 
-Poll state with `love_keyboard_isDown(key)`, `love_mouse_getX/getY`,
-`love_mouse_isDown(button)`, `love_joystick_*`, or react via the callbacks above.
+Poll state with `love.keyboard.isDown(key)`, `love.mouse.getX/getY`,
+`love.mouse.isDown(button)`, `love.joystick.*`, or react via the callbacks above.
 
 ## Math — `src/fhapi/math.c`
 
-`love_math_triangulate(points)` ear-clips a flat `[x, y, x, y, ...]` outline
-into an array of triangles, each `[x,y, x,y, x,y]`. `love_geometry_polygon`
+`love.math.triangulate(points)` ear-clips a flat `[x, y, x, y, ...]` outline
+into an array of triangles, each `[x,y, x,y, x,y]`. `love.geometry.polygon`
 uses it internally, so a script needs it only when it wants the triangles
 themselves — to hand them to Box2D, which takes convex shapes only, or to
 build a mesh. The outline has to be simple: ear clipping cannot detect a
 self-crossing one in general, so a bowtie comes back wrong rather than as an
 error.
 
-`love_math_noise(x [, y, z, w])` — simplex noise in [-1, 1], 1–4 dimensions.
+`love.math.noise(x [, y, z, w])` — simplex noise in [-1, 1], 1–4 dimensions.
 (General arithmetic, arrays, maps, closures, strings come from the FH language
 itself — see the FH docs under `src/3rdparty/FH`.)
 
@@ -582,26 +586,26 @@ its scope.
 ## Physics (Box2D) — `src/fhapi/physics.c`
 
 LÖVE's `love.physics` on Box2D 3.x. Everything you pass or get back is in
-**pixels and radians**; `love_physics_setMeter(px)` sets how many pixels make a
+**pixels and radians**; `love.physics.setMeter(px)` sets how many pixels make a
 Box2D metre (30 by default, as in LÖVE), and the bindings convert both ways.
 
 ```fh
 fn love_load() {
-    g_world = love_physics_newWorld(0, 900);          # gravity in px/s^2
-    love_world_setCallbacks(g_world, "on_hit", null); # function *names*
+    g_world = love.physics.newWorld(0, 900);          # gravity in px/s^2
+    love.world.setCallbacks(g_world, "on_hit", null); # function *names*
 
-    let ground = love_physics_newBody(g_world, 400, 580, "static");
-    love_physics_newFixture(ground, love_physics_newRectangleShape(800, 40), 1);
+    let ground = love.physics.newBody(g_world, 400, 580, "static");
+    love.physics.newFixture(ground, love.physics.newRectangleShape(800, 40), 1);
 
-    let ball = love_physics_newBody(g_world, 400, 100, "dynamic");
-    let f = love_physics_newFixture(ball, love_physics_newCircleShape(20), 1);
-    love_fixture_setRestitution(f, 0.6);
+    let ball = love.physics.newBody(g_world, 400, 100, "dynamic");
+    let f = love.physics.newFixture(ball, love.physics.newCircleShape(20), 1);
+    love.fixture.setRestitution(f, 0.6);
     return {};
 }
 
 fn on_hit(a, b, contact) { println("bump"); }
 
-fn love_update(dt, self) { love_world_update(g_world, 1.0 / 60.0); }
+fn love_update(dt, self) { love.world.update(g_world, 1.0 / 60.0); }
 ```
 
 The object model is LÖVE's: a **World** holds **Bodies**, a Body carries
@@ -610,7 +614,7 @@ connect two bodies. A child holds its parent alive, so — exactly as in LÖVE �
 a body the script stops referencing is eventually collected and leaves the
 world; keep your bodies in a variable.
 
-- **Module:** `love_physics_setMeter` / `getMeter`, `newWorld(gx, gy [, sleep])`,
+- **Module:** `love.physics.setMeter` / `getMeter`, `newWorld(gx, gy [, sleep])`,
   `newBody(world, x, y [, "static"|"dynamic"|"kinematic"])`,
   `newCircleShape([x, y,] r)`, `newRectangleShape(w, h)` or
   `(x, y, w, h [, angle])`, `newPolygonShape(x1, y1, ... )` (3–8 points, loose
@@ -641,10 +645,10 @@ world; keep your bodies in a variable.
   `getRadius`, `getPoint` (circle centre), `getPoints`, `getChildCount`.
 - **Joint:** `getType`, `getBodies`, `getAnchors`, `getReactionForce`,
   `getReactionTorque`, `getCollideConnected`, `destroy`, `isDestroyed`, plus
-  per-kind methods under `love_distancejoint_*`, `love_revolutejoint_*`,
-  `love_prismaticjoint_*`, `love_wheeljoint_*`, `love_weldjoint_*`,
-  `love_mousejoint_*`, `love_motorjoint_*`, `love_frictionjoint_*` and
-  `love_ropejoint_*`.
+  per-kind methods under `love.distancejoint.*`, `love.revolutejoint.*`,
+  `love.prismaticjoint.*`, `love.wheeljoint.*`, `love.weldjoint.*`,
+  `love.mousejoint.*`, `love.motorjoint.*`, `love.frictionjoint.*` and
+  `love.ropejoint.*` (also as methods: `joint:setLength(...)`).
 - **Contact** (the third argument to a collision callback):
   `getNormal`, `getPositions`, `getFriction`, `getRestitution`, `isTouching`,
   `getFixtures`.
@@ -658,7 +662,7 @@ look up (`opt/examples/fh/editor/world.fh`).
 Where this differs from LÖVE 11, and why:
 
 - **Callbacks are function names**, not function values: FH can only call a
-  global function by name from C. `love_world_setCallbacks(world, begin, end)`
+  global function by name from C. `love.world.setCallbacks(world, begin, end)`
   takes two names or `null`; only begin/end contact exist, because Box2D 3
   reports contacts as events collected during the step and has no post-solve
   event of LÖVE's shape. They are dispatched right after `world:update()`.
@@ -670,7 +674,7 @@ Where this differs from LÖVE 11, and why:
 - **`fixture:setSensor()` can only confirm what a fixture already is.** Box2D 3
   fixes that at creation time.
 - **Multiple return values come back as an array**, like everywhere else in
-  CLove: `let g = love_world_getGravity(w); let gx = g[0];`.
+  CLove: `let g = love.world.getGravity(w); let gx = g[0];`.
 
 Runnable example: `opt/examples/fh/physics` (a heap of falling shapes you can
 drag around with a mouse joint).
@@ -679,9 +683,9 @@ drag around with a mouse joint).
 
 CLove's own A* (`src/nav/nav.c`, plain C99): a **grid** of cells or a **graph**
 of 3D points joined by **directed** links, searched in slices. LÖVE has no
-`love.nav`. Every function is `love_nav_*` / `love.nav.*`, and grids, graphs and
+`love.nav`. Every function is `love.nav.*`, and grids, graphs and
 queries take their methods from `love.nav`, so `grid:setBlocked(x, y, true)` is
-`love_nav_setBlocked(grid, x, y, true)`. Indices are zero-based.
+`love.nav.setBlocked(grid, x, y, true)`. Indices are zero-based.
 
 ```fh
 let floor = love.nav.newGrid(64, 64);            # newGrid(w, h, true): diagonals
@@ -749,28 +753,28 @@ the scene package reads them back (`scene.nav_area()`, `nav_blocked_cells()`,
 PHYSFS-backed; reads see both the game's source (archive or directory) and the
 save directory, writes go to the save directory only.
 
-- **Read/write:** `love_filesystem_read(name)`, `write(name, data)`,
+- **Read/write:** `love.filesystem.read(name)`, `write(name, data)`,
   `append(name, data)`, `exists(name)`, `remove(name)`,
   `rename(old, new)`.
-- **Directories:** `love_filesystem_mkDir(name)`, `isDir(name)`,
+- **Directories:** `love.filesystem.mkDir(name)`, `isDir(name)`,
   `isSymLink(name)`, `enumerate(path) -> [names]` (list a directory's
   contents; requires `setIdentity` to have been called first).
-- **Metadata:** `love_filesystem_getInfo(path) -> [type, size, modtime,
+- **Metadata:** `love.filesystem.getInfo(path) -> [type, size, modtime,
   accesstime, createtime]` (`type` is `"file"`, `"directory"`, `"symlink"` or
-  `"other"`; returns `false` if the path doesn't exist), `love_filesystem_state(name [, mode])`
+  `"other"`; returns `false` if the path doesn't exist), `love.filesystem.state(name [, mode])`
   (`mode` is one of `"e"` exists, `"x"` executable, `"w"` writable, `"r"`
   readable, `"rw"`/`"wr"` both; defaults to `"e"`).
-- **Source & identity:** `love_filesystem_setSource(path)` / `getSource()`
+- **Source & identity:** `love.filesystem.setSource(path)` / `getSource()`
   set/get the directory or archive CLove reads the game from;
-  `love_filesystem_setIdentity(name)` picks the save directory (under the
-  OS's per-user app-data location) and `love_filesystem_getSaveDirectory([company, project])`
+  `love.filesystem.setIdentity(name)` picks the save directory (under the
+  OS's per-user app-data location) and `love.filesystem.getSaveDirectory([company, project])`
   returns its full path — call `setIdentity` before any write, `mkDir`, or
-  `enumerate` call. `love_filesystem_getUsrDir()` returns the platform user
-  directory. **`love_filesystem_getCurrentDirectory()` does not return the
+  `enumerate` call. `love.filesystem.getUsrDir()` returns the platform user
+  directory. **`love.filesystem.getCurrentDirectory()` does not return the
   current directory** despite the name -- it answers PhysFS's base directory,
   which is where the executable lives. For the directory the game was launched
   from, and against which its relative paths resolve, use
-  `love_filesystem_getWorkingDirectory()`.
+  `love.filesystem.getWorkingDirectory()`.
 
 ### Browsing outside PhysFS
 
@@ -780,37 +784,37 @@ walk the actual machine, and these three do not go through PhysFS at all:
 
 | Call | Returns |
 | --- | --- |
-| `love_filesystem_list(path)` | `[{ "name": string, "dir": bool }, ...]` for a real directory. Directories come first, then names, case-insensitively -- the order a file picker wants. `"."` and `".."` are left out. A directory that cannot be read (missing, no permission) gives `null` rather than raising, so a browser can show it empty and let the user walk back out. |
-| `love_filesystem_getWorkingDirectory()` | The process's working directory, which is where CLove loaded `main.fh` from. |
-| `love_filesystem_getHomeDirectory()` | The user's home directory, or `null`. Unlike `getUsrDir()` this needs no `setIdentity`. |
+| `love.filesystem.list(path)` | `[{ "name": string, "dir": bool }, ...]` for a real directory. Directories come first, then names, case-insensitively -- the order a file picker wants. `"."` and `".."` are left out. A directory that cannot be read (missing, no permission) gives `null` rather than raising, so a browser can show it empty and let the user walk back out. |
+| `love.filesystem.getWorkingDirectory()` | The process's working directory, which is where CLove loaded `main.fh` from. |
+| `love.filesystem.getHomeDirectory()` | The user's home directory, or `null`. Unlike `getUsrDir()` this needs no `setIdentity`. |
 
-Image loading takes absolute paths too — `love_graphics_newImage` reaches the
+Image loading takes absolute paths too — `love.graphics.newImage` reaches the
 file through `stdio`, not PhysFS — so a path chosen this way loads as it is.
 `opt/examples/fh/editor/browser.fh` is a complete picker built on these.
 
 ## Timer — `src/fhapi/timer.c`
 
-`love_timer_getTime`, `getDelta`, `getFPS`, `getAverageDelta`,
-`love_timer_sleep(ms)`.
+`love.timer.getTime`, `getDelta`, `getFPS`, `getAverageDelta`,
+`love.timer.sleep(ms)`.
 
 ## UI — `src/fhapi/ui.c`
 
 An immediate-mode GUI (microui): windows, panels, buttons, checkboxes, sliders,
 textboxes, labels, tree nodes, popups and a row/column layout system
-(`love_ui_begin` / `love_ui_end`, `love_ui_button`, `love_ui_slider`, ...).
-Build a UI between `love_ui_begin()` and `love_ui_end()`; the engine draws it
+(`love.ui.begin` / `love.ui.end`, `love.ui.button`, `love.ui.slider`, ...).
+Build a UI between `love.ui.begin()` and `love.ui.end()`; the engine draws it
 after `love_draw`, so anything you draw yourself sits underneath.
 
 A few widgets need their return value read the right way:
 
 | Call | Returns |
 | --- | --- |
-| `love_ui_button(label, opt)` | `true` on the frame it was clicked. |
-| `love_ui_checkbox(label, state, id)` | `true` on the frame it was clicked — the script keeps the state and flips it. |
-| `love_ui_slider(value, low, high, step, [id], [opt], [decimals])` | The edited value, so `x = love_ui_slider(x, ...)` is the usual form. |
-| `love_ui_number(value, step, [id], [opt], [decimals])` | The edited value, same as the slider but with no fixed range — drag to change, click to type. What an inspector wants for coordinates and sizes. |
-| `love_ui_pushId(key)` / `love_ui_popId()` | Nothing. microui hashes a widget's *label* into its id, so two list rows showing the same text are the same widget; wrap each row in a push/pop of something unique (an entity id, a loop index) to keep them apart. |
-| `love_ui_textbox(id, [seed_text], [opt])` | `[res, text]`. microui owns the buffer, keyed by `id`, so what the user types survives between frames; `seed_text` fills it the first time that id is seen. Compare `res` against `love_ui_res_state("submit")` / `"change"`. `love_ui_clear_textbox([id])` empties one box, or all of them when called with no argument. |
+| `love.ui.button(label, opt)` | `true` on the frame it was clicked. |
+| `love.ui.checkbox(label, state, id)` | `true` on the frame it was clicked — the script keeps the state and flips it. |
+| `love.ui.slider(value, low, high, step, [id], [opt], [decimals])` | The edited value, so `x = love.ui.slider(x, ...)` is the usual form. |
+| `love.ui.number(value, step, [id], [opt], [decimals])` | The edited value, same as the slider but with no fixed range — drag to change, click to type. What an inspector wants for coordinates and sizes. |
+| `love.ui.pushId(key)` / `love.ui.popId()` | Nothing. microui hashes a widget's *label* into its id, so two list rows showing the same text are the same widget; wrap each row in a push/pop of something unique (an entity id, a loop index) to keep them apart. |
+| `love.ui.textbox(id, [seed_text], [opt])` | `[res, text]`. microui owns the buffer, keyed by `id`, so what the user types survives between frames; `seed_text` fills it the first time that id is seen. Compare `res` against `love.ui.res_state("submit")` / `"change"`. `love.ui.clear_textbox([id])` empties one box, or all of them when called with no argument. |
 
 `decimals` is how many digits the value is shown with, 0 to 6, defaulting to
 microui's own 2 — pass 0 for a field that holds a whole number, like a grid
@@ -824,13 +828,13 @@ slot. Two widgets sharing an id also share one hover and one focus slot, and
 what that looks like is a control that only responds when it happens to be the
 last one drawn. Give each one a number of its own.
 
-`opt` values come from `love_ui_opt("noclose" / "noframe" / "notitle" /
+`opt` values come from `love.ui.opt("noclose" / "noframe" / "notitle" /
 "noresize" / "popup" / "autosize" / "nointeract" / "noscroll" / "expanded" /
-"closed")` and `love_ui_align("center" / "right")`; `nointeract` is what a
+"closed")` and `love.ui.align("center" / "right")`; `nointeract` is what a
 greyed-out control is made of — the widget draws but never hovers, focuses or
 fires;
 they are microui's `MU_OPT_*` bits and combine by addition. Passing `notitle +
-noresize` to `love_ui_begin_window` turns a window into a fixed panel — see
+noresize` to `love.ui.begin_window` turns a window into a fixed panel — see
 `opt/examples/fh/editor` for a docked-panel layout, and `opt/examples/fh/ui`
 for the plain widget gallery.
 
@@ -838,39 +842,39 @@ Three more calls exist for the awkward corners of microui's state:
 
 | Call | What it answers |
 | --- | --- |
-| `love_ui_mouse_over()` | Whether the pointer is over any window, panel or popup. A game drawing its own viewport underneath floating UI asks this before acting on a click, so a press meant for a window does not also land in the scene. |
-| `love_ui_capturesKeyboard()` | Whether microui is taking keystrokes — a text box being typed into, or any control being dragged. Ask this before acting on a bare-key shortcut, or typing a name fires every shortcut the name happens to contain. |
-| `love_ui_hovered()` | Whether the pointer is over the widget just built — ask straight after one and it answers for that one. microui keeps the hovered id and the last-built id, so this is all a tooltip needs; the alternative is keeping a table of rectangles in step by hand. |
-| `love_ui_setWindowRect(name, x, y, w, h)` | Moves or resizes a window microui has already seen. `love_ui_begin_window`'s rect applies only the first time — which is what makes a window stay where it was dragged, and what otherwise stops a script moving one. |
-| `love_ui_bringToFront(name)` | Raises a window above the others. Root containers draw in zindex order and microui only raises one when it is clicked, so anything that must stay on top says so every frame. |
-| `love_ui_popup_open(name)` | Whether that popup is on screen. `love_ui_begin_popup` still answers true on the frame the popup is being dismissed, so it cannot tell you this by itself. Call it from the window that opened the popup — the name is hashed against the id stack. |
-| `love_ui_setWindowOpen(name, open)` | Re-opens a window microui's own close button has latched shut. Once that button is pressed the container's open flag is 0 and `love_ui_begin_window` answers false for good. |
+| `love.ui.mouse_over()` | Whether the pointer is over any window, panel or popup. A game drawing its own viewport underneath floating UI asks this before acting on a click, so a press meant for a window does not also land in the scene. |
+| `love.ui.capturesKeyboard()` | Whether microui is taking keystrokes — a text box being typed into, or any control being dragged. Ask this before acting on a bare-key shortcut, or typing a name fires every shortcut the name happens to contain. |
+| `love.ui.hovered()` | Whether the pointer is over the widget just built — ask straight after one and it answers for that one. microui keeps the hovered id and the last-built id, so this is all a tooltip needs; the alternative is keeping a table of rectangles in step by hand. |
+| `love.ui.setWindowRect(name, x, y, w, h)` | Moves or resizes a window microui has already seen. `love.ui.begin_window`'s rect applies only the first time — which is what makes a window stay where it was dragged, and what otherwise stops a script moving one. |
+| `love.ui.bringToFront(name)` | Raises a window above the others. Root containers draw in zindex order and microui only raises one when it is clicked, so anything that must stay on top says so every frame. |
+| `love.ui.popup_open(name)` | Whether that popup is on screen. `love.ui.begin_popup` still answers true on the frame the popup is being dismissed, so it cannot tell you this by itself. Call it from the window that opened the popup — the name is hashed against the id stack. |
+| `love.ui.setWindowOpen(name, open)` | Re-opens a window microui's own close button has latched shut. Once that button is pressed the container's open flag is 0 and `love.ui.begin_window` answers false for good. |
 
 Two limits worth knowing: a window's rect is only applied the first time
 microui sees that window (there is no binding to move a live one afterwards),
-and a popup opened with `love_ui_open_popup` can only be dismissed by clicking
+and a popup opened with `love.ui.open_popup` can only be dismissed by clicking
 outside it.
 
-**Every widget, layout and draw call needs a container.** `love_ui_rect`,
-`love_ui_control_text`, `love_ui_text`, the layout calls and all the widgets
-read the top of one of microui's stacks, and only `love_ui_begin_window`,
-`love_ui_begin_panel` and `love_ui_begin_popup` push onto them. Calling one at
+**Every widget, layout and draw call needs a container.** `love.ui.rect`,
+`love.ui.control_text`, `love.ui.text`, the layout calls and all the widgets
+read the top of one of microui's stacks, and only `love.ui.begin_window`,
+`love.ui.begin_panel` and `love.ui.begin_popup` push onto them. Calling one at
 top level — from `love_draw`, say, to put a label next to the cursor — used to
 abort the process on an assertion inside microui; it now raises an ordinary
 script error, but the call still does nothing. Draw outside the UI with
-`love_geometry_*` and `love_graphics_print` instead.
+`love.geometry.*` and `love.graphics.print` instead.
 
 ## Two transform gotchas
 
-`love_graphics_setScissor(x, y, w, h)` passes its rectangle straight to
+`love.graphics.setScissor(x, y, w, h)` passes its rectangle straight to
 `glScissor`, whose origin is the **bottom** left of the window — every other
 drawing call in CLove measures from the top left. To clip a region `top` pixels
 down from the top, pass `y = window_height - top - h`.
 
-`love_graphics_scale()` and `love_graphics_rotate()` rebuild the current matrix
+`love.graphics.scale()` and `love.graphics.rotate()` rebuild the current matrix
 from the module's own scale/rotation state rather than composing into it (see
 `src/graphics/matrixstack.c`), so they are absolute setters, while
-`love_graphics_translate()` is relative and composes. A LÖVE-shaped
+`love.graphics.translate()` is relative and composes. A LÖVE-shaped
 `translate(); scale();` therefore loses the translation: scale first, then
 translate by the offset divided by the scale. `opt/examples/fh/editor` builds
 its camera that way.
@@ -878,7 +882,7 @@ its camera that way.
 ## Asynchronous loading — `src/fhapi/asset.c`
 
 Decoding a PNG is pure CPU work on a file: it needs no GPU and no reason to
-happen between two frames. `love_graphics_newImage()` does it anyway, on the
+happen between two frames. `love.graphics.newImage()` does it anyway, on the
 thread that is drawing — a 1536×1536 texture measures about 8 ms here, so
 eight of them is four dropped frames and a level's worth is a visible freeze.
 
@@ -887,20 +891,20 @@ handle back immediately.
 
 | Call | What it does |
 | --- | --- |
-| `love_asset_loadImage(path)` → job | Queues a raster image. Returns at once (microseconds). |
-| `love_asset_status(job)` → string | `"pending"`, `"ready"`, `"failed"`, or `"unknown"` (never issued, or already taken). |
-| `love_asset_take(job)` → Image | Uploads the decoded pixels and hands back an ordinary Image. The job is then gone. |
-| `love_asset_pending()` → number | How many jobs are still queued or running. |
+| `love.asset.loadImage(path)` → job | Queues a raster image. Returns at once (microseconds). |
+| `love.asset.status(job)` → string | `"pending"`, `"ready"`, `"failed"`, or `"unknown"` (never issued, or already taken). |
+| `love.asset.take(job)` → Image | Uploads the decoded pixels and hands back an ordinary Image. The job is then gone. |
+| `love.asset.pending()` → number | How many jobs are still queued or running. |
 
 ```fh
 fn love_load() {
-    let self = {"job": love_asset_loadImage("level/bg.png"), "bg": null};
+    let self = {"job": love.asset.loadImage("level/bg.png"), "bg": null};
     return self;                       # the frame is not delayed at all
 }
 
 fn love_update(dt, self) {
-    if (self.job != 0 && love_asset_status(self.job) == "ready") {
-        self.bg = love_asset_take(self.job);
+    if (self.job != 0 && love.asset.status(self.job) == "ready") {
+        self.bg = love.asset.take(self.job);
         self.job = 0;
     }
 }
@@ -914,17 +918,17 @@ Things worth knowing:
   and leave the rest for the next one. `opt/examples/fh/async` does exactly
   that, in six lines.
 - **`take()` on a job that is not ready is an error**, not a wait — check
-  `love_asset_status()` first. So is taking one twice: after a `take()` the
+  `love.asset.status()` first. So is taking one twice: after a `take()` the
   handle reads `"unknown"`.
-- **A failed job stays `"failed"`** until you take it, and `love_asset_take()`
+- **A failed job stays `"failed"`** until you take it, and `love.asset.take()`
   then raises an error naming the file. A missing path fails the same way a
-  missing path fails in `love_graphics_newImage()`, only later.
-- **Vector art is refused.** `love_asset_loadImage("x.svg")` raises an error:
+  missing path fails in `love.graphics.newImage()`, only later.
+- **Vector art is refused.** `love.asset.loadImage("x.svg")` raises an error:
   `src/graphics/svg.c` keeps one shared `NSVGrasterizer`, so two workers
   rasterizing at once would corrupt it — and an SVG measures about a
   millisecond, so there is nothing to win. Load `.svg` with
-  `love_graphics_newImage()`.
-- **The pool sizes itself** from `love_system_getProcessorCount()` minus one
+  `love.graphics.newImage()`.
+- **The pool sizes itself** from `love.system.getProcessorCount()` minus one
   (at most eight), so the frame still gets a core.
 - **Audio is not in this yet.** A streaming source already decodes as it
   plays, which is the same idea by another route; a static source still loads
@@ -934,9 +938,9 @@ Things worth knowing:
 
 ## System — `src/fhapi/system.c`
 
-`love_system_getOS()`, `love_system_getProcessorCount()`,
-`love_system_getClipboardText()` / `setClipboardText(text)`, and
-`love_system_getPowerInfo()` → `[state, seconds, percent]` (SDL's words;
+`love.system.getOS()`, `love.system.getProcessorCount()`,
+`love.system.getClipboardText()` / `setClipboardText(text)`, and
+`love.system.getPowerInfo()` → `[state, seconds, percent]` (SDL's words;
 `seconds` and `percent` are `-1` when the platform will not say).
 
 `src/system.c` was compiled behind `#ifdef USE_LUA`, so this module existed
@@ -944,7 +948,7 @@ on the Lua side and simply was not built for FH.
 
 ## System / misc — `src/fhapi/love.c`
 
-`love_getVersion() -> [major, minor, revision, codename]`.
+`love.getVersion() -> [major, minor, revision, codename]`.
 
 FH's `json_stringify(value, [pretty])` (also `json.stringify`) takes an optional second argument:
 `true` switches from the compact single line to indented output, which is what

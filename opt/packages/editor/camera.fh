@@ -87,18 +87,18 @@ fn cam_input(app, dt, inside) {
 	# Polled, not event-driven, because holding an arrow key should keep
 	# panning -- unlike the one-shot shortcuts in main.fh, which come from
 	# love_keypressed().
-	if (inside && !love_ui_capturesKeyboard()) {
+	if (inside && !love.ui.capturesKeyboard()) {
 		let speed = 600 * dt / app.cam.zoom;
-		if (love_keyboard_isDown("left"))  { app.cam.x = app.cam.x - speed; }
-		if (love_keyboard_isDown("right")) { app.cam.x = app.cam.x + speed; }
-		if (love_keyboard_isDown("up"))    { app.cam.y = app.cam.y - speed; }
-		if (love_keyboard_isDown("down"))  { app.cam.y = app.cam.y + speed; }
+		if (love.keyboard.isDown("left"))  { app.cam.x = app.cam.x - speed; }
+		if (love.keyboard.isDown("right")) { app.cam.x = app.cam.x + speed; }
+		if (love.keyboard.isDown("up"))    { app.cam.y = app.cam.y - speed; }
+		if (love.keyboard.isDown("down"))  { app.cam.y = app.cam.y + speed; }
 	}
 
 	# Drag to pan: right button, middle button, or space with the left
 	# one. Three ways in because the first thing anyone tries differs.
-	let want_pan = love_mouse_isDown("r") || love_mouse_isDown("m") ||
-		(love_keyboard_isDown("space") && love_mouse_isDown("l"));
+	let want_pan = love.mouse.isDown("r") || love.mouse.isDown("m") ||
+		(love.keyboard.isDown("space") && love.mouse.isDown("l"));
 
 	if (want_pan && inside) {
 		if (!app.panning) {
@@ -121,14 +121,14 @@ fn cam_input(app, dt, inside) {
 # away. Scaling first and translating after composes correctly, which is
 # why the offsets are divided by the zoom.
 fn cam_push(app) {
-	love_graphics_push();
-	love_graphics_scale(app.cam.zoom, app.cam.zoom);
-	love_graphics_translate((app.vp_x - app.cam.x * app.cam.zoom) / app.cam.zoom,
+	love.graphics.push();
+	love.graphics.scale(app.cam.zoom, app.cam.zoom);
+	love.graphics.translate((app.vp_x - app.cam.x * app.cam.zoom) / app.cam.zoom,
 	                        (app.vp_y - app.cam.y * app.cam.zoom) / app.cam.zoom);
 	return 0;
 }
 
 fn cam_pop(app) {
-	love_graphics_pop();
+	love.graphics.pop();
 	return 0;
 }

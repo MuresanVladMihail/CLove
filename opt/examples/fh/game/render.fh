@@ -34,11 +34,11 @@ fn Renderer(assets) {
 				}
 				if (len(mine) == 0) { continue; }
 
-				let batch = love_graphics_newSpriteBatch(img, len(mine));
+				let batch = love.graphics.newSpriteBatch(img, len(mine));
 				for (let c = 0; c < len(mine); c++) {
 					let cell = mine[c];
 					let src = scene.tile_source(sheet, cell[3], cell[4]);
-					love_graphics_batch_add(batch, assets.quad(sheet.path, src),
+					love.graphics.batch.add(batch, assets.quad(sheet.path, src),
 						cell[0] * size[0], cell[1] * size[1], 0,
 						size[0] * 1.0 / sheet.tile_w, size[1] * 1.0 / sheet.tile_h);
 				}
@@ -49,11 +49,11 @@ fn Renderer(assets) {
 	};
 
 	self.draw_tiles = fn() {
-		love_graphics_setColor(255, 255, 255, 255);
+		love.graphics.setColor(255, 255, 255, 255);
 		for (let i = 0; i < len(self.batches); i++) {
 			# the batches are in layer order, back first, the way the entities are
 			if (!self.batches[i][0].visible) { continue; }
-			love_graphics_draw(self.batches[i][1], 0, 0);
+			love.graphics.draw(self.batches[i][1], 0, 0);
 		}
 		return 0;
 	};
@@ -63,21 +63,21 @@ fn Renderer(assets) {
 	self.draw_shape = fn(scene, e, pos, angle) {
 		let size = scene.size(e);
 		if (scene.fixture(e).shape == "circle") {
-			love_geometry_circle("fill", pos[0], pos[1], size[0] * 0.5, 32);
+			love.geometry.circle("fill", pos[0], pos[1], size[0] * 0.5, 32);
 			return 0;
 		}
-		love_geometry_rectangle("fill", pos[0], pos[1], size[0], size[1],
+		love.geometry.rectangle("fill", pos[0], pos[1], size[0], size[1],
 			angle, 1, 1, size[0] * 0.5, size[1] * 0.5);
 		return 0;
 	};
 
 	self.draw_entity = fn(scene, e, body) {
-		let pos = love_body_getPosition(body);
-		let angle = love_body_getAngle(body);
+		let pos = love.body.getPosition(body);
+		let angle = love.body.getAngle(body);
 		let size = scene.size(e);
 		let colour = scene.color(e);
 
-		love_graphics_setColor(colour[0], colour[1], colour[2], 255);
+		love.graphics.setColor(colour[0], colour[1], colour[2], 255);
 
 		let path = scene.sprite_path(e);
 		let img = assets.image(path);
@@ -88,18 +88,18 @@ fn Renderer(assets) {
 		# then the crop's size is what gets scaled onto the entity, not the
 		# image's.
 		let crop = scene.sprite_quad(e);
-		let iw = love_image_getWidth(img);
-		let ih = love_image_getHeight(img);
+		let iw = love.image.getWidth(img);
+		let ih = love.image.getHeight(img);
 
 		if (crop == null) {
-			love_graphics_draw(img, pos[0], pos[1], angle,
+			love.graphics.draw(img, pos[0], pos[1], angle,
 				size[0] / iw, size[1] / ih, iw * 0.5, ih * 0.5);
 			return 0;
 		}
 
 		iw = crop[2];
 		ih = crop[3];
-		love_graphics_draw(img, assets.quad(path, crop), pos[0], pos[1], angle,
+		love.graphics.draw(img, assets.quad(path, crop), pos[0], pos[1], angle,
 			size[0] / iw, size[1] / ih, iw * 0.5, ih * 0.5);
 		return 0;
 	};

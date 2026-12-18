@@ -41,9 +41,9 @@ fn NavMode(spec) {
 	mode.draw_hover = fn(app, cell, shift) {
 		let r = tiles_cell_rect(app, cell[0], cell[1]);
 		let c = mode.hover_colour(app, cell, shift);
-		love_graphics_setColor(c[0], c[1], c[2], 230);
-		love_geometry_rectangle("line", r[0], r[1], r[2], r[3]);
-		love_graphics_setColor(255, 255, 255, 255);
+		love.graphics.setColor(c[0], c[1], c[2], 230);
+		love.geometry.rectangle("line", r[0], r[1], r[2], r[3]);
+		love.graphics.setColor(255, 255, 255, 255);
 		return 0;
 	};
 

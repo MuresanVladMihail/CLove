@@ -4,9 +4,9 @@
 # rectangle -- and walks from `from` to `to` over a duration, following an
 # easing curve. Steps can be chained, delayed, looped and run backwards.
 #
-#   let t = love_tween_new(from, to, duration [, easing [, delay]]);
-#   love_tween_update(t, dt);       # true once it is finished
-#   let v = love_tween_get(t);      # a number in, a number out
+#   let t = love.tween.new(from, to, duration [, easing [, delay]]);
+#   love.tween.update(t, dt);       # true once it is finished
+#   let v = love.tween.get(t);      # a number in, a number out
 #
 #   SPACE  replay      L  loop the chained one      escape  quit
 #
@@ -28,7 +28,7 @@ fn love_load() {
 
 fn love_keypressed(key) {
 	let k = key[0];
-	if (k == "escape") { love_event_quit(); }
+	if (k == "escape") { love.event.quit(); }
 	elif (k == "space") { APP.mover.replay(); }
 	elif (k == "l") { APP.mover.toggle_loop(); }
 	return 0;
@@ -41,15 +41,15 @@ fn love_update(dt, app) {
 }
 
 fn love_draw(app) {
-	love_graphics_setBackgroundColor(22, 24, 32);
+	love.graphics.setBackgroundColor(22, 24, 32);
 
 	app.gallery.draw(20, 60);
 	app.mover.draw();
 
-	love_graphics_setColor(235, 235, 245);
-	love_graphics_print("love.tween -- 31 easings, chaining, looping, yoyo", 20, 16);
-	love_graphics_setColor(150, 155, 170);
-	love_graphics_print("SPACE replay    L loop: " + app.mover.mode() +
+	love.graphics.setColor(235, 235, 245);
+	love.graphics.print("love.tween -- 31 easings, chaining, looping, yoyo", 20, 16);
+	love.graphics.setColor(150, 155, 170);
+	love.graphics.print("SPACE replay    L loop: " + app.mover.mode() +
 		"    escape quit", 20, 36);
 	return 0;
 }

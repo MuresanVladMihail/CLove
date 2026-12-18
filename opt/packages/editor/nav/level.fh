@@ -123,7 +123,7 @@ fn NavLevel(app) {
 				nav_max_area();
 			return null;
 		}
-		grid = love_nav_newGrid(w, h, nav.diagonal);
+		grid = love.nav.newGrid(w, h, nav.diagonal);
 		let cells = level.blocked_cells();
 		for (let i = 0; i < len(cells); i++) {
 			grid:setBlocked(cells[i][0] - area[0], cells[i][1] - area[1], true);

@@ -8,8 +8,8 @@ fn Emitters(img, x, y) {
 	let self = { "all": presets(img), "which": 0, "x": x, "y": y };
 
 	for (let i = 0; i < len(self.all); i++) {
-		love_particleSystem_setPosition(self.all[i].system, self.x, self.y);
-		love_particleSystem_start(self.all[i].system);
+		love.particleSystem.setPosition(self.all[i].system, self.x, self.y);
+		love.particleSystem.start(self.all[i].system);
 	}
 
 	self.current = fn() { return self.all[self.which]; };
@@ -26,7 +26,7 @@ fn Emitters(img, x, y) {
 	};
 
 	self.burst = fn() {
-		love_particleSystem_emit(self.current().system, BURST);
+		love.particleSystem.emit(self.current().system, BURST);
 		return 0;
 	};
 
@@ -36,21 +36,21 @@ fn Emitters(img, x, y) {
 		# moveTo, not setPosition: it interpolates the particles born during
 		# this step along the way, so a fast emitter draws a line rather than
 		# a dotted one.
-		love_particleSystem_moveTo(ps, self.x, self.y);
-		love_particleSystem_update(ps, dt);
+		love.particleSystem.moveTo(ps, self.x, self.y);
+		love.particleSystem.update(ps, dt);
 		return 0;
 	};
 
 	self.draw = fn() {
 		let preset = self.current();
 
-		love_graphics_setColor(255, 255, 255);
-		if (preset.additive) { love_graphics_setBlendMode("additive"); }
-		love_graphics_draw(preset.system);
-		love_graphics_setBlendMode("alpha");
+		love.graphics.setColor(255, 255, 255);
+		if (preset.additive) { love.graphics.setBlendMode("additive"); }
+		love.graphics.draw(preset.system);
+		love.graphics.setBlendMode("alpha");
 		return 0;
 	};
 
-	self.count = fn() { return love_particleSystem_getCount(self.current().system); };
+	self.count = fn() { return love.particleSystem.getCount(self.current().system); };
 	return self;
 }
