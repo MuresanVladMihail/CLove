@@ -411,6 +411,19 @@ The masks are 8-bit coverage buffers built per shape and only over that shape's
 device-space bounds, so the cost is proportional to what is actually clipped:
 on a 2.9 MB, 1029-path cairo drawing it is ~5% of the rasterization time.
 
+## Graphics backends (in progress)
+
+The OpenGL code is moving behind a C backend interface so that a Metal
+backend can sit next to it. `docs/GRAPHICS_BACKEND.md` is the binding spec;
+read it before changing graphics code, the graphics headers in `src/include/`,
+`src/scene3d/render.c` or the shader bindings. Done so far (phase 0a): the
+spec, a draft `src/graphics/backend/backend.h` that the engine does not build
+yet (`tests/gfx_backend/check.sh` keeps it valid C99), and golden images.
+`tests/golden/run_golden.sh [--3d]` draws every scene in `tests/golden/scenes`
+and compares it bit for bit with `tests/golden/expected`; the refactor must
+keep them identical. It runs clove only on Linux, and through Docker on a
+Mac, so it opens no window there.
+
 ## Platform gotchas
 
 - **Wayland and EGL on Linux**: under Wayland (and X11 with
