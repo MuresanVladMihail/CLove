@@ -11,345 +11,132 @@
 #include <string.h>
 #include <stdio.h>
 
-#include "../3rdparty/slre/slre.h"
-
 #include "../include/shader.h"
-#include "../include/gl.h"
 #include "../include/graphics.h"
+#include "../include/image.h"
+#include "../include/utils.h"
 
 static struct {
     graphics_Shader *activeShader;
     graphics_Shader defaultShader;
-    int maxTextureUnits;
 } moduleData;
 
-bool graphics_Shader_compileAndAttachShaderRaw(graphics_Shader *program, GLenum shaderType, char const *code) {
-    GLuint shader = glCreateShader(shaderType);
-    glShaderSource(shader, 1, (GLchar const **) &code, NULL);
-    glCompileShader(shader);
-
-    GLint compileStatus = GL_FALSE;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &compileStatus);
-
-    // Capture compile log (even on success, for warnings).
-    GLint infoLen = 0;
-    glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &infoLen);
-    char *log = (char *) malloc((size_t) (infoLen > 0 ? infoLen : 1));
-    if (infoLen > 0) {
-        glGetShaderInfoLog(shader, infoLen, NULL, log);
+/* A log the backend gave (malloc'd or NULL) as the shader keeps it: "" for
+ * none. NULL only when memory ran out. */
+static char *graphics_Shader_log(char *log) {
+    if (log) {
+        return log;
     }
-    log[(infoLen > 0 ? infoLen - 1 : 0)] = 0;
-
-    switch (shaderType) {
-        case GL_VERTEX_SHADER:
-            free(program->warnings.vertex);
-            program->warnings.vertex = log;
-            break;
-        case GL_FRAGMENT_SHADER:
-            free(program->warnings.fragment);
-            program->warnings.fragment = log;
-            break;
-        default:
-            free(log);
-            log = NULL;
-            break;
+    char *empty = malloc(1);
+    if (empty) {
+        *empty = 0;
     }
+    return empty;
+}
 
-    if (compileStatus != GL_TRUE) {
-        clove_error("%s %s\n",
-                    shaderType == GL_VERTEX_SHADER ? "vertex shader compile error" : "fragment shader compile error",
-                    log ? log : "(no log)");
-#ifdef CLOVE_ES
-        /* What most often breaks a shader that compiles on desktop. */
-        clove_error("%s\n", "(GLSL ES 3.00 has no implicit int -> float conversion: "
-                            "write 1.0, not 1, where a float is meant)");
-#endif
-        glDeleteShader(shader);
+static void graphics_Shader_freeWarnings(graphics_Shader *shader) {
+    free(shader->warnings.vertex);
+    free(shader->warnings.fragment);
+    free(shader->warnings.program);
+    shader->warnings.vertex = shader->warnings.fragment = shader->warnings.program = NULL;
+}
+
+/* What master printed for a failure (shader.c's compile and link errors);
+ * the backend's log already carries GL ES's hint on ES. */
+static graphics_ShaderCompileStatus graphics_Shader_report(const clove_gfx_shader_result *result) {
+    switch (result->status) {
+    case CLOVE_GFX_SHADER_VERTEX_ERROR:
+        clove_error("%s %s\n", "vertex shader compile error",
+                    result->vertex_log && *result->vertex_log ? result->vertex_log : "(no log)");
+        return graphics_ShaderCompileStatus_vertexError;
+    case CLOVE_GFX_SHADER_FRAGMENT_ERROR:
+        clove_error("%s %s\n", "fragment shader compile error",
+                    result->fragment_log && *result->fragment_log ? result->fragment_log
+                                                                  : "(no log)");
+        return graphics_ShaderCompileStatus_fragmentError;
+    default: /* LINK_ERROR, UNSUPPORTED, no backend */
+        clove_error("ERROR OpenGL : unable to compile shader\n");
+        clove_error("%s", result->program_log ? result->program_log : "");
+        return graphics_ShaderCompileStatus_linkError;
+    }
+}
+
+/* One unit per extra sampler slot (1..): the reflection numbers them in
+ * alphabetical order of their names, as master's units were. */
+static bool graphics_Shader_allocateUnits(graphics_Shader *shader) {
+    int slots = 0;
+    for (int i = 0; i < shader->reflection.count; ++i) {
+        const clove_gfx_uniform *u = &shader->reflection.uniforms[i];
+        if (u->type == CLOVE_GFX_UNIFORM_SAMPLER_2D && u->slot > slots) {
+            slots = u->slot;
+        }
+    }
+    shader->textureUnitCount = slots;
+    shader->textureUnits = slots > 0 ? calloc((size_t)slots, sizeof(*shader->textureUnits)) : NULL;
+    if (slots > 0 && !shader->textureUnits) {
+        shader->textureUnitCount = 0;
         return false;
     }
-
-    glAttachShader(program->program, shader);
-    glDeleteShader(shader);
+    for (int s = 0; s < slots; ++s) {
+        shader->textureUnits[s].slot = s + 1;
+    }
     return true;
-}
-
-bool graphics_Shader_compileAndAttachShader(graphics_Shader *shader, GLenum shaderType, char const *code) {
-    GLchar const *header;
-    GLchar const *footer;
-    int headerlen = 0;
-    int footerlen = 0;
-    switch (shaderType) {
-        case GL_VERTEX_SHADER:
-            header = vertexHeader;
-            headerlen = sizeof(vertexHeader) - 1;
-            footer = vertexFooter;
-            footerlen = sizeof(vertexFooter) - 1;
-            break;
-        case GL_FRAGMENT_SHADER:
-            header = fragmentHeader;
-            headerlen = sizeof(fragmentHeader) - 1;
-            footer = fragmentFooter;
-            footerlen = sizeof(fragmentFooter) - 1;
-            break;
-        default:
-            return false;
-    }
-    size_t codelen = strlen(code);
-    GLchar *combinedCode = malloc(headerlen + footerlen + codelen + 1);
-    memcpy(combinedCode, header, headerlen);
-    memcpy(combinedCode + headerlen, (GLchar const*)code, codelen);
-    memcpy(combinedCode + headerlen + codelen, footer, footerlen+1); // include zero terminator
-
-    bool state = graphics_Shader_compileAndAttachShaderRaw(shader, shaderType, combinedCode);
-
-    free(combinedCode);
-
-    return state;
-}
-
-static int compareUniformInfo(graphics_ShaderUniformInfo const *a, graphics_ShaderUniformInfo const *b) {
-    return strcmp(a->name, b->name);
-}
-
-int graphics_shader_toLoveComponents(GLenum type) {
-    switch (type) {
-        case GL_BOOL:
-        case GL_INT:
-        case GL_FLOAT:
-            return 1;
-
-        case GL_BOOL_VEC2:
-        case GL_INT_VEC2:
-        case GL_FLOAT_VEC2:
-        case GL_FLOAT_MAT2:
-            return 2;
-
-        case GL_BOOL_VEC3:
-        case GL_INT_VEC3:
-        case GL_FLOAT_VEC3:
-        case GL_FLOAT_MAT3:
-            return 3;
-
-
-        case GL_BOOL_VEC4:
-        case GL_INT_VEC4:
-        case GL_FLOAT_VEC4:
-        case GL_FLOAT_MAT4:
-            return 4;
-
-        default:
-            return 0;
-    };
-}
-
-graphics_ShaderUniformType graphics_shader_toLoveType(GLenum type) {
-    switch (type) {
-        case GL_BOOL:
-        case GL_BOOL_VEC2:
-        case GL_BOOL_VEC3:
-        case GL_BOOL_VEC4:
-            return graphics_ShaderUniformType_bool;
-
-        case GL_INT:
-        case GL_INT_VEC2:
-        case GL_INT_VEC3:
-        case GL_INT_VEC4:
-            return graphics_ShaderUniformType_int;
-
-        case GL_FLOAT:
-        case GL_FLOAT_VEC2:
-        case GL_FLOAT_VEC3:
-        case GL_FLOAT_VEC4:
-        case GL_FLOAT_MAT2:
-        case GL_FLOAT_MAT3:
-        case GL_FLOAT_MAT4:
-            return graphics_ShaderUniformType_float;
-
-        case GL_SAMPLER_2D:
-            return graphics_ShaderUniformType_sampler;
-
-        default:
-            return graphics_ShaderUniformType_none;
-    };
-}
-
-static void readShaderUniforms(graphics_Shader *shader) {
-    shader->uniformLocations.projection = glGetUniformLocation(shader->program, "projection");
-    shader->uniformLocations.view = glGetUniformLocation(shader->program, "view");
-    shader->uniformLocations.model = glGetUniformLocation(shader->program, "model");
-    shader->uniformLocations.textureRect = glGetUniformLocation(shader->program, "textureRect");
-    shader->uniformLocations.tex = glGetUniformLocation(shader->program, DEFAULT_SAMPLER);
-    shader->uniformLocations.color = glGetUniformLocation(shader->program, "color");
-    shader->uniformLocations.size = glGetUniformLocation(shader->program, "size");
-
-    int maxLength;
-    glGetProgramiv(shader->program, GL_ACTIVE_UNIFORMS, &shader->uniformCount);
-    glGetProgramiv(shader->program, GL_ACTIVE_UNIFORM_MAX_LENGTH, &maxLength);
-
-    // This wastes some memory, but it's also relatively fast
-    shader->uniforms = (graphics_ShaderUniformInfo *) malloc(sizeof(graphics_ShaderUniformInfo) * shader->uniformCount);
-    for (int i = 0; i < shader->uniformCount; ++i) {
-        graphics_ShaderUniformInfo *info = shader->uniforms + i;
-        info->name = (char *) malloc(maxLength);
-        glGetActiveUniform(shader->program, i, maxLength, NULL, &info->elements, &info->type, info->name);
-
-        info->location = glGetUniformLocation(shader->program, info->name);
-        info->extra = 0;
-
-        char *suffix = strstr(info->name, "[0]");
-        if (suffix) {
-            *suffix = 0;
-        }
-    }
-
-    qsort(shader->uniforms, shader->uniformCount, sizeof(graphics_ShaderUniformInfo),
-          (int(*)(void const *, void const *)) compareUniformInfo);
-}
-
-
-static void allocateTextureUnits(graphics_Shader *shader) {
-    shader->textureUnitCount = 0;
-
-    for (int i = 0; i < shader->uniformCount; ++i) {
-        if (shader->uniforms[i].type == GL_SAMPLER_2D &&
-            strcmp(shader->uniforms[i].name, DEFAULT_SAMPLER) != 0) {
-            ++shader->textureUnitCount;
-        }
-    }
-
-    shader->textureUnits =
-            malloc(sizeof(graphics_ShaderTextureUnitInfo) * shader->textureUnitCount);
-
-    int currentUnit = 0;
-    glUseProgram(shader->program);
-
-    for (int i = 0; i < shader->uniformCount; ++i) {
-        if (shader->uniforms[i].type == GL_SAMPLER_2D &&
-            strcmp(shader->uniforms[i].name, DEFAULT_SAMPLER) != 0) {
-            glUniform1i(shader->uniforms[i].location, currentUnit + 1);
-
-            shader->uniforms[i].extra = shader->textureUnits + currentUnit;
-            shader->textureUnits[currentUnit].unit = currentUnit + 1;
-            shader->textureUnits[currentUnit].texture = NULL;
-
-            ++currentUnit;
-        }
-    }
 }
 
 graphics_ShaderCompileStatus graphics_Shader_new(graphics_Shader *shader, char const *vertexCode,
                                                  char const *fragmentCode) {
     memset(shader, 0, sizeof(*shader));
-    shader->warnings.vertex = malloc(1);
-    shader->warnings.fragment = malloc(1);
-    shader->warnings.program = malloc(1);
-    *shader->warnings.vertex = *shader->warnings.fragment = *shader->warnings.program = 0;
-
-    if (!vertexCode) {
-        vertexCode = defaultVertexSource;
+    const clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_LOVE_2D, vertexCode, fragmentCode, NULL};
+    clove_gfx_shader_result result = {CLOVE_GFX_SHADER_LINK_ERROR, NULL, NULL, NULL};
+    shader->shader = clove_gfx ? clove_gfx->shader_new(&desc, &shader->reflection, &result) : NULL;
+    shader->warnings.vertex = graphics_Shader_log(result.vertex_log);
+    shader->warnings.fragment = graphics_Shader_log(result.fragment_log);
+    shader->warnings.program = graphics_Shader_log(result.program_log);
+    if (!shader->shader) {
+        graphics_ShaderCompileStatus status = graphics_Shader_report(&result);
+        graphics_Shader_freeWarnings(shader);
+        return status;
     }
-
-    if (!fragmentCode) {
-        fragmentCode = defaultFragmentSource;
+    shader->gfx = clove_gfx;
+    if (!graphics_Shader_allocateUnits(shader)) {
+        clove_error("Error: out of memory for a shader's texture units\n");
     }
-
-    shader->program = glCreateProgram();
-
-    if (!graphics_Shader_compileAndAttachShader(shader, GL_VERTEX_SHADER, vertexCode)) {
-        return graphics_ShaderCompileStatus_vertexError;
-    }
-
-    if (!graphics_Shader_compileAndAttachShader(shader, GL_FRAGMENT_SHADER, fragmentCode)) {
-        return graphics_ShaderCompileStatus_fragmentError;
-    }
-
-    glBindAttribLocation(shader->program, 0, "vPos");
-    glBindAttribLocation(shader->program, 1, "vUV");
-    glBindAttribLocation(shader->program, 2, "vColor");
-    glLinkProgram(shader->program);
-
-    int linkState;
-    glGetProgramiv(shader->program, GL_LINK_STATUS, &linkState);
-    if (linkState != GL_TRUE) {
-        clove_error("ERROR OpenGL : unable to compile shader\n");
-        char shader_link_error[4096];
-        glGetProgramInfoLog(shader->program, sizeof(shader_link_error), NULL, shader_link_error);
-        clove_error("%s", shader_link_error);
-        return graphics_ShaderCompileStatus_linkError;
-    }
-
-    readShaderUniforms(shader);
-
-    allocateTextureUnits(shader);
-    graphics_checkGLError("graphics_Shader_new");
-
     shader->customShader = false;
-
     return graphics_ShaderCompileStatus_okay;
 }
 
+/* With the backend that made it: without GL after a shutdown. */
 void graphics_Shader_free(graphics_Shader *shader) {
-    for (int i = 0; i < shader->uniformCount; ++i) {
-        free(shader->uniforms[i].name);
-    }
-    free(shader->warnings.vertex);
-    free(shader->warnings.fragment);
-    free(shader->warnings.program);
     for (int i = 0; i < shader->textureUnitCount && shader->textureUnits; ++i) {
         graphics_ShaderTextureUnit_set(&shader->textureUnits[i], NULL);
     }
     free(shader->textureUnits);
-    free(shader->uniforms);
-    glDeleteProgram(shader->program);
+    shader->textureUnits = NULL;
+    shader->textureUnitCount = 0;
+    graphics_Shader_freeWarnings(shader);
+    if (shader->gfx && shader->shader) {
+        shader->gfx->shader_free(shader->shader); /* its reflection too */
+    }
+    shader->shader = NULL;
+    shader->gfx = NULL;
+    memset(&shader->reflection, 0, sizeof(shader->reflection));
+    if (moduleData.activeShader == shader) {
+        moduleData.activeShader = &moduleData.defaultShader;
+    }
 }
 
-void graphics_Shader_activate(mat4x4 const *projection, mat4x4 const *view, mat4x4 const *model,
-                              graphics_Quad const *textureRect, float const *useColor, float ws, float hs) {
-    glUseProgram(moduleData.activeShader->program);
-    float s[2] = {ws, hs};
-    /* A glGet on every draw can stall a GL pipeline, so this check is for
-     * CLOVE_GL_DEBUG=1 only. */
-    if (graphics_isGLDebug()) {
-        GLint currentProg = 0;
-        glGetIntegerv(GL_CURRENT_PROGRAM, &currentProg);
-        if (currentProg == 0) {
-            printf("NO CURRENT PROGRAM in graphics_Shader_activate!\n");
-        }
+clove_gfx_shader *graphics_Shader_prepareDraw(void) {
+    graphics_Shader *shader = moduleData.activeShader;
+    if (!clove_gfx || !shader || !shader->shader || shader->gfx != clove_gfx) {
+        return NULL;
     }
-
-    glUniform1i(moduleData.activeShader->uniformLocations.tex, 0);
-    glUniformMatrix4fv(moduleData.activeShader->uniformLocations.projection, 1, 0, (GLfloat const *) projection);
-    glUniformMatrix4fv(moduleData.activeShader->uniformLocations.view, 1, 0, (GLfloat const *) view);
-    glUniformMatrix4fv(moduleData.activeShader->uniformLocations.model, 1, 0, (GLfloat const *) model);
-    // Pack mat2 as column-major: [col0.xy, col1.xy]
-    GLfloat rectMat[4] = {
-        (GLfloat) textureRect->x, (GLfloat) textureRect->y, // column 0 = offset
-        (GLfloat) textureRect->w, (GLfloat) textureRect->h // column 1 = scale
-    };
-
-    glUniformMatrix2fv(
-        moduleData.activeShader->uniformLocations.textureRect,
-        1,
-        GL_FALSE,
-        rectMat
-    );
-    glUniform4fv(moduleData.activeShader->uniformLocations.color, 1, useColor);
-    glUniform2fv(moduleData.activeShader->uniformLocations.size, 1, s);
-
-    for (int i = 0; i < moduleData.activeShader->textureUnitCount; ++i) {
-        int unit = moduleData.activeShader->textureUnits[i].unit;
-        graphics_TextureRef const *ref = moduleData.activeShader->textureUnits[i].texture;
-        GLuint tex = ref ? ref->texID : 0;
-
-        // Unit 0 is owned by the draw call (Batch/Image). Don't override it here.
-        if (unit == 0) continue;
-        if (tex == 0) continue;
-
-        glActiveTexture(GL_TEXTURE0 + unit);
-        glBindTexture(GL_TEXTURE_2D, tex);
+    for (int i = 0; i < shader->textureUnitCount; ++i) {
+        const graphics_TextureRef *ref = shader->textureUnits[i].texture;
+        clove_gfx->shader_texture(shader->shader, shader->textureUnits[i].slot,
+                                  ref ? ref->texture : NULL);
     }
-
-    glActiveTexture(GL_TEXTURE0);
+    clove_gfx->shader_use(shader->shader);
+    return shader->shader;
 }
 
 bool graphics_Shader_hasCustomShader(graphics_Shader *shader) {
@@ -370,66 +157,111 @@ graphics_Shader *graphics_getShader(void) {
     return moduleData.activeShader;
 }
 
+/* Made when the graphics start, not at its first draw (backend.h shader_new). */
 void graphics_shader_init(void) {
     graphics_Shader_new(&moduleData.defaultShader, NULL, NULL);
     moduleData.activeShader = &moduleData.defaultShader;
-    glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &moduleData.maxTextureUnits);
 }
 
-int graphics_getMaxTextureUnits() {
-    return moduleData.maxTextureUnits;
+void graphics_shader_shutdown(void) {
+    graphics_Shader_free(&moduleData.defaultShader);
+    moduleData.activeShader = &moduleData.defaultShader;
 }
 
-#define mkScalarSendFunc(name, type, glfunc) \
-    void graphics_Shader_ ## name(graphics_Shader *shader, graphics_ShaderUniformInfo const* info, int count, type const* numbers) {  \
-    glUseProgram(shader->program); \
-    glfunc(info->location, count, numbers); \
+int graphics_getMaxTextureUnits(void) {
+    if (!clove_gfx) {
+        return 0;
     }
+    clove_gfx_caps caps;
+    clove_gfx->caps(&caps);
+    return caps.max_texture_slots;
+}
 
-mkScalarSendFunc(sendIntegers, GLint, glUniform1iv)
-mkScalarSendFunc(sendBooleans, GLint, glUniform1iv)
-mkScalarSendFunc(sendFloats, GLfloat, glUniform1fv)
-
-#undef mkScalarSendFunc
-
-#define mkVectorSendFunc(name, valuetype, abbr) \
-    void graphics_Shader_ ## name(graphics_Shader *shader, graphics_ShaderUniformInfo const* info, int count, valuetype const* numbers) {  \
-    glUseProgram(shader->program);                                \
-    switch(graphics_shader_toLoveComponents(info->type)) {       \
-    case 2:                                                       \
-    glUniform2 ## abbr ## v(info->location, count, numbers);    \
-    break;                                                      \
-    case 3:                                                       \
-    glUniform3 ## abbr ## v(info->location, count, numbers);    \
-    break;                                                      \
-    case 4:                                                       \
-    glUniform4 ## abbr ## v(info->location, count, numbers);    \
-    break;                                                      \
-    }                                                             \
+graphics_ShaderUniformType graphics_shader_toLoveType(clove_gfx_uniform_type type) {
+    switch (type) {
+    case CLOVE_GFX_UNIFORM_BOOL:
+    case CLOVE_GFX_UNIFORM_BVEC2:
+    case CLOVE_GFX_UNIFORM_BVEC3:
+    case CLOVE_GFX_UNIFORM_BVEC4:
+        return graphics_ShaderUniformType_bool;
+    case CLOVE_GFX_UNIFORM_INT:
+    case CLOVE_GFX_UNIFORM_IVEC2:
+    case CLOVE_GFX_UNIFORM_IVEC3:
+    case CLOVE_GFX_UNIFORM_IVEC4:
+        return graphics_ShaderUniformType_int;
+    case CLOVE_GFX_UNIFORM_FLOAT:
+    case CLOVE_GFX_UNIFORM_VEC2:
+    case CLOVE_GFX_UNIFORM_VEC3:
+    case CLOVE_GFX_UNIFORM_VEC4:
+    case CLOVE_GFX_UNIFORM_MAT2:
+    case CLOVE_GFX_UNIFORM_MAT3:
+    case CLOVE_GFX_UNIFORM_MAT4:
+        return graphics_ShaderUniformType_float;
+    case CLOVE_GFX_UNIFORM_SAMPLER_2D:
+        return graphics_ShaderUniformType_sampler;
+    default:
+        return graphics_ShaderUniformType_none;
     }
+}
 
-mkVectorSendFunc(sendIntegerVectors, GLint, i)
-mkVectorSendFunc(sendBooleanVectors, GLint, i)
-mkVectorSendFunc(sendFloatVectors, GLfloat, f)
+static int graphics_Shader_compareName(const void *key, const void *member) {
+    return strcmp((const char *)key, ((const clove_gfx_uniform *)member)->name);
+}
 
-#undef mkVectorSendFunc
+/* "name[i]": the base name into `base` and i into *element; false when the
+ * brackets hold anything but decimal digits. Without brackets: the name, 0. */
+static bool graphics_Shader_splitElement(char const *name, char *base, size_t size, int *element) {
+    size_t len = strlen(name);
+    const char *open = len > 0 && name[len - 1] == ']' ? strrchr(name, '[') : NULL;
+    size_t baseLen = open ? (size_t)(open - name) : len;
+    if (baseLen + 1 > size) {
+        return false;
+    }
+    memcpy(base, name, baseLen);
+    base[baseLen] = 0;
+    *element = 0;
+    if (!open) {
+        return true;
+    }
+    const char *digit = open + 1;
+    if (*digit == ']') {
+        return false;
+    }
+    long value = 0;
+    for (; *digit != ']'; ++digit) {
+        if (*digit < '0' || *digit > '9' || value > (long)INT32_MAX / 10) {
+            return false;
+        }
+        value = value * 10 + (*digit - '0');
+    }
+    *element = (int)value;
+    return true;
+}
 
-void graphics_Shader_sendFloatMatrices(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, int count,
-                                       float const *numbers) {
-    glUseProgram(shader->program);
+const clove_gfx_uniform *graphics_Shader_findUniform(graphics_Shader const *shader,
+                                                     char const *name, int *index, int *first) {
+    enum { NAME_MAX_BYTES = 256 };
+    char base[NAME_MAX_BYTES];
+    int element = 0;
+    if (!shader->shader || !name ||
+        !graphics_Shader_splitElement(name, base, sizeof(base), &element)) {
+        return NULL;
+    }
+    const clove_gfx_uniform *u =
+        bsearch(base, shader->reflection.uniforms, (size_t)shader->reflection.count,
+                sizeof(clove_gfx_uniform), graphics_Shader_compareName);
+    if (!u || element >= u->elements) {
+        return NULL; /* GL's -1: no such name, or an element past the array */
+    }
+    *index = (int)(u - shader->reflection.uniforms);
+    *first = element;
+    return u;
+}
 
-    switch (graphics_shader_toLoveComponents(info->type)) {
-        case 2:
-            glUniformMatrix2fv(info->location, count, false, numbers);
-            break;
-
-        case 3:
-            glUniformMatrix3fv(info->location, count, false, numbers);
-            break;
-
-        case 4:
-            glUniformMatrix4fv(info->location, count, false, numbers);
-            break;
+void graphics_Shader_send(graphics_Shader *shader, int index, int first, int count,
+                          const void *data) {
+    if (shader->gfx && shader->gfx == clove_gfx && shader->shader) {
+        clove_gfx->shader_uniform(shader->shader, index, first, count, data);
     }
 }
 
@@ -438,16 +270,4 @@ void graphics_ShaderTextureUnit_set(graphics_ShaderTextureUnitInfo *unit,
     graphics_TextureRef *old = unit->texture;
     unit->texture = graphics_TextureRef_retain(texture);
     graphics_TextureRef_release(old);
-}
-
-void graphics_Shader_sendTexture(graphics_Shader *shader, graphics_ShaderUniformInfo const *info,
-                                 struct graphics_TextureRef *texture) {
-    (void)shader;
-    graphics_ShaderTextureUnit_set((graphics_ShaderTextureUnitInfo *)info->extra, texture);
-}
-
-graphics_ShaderUniformInfo const *graphics_Shader_getUniform(graphics_Shader const *shader, char const *name) {
-    // Dirty trick to avoid duplicate code: Name will be treated as graphics_ShaderUniformInfo.
-    return bsearch(&name, shader->uniforms, shader->uniformCount, sizeof(graphics_ShaderUniformInfo),
-                   (int(*)(void const *, void const *)) compareUniformInfo);
 }

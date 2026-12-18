@@ -8,11 +8,16 @@
 */
 #pragma once
 
-#include "gl.h"
+#include <stdbool.h>
+
+#include "../graphics/backend/backend.h"
+#include "quad.h"
 #include "vector.h"
 
-#include "list_shaders.h"
-#include "quad.h"
+/* A LÖVE-style shader is the graphics backend's (docs/GRAPHICS_BACKEND.md
+ * 5.10): shared code hands the bodies to shader_new(), which wraps them in its
+ * dialect, and keeps the reflection, the extra samplers' textures and the
+ * three logs. */
 
 typedef enum {
     graphics_ShaderUniformType_float,
@@ -22,21 +27,13 @@ typedef enum {
     graphics_ShaderUniformType_none
 } graphics_ShaderUniformType;
 
-typedef struct {
-    char *name;
-    GLenum type;
-    int elements;
-    GLint location;
-    void *extra;
-} graphics_ShaderUniformInfo;
-
 struct graphics_TextureRef;
 
-/* An extra sampler's unit and the image texture it samples: the image's
- * shared name (image.h graphics_TextureRef), which follows the image to a
- * new texture and goes to 0 when the image is freed. */
+/* An extra sampler's slot (1..) and the image texture it samples: the image's
+ * shared name (image.h graphics_TextureRef), which follows the image to a new
+ * texture and goes to NULL when the image is freed. */
 typedef struct {
-    int unit;
+    int slot;
     struct graphics_TextureRef *texture;
 } graphics_ShaderTextureUnitInfo;
 
@@ -45,36 +42,22 @@ void graphics_ShaderTextureUnit_set(graphics_ShaderTextureUnitInfo *unit,
                                     struct graphics_TextureRef *texture);
 
 typedef struct {
-    // These are regularly needed on a per-drawcall basis.
-    // This way we can access them real quick
-    struct {
-        GLuint projection;
-        GLuint view;
-        GLuint model;
-        GLuint textureRect;
-        GLuint tex;
-        GLuint color;
-        GLuint size;
-    } uniformLocations;
+    clove_gfx_shader *shader;
+    const clove_gfx_backend *gfx; /* the backend that made it */
+    clove_gfx_reflection reflection;
 
-    int uniformCount;
-    graphics_ShaderUniformInfo *uniforms;
-
-    int textureUnitCount;
+    int textureUnitCount; /* the extra samplers: units[slot - 1] */
     graphics_ShaderTextureUnitInfo *textureUnits;
 
+    /* love.graphics.getShaderWarnings(): each stage's log and the program's,
+     * "" when empty, kept on success too. */
     struct {
         char *fragment;
         char *vertex;
         char *program;
     } warnings;
 
-    GLuint program;
-    /**
-     * @brief customShader - set to 'true' when the user
-     * uses his own custom shader. Set back to 'false' when
-     * he uses the default provided shader by CLove.
-     */
+    /* True for a script's shader, false for CLove's own. */
     bool customShader;
 } graphics_Shader;
 
@@ -85,56 +68,38 @@ typedef enum {
     graphics_ShaderCompileStatus_fragmentError
 } graphics_ShaderCompileStatus;
 
+/* NULL vertex or fragment code: the default position() or effect(). On a
+ * failure the error is printed, as master printed it, and nothing is left
+ * to free. */
 graphics_ShaderCompileStatus graphics_Shader_new(graphics_Shader *shader, char const *vertexCode,
                                                  char const *fragmentCode);
-
-void graphics_Shader_activate(mat4x4 const *projection, mat4x4 const *view, mat4x4 const *model,
-                              graphics_Quad const *textureRect, float const *useColor, float ws, float hs);
-
-graphics_Shader *graphics_getShader(void);
-
-void graphics_shader_init(void);
-
 void graphics_Shader_free(graphics_Shader *shader);
 
+graphics_Shader *graphics_getShader(void);
+void graphics_shader_init(void);
+void graphics_shader_shutdown(void);
 void graphics_setDefaultShader(void);
-
 void graphics_setShader(graphics_Shader *shader);
-
 bool graphics_Shader_hasCustomShader(graphics_Shader *shader);
 
-bool graphics_Shader_compileAndAttachShaderRaw(graphics_Shader *shader, GLenum shaderType, char const *code);
+/* The active shader, ready for a draw: its extra samplers given their
+ * textures as they are now, and made the backend's current shader. */
+clove_gfx_shader *graphics_Shader_prepareDraw(void);
 
-bool graphics_Shader_compileAndAttachShader(graphics_Shader *shader, GLenum shaderType, char const *code);
+/* The uniform `name` names: a reflected name, or "name[i]" for element i of
+ * an array (what glGetUniformLocation took). Its index in the reflection and
+ * the element i; NULL when there is none, or i is past the array. */
+const clove_gfx_uniform *graphics_Shader_findUniform(graphics_Shader const *shader,
+                                                     char const *name, int *index, int *first);
 
-graphics_ShaderUniformInfo const *graphics_Shader_getUniform(graphics_Shader const *shader, char const *name);
+/* `count` elements from element `first` of the uniform at `index`, as its
+ * declared type: floats for the float types, int32 for ints and bools,
+ * matrices column-major (backend.h shader_uniform). */
+void graphics_Shader_send(graphics_Shader *shader, int index, int first, int count,
+                          const void *data);
 
-graphics_ShaderUniformType graphics_shader_toLoveType(GLenum type);
+/* The texture slots a shader can have: caps.max_texture_slots (docs 5.13). */
+int graphics_getMaxTextureUnits(void);
 
-int graphics_shader_toLoveComponents(GLenum type);
-
-int graphics_getMaxTextureUnits();
-
-void graphics_Shader_sendIntegers(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, int count,
-                                  GLint const *numbers);
-
-void graphics_Shader_sendBooleans(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, int count,
-                                  GLint const *numbers);
-
-void graphics_Shader_sendFloats(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, int count,
-                                GLfloat const *numbers);
-
-void graphics_Shader_sendIntegerVectors(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, int count,
-                                        GLint const *numbers);
-
-void graphics_Shader_sendFloatVectors(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, int count,
-                                      GLfloat const *numbers);
-
-void graphics_Shader_sendBooleanVectors(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, int count,
-                                        GLint const *numbers);
-
-void graphics_Shader_sendFloatMatrices(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, int count,
-                                       float const *numbers);
-
-void graphics_Shader_sendTexture(graphics_Shader *shader, graphics_ShaderUniformInfo const *info,
-                                 struct graphics_TextureRef *texture);
+/* The clove_gfx type's CLove kind. */
+graphics_ShaderUniformType graphics_shader_toLoveType(clove_gfx_uniform_type type);

@@ -221,9 +221,32 @@ static int fn_love_graphics_getShaderWarnings(struct fh_program *prog,
     return 0;
 }
 
+/* The sends keep master's GL outcome from the reflected type (docs 5.10): a
+ * send reaches only the types glUniform*v reached, anything else is ignored
+ * as GL's error ignored it, and a missing name is ignored too unless the send
+ * errors on it. */
+static const clove_gfx_uniform *uniformOf(fh_graphics_Shader *shader, const char *name,
+                                          int *index, int *first) {
+    return graphics_Shader_findUniform(&shader->shader, name, index, first);
+}
+
+static bool isIntOrBool(clove_gfx_uniform_type type) {
+    return type == CLOVE_GFX_UNIFORM_INT || type == CLOVE_GFX_UNIFORM_BOOL;
+}
+
+/* An int or a bool, as glUniform1iv set them (a sampler too on GL: ignored
+ * from phase 0c, docs 5.14). */
+static void sendInt32(fh_graphics_Shader *shader, const char *name, int32_t v) {
+    int index = 0;
+    int first = 0;
+    const clove_gfx_uniform *u = uniformOf(shader, name, &index, &first);
+    if (u && isIntOrBool(u->type)) {
+        graphics_Shader_send(&shader->shader, index, first, 1, &v);
+    }
+}
+
 static int fn_love_shader_sendInteger(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
-
     if (n_args != 3)
         return fh_set_error(prog, "Expected 3 arguments, got '%d'", n_args);
 
@@ -233,25 +256,14 @@ static int fn_love_shader_sendInteger(struct fh_program *prog,
         return fh_set_error(prog, "Expected shader, 'extern' aka uniform name and an integer");
 
     fh_graphics_Shader *shader = fh_get_c_obj_value(&args[0]);
-    const char *name = fh_get_string(&args[1]);
-
-    graphics_ShaderUniformInfo info;
-    info.location = glGetUniformLocation(shader->shader.program, name);
-   // if (info.location == -1) {
-   //     return fh_set_error(prog, "Cannot find extern integer named '%s'", name);
-   // }
-    info.type = GL_INT;
-
-    int v = (int)fh_get_number(&args[2]);
-    graphics_Shader_sendIntegers(&shader->shader, &info, 1, (GLint*)&v);
-
+    sendInt32(shader, fh_get_string(&args[1]), (int32_t)(int)fh_get_number(&args[2]));
     *ret = fh_new_null();
     return 0;
 }
 
+/* A float, as glUniform1fv set it: a float, or a bool, which stores f != 0. */
 static int fn_love_shader_sendFloat(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
-
     if (n_args != 3)
         return fh_set_error(prog, "Expected 3 arguments, got '%d'", n_args);
 
@@ -261,25 +273,22 @@ static int fn_love_shader_sendFloat(struct fh_program *prog,
         return fh_set_error(prog, "Expected shader, 'extern' aka uniform name and a float");
 
     fh_graphics_Shader *shader = fh_get_c_obj_value(&args[0]);
-    const char *name = fh_get_string(&args[1]);
-
-    graphics_ShaderUniformInfo info;
-    info.location = glGetUniformLocation(shader->shader.program, name);
-   // if (info.location == -1) {
-   //     return fh_set_error(prog, "Cannot find extern float named '%s'", name);
-   // }
-    info.type = GL_FLOAT;
-
+    int index = 0;
+    int first = 0;
+    const clove_gfx_uniform *u = uniformOf(shader, fh_get_string(&args[1]), &index, &first);
     float v = (float)fh_get_number(&args[2]);
-    graphics_Shader_sendFloats(&shader->shader, &info, 1, (GLfloat*)&v);
-
+    if (u && u->type == CLOVE_GFX_UNIFORM_FLOAT) {
+        graphics_Shader_send(&shader->shader, index, first, 1, &v);
+    } else if (u && u->type == CLOVE_GFX_UNIFORM_BOOL) {
+        int32_t b = v != 0.0f;
+        graphics_Shader_send(&shader->shader, index, first, 1, &b);
+    }
     *ret = fh_new_null();
     return 0;
 }
 
 static int fn_love_shader_sendBool(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
-
     if (n_args != 3)
         return fh_set_error(prog, "Expected 3 arguments, got '%d'", n_args);
 
@@ -289,25 +298,22 @@ static int fn_love_shader_sendBool(struct fh_program *prog,
         return fh_set_error(prog, "Expected shader, extern' aka uniform name and a bool");
 
     fh_graphics_Shader *shader = fh_get_c_obj_value(&args[0]);
-    const char *name = fh_get_string(&args[1]);
-
-    graphics_ShaderUniformInfo info;
-    info.location = glGetUniformLocation(shader->shader.program, name);
-    ////if (info.location == -1) {
-  //      return fh_set_error(prog, "Cannot find extern variable named '%s'", name);
-  //  }
-    info.type = GL_BOOL;
-
-    int v = (int)args[2].data.b;
-    graphics_Shader_sendBooleans(&shader->shader, &info, 1, (GLint*)&v);
-
+    sendInt32(shader, fh_get_string(&args[1]), args[2].data.b ? 1 : 0);
     *ret = fh_new_null();
     return 0;
 }
 
+/* N numbers, as glUniformNfv set them: a vecN, or a bvecN, which stores
+ * f != 0 for each; never an ivecN. */
 static int fn_love_shader_sendVector(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
-
+    enum { VECTOR_MAX = 4 };
+    static const clove_gfx_uniform_type FLOATS[VECTOR_MAX + 1] = {
+        CLOVE_GFX_UNIFORM_OTHER, CLOVE_GFX_UNIFORM_OTHER, CLOVE_GFX_UNIFORM_VEC2,
+        CLOVE_GFX_UNIFORM_VEC3, CLOVE_GFX_UNIFORM_VEC4};
+    static const clove_gfx_uniform_type BOOLS[VECTOR_MAX + 1] = {
+        CLOVE_GFX_UNIFORM_OTHER, CLOVE_GFX_UNIFORM_OTHER, CLOVE_GFX_UNIFORM_BVEC2,
+        CLOVE_GFX_UNIFORM_BVEC3, CLOVE_GFX_UNIFORM_BVEC4};
     if (n_args != 3)
         return fh_set_error(prog, "Expected 3 arguments, got '%d'", n_args);
 
@@ -317,36 +323,29 @@ static int fn_love_shader_sendVector(struct fh_program *prog,
         return fh_set_error(prog, "Expected shader, 'extern' aka uniform name and a vector");
 
     fh_graphics_Shader *shader = fh_get_c_obj_value(&args[0]);
-    const char *name = fh_get_string(&args[1]);
-
-    graphics_ShaderUniformInfo info;
-
-    info.location = glGetUniformLocation(shader->shader.program, name);
-   // if (info.location == -1) {
-     //   return fh_set_error(prog, "Cannot find extern vector named '%s'", name);
-    //}
-
     struct fh_array *arr = GET_VAL_ARRAY(&args[2]);
-
-    if (arr->len == 2) {
-        info.type = GL_FLOAT_VEC2;
-    } else if (arr->len == 3) {
-        info.type = GL_FLOAT_VEC3;
-    } else if (arr->len == 4) {
-        info.type = GL_FLOAT_VEC4;
-    } else
+    if (arr->len < 2 || arr->len > VECTOR_MAX)
         return fh_set_error(prog, "Invalid array length!");
 
-    //float *v = malloc(sizeof(float) * arr->len);
-    GLfloat v[arr->len];
+    float v[VECTOR_MAX];
     for (uint32_t i = 0; i < arr->len; i++) {
         if (!fh_is_number(&arr->items[i]))
             return fh_set_error(prog, "Expected float got '%s'", fh_type_to_str(prog, arr->items[i].type));
-        v[i] = (GLfloat)fh_get_number(&arr->items[i]);
+        v[i] = (float)fh_get_number(&arr->items[i]);
     }
-    graphics_Shader_sendFloatVectors(&shader->shader, &info, 1, v);
-    //free(v);
 
+    int index = 0;
+    int first = 0;
+    const clove_gfx_uniform *u = uniformOf(shader, fh_get_string(&args[1]), &index, &first);
+    if (u && u->type == FLOATS[arr->len]) {
+        graphics_Shader_send(&shader->shader, index, first, 1, v);
+    } else if (u && u->type == BOOLS[arr->len]) {
+        int32_t b[VECTOR_MAX];
+        for (uint32_t i = 0; i < arr->len; i++) {
+            b[i] = v[i] != 0.0f;
+        }
+        graphics_Shader_send(&shader->shader, index, first, 1, b);
+    }
     *ret = fh_new_null();
     return 0;
 }
@@ -365,12 +364,13 @@ static int fn_love_shader_sendMatrice(struct fh_program *prog,
     fh_graphics_Shader *shader = fh_get_c_obj_value(&args[0]);
     const char *name = fh_get_string(&args[1]);
 
-    graphics_ShaderUniformInfo info;
-    info.location = glGetUniformLocation(shader->shader.program, name);
-    if (info.location == -1) {
+    int index = 0;
+    int first = 0;
+    const clove_gfx_uniform *u = uniformOf(shader, name, &index, &first);
+    if (!u) {
         return fh_set_error(prog, "Cannot find extern matrice named '%s'", name);
     }
-    info.type = GL_FLOAT;
+    clove_gfx_uniform_type type;
 
     struct fh_array *arr = GET_VAL_ARRAY(&args[2]);
 
@@ -378,11 +378,11 @@ static int fn_love_shader_sendMatrice(struct fh_program *prog,
     // 2, 3 or 4 and hand them to the *vector* upload, so it both read past
     // the end of the array and called the wrong glUniform for the location.
     if (arr->len == 4) {
-        info.type = GL_FLOAT_MAT2;
+        type = CLOVE_GFX_UNIFORM_MAT2;
     } else if (arr->len == 9) {
-        info.type = GL_FLOAT_MAT3;
+        type = CLOVE_GFX_UNIFORM_MAT3;
     } else if (arr->len == 16) {
-        info.type = GL_FLOAT_MAT4;
+        type = CLOVE_GFX_UNIFORM_MAT4;
     } else
         return fh_set_error(
             prog,
@@ -400,7 +400,9 @@ static int fn_love_shader_sendMatrice(struct fh_program *prog,
         }
         v[i] = (float)fh_get_number(&arr->items[i]);
     }
-    graphics_Shader_sendFloatMatrices(&shader->shader, &info, 1, v);
+    if (u->type == type) { /* a matrix of another size: GL's error, ignored */
+        graphics_Shader_send(&shader->shader, index, first, 1, v);
+    }
     free(v);
 
     *ret = fh_new_null();
@@ -423,11 +425,9 @@ static int fn_love_shader_sendTexture(struct fh_program *prog,
 
     fh_image_t *v = fh_get_c_obj_value(&args[2]);
 
-    graphics_ShaderUniformInfo info;
-    info.type = GL_SAMPLER_2D;
-
-    info.location = glGetUniformLocation(shader->shader.program, name);
-    if (info.location == -1) {
+    int index = 0;
+    int first = 0;
+    if (!uniformOf(shader, name, &index, &first)) {
         return fh_set_error(prog, "Cannot find extern variable named '%s'", name);
     }
 
@@ -482,13 +482,14 @@ static int fn_love_shader_send(struct fh_program *prog,
          * length alone sent every vec4 as a mat2, which GL refuses
          * (GL_INVALID_OPERATION), so the uniform kept its old value. */
         fh_graphics_Shader *shader = fh_get_c_obj_value(&args[0]);
-        graphics_ShaderUniformInfo const *info =
-            graphics_Shader_getUniform(&shader->shader, fh_get_string(&args[1]));
-        if (info) {
-            switch (info->type) {
-            case GL_FLOAT_MAT2:
-            case GL_FLOAT_MAT3:
-            case GL_FLOAT_MAT4:
+        int index = 0;
+        int first = 0;
+        const clove_gfx_uniform *u = uniformOf(shader, fh_get_string(&args[1]), &index, &first);
+        if (u) {
+            switch (u->type) {
+            case CLOVE_GFX_UNIFORM_MAT2:
+            case CLOVE_GFX_UNIFORM_MAT3:
+            case CLOVE_GFX_UNIFORM_MAT4:
                 return fn_love_shader_sendMatrice(prog, ret, args, n_args);
             default:
                 return fn_love_shader_sendVector(prog, ret, args, n_args);

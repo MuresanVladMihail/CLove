@@ -9,6 +9,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <stdbool.h>
 #include <stdlib.h>
@@ -23,26 +24,26 @@
 
 #include "imagedata.h"
 #include "vector.h"
-#include "gl.h"
 
+/* CLove's values (master's were GL's). A fan is drawn as indexed triangles
+ * (0, i, i + 1): the backend has no fans (backend.h). */
 typedef enum {
-	graphics_MeshDrawMode_fan       = GL_TRIANGLE_FAN,
-	graphics_MeshDrawMode_strip     = GL_TRIANGLE_STRIP,
-	graphics_MeshDrawMode_triangles = GL_TRIANGLES,
-	graphics_MeshDrawMode_points    = GL_POINTS
+    graphics_MeshDrawMode_fan = 0,
+    graphics_MeshDrawMode_strip = 1,
+    graphics_MeshDrawMode_triangles = 2,
+    graphics_MeshDrawMode_points = 3
 } graphics_MeshDrawMode;
 
 struct clove_gfx_buffer;
 struct clove_gfx_backend;
 
 typedef struct {
-    /* The backend's buffers and their GL names for the raw-GL draws of
-     * phase 0c (bridge: until 0c step 8). */
+    /* The backend's buffers: the vertices and the indices drawn (a fan's
+     * already as triangles). */
     struct clove_gfx_buffer *vertices;
     struct clove_gfx_buffer *indices;
     const struct clove_gfx_backend *gfx; /* the backend that made them */
-    GLuint vbo;
-    GLuint ibo;
+    uint32_t drawCount;
     size_t vertexBytes; /* the sizes the buffers were made with */
     size_t indexBytes;
     graphics_Image *image;

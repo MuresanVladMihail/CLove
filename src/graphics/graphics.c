@@ -23,7 +23,6 @@
 #include "../include/geometry.h"
 #include "../include/svg.h"
 #include "backend/backend.h"
-#include "backend/gl/gl_bridge.h" /* bridge: until 0c (graphics_bindDefaultVao) */
 
 /* The implementation lives in image/imagedata.c; this is just the declarations. */
 #include "../include/stb_image_write.h"
@@ -206,12 +205,6 @@ SDL_Window *graphics_getWindow(void) {
         return moduleData.window;
 
     return NULL;
-}
-
-/* The one vertex array the backend draws with, master's default VAO (a
- * core profile needs one bound for glVertexAttribPointer and glDraw*). */
-void graphics_bindDefaultVao(void) {
-    glBindVertexArray(clove_gfx_gl_vertex_array()); /* bridge: until 0c */
 }
 
 bool graphics_isGLDebug(void) { return moduleData.glDebug; }
@@ -841,82 +834,43 @@ bool graphics_isVisible(void) {
     return (flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) == 0;
 }
 
-/* Desktop core profile has no vertex array object 0, so a draw that finds
- * none bound falls back to the default one. Every caller binds its own VAO
- * (image, canvas, geometry, mesh, batch), and OpenGL ES 3.0 does have VAO 0,
- * so the ES path skips the query: a glGet per draw can stall a GL pipeline.
- * CLOVE_GL_DEBUG=1 still checks there. */
-static void ensureVertexArray(void) {
-#ifdef CLOVE_ES
-    if (!moduleData.glDebug) {
+void graphics_draw(graphics_Draw const *d) {
+    if (!clove_gfx || !d->model || !d->quad || !d->color) {
         return;
     }
-#endif
-    GLint vao = 0;
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
-    if (vao == 0) {
-        if (moduleData.glDebug) {
-            printf("CLove GL: a draw found no vertex array bound\n");
-        }
-        graphics_bindDefaultVao();
+    clove_gfx_shader *shader = graphics_Shader_prepareDraw();
+    if (!shader) {
+        return;
     }
-}
-
-void graphics_drawArray(graphics_Quad const *quad, mat4x4 const *tr2d, GLuint ibo, GLuint count,
-                        GLenum type, GLenum indexType, float const *useColor, float ws, float hs) {
-    ensureVertexArray();
-
-    // tr = proj * view * model * vpos;
-
-    // layout: pos(2), uv(2), color(4) => 8 floats per vertex
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (const void *) 0);
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (const void *) (2 * sizeof(float)));
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (const void *) (4 * sizeof(float)));
-
-    graphics_Shader_activate(
-        &moduleData.projectionMatrix,
-        matrixstack_head(),
-        tr2d,
-        quad,
-        useColor,
-        ws,
-        hs
-    );
-
-    if (ibo != 0) {
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-    }
-    glDrawElements(type, count, indexType, (GLvoid const *) 0);
-}
-
-void graphics_drawBatch(
-    graphics_Quad const *quad,
-    mat4x4 const *tr2d,
-    GLuint count,
-    GLenum type,
-    GLenum indexType,
-    float const *useColor,
-    float ws,
-    float hs
-) {
-    ensureVertexArray();
-
-    // IMPORTANT: do NOT bind any VAO here.
-    // Caller must have a VAO bound (defaultVao for non-batch, batch->vao for batch).
-    graphics_Shader_activate(
-        &moduleData.projectionMatrix,
-        matrixstack_head(),
-        tr2d,
-        quad,
-        useColor,
-        ws,
-        hs
-    );
-
-    glDrawElements(type, count, indexType, (GLvoid const *) 0);
+    graphics_frame();
+    clove_gfx_builtins builtins;
+    memset(&builtins, 0, sizeof(builtins));
+    mat4x4 const *view = d->view ? d->view : matrixstack_head();
+    memcpy(builtins.projection, &moduleData.projectionMatrix.m[0][0], sizeof(builtins.projection));
+    memcpy(builtins.view, &view->m[0][0], sizeof(builtins.view));
+    memcpy(builtins.model, &d->model->m[0][0], sizeof(builtins.model));
+    builtins.texture_rect[0] = d->quad->x;
+    builtins.texture_rect[1] = d->quad->y;
+    builtins.texture_rect[2] = d->quad->w;
+    builtins.texture_rect[3] = d->quad->h;
+    builtins.size[0] = d->ws;
+    builtins.size[1] = d->hs;
+    memcpy(builtins.color, d->color, sizeof(builtins.color));
+    const clove_gfx_draw draw = {
+        .primitive = d->primitive,
+        .layout = CLOVE_GFX_LAYOUT_2D,
+        .vertex_buffer = d->vertices,
+        .vertex_offset = d->vertexOffset,
+        .index_buffer = d->indices,
+        .index_offset = d->indexOffset,
+        .index_type = d->indexType,
+        .first = 0,
+        .count = d->count,
+        .texture = d->texture,
+        .builtins = &builtins,
+        .line_width = d->lineWidth,
+    };
+    clove_gfx->draw(&draw);
 }
 
 int *graphics_getDesktopDimension() {

@@ -13,7 +13,6 @@
 #include "../include/batch.h"
 #include "../include/graphics.h"
 #include "backend/backend.h"
-#include "backend/gl/gl_bridge.h" /* bridge: until 0c step 8 (the buffers' GL names) */
 
 /* A sprite is a quad: four vertices, two triangles of six indices; the
  * shared index buffer grows in steps of INDEX_GRANULE quads. A vertex is a
@@ -23,25 +22,9 @@ enum { QUAD_VERTICES = 4, QUAD_INDICES = 6, INDEX_GRANULE = 128, COLOR_FLOATS = 
 /* A quad's triangles: corners 0, 1, 2 and 2, 1, 3. */
 static const uint32_t QUAD_ORDER[QUAD_INDICES] = {0, 1, 2, 2, 1, 3};
 
-/* The vertex array of a batch reads `vbo` with the layout of graphics_Vertex
- * (the shaders' vPos, vUV and vColor). */
-static void graphics_Batch_attributes(GLuint vbo) {
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(graphics_Vertex),
-                          (void *)offsetof(graphics_Vertex, pos));
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(graphics_Vertex),
-                          (void *)offsetof(graphics_Vertex, uv));
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, COLOR_FLOATS, GL_FLOAT, GL_FALSE, sizeof(graphics_Vertex),
-                          (void *)offsetof(graphics_Vertex, color));
-}
-
 static struct {
-    /* The index buffer every batch shares, the backend's, and its GL name. */
+    /* The index buffer every batch shares, the backend's. */
     struct clove_gfx_buffer *indices;
-    GLuint ibo;
     uint32_t *sharedIndexBufferData;
     int indexBufferSize;
     mat4x4 tr2d;
@@ -88,14 +71,12 @@ static void graphics_batch_makeIndexBuffer(int quadCount) {
     struct clove_gfx_buffer *indices =
         clove_gfx->buffer_new(CLOVE_GFX_BUFFER_INDEX, CLOVE_GFX_USAGE_STATIC, sizeBytes,
                               moduleData.sharedIndexBufferData);
-    glBindVertexArray(0);
     if (!indices) {
         clove_error("Error: could not make the index buffer of %d quads\n", quadCount);
         return;
     }
     clove_gfx->buffer_free(moduleData.indices);
     moduleData.indices = indices;
-    moduleData.ibo = clove_gfx_gl_buffer_name(indices); /* bridge: until 0c step 8 */
 
     moduleData.indexBufferSize = quadCount;
 }
@@ -142,10 +123,6 @@ void graphics_Batch_changeBufferSize(graphics_Batch *batch, int newSize) {
     }
     batch->vertices = vertices;
     batch->gfx = vertices ? clove_gfx : NULL;
-    batch->vbo = clove_gfx_gl_buffer_name(vertices); /* bridge: until 0c step 8 */
-    glBindVertexArray(batch->vao);
-    graphics_Batch_attributes(batch->vbo);
-    glBindVertexArray(0);
     batch->maxCount = newSize;
 
     graphics_batch_makeIndexBuffer(newSize);
@@ -166,13 +143,6 @@ void graphics_Batch_new(graphics_Batch *batch, graphics_Image const *texture, si
 
     batch->vertices = graphics_Batch_buffer(usage, maxSize);
     batch->gfx = batch->vertices ? clove_gfx : NULL;
-    batch->vbo = clove_gfx_gl_buffer_name(batch->vertices); /* bridge: until 0c step 8 */
-
-    glGenVertexArrays(1, &batch->vao);
-    glBindVertexArray(batch->vao);
-    graphics_Batch_attributes(batch->vbo);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, moduleData.ibo);
-    glBindVertexArray(0);
 
     batch->bound = false;
     batch->colorSet = false;
@@ -261,20 +231,25 @@ void graphics_Batch_draw(graphics_Batch *batch, float x, float y, float r, float
     if (moduleData.indexBufferSize < batch->insertPos)
         return; /* the indices could not grow: drawing would read past them */
 
-    glBindVertexArray(batch->vao);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, moduleData.ibo);
-
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, batch->texture->texID);
-
     graphics_Batch_uploadIfDirty(batch);
 
     m4x4_newTransform2d(&moduleData.tr2d, x, y, r, sx, sy, ox, oy, kx, ky);
 
-    graphics_drawBatch(&fullQuad, &moduleData.tr2d, batch->insertPos * QUAD_INDICES, GL_TRIANGLES,
-                       GL_UNSIGNED_INT, (float *)&batch->color, 1.0f, 1.0f);
-
-    glBindVertexArray(0);
+    const graphics_Draw draw = {
+        .primitive = CLOVE_GFX_TRIANGLES,
+        .vertices = batch->vertices,
+        .indices = moduleData.indices,
+        .indexType = CLOVE_GFX_INDEX_U32,
+        .count = (uint32_t)batch->insertPos * QUAD_INDICES,
+        .texture = batch->texture->texture,
+        .quad = &fullQuad,
+        .model = &moduleData.tr2d,
+        .color = (float const *)&batch->color,
+        .ws = 1.0f,
+        .hs = 1.0f,
+        .lineWidth = 1.0f,
+    };
+    graphics_draw(&draw);
 }
 
 static void graphics_Batch_uploadIfDirty(graphics_Batch *batch) {
@@ -331,16 +306,11 @@ void graphics_Batch_free(graphics_Batch *batch) {
     // graphics_Batch_new, owned by the image it came from). It must NOT be
     // freed here — doing so double-freed the image's graphics_Image, since
     // the image's own destructor (the fhapi image onFree callback) frees it.
-    if (batch->vao != 0 && clove_gfx) { /* no GL for it after a shutdown */
-        glDeleteVertexArrays(1, &batch->vao);
-    }
-    batch->vao = 0;
     if (batch->vertices != NULL && batch->gfx) {
         batch->gfx->buffer_free(batch->vertices); /* without GL after a shutdown */
     }
     batch->vertices = NULL;
     batch->gfx = NULL;
-    batch->vbo = 0;
 
     CLOVE_SAFE_FREE(batch->vertexData);
 }
@@ -350,7 +320,6 @@ void graphics_Batch_shutdown() {
         clove_gfx->buffer_free(moduleData.indices);
     }
     moduleData.indices = NULL;
-    moduleData.ibo = 0;
     CLOVE_SAFE_FREE(moduleData.sharedIndexBufferData);
     moduleData.indexBufferSize = 0;
 }

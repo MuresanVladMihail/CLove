@@ -37,13 +37,9 @@ typedef struct {
     bool colorSet;
     bool colorUsed;
     graphics_BatchUsage usage;
-    /* The vertices: the backend's buffer, its GL name for the raw-GL draws
-     * of phase 0c (bridge: until 0c step 8), and the vertex array that draws
-     * them with the shared index buffer. */
+    /* The vertices: the backend's buffer, drawn with the shared index buffer. */
     struct clove_gfx_buffer *vertices;
     const struct clove_gfx_backend *gfx; /* the backend that made the buffer */
-    GLuint vbo;
-    GLuint vao;
 } graphics_Batch;
 
 

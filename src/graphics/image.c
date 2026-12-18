@@ -35,20 +35,18 @@ static graphics_Vertex const imageData[] = {
     {{1.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}}
 };
 
-static unsigned char const imageIndices[] = {0, 1, 2, 3};
+/* A strip of four: 16-bit, the backend's smallest index type (master's
+ * were bytes). */
+static uint16_t const imageIndices[] = {0, 1, 2, 3};
+enum { QUAD_INDEX_COUNT = sizeof(imageIndices) / sizeof(imageIndices[0]) };
 
+/* The quad every image and canvas draws: two static backend buffers. */
 static struct {
     struct clove_gfx_buffer *vertices;
     struct clove_gfx_buffer *indices;
-    GLuint vbo; /* their GL names, bridge: until 0c step 8 */
-    GLuint ibo;
-    GLuint vao;
+    const struct clove_gfx_backend *gfx;
 } quad;
 
-/* The quad's buffers through the backend (the index buffer bound with its
- * vertex array, as master's images bound theirs with their own), then the
- * vertex array that reads them: graphics_drawArray() points its attributes
- * at the bound vertex buffer at every draw. */
 void graphics_image_init(void) {
     graphics_image_shutdown();
     if (!clove_gfx) {
@@ -58,25 +56,16 @@ void graphics_image_init(void) {
                                           sizeof(imageData), imageData);
     quad.indices = clove_gfx->buffer_new(CLOVE_GFX_BUFFER_INDEX, CLOVE_GFX_USAGE_STATIC,
                                          sizeof(imageIndices), imageIndices);
-    quad.vbo = clove_gfx_gl_buffer_name(quad.vertices);
-    quad.ibo = clove_gfx_gl_buffer_name(quad.indices);
-    glGenVertexArrays(1, &quad.vao);
-    glBindVertexArray(quad.vao);
-    glBindBuffer(GL_ARRAY_BUFFER, quad.vbo);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, quad.ibo);
-    glBindVertexArray(0);
+    quad.gfx = clove_gfx;
 }
 
 void graphics_image_shutdown(void) {
-    if (clove_gfx) {
-        clove_gfx->buffer_free(quad.vertices);
-        clove_gfx->buffer_free(quad.indices);
-        if (quad.vao) {
-            glDeleteVertexArrays(1, &quad.vao);
-        }
+    if (quad.gfx) {
+        quad.gfx->buffer_free(quad.vertices);
+        quad.gfx->buffer_free(quad.indices);
     }
     quad.vertices = quad.indices = NULL;
-    quad.vbo = quad.ibo = quad.vao = 0;
+    quad.gfx = NULL;
 }
 
 /* The GPU's largest texture side (caps), at most GRAPHICS_MAX_VECTOR_SIZE. */
@@ -133,6 +122,7 @@ static void graphics_Image_freeTexture(graphics_Image *img) {
     img->texID = 0;
     if (img->ref) {
         img->ref->texID = 0;
+        img->ref->texture = NULL;
     }
 }
 
@@ -171,6 +161,7 @@ static bool graphics_Image_replaceTexture(graphics_Image *img, int w, int h,
     img->texID = clove_gfx_gl_texture_name(made); /* bridge: until 0c step 8 */
     if (img->ref) {
         img->ref->texID = img->texID;
+        img->ref->texture = made;
     }
     img->format = (int)format;
     return true;
@@ -411,25 +402,23 @@ void graphics_Image_getWrap(graphics_Image *img, graphics_Wrap *wrap) { *wrap = 
 void graphics_Image_draw(graphics_Image *image, graphics_Quad const *quadRect, float x, float y,
                          float r, float sx, float sy, float ox, float oy, float kx, float ky) {
     graphics_Image_updateVectorScale(image, sx, sy);
-
-    if (quad.vao == 0) {
+    if (!quad.vertices || !quad.indices || quad.gfx != clove_gfx) {
         return; /* the graphics have not started, or the quad could not be made */
     }
-    glBindVertexArray(quad.vao);
-    glBindBuffer(GL_ARRAY_BUFFER, quad.vbo);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, quad.ibo);
-
-    /* The unit quad was uploaded once, when the image (or canvas) was made,
-     * and nothing writes to it since. Re-uploading it on every draw, as this
-     * used to, reallocated the buffer once per sprite. */
-
     m4x4_newTransform2d(&image->tr2d, x, y, r, sx, sy, ox, oy, kx, ky);
-
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, image->texID);
-
-    graphics_drawArray(quadRect, &image->tr2d, quad.ibo, (GLuint)sizeof(imageIndices),
-                       GL_TRIANGLE_STRIP, GL_UNSIGNED_BYTE, graphics_getColor(),
-                       image->width * quadRect->w, image->height * quadRect->h);
-    glBindVertexArray(0);
+    const graphics_Draw draw = {
+        .primitive = CLOVE_GFX_TRIANGLE_STRIP,
+        .vertices = quad.vertices,
+        .indices = quad.indices,
+        .indexType = CLOVE_GFX_INDEX_U16,
+        .count = QUAD_INDEX_COUNT,
+        .texture = image->texture,
+        .quad = quadRect,
+        .model = &image->tr2d,
+        .color = graphics_getColor(),
+        .ws = image->width * quadRect->w,
+        .hs = image->height * quadRect->h,
+        .lineWidth = 1.0f,
+    };
+    graphics_draw(&draw);
 }

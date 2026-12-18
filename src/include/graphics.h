@@ -15,6 +15,7 @@
 
 #include "../3rdparty/SDL3/include/SDL3/SDL.h"
 #include "../include/gl.h"
+#include "../graphics/backend/backend.h"
 
 /*
  * The width of the window in pixels
@@ -104,24 +105,31 @@ void graphics_finish(void);
  * config.fh and love_load run. */
 void graphics_swap(void);
 
-void graphics_drawArray(graphics_Quad const *quad, mat4x4 const *tr2d, GLuint ibo, GLuint count, GLenum type,
-                        GLenum indexType, float const *useColor, float ws, float hs);
+/* One draw through the graphics backend (docs/GRAPHICS_BACKEND.md 5.4) with
+ * the bound target, the state and the active shader: vertices of the 2D
+ * layout, indexed or not, and the built-ins master's
+ * graphics_Shader_activate() sent -- the projection as shared code set it,
+ * the transform stack's top (or `view`), `model`, the texture rect `quad`,
+ * the size `ws` x `hs` the shader scales vPos by, and `color`. */
+typedef struct {
+    clove_gfx_primitive primitive;
+    clove_gfx_buffer *vertices;
+    size_t vertexOffset;
+    clove_gfx_buffer *indices; /* NULL with CLOVE_GFX_INDEX_NONE */
+    size_t indexOffset;
+    clove_gfx_index_type indexType;
+    uint32_t count;
+    clove_gfx_texture *texture; /* NULL: the backend's 1x1 white */
+    graphics_Quad const *quad;
+    mat4x4 const *model;
+    mat4x4 const *view; /* NULL: the transform stack's top */
+    float const *color;
+    float ws;
+    float hs;
+    float lineWidth;
+} graphics_Draw;
 
-void graphics_drawBatch(
-    graphics_Quad const *quad,
-    mat4x4 const *tr2d,
-    GLuint count,
-    GLenum type,
-    GLenum indexType,
-    float const *useColor,
-    float ws,
-    float hs
-);
-
-void graphics_bindDefaultVao();
-
-void graphics_drawArray3d(graphics_Quad const *quad, mat4x4 const *tr3d, GLuint ibo, GLuint count, GLenum type,
-                          GLenum indexType, float const *useColor, float ws, float hs, float ds);
+void graphics_draw(graphics_Draw const *draw);
 
 
 //Window

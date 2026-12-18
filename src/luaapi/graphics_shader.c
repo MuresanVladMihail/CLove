@@ -30,8 +30,6 @@ static struct {
   int currentShaderRef;
   struct slre fragmentSingleShaderDetectRegex;
   struct slre vertexShaderDetectRegex;
-  void * sendValueBuffer;
-  int sendValueBufferSize;
 } moduleData;
 
 static char const * fragmentSingleShaderDetectRegexSrc = "vec4\\s*effect\\s*\\(";
@@ -168,97 +166,8 @@ static int l_graphics_setShader(lua_State *state) {
   }
 }
 
-static void growBuffer(int size) {
-  if(size > moduleData.sendValueBufferSize) {
-    free(moduleData.sendValueBuffer);
-    moduleData.sendValueBuffer = malloc(size);
-    moduleData.sendValueBufferSize = size;
-  }
-}
-
-#define mkScalarSendFunc(name, type, totypefunc) \
-  static void name(lua_State *state, l_graphics_Shader* shader, graphics_ShaderUniformInfo const* info) { \
-    int count = min(lua_gettop(state) - 2, info->elements);         \
-                                                                    \
-    growBuffer(sizeof(type) * count);                               \
-    type * numbers = (type*)moduleData.sendValueBuffer;             \
-                                                                    \
-    for(int i = 0; i < count; ++i) {                                \
-      numbers[i] = totypefunc(state, 3 + i);                        \
-    }                                                               \
-                                                                    \
-    graphics_Shader_ ## name(&shader->shader, info, count, numbers);\
-  }
-
-mkScalarSendFunc(sendIntegers, GLint,   l_tools_toNumberOrError)
-mkScalarSendFunc(sendFloats,   GLfloat, l_tools_toNumberOrError)
-mkScalarSendFunc(sendBooleans, GLint,   l_tools_toBooleanOrError)
-
-#undef mkScalarSendFunc
-
-#define mkVectorSendFunc(name, valuetype, totypefunc) \
-  static void name(lua_State *state, l_graphics_Shader *shader, graphics_ShaderUniformInfo const* info) { \
-    int components = graphics_shader_toLoveComponents(info->type); \
-    int count = min(lua_gettop(state) - 2, info->elements);         \
-                                                                    \
-    growBuffer(sizeof(valuetype) * count * components);             \
-    valuetype* numbers = (valuetype*)moduleData.sendValueBuffer;    \
-                                                                    \
-    for(int i = 0; i < count; ++i) {                                \
-      for(int j = 0; j < components; ++j) {                         \
-        lua_rawgeti(state, i + 3, j + 1);                           \
-        numbers[i*components+j] = totypefunc(state, -1);            \
-      }                                                             \
-    }                                                               \
-                                                                    \
-    graphics_Shader_ ## name(&shader->shader, info, count, numbers);\
-  }
-
-mkVectorSendFunc(sendIntegerVectors, GLint,   l_tools_toNumberOrError)
-mkVectorSendFunc(sendFloatVectors,   GLfloat, l_tools_toNumberOrError)
-mkVectorSendFunc(sendBooleanVectors, GLint,   l_tools_toBooleanOrError)
-
-
-static void sendFloatMatrices(lua_State *state, l_graphics_Shader* shader, graphics_ShaderUniformInfo const* info) {
-  int components = graphics_shader_toLoveComponents(info->type);
-  int count = min(lua_gettop(state) - 2, info->elements);
-  growBuffer(sizeof(float) * components * components * count);
-
-  float* numbers = (float*)moduleData.sendValueBuffer;
-
-  for(int i = 0; i < count; ++i) {
-    for(int j = 0; j < components; ++j) {
-      // Get j-th inner table (== matrix column) of i-th outer table (== matrix)
-      lua_rawgeti(state, i + 3, j + 1);
-      for(int k = 0; k < components; ++k) {
-        // Get k-th entry (== matrix row) of j-th inner table (== matrix column)
-        lua_rawgeti(state, -1, k + 1);
-        numbers[i*components*components+j*components+k] = l_tools_toNumberOrError(state, -1);
-        lua_pop(state, 1);
-      }
-      lua_settop(state, count + 2);
-    }
-  }
-
-  //graphics_Shader_sendFloatMatrices(&shader->shader, info, count, numbers);
-}
-
-static void referenceAndSendTexture(lua_State *state, l_graphics_Shader* shader, graphics_ShaderUniformInfo const* info, GLuint texture) {
-  int index = (graphics_ShaderTextureUnitInfo*) info->extra - shader->shader.textureUnits;
-  lua_settop(state, 3);
-  shader->referencedTextures[index] = luaL_ref(state, LUA_REGISTRYINDEX);
-  //graphics_Shader_sendTexture(&shader->shader, info, texture);
-}
-
-static void sendSamplers(lua_State *state, l_graphics_Shader* shader, graphics_ShaderUniformInfo const* info) {
-   if(l_graphics_isImage(state,3)) {
-    l_graphics_Image * image = l_graphics_toImage(state, 3);
-    referenceAndSendTexture(state, shader, info, image->image.texID);
-  } else {
-    lua_pushstring(state, "Expected texture");
-    lua_error(state);
-  }
-}
+/* Shader:send does nothing, as it never did in this binding (docs 5.10:
+ * the Lua binding is deprecated); its unused send helpers are gone. */
 
 static int l_graphics_Shader_send(lua_State *state) {
   l_assertType(state, 1, l_graphics_isShader);

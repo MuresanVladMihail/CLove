@@ -26,6 +26,7 @@ struct clove_gfx_texture;
  * last holder. */
 typedef struct graphics_TextureRef {
     unsigned int texID;
+    struct clove_gfx_texture *texture; /* what a shader's slot samples */
     int holders;
 } graphics_TextureRef;
 

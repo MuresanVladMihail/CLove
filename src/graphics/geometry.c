@@ -20,16 +20,13 @@
 #include "../include/triangulate.h"
 
 static struct {
-    GLuint vao;
-    GLuint dataVBO;
-    GLuint dataIBO;
+    bool initialized;
     size_t vertexCapacity;
     size_t indexCapacity;
     graphics_Vertex *data;
     uint32_t *index;
     graphics_Shader plainColorShader;
     float lineWidth;
-    float glLineWidthMax; /* the widest glLineWidth() takes: findLineWidthLimit() */
     graphics_Quad quad;
     mat4x4 tr;
 } moduleData;
@@ -38,56 +35,12 @@ graphics_Shader *graphics_geometry_colorShader(void) {
     return &moduleData.plainColorShader;
 }
 
-/* A forward-compatible core context -- every desktop one: graphics.c asks for
- * it -- refuses any line width above 1 with GL_INVALID_VALUE, and the line is
- * drawn 1 pixel wide. macOS reports the range as 1..1; Mesa reports more and
- * refuses all the same, so the context's flags decide. ES clamps a width to
- * GL_ALIASED_LINE_WIDTH_RANGE by itself (and draws wide lines as triangles
- * here, buildWideLine()). */
-static void findLineWidthLimit(void) {
-    GLfloat range[2] = {1.0f, 1.0f};
-    glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, range);
-    moduleData.glLineWidthMax = range[1] > 1.0f ? range[1] : 1.0f;
-#ifndef CLOVE_ES
-    GLint flags = 0;
-    glGetIntegerv(GL_CONTEXT_FLAGS, &flags);
-    if (flags & GL_CONTEXT_FLAG_FORWARD_COMPATIBLE_BIT) {
-        moduleData.glLineWidthMax = 1.0f;
-    }
-#endif
-}
-
-/* What glLineWidth() is given for the script's width (positive: the binding
- * checks): no wider than the context takes. That is the width GL drew with
- * after refusing a wider one, without the GL error the refusal left behind
- * on every frame (CLOVE_GL_DEBUG reports it). */
-static float glLineWidthFor(float width) {
-    return width < moduleData.glLineWidthMax ? width : moduleData.glLineWidthMax;
-}
-
+/* The shapes' vertices and indices go into the backend's stream memory at
+ * each draw (docs 5.6): nothing of the GPU's is made here but the shader. */
 void graphics_geometry_init(void) {
-    if (moduleData.vao)
+    if (moduleData.initialized)
         return;
-
-    // Core profile requires a VAO for vertex attribute state.
-    glGenVertexArrays(1, &moduleData.vao);
-    glBindVertexArray(moduleData.vao);
-
-    glGenBuffers(1, &moduleData.dataVBO);
-    glBindBuffer(GL_ARRAY_BUFFER, moduleData.dataVBO);
-
-    glGenBuffers(1, &moduleData.dataIBO);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, moduleData.dataIBO);
-
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(GLfloat), 0);
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(GLfloat), (void *) (2 * sizeof(GLfloat)));
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 8 * sizeof(GLfloat), (void *) (4 * sizeof(GLfloat)));
-
-    // Done configuring VAO state
-    glBindVertexArray(0);
+    moduleData.initialized = true;
 
     graphics_Shader_new(&moduleData.plainColorShader, NULL,
                         "vec4 effect(vec4 color, Image texture, vec2 texture_coords, vec2 screen_cords ) {\n"
@@ -95,15 +48,11 @@ void graphics_geometry_init(void) {
                         "}\n");
 
     moduleData.lineWidth = 1.0f;
-    findLineWidthLimit();
     moduleData.quad = (graphics_Quad){0.0f, 0.0f, 1.0f, 1.0f};
 
 }
 
 void graphics_geometry_free() {
-    glDeleteVertexArrays(1, &moduleData.vao);
-    glDeleteBuffers(1, &moduleData.dataIBO);
-    glDeleteBuffers(1, &moduleData.dataVBO);
     free(moduleData.data);
     free(moduleData.index);
     graphics_Shader_free(&moduleData.plainColorShader);
@@ -135,7 +84,6 @@ static graphics_Vertex point(float x, float y) {
     return (graphics_Vertex){.pos = {.x = x, .y = y}, .color = {.x = 1, .y = 1, .z = 1, .w = 1}};
 }
 
-#ifdef CLOVE_ES
 /* OpenGL ES only has to rasterize lines 1 pixel wide, and where it does more
  * (the iOS Simulator reports GL_ALIASED_LINE_WIDTH_RANGE 1..64) it draws
  * each segment of a wide line as its own parallelogram: notches at every
@@ -248,42 +196,134 @@ static uint32_t buildWideLine(uint32_t vertices, bool loop) {
     free(d);
     return at;
 }
-#endif
 
-static void uploadAndDraw(uint32_t indices, uint32_t vertices, GLenum type) {
-    glBindVertexArray(moduleData.vao);
-    glBindBuffer(GL_ARRAY_BUFFER, moduleData.dataVBO);
-    glBufferData(GL_ARRAY_BUFFER, vertices * sizeof(*moduleData.data), moduleData.data, GL_STREAM_DRAW);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, moduleData.dataIBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices * sizeof(*moduleData.index), moduleData.index, GL_STREAM_DRAW);
+/* How a shape's points are joined; the backend draws no fans and no loops. */
+typedef enum { SHAPE_POINTS, SHAPE_STRIP, SHAPE_LOOP, SHAPE_TRIANGLES, SHAPE_FAN } shape_kind;
+
+/* The first `count` indices of moduleData.index, a fan, as the triangles it
+ * draws: (i0, ik, ik+1). Returns how many indices that is; 0 for a fan of
+ * fewer than three or when memory runs out. */
+static uint32_t fanToTriangles(uint32_t count) {
+    enum { TRIANGLE = 3 };
+    if (count < TRIANGLE) {
+        return 0;
+    }
+    uint32_t triangles = count - 2;
+    uint32_t *fan = malloc(count * sizeof(*fan));
+    if (!fan || !growBuffers(moduleData.vertexCapacity, (size_t)TRIANGLE * triangles)) {
+        free(fan);
+        return 0;
+    }
+    memcpy(fan, moduleData.index, count * sizeof(*fan));
+    for (uint32_t k = 0; k < triangles; k++) {
+        moduleData.index[TRIANGLE * k] = fan[0];
+        moduleData.index[TRIANGLE * k + 1] = fan[k + 1];
+        moduleData.index[TRIANGLE * k + 2] = fan[k + 2];
+    }
+    free(fan);
+    return TRIANGLE * triangles;
+}
+
+/* The first `count` indices of moduleData.index, a loop, as the strip that
+ * draws it: the first index again at the end. 0 when memory runs out. */
+static uint32_t loopToStrip(uint32_t count) {
+    if (count == 0 || !growBuffers(moduleData.vertexCapacity, (size_t)count + 1)) {
+        return 0;
+    }
+    moduleData.index[count] = moduleData.index[0];
+    return count + 1;
+}
+
+/* The shape in moduleData.data and .index, in the backend's stream memory,
+ * drawn with the plain colour shader (master's per-shape glBufferData of
+ * both, GL_STREAM_DRAW, then glDrawElements). */
+static void uploadAndDraw(uint32_t indices, uint32_t vertices, clove_gfx_primitive primitive) {
+    if (!clove_gfx || indices == 0 || vertices == 0) {
+        return;
+    }
+    clove_gfx_buffer *vertexBuffer = NULL;
+    clove_gfx_buffer *indexBuffer = NULL;
+    size_t vertexOffset = 0;
+    size_t indexOffset = 0;
+    size_t vertexBytes = vertices * sizeof(*moduleData.data);
+    size_t indexBytes = indices * sizeof(*moduleData.index);
+    void *v = clove_gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, vertexBytes, &vertexBuffer,
+                                      &vertexOffset);
+    void *i = v ? clove_gfx->stream_alloc(CLOVE_GFX_BUFFER_INDEX, indexBytes, &indexBuffer,
+                                          &indexOffset)
+                : NULL;
+    if (!v || !i) {
+        return;
+    }
+    memcpy(v, moduleData.data, vertexBytes);
+    memcpy(i, moduleData.index, indexBytes);
 
     graphics_Shader *shader = graphics_getShader();
     graphics_setShader(&moduleData.plainColorShader);
-    glLineWidth(glLineWidthFor(moduleData.lineWidth));
-    graphics_drawArray(&moduleData.quad, &moduleData.tr, moduleData.dataIBO, indices,
-                       type, GL_UNSIGNED_INT, graphics_getColor(), 1.0f, 1.0f);
-    glLineWidth(1.0f);
+    const graphics_Draw draw = {
+        .primitive = primitive,
+        .vertices = vertexBuffer,
+        .vertexOffset = vertexOffset,
+        .indices = indexBuffer,
+        .indexOffset = indexOffset,
+        .indexType = CLOVE_GFX_INDEX_U32,
+        .count = indices,
+        .texture = NULL,
+        .quad = &moduleData.quad,
+        .model = &moduleData.tr,
+        .color = graphics_getColor(),
+        .ws = 1.0f,
+        .hs = 1.0f,
+        .lineWidth = moduleData.lineWidth,
+    };
+    graphics_draw(&draw);
     graphics_setShader(shader);
-    glBindVertexArray(0);
 }
 
-static void drawBuffer(uint32_t indices, uint32_t vertices, GLenum type) {
-#ifdef CLOVE_ES
+/* Where the GPU draws no wide lines (CAP_WIDE_LINES_AS_TRIANGLES: OpenGL ES),
+ * a line wider than 1 is triangles, built in window space and drawn with
+ * the identity as view and model. */
+static bool wideLinesAsTriangles(void) {
+    if (!clove_gfx) {
+        return false;
+    }
+    clove_gfx_caps caps;
+    clove_gfx->caps(&caps);
+    return (caps.flags & CLOVE_GFX_CAP_WIDE_LINES_AS_TRIANGLES) != 0;
+}
+
+static void drawBuffer(uint32_t indices, uint32_t vertices, shape_kind kind) {
     /* Every outline here is drawn with identity indices, so the points are
      * moduleData.data in order. */
-    if ((type == GL_LINE_STRIP || type == GL_LINE_LOOP) && moduleData.lineWidth > 1.0f) {
-        uint32_t count = buildWideLine(vertices, type == GL_LINE_LOOP);
+    if ((kind == SHAPE_STRIP || kind == SHAPE_LOOP) && moduleData.lineWidth > 1.0f &&
+        wideLinesAsTriangles()) {
+        uint32_t count = buildWideLine(vertices, kind == SHAPE_LOOP);
         if (count == 0)
             return;
         mat4x4 view = *matrixstack_head();
         m4x4_newIdentity(matrixstack_head());
         m4x4_newIdentity(&moduleData.tr);
-        uploadAndDraw(count, 2 * vertices, GL_TRIANGLES);
+        uploadAndDraw(count, 2 * vertices, CLOVE_GFX_TRIANGLES);
         *matrixstack_head() = view;
         return;
     }
-#endif
-    uploadAndDraw(indices, vertices, type);
+    switch (kind) {
+    case SHAPE_FAN:
+        uploadAndDraw(fanToTriangles(indices), vertices, CLOVE_GFX_TRIANGLES);
+        break;
+    case SHAPE_LOOP:
+        uploadAndDraw(loopToStrip(indices), vertices, CLOVE_GFX_LINE_STRIP);
+        break;
+    case SHAPE_STRIP:
+        uploadAndDraw(indices, vertices, CLOVE_GFX_LINE_STRIP);
+        break;
+    case SHAPE_TRIANGLES:
+        uploadAndDraw(indices, vertices, CLOVE_GFX_TRIANGLES);
+        break;
+    default:
+        uploadAndDraw(indices, vertices, CLOVE_GFX_POINTS);
+        break;
+    }
 }
 
 static void drawCircle(bool filled, float x, float y, float radius, uint32_t segments,
@@ -307,7 +347,7 @@ static void drawCircle(bool filled, float x, float y, float radius, uint32_t seg
         moduleData.index[first + i] = first + i;
     }
     m4x4_newTransform2d(&moduleData.tr, x, y, r, sx, sy, ox, oy, 0, 0);
-    drawBuffer(indices, vertices, filled ? GL_TRIANGLE_FAN : GL_LINE_LOOP);
+    drawBuffer(indices, vertices, filled ? SHAPE_FAN : SHAPE_LOOP);
 }
 
 void graphics_geometry_lineCircle(float x, float y, float radius, uint32_t segments,
@@ -333,7 +373,7 @@ void graphics_geometry_rectangle(bool filled, float x, float y, float w, float h
         moduleData.index[i] = i;
 
     m4x4_newTransform2d(&moduleData.tr, x, y, rotation, sx, sy, ox, oy, 0, 0);
-    drawBuffer(CORNERS, CORNERS, filled ? GL_TRIANGLE_FAN : GL_LINE_LOOP);
+    drawBuffer(CORNERS, CORNERS, filled ? SHAPE_FAN : SHAPE_LOOP);
 }
 
 void graphics_geometry_points(float *points, uint32_t count) {
@@ -344,7 +384,7 @@ void graphics_geometry_points(float *points, uint32_t count) {
         moduleData.index[i] = i;
     }
     m4x4_newIdentity(&moduleData.tr);
-    drawBuffer(count, count, GL_POINTS);
+    drawBuffer(count, count, SHAPE_POINTS);
 }
 
 void graphics_geometry_line(float *points, uint32_t count) {
@@ -362,7 +402,7 @@ void graphics_geometry_polygon(bool filled, float *vertices, uint32_t count) {
      * from it, and a twelve-sided polygon came out hollow -- a ring. LOVE
      * triangulates here, and so does this now. */
     uint32_t indexCount = count;
-    GLenum mode = GL_LINE_STRIP;
+    shape_kind mode = SHAPE_STRIP;
 
     if (filled) {
         int wanted = math_triangulateIndexCount((int) count);
@@ -370,7 +410,7 @@ void graphics_geometry_polygon(bool filled, float *vertices, uint32_t count) {
             return;
         }
         indexCount = (uint32_t) wanted;
-        mode = GL_TRIANGLES;
+        mode = SHAPE_TRIANGLES;
     }
 
     if (!growBuffers(count, indexCount))
