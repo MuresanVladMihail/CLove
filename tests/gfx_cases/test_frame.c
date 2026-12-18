@@ -582,6 +582,42 @@ static bool test_windowless_opt_in(gfx_test *t) {
     return restart(t, false);
 }
 
+/* ---- show_later ------------------------------------------------------------------- */
+
+/* CLOVE_GFX_WINDOW_SHOW_LATER: the window is made hidden, for shared code to
+ * show with its first frame (graphics_showWithFirstFrame()), and is in every
+ * other way a shown window, not a hidden run: desktop GL and Metal report
+ * PRESENT_PACES, which a hidden run never does (GL ES never sets it: no ES
+ * run but iOS's reaches this case). The window is never shown here. It
+ * needs SDL's video; iOS shows its one window as it starts and never asks
+ * for this. */
+static bool test_show_later(gfx_test *t) {
+#ifdef SDL_PLATFORM_IOS
+    printf("  skipped: iOS never makes a window to show later\n");
+    return true;
+#else
+    clove_gfx_init_desc desc = {"gfx_test show_later",       GT_WIDTH, GT_HEIGHT,
+                                CLOVE_GFX_WINDOW_SHOW_LATER, 0,        1};
+    struct SDL_Window *window = NULL;
+    if (!SDL_WasInit(SDL_INIT_VIDEO)) {
+        printf("  skipped: SDL's video is not up (GFX_TEST_VIDEO=1 runs it)\n");
+        return true;
+    }
+    backend_stop(t);
+    unsetenv("CLOVE_METAL_TEST_LAYER");
+    bool up = t->gfx->init(&desc, &window);
+    if (gt_check(t, up && window != NULL, "init() with SHOW_LATER makes a window")) {
+        gt_check(t, (SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) != 0,
+                 "the window is made hidden");
+        clove_gfx_caps caps;
+        t->gfx->caps(&caps);
+        gt_check(t, (caps.flags & CLOVE_GFX_CAP_PRESENT_PACES) != 0,
+                 "caps: PRESENT_PACES, as for a shown window");
+    }
+    return restart(t, false);
+#endif
+}
+
 /* ---- outside_frame ----------------------------------------------------------------- */
 
 /* Made before any frame: a 4x4 orange texture, a vertex buffer holding a
@@ -818,6 +854,7 @@ const gt_case gt_cases_frame[] = {
     {"present_layer", "A", GT_MSAA, test_present_layer, GT_TRAIT_TEST_LAYER},
     {"present_window", "A", GT_MSAA, test_present_window, GT_TRAIT_TEST_LAYER},
     {"windowless_opt_in", "A", 0, test_windowless_opt_in, GT_TRAIT_WINDOWLESS},
+    {"show_later", "A", 0, test_show_later, 0},
     {"dropped_frame", "A", 0, test_dropped_frame, GT_TRAIT_TEST_DROP_FRAME},
     {"background", "A", 0, test_background, GT_TRAIT_APP_EVENTS},
     {"finish_background", "A", 0, test_finish_background, GT_TRAIT_APP_EVENTS},

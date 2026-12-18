@@ -205,7 +205,7 @@ static void lifecycle_callback(lifecycle_Event event) {
          * away: a device kills an app that has GL work in flight, or
          * issues any, in the background. */
         if (graphics_getWindow()) {
-            glFinish();
+            graphics_finish();
         }
 #endif
         audio_suspend();

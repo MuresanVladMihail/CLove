@@ -42,6 +42,21 @@ bool graphics_isHidden(void);
  * screen" goes through here; nothing else binds framebuffer 0. */
 void graphics_bindScreen(void);
 
+struct clove_gfx_target;
+/* Where the next draws and clears go: a canvas's target or NULL, the
+ * screen. The scissor follows, sent again for the new target. */
+void graphics_setTarget(struct clove_gfx_target *target);
+/* Before a canvas's target is freed: the screen is bound if it was that. */
+void graphics_releaseTarget(struct clove_gfx_target *target);
+/* The viewport, as master gave it to glViewport (bottom-up on the screen),
+ * on the bound target. */
+void graphics_setViewport(int x, int y, int width, int height);
+/* The 2D projection of a target of this size (NULL: the screen): top left
+ * at (0, 0), as on the screen, turned by the backend's device_projection()
+ * into what the target needs (GL: a canvas's rows run bottom-up, so its
+ * projection is flipped, master's ortho(0, w, 0, h) bit for bit). */
+void graphics_setProjection2d(struct clove_gfx_target *target, int width, int height);
+
 typedef struct {
     float red;
     float green;
@@ -77,6 +92,11 @@ void graphics_clear(void);
  * screen: on Windows by giving the hidden window the full-screen size, on
  * macOS and Linux by showing it. Nothing after. See graphics.c. */
 void graphics_beginFrame(void);
+
+/* Sends what was drawn to the GPU and waits for it: before the window is
+ * shown with its first frame, and before iOS takes the GPU away from an app
+ * going to the background. */
+void graphics_finish(void);
 
 /* Presents the frame. On iOS, with vsync on, it first waits for the next
  * display refresh (SDL cannot vsync there). A desktop window is created

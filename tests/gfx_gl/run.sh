@@ -44,7 +44,7 @@ cmake --build "$build" --target gfx_gl_test -j "$jobs"
 out="$build/out"
 mkdir -p "$out"
 # Twice: the window's own framebuffer (what Xvfb gives a hidden run), then
-# offscreen.c's framebuffer (CLOVE_HIDDEN=offscreen), unless GFX_TEST_OFFSCREEN
+# the backend's offscreen framebuffer (CLOVE_HIDDEN=offscreen), unless GFX_TEST_OFFSCREEN
 # picks one of them.
 status=0
 for mode in ${GFX_TEST_OFFSCREEN:-0 1}; do

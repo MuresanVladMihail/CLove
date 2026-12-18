@@ -117,6 +117,17 @@ extern const clove_gfx_backend clove_gfx_gl;
 
 /* ---- what differs between GL 3.3 core and ES 3.0 ------------------------------- */
 
+/* iOS: SDL's UIKit driver, which has no swap interval. */
+#ifdef CLOVE_IOS
+#define GLB_IOS 1
+#else
+#define GLB_IOS 0
+#endif
+
+/* A texture's zeros (texture_new without pixels) bigger than this go in
+ * bands of rows of at most this many bytes. */
+#define GLB_ZERO_BAND_BYTES ((size_t)4 << 20)
+
 /* ES 3.0 has no glClearDepth (double) and GL 3.3 no glClearDepthf. */
 #ifdef CLOVE_ES
 #define GLB_CLEAR_DEPTH(d) glClearDepthf(d)
@@ -643,6 +654,7 @@ static SDL_WindowFlags gl_window_flags(uint32_t flags) {
         SDL_WindowFlags sdl;
     } MAP[] = {
         {CLOVE_GFX_WINDOW_HIDDEN, SDL_WINDOW_HIDDEN},
+        {CLOVE_GFX_WINDOW_SHOW_LATER, SDL_WINDOW_HIDDEN},
         {CLOVE_GFX_WINDOW_RESIZABLE, SDL_WINDOW_RESIZABLE},
         {CLOVE_GFX_WINDOW_FULLSCREEN, SDL_WINDOW_FULLSCREEN},
         {CLOVE_GFX_WINDOW_BORDERLESS, SDL_WINDOW_BORDERLESS},
@@ -963,16 +975,21 @@ static void gl_api_caps(clove_gfx_caps *out) {
  * the scissor. Master sized it in points, which are pixels without
  * SDL_WINDOW_HIGH_PIXEL_DENSITY. A size of 0 (a minimised window) keeps the
  * last one, as offscreen_resize() does. */
+/* The screen's size is what shared code says (its flips must be shared
+ * code's, so GL gets master's numbers); an offscreen screen follows it when
+ * GL allows the size and is kept as it was otherwise, logged, as master's
+ * offscreen_resize() did. */
 static void gl_api_resize(int width, int height, int pixel_width, int pixel_height) {
     (void)width;
     (void)height;
-    if (!gl.up || pixel_width <= 0 || pixel_height <= 0 ||
-        !gl_offscreen_fits(pixel_width, pixel_height)) {
+    if (!gl.up || pixel_width <= 0 || pixel_height <= 0) {
         return;
     }
     gl.screen_width = pixel_width;
     gl.screen_height = pixel_height;
-    gl_offscreen_resize(pixel_width, pixel_height);
+    if (gl_offscreen_fits(pixel_width, pixel_height)) {
+        gl_offscreen_resize(pixel_width, pixel_height);
+    }
 }
 
 /* graphics_setVsync() (graphics.c:654-659): a hidden run keeps SDL's
@@ -985,7 +1002,9 @@ static void gl_api_set_vsync(int interval) {
         return;
     }
     int sdl = (gl.flags & CLOVE_GFX_WINDOW_HIDDEN) ? 0 : interval;
-    if (!SDL_GL_SetSwapInterval(sdl) && !warned) {
+    /* SDL's UIKit driver has no swap interval and says so every time; shared
+     * code paces iOS (ios_pace), so that is no news there. */
+    if (!SDL_GL_SetSwapInterval(sdl) && !warned && !GLB_IOS) {
         warned = true;
         gl_log("swap interval %d: %s (said once)", sdl, SDL_GetError());
     }
@@ -1772,15 +1791,34 @@ static bool gl_texture_upload(const clove_gfx_texture_desc *desc, const gl_forma
         return false;
     }
     size_t bytes = row * (size_t)desc->height;
-    void *zeros = desc->pixels ? NULL : calloc(1, bytes);
-    if (!desc->pixels && !zeros) {
-        gl_log("texture_new: out of memory for %zu bytes of zeros", bytes);
-        return false;
-    }
     GLint internal = desc->render_target ? GL_RGBA : format->internal;
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (desc->pixels || bytes <= GLB_ZERO_BAND_BYTES) {
+        void *zeros = desc->pixels ? NULL : calloc(1, bytes);
+        if (!desc->pixels && !zeros) {
+            gl_log("texture_new: out of memory for %zu bytes of zeros", bytes);
+            return false;
+        }
+        glTexImage2D(GL_TEXTURE_2D, 0, internal, desc->width, desc->height, 0, format->format,
+                     GL_UNSIGNED_BYTE, desc->pixels ? desc->pixels : zeros);
+        free(zeros);
+        return true;
+    }
+    /* A big texture's zeros go in bands of rows from one small buffer, not
+     * from a copy of the whole texture (a 16384 x 16384 canvas is 1 GiB). */
+    size_t rows = GLB_ZERO_BAND_BYTES / row ? GLB_ZERO_BAND_BYTES / row : 1;
+    void *zeros = calloc(rows, row);
+    if (!zeros) {
+        gl_log("texture_new: out of memory for %zu bytes of zeros", rows * row);
+        return false;
+    }
     glTexImage2D(GL_TEXTURE_2D, 0, internal, desc->width, desc->height, 0, format->format,
-                 GL_UNSIGNED_BYTE, desc->pixels ? desc->pixels : zeros);
+                 GL_UNSIGNED_BYTE, NULL);
+    for (size_t y = 0; y < (size_t)desc->height; y += rows) {
+        size_t band = (size_t)desc->height - y < rows ? (size_t)desc->height - y : rows;
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, (GLint)y, desc->width, (GLsizei)band, format->format,
+                        GL_UNSIGNED_BYTE, zeros);
+    }
     free(zeros);
     return true;
 }
@@ -2068,6 +2106,7 @@ static bool gl_white_init(void) {
     static const unsigned char WHITE[GLB_RGBA_BYTES] = {UCHAR_MAX, UCHAR_MAX, UCHAR_MAX, UCHAR_MAX};
     const clove_gfx_texture_desc desc = {1, 1, CLOVE_GFX_FORMAT_RGBA8, false, false, WHITE};
     gl.white = gl_texture_make(&desc);
+    glBindTexture(GL_TEXTURE_2D, 0); /* unit 0 as master left it: nothing bound */
     return gl.white != NULL;
 }
 
@@ -2280,8 +2319,9 @@ static void gl_flip_rect(const clove_gfx_target *target, const clove_gfx_rect *i
     int height = 0;
     gl_target_size(target, &width, &height);
     *out = *in;
-    if (target == CLOVE_GFX_SCREEN) {
-        out->y = height - in->y - in->h;
+    if (target == CLOVE_GFX_SCREEN) { /* in 64 bits: a script's box can be anything */
+        long long y = (long long)height - in->y - in->h;
+        out->y = (int)(y < INT_MIN ? INT_MIN : y > INT_MAX ? INT_MAX : y);
     }
 }
 
@@ -2975,5 +3015,15 @@ const clove_gfx_backend clove_gfx_gl = {
     .shader_texture = gl_api_shader_texture,
     .draw = gl_api_draw,
 };
+
+/* gl_bridge.h's getters, phase 0b-c only: the GL names shared code's raw GL
+ * still needs until phase 0c moves it. */
+#include "gl_bridge.h"
+
+unsigned int clove_gfx_gl_texture_name(const clove_gfx_texture *texture) {
+    return texture && gl_owned(texture->epoch) ? texture->id : 0;
+}
+
+unsigned int clove_gfx_gl_vertex_array(void) { return gl.up ? gl.vao : 0; }
 
 /* ==== END SECTION 10 ========================================================================== */

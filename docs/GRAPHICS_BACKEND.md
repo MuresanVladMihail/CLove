@@ -184,10 +184,13 @@ of type switches.
   later (the window was disabled in config) goes through `clove_gfx_start()`
   too. Everything else about the window (title, icon, position, size,
   fullscreen) stays in shared `graphics.c`, and so does when it is shown:
-  `init()` creates a desktop window with `SDL_WINDOW_HIDDEN` in every run,
-  and shared code calls `SDL_ShowWindow()` once, after the first frame is
-  drawn and finished and before `end_frame(CLOVE_GFX_PRESENT)` presents it,
-  never with `CLOVE_GFX_WINDOW_HIDDEN`. A fullscreen request is pending until
+  shared code asks for a desktop window made with `SDL_WINDOW_HIDDEN`
+  (`CLOVE_GFX_WINDOW_SHOW_LATER`, in every desktop run that is not a hidden
+  one; in every other way the window is a shown one, with a shown window's
+  swap interval, pacing and screen) and calls `SDL_ShowWindow()` once,
+  after the first frame is drawn and finished (`finish()`) and before
+  `end_frame(CLOVE_GFX_PRESENT)` presents it, never with
+  `CLOVE_GFX_WINDOW_HIDDEN`. A fullscreen request is pending until
   then (SDL applies it on showing): on Windows the hidden window is first
   given the full-screen size for that frame and its windowed one back before
   the show; on macOS and Linux it is shown before the first frame is drawn.
@@ -955,6 +958,49 @@ on its own, with the goldens re-recorded (§18):
   `set_target(CLOVE_GFX_SCREEN)` after it and sends no viewport, for parity.
   Dropped in phase 2.
 
+GL calls that change in phase 0b and draw no pixel differently
+(`tests/golden/call_stream.sh` shows each; all 25 goldens stay bit-exact):
+
+- `init()` asks for the caps (§5.13): `GL_MAX_TEXTURE_SIZE`,
+  `GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS`, the extension count, anisotropy,
+  `GL_SAMPLES`, `GL_ALIASED_LINE_WIDTH_RANGE`, `GL_CONTEXT_FLAGS`. Master
+  queried the window's framebuffer binding on desktop too; the backend
+  knows it is 0 there and asks only on iOS.
+- `init()` makes the 1x1 white texture (above, "A draw without a
+  texture"), unbinds it so unit 0 holds nothing as on master, and
+  `shutdown()` deletes it, so every later GL texture name is one higher
+  than master's; a `glGet` of a texture binding (render.c's save and
+  restore) reads the higher name.
+- A screenshot is the screen's size as shared code last told the backend,
+  or the window's where SDL kept the window smaller; master read the window's
+  size, or an offscreen screen's. They differ only for an offscreen screen
+  in a window SDL kept smaller than asked.
+- `CLOVE_GL_DEBUG`: `texture_new` takes the GL errors pending before it,
+  so one left by raw GL is reported there, and the GL limits line comes
+  before the modules start.
+- The default state (the initial blend quirk, the enables, the pixel
+  stores) is sent inside `init()`, before the modules make their shaders
+  and quads, instead of after them, and `init()` ends with the screen
+  bound. No module's start-up changes that state, so the first frame finds
+  the same.
+- A canvas is made texture first, then its framebuffer (master: the
+  framebuffer first), from zeros instead of a `NULL` upload, with the
+  unpack alignment set before the upload (a texture past 4 MiB in bands
+  of rows); `target_new()` binds back what was bound before shared code
+  binds the screen (one bind more). Freed, its framebuffer goes before its
+  texture, and the bound one leaves the screen bound instead of framebuffer
+  0. That is the same where the window's own framebuffer is the screen; in
+  a hidden offscreen run (every hidden run on Windows) and on iOS 0 is not
+  the screen, and master's next draws went where no screenshot saw them.
+- The clear colour goes with each clear (`clear()` sends `glClearColor`
+  every time) instead of when the background colour is set; every
+  `glClear` gets the colour it got on master, GL's initial (0, 0, 0, 0)
+  included.
+- The scissor is sent again, as the same GL box, after a target change
+  and after a resize (Metal needs it per pass; on GL it is the same
+  `glScissor` again). A box with a negative size is not sent: GL refused
+  it with `GL_INVALID_VALUE` and kept the old one, which is what happens.
+
 Changed deliberately in phase 0c (each in the CHANGELOG; none is in a golden,
 because each depends on what GL happens to have bound or on undefined
 behaviour):
@@ -990,7 +1036,7 @@ comments; this table is the summary. All are function pointers in
 
 | # | Group | Signature | Semantics |
 |---|---|---|---|
-| 1 | Device | `bool (*init)(const clove_gfx_init_desc *desc, struct SDL_Window **window)` | Creates the window (always one, hidden or not; windowless only in a backend's unit tests) and the context/device, sets the default state (§5.14); false leaves nothing behind (§3) |
+| 1 | Device | `bool (*init)(const clove_gfx_init_desc *desc, struct SDL_Window **window)` | Creates the window (always one, hidden or not; windowless only in a backend's unit tests) and the context/device, sets the default state (§5.14); false leaves nothing behind (§3). `CLOVE_GFX_WINDOW_SHOW_LATER`: the window is made hidden and shared code shows it with the first frame, never the backend; mutually exclusive with `CLOVE_GFX_WINDOW_HIDDEN` |
 | 2 | Device | `void (*shutdown)(void)` | Waits for the GPU, runs the deferred frees, destroys the backend's own objects, the context and the window; the game's objects stay, and one freed after shutdown is destroyed at once, never twice |
 | 3 | Device | `void (*caps)(clove_gfx_caps *out)` | Names, limits, flags (§5.13) |
 | 4 | Device | `void (*resize)(int width, int height, int pixel_width, int pixel_height)` | The window changed size: resize the screen (hidden FBO, Metal screen texture and drawable size); shared code re-sends viewport and scissor |
@@ -1067,7 +1113,7 @@ type or constant, and 71 sources stop including GLEW's header through
 | `src/include/shader.h` | `GLenum type`, `GLint location`, `GLuint boundTexture`, the built-in locations, `GLuint program`; `send*` take `GLint`/`GLfloat`; `compileAndAttachShader*(GLenum)` | `clove_gfx_uniform_type type`, `int index`, `clove_gfx_texture *boundTexture` (cleared when that texture is freed, §5.10), `clove_gfx_shader *shader`; `send*` take `int`/`float` and an element offset; the compile helpers go into the GL backend |
 | `src/include/gltools.h` | `GLuint texID` | the filter types stay shared; the GL part (`gltools.c`) moves to `backend/gl/gl_texture.c`; the functions take a `graphics_Image *` or `clove_gfx_texture *` |
 | `src/include/list_shaders.h` | `GLchar` arrays, `#version 330 core` | the GL dialect's header and footer (and the ES preamble) move into section 9 of `src/graphics/backend/gl/gl_backend.c`, the one-file GL backend; the default `position()`/`effect()` bodies stay shared |
-| `src/include/offscreen.h` (CLOVE_HIDDEN, #65) | `GLuint` | moves to `backend/gl/gl_offscreen.h`, private |
+| `src/include/offscreen.h` (CLOVE_HIDDEN, #65) | `GLuint` | gone in phase 0b: the offscreen screen and its probe are section 4 of `backend/gl/gl_backend.c` |
 
 Sources that use GL types outside `src/graphics/` and change with them:
 `src/fhapi/graphics_shader.c` (6 `glGetUniformLocation`, `GL_*` uniform
@@ -1141,8 +1187,8 @@ as the window's. In the backend world:
   `CLOVE_GFX_WINDOW_OFFSCREEN` for `CLOVE_HIDDEN=offscreen`.
 - `graphics_bindScreen()` becomes `set_target(CLOVE_GFX_SCREEN)`. "The screen"
   is the backend's business: FBO 0 (also a hidden window's own), SDL's UIKit
-  FBO, the hidden offscreen FBO (GL, `offscreen.c` moved to
-  `backend/gl/gl_offscreen.c`, with the probe that picks it), or Metal's
+  FBO, the hidden offscreen FBO (GL: `offscreen.c` and the probe that picks
+  it are section 4 of `backend/gl/gl_backend.c` since phase 0b), or Metal's
   screen texture.
 - The GL backend treats the hidden offscreen FBO with **screen** conventions
   (scissor flipped, projection not, rows flipped on readback).
@@ -1373,7 +1419,13 @@ What is left, and who does it:
   expected bytes, under Xvfb in Docker like the goldens. And the backend/gl
   files stay the architect's in phase 1: W3's bug reports against them are
   answered within a working day.
-- 3D stays desktop-only (no iOS 3D), as today.
+- 3D runs on iOS too since #79 (OpenGL ES 3.0): render.c's shaders get
+  `#version 300 es` and highp in both stages under `CLOVE_ES`. Until W3
+  render.c keeps that rewrite of its own. At W3 the GL backend's ES path
+  compiles a `GLSL_330` shader the same way (the version line rewritten,
+  the highp preamble in both stages) instead of refusing it as
+  `UNSUPPORTED` (`backend.h`'s shader result), and the shared cases'
+  `GLSL_330` cases then run on ES too.
 
 ## 13. Golden images
 

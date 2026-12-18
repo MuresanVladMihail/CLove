@@ -99,7 +99,7 @@ bool gt_has(uint32_t trait);
 bool gt_windowless(void);
 /* The init flags of a hidden test run: CLOVE_GFX_WINDOW_HIDDEN, plus
  * CLOVE_GFX_WINDOW_OFFSCREEN when GFX_TEST_OFFSCREEN=1, so a second run
- * covers a backend's offscreen screen (GL: offscreen.c's framebuffer, which
+ * covers a backend's offscreen screen (GL: its offscreen framebuffer, which
  * Xvfb's own framebuffer otherwise makes unnecessary). GFX_TEST_SHOWN=1
  * gives 0, a shown window, for a screen nobody sees: a headless iOS
  * Simulator, a CI runner. Never set it on a desktop someone works at. */

@@ -26,8 +26,8 @@ tests/golden/run_golden.sh --3d     # and the 3D one (builds with -DCLOVE_3D=ON)
   is being reused when the picture is taken.
 - `CLOVE_HIDDEN=0` on purpose: the pictures are drawn in a window (on Xvfb's
   screen). A hidden run may draw into another framebuffer, where an odd pixel
-  on a triangle's edge can fall the other way (see `src/graphics/offscreen.c`,
-  on master since PR #65).
+  on a triangle's edge can fall the other way (see the screen, section 4 of
+  `src/graphics/backend/gl/gl_backend.c`; on master since PR #65).
 - An `error_*` scene raises a script error in the photographed frame. The
   error screen photographs itself (`CLOVE_ERROR_SCREENSHOT`; the harness
   leaves `CLOVE_NO_ERROR_SCREEN` unset for it) and the engine then exits with
@@ -92,6 +92,31 @@ earlier pictures untouched:
 `assets/make_assets.py` (Pillow) says how the four channel-layout PNGs were
 made; `bitmapfont.png` and `vector.svg` are copies of `tests/fh/assets`.
 `3d_world` uses `opt/packages/orbit/examples/3d/harbor.glb`.
+
+## The GL call stream (phase 0b-c's local gate)
+
+The pictures show that moving the GL code behind the backend interface
+changed no pixel. `call_stream.sh` shows what GL was told. It runs every
+scene under `apitrace trace` exactly as `run_golden.sh` runs it, once with
+each of two clove builds, normalises the dumps (`call_stream_normalise.py`:
+object names numbered in the order they are made, pointers dropped), and
+diffs them scene by scene. A state left differently, which a later scene or
+a game would expose, shows there. Each difference must be one of
+docs/GRAPHICS_BACKEND.md §5.14's deliberate changes, and each phase 0b-c PR
+says which. It is not a CI job: after phase 0 the stream is meant to change.
+
+```sh
+# master's clove, built once in a worktree of master:
+(cd ../clove-master && tests/golden/run_golden.sh)            # build/golden/2d/clove
+tests/golden/run_golden.sh                                    # this branch's
+docker run --rm --init -v "$PWD:/w" -v "$PWD/../clove-master:/base" -w /w clove-ci-u24:latest sh -c '
+    apt-get update -qq && apt-get install -y -qq --no-install-recommends apitrace python3 &&
+    xvfb-run -a -s "-screen 0 1280x1024x24" sh tests/golden/call_stream.sh \
+        /base/build/golden/2d/clove build/golden/2d/clove'
+```
+
+`--3d` traces `3d_world` too (with the 3D builds), `--only NAME` one scene.
+The diffs go to `build/golden/call-stream/<scene>.diff`.
 
 ## Re-recording
 

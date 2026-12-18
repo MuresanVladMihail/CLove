@@ -33,14 +33,17 @@ static int fn_love_graphics_newCanvas(struct fh_program *prog, struct fh_value *
     int width = fh_get_number(&args[0]);
     int height = fh_get_number(&args[1]);
 
-    // zero-initialized: graphics_Canvas_new()'s setup_quad() generates
-    // image.vbo/ibo directly but never image.vao (unlike the normal
-    // graphics_Image_new_with_ImageData() path), so a plain malloc() left
-    // it as uninitialized garbage that graphics_Canvas_free() would later
-    // pass to glDeleteVertexArrays().
+    // zero-initialized: graphics_Canvas_new() sets only what a canvas uses
+    // of its graphics_Image, and graphics_Image_draw() reads the rest.
     graphics_Canvas *c = calloc(1, sizeof(graphics_Canvas));
-
-    graphics_Canvas_new(c, width, height);
+    if (!c) {
+        return fh_set_error(prog, "Out of memory for a canvas");
+    }
+    if (!graphics_Canvas_new(c, width, height)) {
+        free(c);
+        return fh_set_error(prog, "Could not make a %dx%d canvas (too big, or no window)", width,
+                            height);
+    }
 
     *ret = fh_new_c_obj(prog, c, gcCanvas, FH_GRAPHICS_CANVAS);
     return 0;

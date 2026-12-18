@@ -415,9 +415,18 @@ set(BOX2D_LIBRARIES box2d)
 # The run-time GLSL to MSL shader translator (CLOVE_SHADERXC).
 include(cmake/shaderxc.cmake)
 
-# The OpenGL backend and its test driver (CLOVE_GFX_GL), EXCLUDE_FROM_ALL until
-# phase 0b-c links it into clove.
+# The OpenGL backend and its test driver (CLOVE_GFX_GL). clove links it, and
+# the backends' registry (src/graphics/backend/backend.c, docs/
+# GRAPHICS_BACKEND.md §3) is one of the engine's sources.
 include(cmake/gfx_gl.cmake)
+list(APPEND SOURCE_FILES src/graphics/backend/backend.c)
+if(CLOVE_GFX_GL)
+    set(CLOVE_GFX_LIBRARIES clove_gfx_gl)
+else()
+    # Until phase 0c ends, shared code still draws with raw GL through the GL
+    # backend's bridge (src/graphics/backend/gl/gl_bridge.h).
+    message(FATAL_ERROR "clove needs the GL backend until phase 0c: -DCLOVE_GFX_GL=ON")
+endif()
 
 # The Metal backend and its test driver (CLOVE_GFX_METAL, Apple only, off by
 # default until phase 2; not linked into clove until phase 1).
@@ -427,6 +436,7 @@ include(cmake/gfx_metal.cmake)
 # Targets
 # ----------------------------------------------------------------------------
 set(CLOVE_LINK_LIBRARIES
+    ${CLOVE_GFX_LIBRARIES}
     ${SDL_LIBRARIES}
     ${GLEW_LIBRARIES}
     ${OPENGL_LIBRARIES}
@@ -463,9 +473,11 @@ endif()
 # Optional reusable libraries built from the engine sources.
 if(STATIC_LIB)
     add_library(love STATIC ${SOURCE_FILES})
+    target_link_libraries(love ${CLOVE_GFX_LIBRARIES})
 endif()
 if(DYNAMIC_LIB)
     add_library(love_shared SHARED ${SOURCE_FILES})
+    target_link_libraries(love_shared ${CLOVE_GFX_LIBRARIES})
 endif()
 
 message(STATUS "Copyright (c) 2015-2026, Mureşan Vlad-Mihail.")
