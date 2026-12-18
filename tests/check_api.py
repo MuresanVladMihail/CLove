@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/Sublime/CLove"))
 import update_api as api
 
+# Nothing on screen unless the caller asks: CLOVE_HIDDEN=0 shows the window.
+os.environ.setdefault("CLOVE_HIDDEN", "1")
+
 
 def exercise(names, binary):
     code = ["fn love_load() {"]

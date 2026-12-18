@@ -37,8 +37,11 @@ if [ -z "$clove" ] || [ ! -x "$clove" ]; then
     exit 2
 fi
 
-# A real window briefly appears per test unless a headless video driver works.
-# SDL's dummy driver has no GL, so only force it when explicitly requested.
+# Every test opens a window, hidden unless the caller says CLOVE_HIDDEN=0: it
+# draws offscreen and nothing appears on screen or takes the focus (see
+# graphics_setHidden() in src/graphics/graphics.c). SDL's dummy video driver
+# has no GL at all, so CLOVE_HEADLESS=1 forcing it is for the non-GL tests only.
+export CLOVE_HIDDEN="${CLOVE_HIDDEN:-1}"
 [ "${CLOVE_HEADLESS:-0}" = "1" ] && export SDL_VIDEODRIVER=dummy
 
 # The audio tests play at full volume and measure the mix. SDL's dummy driver

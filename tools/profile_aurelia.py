@@ -209,6 +209,9 @@ def report(rows):
 
 
 if __name__ == "__main__":
+    # Unlike the test scripts, this one keeps the window on screen: a hidden
+    # run (CLOVE_HIDDEN=1) presents nothing, so its frame times would leave
+    # presentation out. Set CLOVE_HIDDEN=1 to profile hidden anyway.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", nargs="?", type=Path, default=ROOT / "build/profile.png")
     mode = parser.add_mutually_exclusive_group()

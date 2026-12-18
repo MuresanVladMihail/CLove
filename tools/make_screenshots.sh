@@ -6,8 +6,10 @@
 #
 #   tools/make_screenshots.sh [path-to-clove-binary]
 #
-# The results land in opt/data/.
+# The results land in opt/data/. The examples run hidden (CLOVE_HIDDEN=1), so
+# nothing opens on screen; a hidden frame is the one a window would show.
 set -eu
+export CLOVE_HIDDEN="${CLOVE_HIDDEN:-1}"
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)

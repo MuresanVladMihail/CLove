@@ -7,9 +7,8 @@
 # stashing unstaged changes behind the author's back is how a hook loses work.
 # So: commit what you tested, and keep the tree clean.
 #
-# The tests drive the real engine, so a window flashes up per test. Set
-# CLOVE_HEADLESS=1 to force SDL's dummy video driver -- only the non-GL tests
-# are guaranteed to pass that way, so it is not the default.
+# The tests drive the real engine, each in a hidden window (CLOVE_HIDDEN=1,
+# the default of tests/run_tests.sh), so nothing appears on screen.
 #
 # Escape hatches:
 #   git commit --no-verify         skip every hook

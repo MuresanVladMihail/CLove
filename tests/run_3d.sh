@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 bin=$(cd "$(dirname "$1")" && pwd)/clove
 out=$(mktemp -d "${TMPDIR:-/tmp}/clove-3d.XXXXXX")
 trap 'rm -rf "$out"' EXIT
+# Hidden unless the caller says CLOVE_HIDDEN=0; see tools/check.sh.
+export CLOVE_HIDDEN="${CLOVE_HIDDEN:-1}"
 export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=4
 export CLOVE_SCREENSHOT="$out/timeout.png"
 python3 -B tests/check_api.py "$bin"
@@ -21,6 +23,15 @@ python3 -B art/coast/capture.py --storm --binary "$bin" --output "$out/storm"
 cp tests/models/main.fh opt/examples/fh/aurelia/models/aurelia.glb opt/packages/orbit/examples/3d/harbor.glb "$out/"
 (cd "$out" && "$bin") > "$out/model.log"
 grep CLOVE_TEST_OK "$out/model.log"
+# The 3D path, depth buffer and all, hidden and on screen: one frame of the
+# models scene both ways. In CI, and here with CLOVE_CHECK_VISIBLE=1.
+if [ "${CLOVE_CHECK_VISIBLE:-0}" = 1 ] || [ "${GITHUB_ACTIONS:-}" = true ]; then
+    for hidden in 1 0; do
+        (cd "$out" && CLOVE_HIDDEN=$hidden CLOVE_SCREENSHOT_FRAME=1 \
+            CLOVE_SCREENSHOT="$out/model-$hidden.png" "$bin") > /dev/null
+    done
+    python3 -B tests/hidden/compare.py "$out/model-1.png" "$out/model-0.png"
+fi
 (cd opt/packages/orbit/tests && "$bin") > "$out/orbit.log"
 grep CLOVE_TEST_OK "$out/orbit.log"
 (cd opt/packages/orbit/examples/2d && CLOVE_SCREENSHOT="$out/sunskip.png" "$bin")
