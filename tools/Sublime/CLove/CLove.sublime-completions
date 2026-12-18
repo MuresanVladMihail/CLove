@@ -219,7 +219,7 @@
         "c",
         "CLove callback"
       ],
-      "details": "j is the array [id, button]"
+      "details": "j is the array [id, button]; button is a name (\"a\", \"dpup\") on a gamepad, a number on a plain joystick"
     },
     {
       "trigger": "love_joystickreleased",
@@ -230,7 +230,7 @@
         "c",
         "CLove callback"
       ],
-      "details": "j is the array [id, button]"
+      "details": "j is the array [id, button]; button is a name on a gamepad, a number on a plain joystick"
     },
     {
       "trigger": "OrbitActor2D",

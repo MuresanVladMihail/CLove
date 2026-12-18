@@ -15,6 +15,48 @@ version 0.8.0 not yet released
 	platform/ios/run_tests_sim.sh runs the FH test suite in a simulator,
 	one app with every test, and .github/workflows/ios.yml runs it in CI.
 	Decisions, state and open risks: docs/IOS_PORT.md.
+* added: gamepad kinds, button labels and vibration for FH games.
+	love.joystick.getGamepadType(id) is SDL's name for the pad: "ps3",
+	"ps4", "ps5", "xbox360", "xboxone", "switchpro", "joyconleft",
+	"joyconright", "joyconpair", "gamecube", "steam", "standard" (a pad SDL
+	knows no kind of), "unknown" for a joystick that is not a gamepad.
+	love.joystick.getButtonLabel(id, button) is what is printed on a
+	button: "a", "b", "x", "y", "cross", "circle", "square", "triangle", or
+	"unknown". CLove's "a", "b", "x", "y" are positions (south, east, west,
+	north), so a game draws the prompt from the label: cross on a
+	PlayStation pad's "a", A on a Switch pad's "b". love.joystick.
+	setVibration(id, low, high, seconds) rumbles the two motors at 0..1 for
+	that long (SDL stops at 65.535 s); 0 seconds stops it, where SDL's 0 ms
+	would rumble until told otherwise. It returns whether the pad took it,
+	and love.joystick.hasVibration(id) says whether it can.
+	love.joystick.getJoysticks() lists the ids of the connected joysticks,
+	in the order they came: SDL's ids start at 1 and are not indices.
+	tests/fh/test_gamepad.fh, with four virtual pads (a DualSense, an Xbox
+	Series pad, a Switch Pro and a plain stick) that tools/check.sh plugs in
+	through SDL's virtual joystick driver (CLOVE_TEST_INPUT=gamepad,
+	tests/input/gamepad.c).
+* fixed: love_joystickpressed(j) and love_joystickreleased(j) never reached
+	an FH game: the engine passed joystick buttons to the Lua callbacks
+	only. Now j = [id, button] with an integer id; button is the gamepad
+	button's name ("a", "dpup", "touchpad", ...) for a gamepad, once per
+	press, and the raw button number for a joystick that is not one.
+	Unplugging a pad releases the buttons it held.
+* fixed: love.joystick kept room for one joystick and its count was the
+	number plugged in at start, never updated. A pad plugged in after the
+	start was invisible to every call (Bluetooth pads usually are), a later
+	one took the first one's place, two at the start read past the end of
+	the list (Stuck in the Box stayed keyboard-only then), unplugging left
+	the pad open, and quitting with a pad that was there at the start
+	dereferenced a null pointer. The engine now keeps every connected pad,
+	in the order they came, and after F5 still sees those that are there.
+	isConnected() of an id that is not there no longer prints an error.
+* fixed: love.joystick.isDown(id, name) on a gamepad read the raw button
+	with the gamepad button's number, which is another button on a pad
+	whose driver orders them differently (DirectInput puts square first). It
+	reads the gamepad button through SDL's mapping now; a number is still
+	the raw button. A name that is no button is an error instead of "a".
+	The names are SDL's, so "misc1", "paddle1".."paddle4" and "touchpad"
+	work too.
 * fixed: love.timer.sleep(ms) read an argument that was not there when it
 	was given none, and cast the milliseconds to a short on their way to
 	SDL_Delay's unsigned 32 bits, so sleep(-1) or sleep(40000) slept for

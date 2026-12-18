@@ -84,7 +84,11 @@ static bool schedule_audio_format_change(void) {
 //              it (tests/fh/test_lifecycle_background.fh)
 //   terminate  the OS ending the app (tests/fh/test_lifecycle_terminate.fh)
 //   audio-format  the dummy device changes format 700 ms in (tests/audio_device)
+//   gamepad    four virtual joysticks plugged in (tests/input/gamepad.c,
+//              tests/fh/test_gamepad.fh)
 //   reload / editor  F5 / F8 pressed and released
+
+bool clove_test_gamepad(void); // tests/input/gamepad.c
 
 /* A touch device id SDL has never heard of, as a touch screen's would be:
  * SDL_GetTouchDeviceType() answers "invalid" for it, which the engine treats
@@ -222,6 +226,8 @@ bool clove_test_input(void) {
         return push_lifecycle();
     if (SDL_strcmp(test, "terminate") == 0)
         return push_type(SDL_EVENT_TERMINATING);
+    if (SDL_strcmp(test, "gamepad") == 0)
+        return clove_test_gamepad();
 
     SDL_Event events[] = {
         {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_LEFT}},

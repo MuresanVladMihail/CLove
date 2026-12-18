@@ -510,10 +510,12 @@ static void handle_device_event(const SDL_Event *event) {
         joystick_remove(event->jdevice.which);
         break;
     case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
-        joystick_buttonDown(event->jbutton.which, event->jbutton.button, event->jbutton.down);
-        break;
     case SDL_EVENT_JOYSTICK_BUTTON_UP:
-        joystick_buttonUp(event->jbutton.which, event->jbutton.button, event->jbutton.down);
+        fh_joystick_joystickButton(&event->jbutton);
+        break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        fh_joystick_gamepadButton(&event->gbutton);
         break;
 #ifdef CLOVE_DESKTOP
     case SDL_EVENT_QUIT:

@@ -59,10 +59,12 @@ sh tests/run_tests.sh "$bin"
 sh tests/hidden/run.sh "$bin"
 (cd tests/input && CLOVE_TEST_INPUT=buttons "$bin") > "$build/input.log"
 grep CLOVE_TEST_OK "$build/input.log"
-# Touch and the app lifecycle (iOS), driven by the same fixture. The plain
-# suite above runs these tests with no events; here they get them.
+# Touch and the app lifecycle (iOS), and virtual gamepads plugged in through
+# SDL's virtual joystick driver (tests/input/gamepad.c), driven by the same
+# fixture. The plain suite above runs these tests with no events; here they
+# get them.
 for scenario in touch:test_touch_events lifecycle:test_lifecycle_background \
-                terminate:test_lifecycle_terminate; do
+                terminate:test_lifecycle_terminate gamepad:test_gamepad; do
     name=${scenario%%:*}
     dir="$build/input-$name"
     rm -rf "$dir" && mkdir -p "$dir"
