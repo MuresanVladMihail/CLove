@@ -1,0 +1,40 @@
+# ============================================================================
+#  kinds/kind.fh -- EntityKind, the parent of what an entity is
+# ----------------------------------------------------------------------------
+#  Most of what a 2D or top-down level places is data, not a body: a spawn
+#  point, a grave that spawns, a boss's entrance, the patch of floor that is a
+#  foothold. So an entity has a kind -- "body" (the default: a Box2D body with
+#  a fixture), "marker" (a point) or "region" (a rectangle) -- and each kind is
+#  a constructor in kinds/*.fh that starts from this one. kinds.fh registers
+#  them; nothing else asks which kind it is holding.
+#
+#      kind.id / kind.label / kind.tip
+#      kind.has_body            does Play build a Box2D body for it
+#      kind.shows(section)      is this inspector section about it: "body",
+#                               "collision", "sprite", "filter", "joints" ...
+#      kind.draw(app, e, pose)  in the viewport, inside the camera transform;
+#                               pose is [centre x, centre y, angle]
+#      kind.size(app)           [w, h] a new one is placed at
+# ============================================================================
+
+fn EntityKind(spec) {
+	let kind = {};
+	kind.id = spec.id;
+	kind.label = spec.label;
+	kind.tip = spec.tip;
+	kind.has_body = spec.has_body;
+
+	let sections = {};
+	for (let i = 0; i < len(spec.sections); i++) { sections[spec.sections[i]] = true; }
+	kind.shows = fn(section) { return contains_key(sections, section); };
+
+	kind.draw = fn(app, e, pose) { return 0; };
+	kind.size = fn(app) { return [spec.w, spec.h]; };
+	return kind;
+}
+
+# The inspector sections every kind has: what it is called, what it is
+# tagged with, what it carries, where it points, where it is and its colour.
+fn kind_common_sections() {
+	return ["identity", "groups", "props", "links", "transform", "appearance"];
+}

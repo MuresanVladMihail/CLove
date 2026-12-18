@@ -1,0 +1,22 @@
+# ============================================================================
+#  kinds/body.fh -- BodyKind: a Box2D body, the default
+# ----------------------------------------------------------------------------
+#  A wall, a crate, a moving platform: everything the editor placed before
+#  kinds existed, and what an entity with no "kind" field reads as.
+# ============================================================================
+
+fn BodyKind() {
+	let sections = kind_common_sections();
+	let more = ["collision", "sprite", "body", "filter", "joints"];
+	for (let i = 0; i < len(more); i++) { append(sections, more[i]); }
+
+	let kind = EntityKind({ "id": "body", "label": "Body", "has_body": true,
+		"sections": sections, "w": 80, "h": 80,
+		"tip": "A Box2D body: collides, can move, can be joined." });
+
+	kind.draw = fn(app, e, pose) {
+		view_draw_body(app, e, pose);
+		return 0;
+	};
+	return kind;
+}

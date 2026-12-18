@@ -1,6 +1,6 @@
 # scene — read a scene the CLove 2D editor saved
 
-`Scene()` is the read side of the document `opt/examples/fh/editor` writes.
+`Scene()` is the read side of the document the editor (`opt/packages/editor`) writes.
 Game code asks it for entities by id, by name or by group instead of reaching
 into the JSON, so a change to the document layout stays inside this package.
 
@@ -24,7 +24,7 @@ and each file should be included exactly once.
 ## Constructor
 
 `Scene(source)` — `source` is a path to a `.json` file the editor saved, or a
-document map you already parsed. Documents up to version 2 are understood. It raises on a missing file, on something
+document map you already parsed. Documents up to version 3 are understood. It raises on a missing file, on something
 that is not a scene document, and on a document written by a newer editor: a
 level that will not load is a bug, not a state every caller should poll for.
 
@@ -38,6 +38,30 @@ level that will not load is a bug, not a state every caller should poll for.
 | `in_group(group)` | Everything tagged with that group, in document order. |
 | `group_names()` | Every group used anywhere in the scene, without duplicates. |
 | `filter(predicate)` | Everything the predicate accepts. |
+
+## Bodies, markers and regions
+
+Every entity has a **kind** (document version 3): a `"body"` is a Box2D body —
+a wall, a crate; a `"marker"` is a point — a spawn, a grave, a lever's spot; a
+`"region"` is a rectangle — a trigger, a foothold, a camera bound. Only bodies
+collide. An entity from a version 2 or older document is a body.
+
+| Call | Returns |
+| --- | --- |
+| `kind(e)` | `"body"`, `"marker"` or `"region"`. |
+| `bodies()` | Every body, in document order: what to build a Box2D world from. |
+| `markers(group)` / `regions(group)` | Every marker or region in `group`, or all of them for `null`. |
+| `point(e)` | Where a marker is: the middle of its box (one cell's centre on the tile grid). |
+| `regions_at(x, y)` | Every region covering that world point, topmost first. |
+
+```
+let spawn = scene.point(scene.markers("spawn")[0]);
+for (let i = 0; i < len(scene.markers("grave")); i++) { ...a spawner... }
+if (len(scene.regions_at(px, py)) > 0) { ...the player is in a trigger... }
+```
+
+A world builder iterates `bodies()`, never `all()`: `opt/examples/fh/game`
+does.
 
 ## Reading one entity
 

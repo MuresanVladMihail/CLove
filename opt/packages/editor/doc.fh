@@ -8,7 +8,7 @@
 #
 #  Saved document (scene.json):
 #
-#    { "version": 2,
+#    { "version": 3,
 #      "meter": 30,               # pixels per Box2D metre this map was authored at
 #      "gravity": [0, 900],       # pixels per second squared
 #      "next_id": 4,
@@ -32,7 +32,8 @@
 #      "joints": [ { "id": 5, "type": "distance", "a": 2, "b": 3,
 #                    "anchor": [300, 200], "collide": false } ],
 #      "entities": [
-#        { "id": 1, "name": "Ground", "visible": true, "groups": ["terrain"],
+#        { "id": 1, "name": "Ground", "kind": "body",   # or "marker", "region"
+#          "visible": true, "groups": ["terrain"],
 #          "props":     { "damage": 0 },   # free-form, authored per entity
 #          "links":     { "exit": 7 },      # named references to other entities
 #          "transform": { "x": 290, "y": 600, "angle": 0, "sx": 1, "sy": 1 },
@@ -83,6 +84,9 @@ fn doc_new_entity(app, id, name, kind, x, y, w, h, r, g, b) {
 	return {
 		"id": id,
 		"name": name,
+		# What it is: "body" (a Box2D body), "marker" (a point) or "region"
+		# (a rectangle) -- see kinds.fh. Only a body gets one in Play.
+		"kind": "body",
 		"visible": true,
 		# Godot-style tags. The scene package queries on these, so game
 		# code can ask for "pickups" instead of hard-coding names.
@@ -864,6 +868,8 @@ fn doc_migrate(app, parsed) {
 		if (!contains_key(ts, "tile_h") || ts.tile_h < tile_min) { ts.tile_h = tile_default; }
 	}
 	for (let i = 0; i < len(parsed.entities); i++) {
+		# version 2 and earlier had bodies only
+		if (type(parsed.entities[i]?.["kind"]) != "string") { parsed.entities[i].kind = "body"; }
 		if (!contains_key(parsed.entities[i], "groups")) { parsed.entities[i].groups = []; }
 		if (!contains_key(parsed.entities[i], "props")) { parsed.entities[i].props = {}; }
 		if (!contains_key(parsed.entities[i], "links")) { parsed.entities[i].links = {}; }

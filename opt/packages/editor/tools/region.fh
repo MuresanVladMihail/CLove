@@ -1,0 +1,14 @@
+# ============================================================================
+#  tools/region.fh -- RegionTool: a click drops a region
+# ----------------------------------------------------------------------------
+#  A named rectangle with no body -- a trigger, a foothold, a sanctum -- drawn
+#  translucent so the floor under it still shows. Resize it with the gizmo.
+#  See kinds/region.fh.
+# ============================================================================
+
+fn RegionTool() {
+	return PlaceTool({ "id": "region", "label": "Region", "group": "primitives",
+		"shape": "rect", "kind": "region", "prefix": "Region",
+		"tip": "A click drops a region: a named rectangle with no body -- a " +
+			"trigger, a foothold. Drag its grips to size it." });
+}

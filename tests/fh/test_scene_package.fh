@@ -207,9 +207,63 @@ fn cell_lookups() {
     return 0;
 }
 
+# A version 3 document: every entity has a kind. Bodies are what a world is
+# built from; markers and regions are the game's data.
+fn kinds_doc() {
+    let e = fn(id, name, kind, x, y, w, h, groups) {
+        return { "id": id, "name": name, "kind": kind, "visible": true,
+                 "groups": groups,
+                 "transform": { "x": x, "y": y, "angle": 0, "sx": 1, "sy": 1 },
+                 "color": [200, 200, 200], "sprite": null,
+                 "body": { "type": "static", "fixed_rotation": false, "gravity_scale": 1 },
+                 "fixtures": [ { "shape": "rect", "w": w, "h": h, "density": 1,
+                                 "friction": 0.4, "restitution": 0, "sensor": false } ] };
+    };
+    return { "version": 3, "entities": [
+        e(1, "Wall", "body", 0, 0, 320, 16, ["terrain"]),
+        e(2, "Spawn A", "marker", 32, 32, 16, 16, ["spawn"]),
+        e(3, "Grave", "marker", 96, 32, 16, 16, ["grave"]),
+        e(4, "Foothold", "region", 64, 64, 128, 64, ["foothold"]),
+        e(5, "Sanctum", "region", 96, 80, 32, 32, ["sanctum"]),
+        { "id": 6, "name": "Old crate", "visible": true, "groups": [],
+          "transform": { "x": 200, "y": 200, "angle": 0, "sx": 1, "sy": 1 },
+          "color": [200, 150, 90], "sprite": null,
+          "body": { "type": "dynamic", "fixed_rotation": false, "gravity_scale": 1 },
+          "fixtures": [ { "shape": "rect", "w": 16, "h": 16, "density": 1,
+                          "friction": 0.4, "restitution": 0, "sensor": false } ] }
+    ] };
+}
+
+fn kinds() {
+    let scene = Scene(kinds_doc());
+    check(scene.version() == 3, "version 3 is read");
+    check(scene.kind(scene.get(2)) == "marker", "kind() says marker");
+    check(scene.kind(scene.get(6)) == "body", "and an entity without the field is a body");
+
+    let bodies = scene.bodies();
+    check(len(bodies) == 2, "bodies() is the wall and the crate: " + len(bodies));
+    check(bodies[0].id == 1 && bodies[1].id == 6, "in document order");
+
+    check(len(scene.markers(null)) == 2, "two markers");
+    let spawns = scene.markers("spawn");
+    check(len(spawns) == 1 && spawns[0].name == "Spawn A", "markers('spawn')");
+    let p = scene.point(spawns[0]);
+    check(p[0] == 40 && p[1] == 40, "its point is the middle of its box");
+    check(len(scene.regions(null)) == 2 && len(scene.regions("sanctum")) == 1, "regions by group");
+
+    let both = scene.regions_at(100, 90);
+    check(len(both) == 2, "a point in the sanctum is in the foothold too");
+    check(both[0].name == "Sanctum", "topmost first");
+    check(len(scene.regions_at(70, 70)) == 1, "the foothold alone");
+    check(len(scene.regions_at(10, 10)) == 0, "outside both: none");
+    check(len(scene.regions_at(-5, 70)) == 0, "nor to the left of them");
+    return 0;
+}
+
 fn love_load() {
     run();
     cell_lookups();
+    kinds();
     println("CLOVE_TEST_OK");
     love.event.quit();
 }

@@ -1,0 +1,138 @@
+# Markers and regions: placed things that are not physics bodies.
+#
+# Most of what a 2D or top-down level places is data -- a spawn point, a grave
+# that spawns, a lever's spot, a trigger, a foothold. Each used to be a box
+# with a fixture: Play built a static body for every spawn point, and a game
+# building its world from scene.all() had to know to skip them. Now an entity
+# has a kind -- body, marker or region -- Play builds bodies only, the
+# inspector shows only the sections a kind has, and the scene package hands
+# them back by kind. The document is version 3; a version 2 one reads as all
+# bodies.
+
+include "packages/editor/editor.fh"
+include "packages/scene/scene.fh"
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn place(ed, tool, x, y) {
+    editor_select_tool(ed, tool);
+    editor_tool(ed).press(ed, { "wx": x, "wy": y, "sx": 0, "sy": 0, "shift": false });
+    doc_end_edit(ed);
+    return doc_selected(ed);
+}
+
+fn run(ed) {
+    let m = tiles_map(ed);
+    m.tile_w = 16;
+    m.tile_h = 16;
+    ed.snap = true;
+    ed.snap_cells = true;
+
+    let floor = place(ed, "rect", 160, 300);
+    let spawn = place(ed, "marker", 40, 40);
+    let trigger = place(ed, "region", 200, 120);
+    spawn.groups = ["spawn"];
+    trigger.groups = ["arena"];
+    trigger.name = "Arena trigger";
+
+    check(floor.kind == "body", "a rect is a body");
+    check(spawn.kind == "marker", "the Marker tool makes a marker");
+    check(trigger.kind == "region", "the Region tool makes a region");
+
+    # a marker covers the cell clicked, so its point is the cell's centre
+    let s = doc_shape(ed, spawn);
+    check(s.w == 16 && s.h == 16, "a marker is one cell: " + s.w + "x" + s.h);
+    check(spawn.transform.x == 32 && spawn.transform.y == 32, "the cell clicked");
+    let c = doc_center(ed, spawn);
+    check(c[0] == 40 && c[1] == 40, "its point is the cell's centre");
+    check(hit_test(ed, 40, 40) == spawn.id, "and a click there picks it");
+
+    # --- Play builds bodies only ---
+    sim_play(ed);
+    check(sim_body_of(ed, floor.id) != null, "the floor gets a body");
+    check(sim_body_of(ed, spawn.id) == null, "the marker gets none");
+    check(sim_body_of(ed, trigger.id) == null, "nor does the region");
+    check(love.world.getBodyCount(ed.world) == 1, "one body in the world");
+    sim_stop(ed);
+
+    # --- what the inspector shows ---
+    check(doc_kind(ed, floor).shows("collision") && doc_kind(ed, floor).shows("joints"),
+          "a body has collision and joints");
+    check(!doc_kind(ed, spawn).shows("collision") && !doc_kind(ed, spawn).shows("body") &&
+          !doc_kind(ed, spawn).shows("filter") && !doc_kind(ed, spawn).shows("joints"),
+          "a marker has none of them");
+    check(doc_kind(ed, trigger).shows("props") && doc_kind(ed, trigger).shows("groups"),
+          "a region has properties and groups");
+    check(doc_kind(ed, { "id": 99 }).id == "body", "no kind at all is a body");
+    check(doc_kind(ed, { "kind": "dragon" }).id == "body", "and so is one nobody knows");
+
+    # --- a save and load round trip keeps the kind ---
+    let back = doc_migrate(ed, json_parse(json_stringify(ed.doc_data, true)));
+    let kinds = {};
+    for (let i = 0; i < len(back.entities); i++) { kinds[back.entities[i].name] = back.entities[i].kind; }
+    check(kinds["Arena trigger"] == "region", "a region comes back a region");
+    check(back.version == 3, "the document is version 3");
+
+    # --- a version 2 file: every entity a body ---
+    let old = { "version": 2, "entities": [
+        { "id": 1, "name": "Crate", "visible": true,
+          "transform": { "x": 0, "y": 0, "angle": 0, "sx": 1, "sy": 1 },
+          "color": [200, 150, 90], "sprite": null,
+          "body": { "type": "dynamic", "fixed_rotation": false, "gravity_scale": 1 },
+          "fixtures": [ { "shape": "rect", "w": 32, "h": 32, "density": 1,
+                          "friction": 0.4, "restitution": 0.1, "sensor": false } ] } ] };
+    let migrated = doc_migrate(ed, old);
+    check(migrated.entities[0].kind == "body", "a version 2 entity loads as a body");
+    check(migrated.version == 3, "and the level is version 3 now");
+
+    # --- the scene package by kind ---
+    let scene = Scene(editor_document(ed));
+    check(len(scene.bodies()) == 1 && scene.bodies()[0].id == floor.id, "bodies() is the floor");
+    check(len(scene.markers(null)) == 1, "one marker");
+    check(len(scene.markers("spawn")) == 1 && len(scene.markers("boss")) == 0, "by group");
+    let p = scene.point(scene.markers("spawn")[0]);
+    check(p[0] == 40 && p[1] == 40, "its point");
+    check(len(scene.regions("arena")) == 1, "the region by group");
+    let tb = doc_bounds(ed, trigger);
+    check(len(scene.regions_at(tb[0] + 1, tb[1] + 1)) == 1, "regions_at inside");
+    check(len(scene.regions_at(tb[0] - 1, tb[1])) == 0, "and not outside");
+
+    # --- switching a kind is an edit, and undoable ---
+    doc_select_only(ed, floor.id);
+    doc_begin_edit(ed);
+    floor.kind = "region";
+    doc_end_edit(ed);
+    check(doc_kind(ed, doc_find(ed, floor.id)).id == "region", "a box can become a region");
+    doc_undo(ed);
+    check(doc_find(ed, floor.id).kind == "body", "and undo makes it a body again");
+
+    # copy and paste keep the kind
+    doc_select_only(ed, spawn.id);
+    doc_copy(ed);
+    doc_paste(ed, 64, 64);
+    check(doc_selected(ed).kind == "marker", "a pasted marker is a marker");
+    return 0;
+}
+
+fn love_load() {
+    let ed = editor_new({ "scene": "no_such_level.json", "standalone": false, "active": true });
+    run(ed);
+    doc_select_only(ed, 2);
+    return { "ed": ed, "frames": 0 };
+}
+
+# a few frames with a marker selected: the pins, the regions and the
+# inspector's short form are drawn for real
+fn love_update(dt, g) {
+    editor_update(g.ed, dt);
+    g.frames = g.frames + 1;
+    if (g.frames == 3) { doc_select_only(g.ed, 3); }
+    if (g.frames == 6) {
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn love_draw(g) { editor_draw(g.ed); }
+
+fn main() {}

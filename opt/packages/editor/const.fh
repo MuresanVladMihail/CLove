@@ -181,7 +181,7 @@ fn editor_doc_tune() {
 		# scenes.fh.
 		"scene_path": "scene.json",
 		"prefs_path": "editor.json",
-		"version": 2,
+		"version": 3,
 		"undo_limit": 40,
 
 		# What a cell of the map is, and what a tile of a new sheet is assumed

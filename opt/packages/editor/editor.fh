@@ -64,6 +64,7 @@
 #      sprites.fh     the image cache
 #      tiles.fh       spritesheets, the tile map, and the palette
 #      registry.fh    EditorRegistry: id -> constructor, for every family
+#      kinds.fh       what an entity is: body, marker, region -- kinds/
 #      nav.fh         blocked cells, routes, and the A* path between waypoints
 #      poly.fh        cutting a drawn outline into convex pieces for Box2D
 #      trace.fh       collision traced from vector art
@@ -87,6 +88,7 @@ include "camera.fh"
 include "sprites.fh"
 include "tiles.fh"
 include "registry.fh"
+include "kinds.fh"
 include "nav.fh"
 include "poly.fh"
 include "trace.fh"
@@ -862,6 +864,7 @@ fn editor_new(opts) {
 	app.console_panel   = love.ui.newContainer();
 	app.hierarchy_panel = love.ui.newContainer();
 
+	kinds_init(app);          # body, marker, region: see kinds.fh
 	app.doc_data = doc_empty(app);
 
 	log_line(app, "editor ready");

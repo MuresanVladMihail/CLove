@@ -30,13 +30,18 @@
 #  painted from and the cells painted out of them. Version 1 ones do not, and
 #  read back as a map with no sheets and no cells rather than as an error.
 #
+#  Version 3 gives every entity a kind: "body" (a Box2D body), "marker" (a
+#  point) or "region" (a rectangle). Older documents have only bodies, and
+#  read that way. A world builder iterates bodies(), never all(): a spawn
+#  point or a trigger is not something to collide with.
+#
 #  The package declares no globals: FH compiles every global initializer of a
 #  program into one function with a 255-constant pool, and that pool belongs to
 #  the game. The newest document version it reads is a function for the same
 #  reason.
 # ============================================================================
 
-fn scene_supported_version() { return 2; }
+fn scene_supported_version() { return 3; }
 
 # ---------------------------------------------------------------------------
 #  Scene(source)
@@ -220,6 +225,63 @@ fn Scene(source) {
 
 	scene.all = fn() { return doc.entities; };
 	scene.count = fn() { return len(doc.entities); };
+
+	# --- kinds: bodies, markers, regions ------------------------------
+	#
+	#  What an entity is. A version 2 or older document has bodies only, so
+	#  an entity without the field is one.
+
+	scene.kind = fn(e) {
+		let k = e?.["kind"];
+		if (k == null) { return "body"; }
+		return k;
+	};
+
+	# What to build Box2D bodies from: every entity that is a body. Markers
+	# and regions are data for the game, not things to collide with.
+	scene.bodies = fn() {
+		let out = [];
+		for (let i = 0; i < len(doc.entities); i++) {
+			if (scene.kind(doc.entities[i]) == "body") { append(out, doc.entities[i]); }
+		}
+		return out;
+	};
+
+	# Every entity of one kind, in document order, and in `group` when one is
+	# given (null for all of them).
+	scene.of_kind = fn(kind, group) {
+		let out = [];
+		for (let i = 0; i < len(doc.entities); i++) {
+			let e = doc.entities[i];
+			if (scene.kind(e) != kind) { continue; }
+			if (group != null && !scene.has_group(e, group)) { continue; }
+			append(out, e);
+		}
+		return out;
+	};
+
+	#     let spawns = scene.markers("spawn");
+	#     let p = scene.point(spawns[0]);          # where to put the player
+	scene.markers = fn(group) { return scene.of_kind("marker", group); };
+	scene.regions = fn(group) { return scene.of_kind("region", group); };
+
+	# Where a marker is: the middle of its box, which the editor places one
+	# snap step a side -- so on the tile grid it is a cell's centre. Any
+	# entity has one.
+	scene.point = fn(e) { return scene.center(e); };
+
+	# Every region covering a world point, topmost first -- the way at_point()
+	# orders entities. Axis-aligned, like the rest of the spatial queries.
+	scene.regions_at = fn(x, y) {
+		let out = [];
+		for (let i = len(doc.entities) - 1; i >= 0; i = i - 1) {
+			let e = doc.entities[i];
+			if (scene.kind(e) != "region") { continue; }
+			let r = scene.rect(e);
+			if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) { append(out, e); }
+		}
+		return out;
+	};
 
 	scene.get = fn(id) {
 		for (let i = 0; i < len(doc.entities); i++) {

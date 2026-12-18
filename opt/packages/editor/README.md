@@ -129,6 +129,29 @@ one is being typed into, and `F` frames the scene while the pointer is over it.
 From a script, `editor_select_tool(ed, "tile")` picks a tool and `ed.tool` is
 the current one's id.
 
+## Markers and regions
+
+Most of what a level places is data, not a body: a spawn point, a grave that
+spawns, a pedestal, an arena trigger, a foothold. So an entity has a **kind**:
+
+| Kind | What it is | Placed with |
+| --- | --- | --- |
+| **Body** | A Box2D body with a fixture — everything the editor placed before kinds. | Rect, Circle, Polygon |
+| **Marker** | A point with a name, drawn as a pin of a fixed size on screen. Its box (one snap step a side, so one cell on the tile grid) is only there to pick it by; its point is the box's middle. | Primitives > Marker |
+| **Region** | A rectangle with a name, drawn as a translucent fill and an outline so the floor under it still shows. | Primitives > Region |
+
+Neither a marker nor a region gets a body in Play, and the inspector shows them
+only the sections they have — identity, groups, properties, links, transform,
+appearance: no collision, body, filter or joints. **Is:** under Identity
+switches an entity's kind, so a box that was standing in for a trigger becomes
+the region it is. The hierarchy tags markers and regions.
+
+The kinds are a family (`kinds/kind.fh` and one file per kind, `kinds.fh`
+registers them). The document is version 3; a version 2 level loads with every
+entity a body. A game reads them back with `scene.markers()`,
+`scene.regions()`, `scene.regions_at()` and `scene.point()`, and builds bodies
+from `scene.bodies()`.
+
 ## Copy and paste
 
 `Ctrl+C` copies the selection — its entities, and the joints whose two ends are

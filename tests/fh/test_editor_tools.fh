@@ -37,10 +37,10 @@ fn cell_at(ed, cx, cy) { return tiles_get(tiles_current_layer(ed), cx, cy); }
 fn run(ed) {
     # --- the family ---
     let ids = ed.tool_kinds.ids();
-    check(len(ids) == 6, "six tools registered: " + json_stringify(ids));
+    check(len(ids) == 8, "eight tools registered: " + json_stringify(ids));
     check(ed.tool == "select", "Select is the tool to start with");
     check(len(editor_tools_in(ed, "toolbar")) == 3, "three on the toolbar");
-    check(len(editor_tools_in(ed, "primitives")) == 3, "three in Primitives");
+    check(len(editor_tools_in(ed, "primitives")) == 5, "five in Primitives");
     for (let i = 0; i < len(ids); i++) {
         let t = ed.tools[ids[i]];
         check(t.id == ids[i] && len(t.label) > 0, ids[i] + " has an id and a label");

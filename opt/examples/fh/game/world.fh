@@ -59,8 +59,10 @@ fn GameWorld(scene) {
 		return body;
 	};
 
+	# Bodies only: a marker (a spawn point) or a region (a trigger) is for
+	# the game's own rules, not something to collide with.
 	self.build = fn() {
-		let entities = scene.all();
+		let entities = scene.bodies();
 		for (let i = 0; i < len(entities); i++) { self.add_entity(entities[i]); }
 
 		let runs = scene.solid_tile_rects();

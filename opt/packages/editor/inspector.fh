@@ -255,6 +255,31 @@ fn inspector_joints(app, e) {
 	return 0;
 }
 
+# What the entity is: one button per kind, from the registry (kinds.fh). A wall
+# drawn as a box can become the region it really is without being redrawn.
+fn inspector_kind_row(app, e) {
+	let ids = app.kind_kinds.ids();
+	# narrow enough for "> Region" to fit the last cell of a 250 px column
+	let widths = [22];
+	for (let i = 0; i < len(ids); i++) { append(widths, 58 + i * 6); }
+	widths[len(widths) - 1] = -1;
+	love.ui.layout_row(len(widths), widths, 0);
+	love.ui.label("Is:");
+	let current = doc_kind(app, e).id;
+	for (let i = 0; i < len(ids); i++) {
+		let kind = app.kinds[ids[i]];
+		let caption = kind.label;
+		if (current == ids[i]) { caption = "> " + kind.label; }
+		if (love.ui.button(caption, EDITOR_UI.align_center) && current != ids[i]) {
+			doc_begin_edit(app);
+			e.kind = ids[i];
+			log_line(app, e.name + ": " + kind.label);
+		}
+		tip(app, kind.tip);
+	}
+	return 0;
+}
+
 fn panels_inspector(app) {
 	let ui = EDITOR_UI;
 	let ids = EDITOR_IDS;
@@ -288,6 +313,10 @@ fn panels_inspector(app) {
 
 		let f = doc_shape(app, e);
 
+		# What it is decides which sections are about it: a marker or a
+		# region has no collision, body, filter or joints to edit.
+		let kind = doc_kind(app, e);
+
 		if (app.mode == "play") {
 			love.ui.text("Playing. Edits apply to the document, not to the running simulation.");
 		}
@@ -304,6 +333,7 @@ fn panels_inspector(app) {
 				doc_begin_edit(app);
 				e.name = box[1];
 			}
+			inspector_kind_row(app, e);
 		}
 
 		if (love.ui.header("Groups", ui.opt_expanded)) {
@@ -325,7 +355,7 @@ fn panels_inspector(app) {
 		props_panel(app, e);
 		links_panel(app, e);
 
-		if (love.ui.header("Collision", ui.opt_expanded)) {
+		if (kind.shows("collision") && love.ui.header("Collision", ui.opt_expanded)) {
 			# Two rows of two: four across the inspector's 250px left "polygon"
 			# reading as "olyg". A positive first width, because microui reads
 			# a negative one as "the container's width plus this" -- two of
@@ -352,7 +382,7 @@ fn panels_inspector(app) {
 			}
 		}
 
-		if (love.ui.header("Sprite", ui.opt_expanded)) {
+		if (kind.shows("sprite") && love.ui.header("Sprite", ui.opt_expanded)) {
 			# Only the path is stored, plus the crop when the artwork is one
 			# tile of a sheet. love.graphics.newImage() takes .svg and .png
 			# alike, so the format never has to be recorded.
@@ -446,7 +476,7 @@ fn panels_inspector(app) {
 			}
 		}
 
-		if (love.ui.header("Body", ui.opt_expanded)) {
+		if (kind.shows("body") && love.ui.header("Body", ui.opt_expanded)) {
 			# microui reads a negative width as "container width + w", so a
 			# row of them makes the first cell swallow the whole line.
 			love.ui.layout_row(3, [62, 72, -1], 0);
@@ -489,8 +519,8 @@ fn panels_inspector(app) {
 			}
 		}
 
-		inspector_filter(app, e, f);
-		inspector_joints(app, e);
+		if (kind.shows("filter")) { inspector_filter(app, e, f); }
+		if (kind.shows("joints")) { inspector_joints(app, e); }
 
 		if (love.ui.header("Appearance", ui.opt_expanded)) {
 			love.ui.layout_row(2, [56, -1], 0);

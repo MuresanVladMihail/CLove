@@ -1,0 +1,53 @@
+# ============================================================================
+#  kinds/marker.fh -- MarkerKind: a point with a name
+# ----------------------------------------------------------------------------
+#  A spawn point, a grave that spawns, a pedestal, a lever's spot: where
+#  something goes, with groups and properties saying what. It gets no body in
+#  Play, and the scene package hands it back through markers(group) and
+#  point(e), never through bodies(). Its box is only something to pick it by:
+#  one snap step a side when it is placed, so with Snap to tile cells on it
+#  covers one cell and its point is that cell's centre.
+#
+#  Drawn as a pin of a fixed size on screen, whatever the zoom, with its name.
+# ============================================================================
+
+fn MarkerKind() {
+	let kind = EntityKind({ "id": "marker", "label": "Marker", "has_body": false,
+		"sections": kind_common_sections(), "w": 16, "h": 16,
+		"tip": "A point: a spawn, a grave, a lever's spot. No body in Play; " +
+			"a game reads it with scene.markers() and scene.point()." });
+
+	# one snap step a side, so the point lands in the middle of a cell
+	kind.size = fn(app) {
+		if (!app.snap) { return [16, 16]; }
+		return [snap_step_x(app), snap_step_y(app)];
+	};
+
+	kind.draw = fn(app, e, pose) {
+		if (!e.visible) { return 0; }
+		let z = app.cam.zoom;
+		let x = pose[0];
+		let y = pose[1];
+		let f = doc_shape(app, e);
+
+		# the box it is picked by, faint, so it is clear what a click hits
+		love.graphics.setColor(e.color[0], e.color[1], e.color[2], 70);
+		love.geometry.rectangle("line", e.transform.x, e.transform.y, f.w, f.h);
+
+		# a pin: a head above the point and a stem down to it
+		let head = 6 / z;
+		let stem = 14 / z;
+		love.graphics.setColor(20, 22, 28, 230);
+		love.geometry.line([x, y, x, y - stem]);
+		love.geometry.circle("fill", x, y - stem - head, head + 1.5 / z, 14);
+		love.graphics.setColor(e.color[0], e.color[1], e.color[2], 255);
+		love.geometry.circle("fill", x, y - stem - head, head, 14);
+		love.geometry.circle("fill", x, y, 2 / z, 8);
+
+		love.graphics.setColor(235, 238, 245, 255);
+		love.graphics.print(e.name, x + head + 4 / z, y - stem - head * 2, 0, 1 / z, 1 / z);
+		love.graphics.setColor(255, 255, 255, 255);
+		return 0;
+	};
+	return kind;
+}

@@ -41,6 +41,8 @@ fn sim_build(app) {
 	let entities = doc_entities(app);
 	for (let i = 0; i < len(entities); i++) {
 		let e = entities[i];
+		# a marker or a region is data for the game, not something to collide
+		if (!doc_kind(app, e).has_body) { continue; }
 		let f = doc_shape(app, e);
 
 		# the document stores a top-left corner, Box2D wants the centre

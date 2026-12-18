@@ -305,7 +305,9 @@ fn panels_hierarchy(app) {
 				if (doc_is_selected(app, e.id)) { mark = "*  "; }
 				if (e.id == app.selected_id) { mark = ">  "; }
 				let suffix = "";
-				if (!e.visible) { suffix = "   (hidden)"; }
+				let kind = doc_kind(app, e);
+				if (kind.has_body == false) { suffix = "   [" + kind.id + "]"; }
+				if (!e.visible) { suffix = suffix + "   (hidden)"; }
 				if (love.ui.button(mark + e.name + suffix, ui.align_left)) {
 					if (love.keyboard.isDown("lshift") ||
 					    love.keyboard.isDown("rshift")) {
@@ -362,6 +364,11 @@ fn panels_hierarchy(app) {
 				"adds to the selection, and dragging from empty space rubber " +
 				"bands over one. Moving, Duplicate and Delete take the whole " +
 				"selection; the gizmo and the inspector work on one entity.");
+			love.ui.text("Markers and regions: Primitives > Marker drops a " +
+				"named point (a spawn, a grave), Region a named rectangle (a " +
+				"trigger, a foothold). Neither gets a body in Play; a game " +
+				"reads them with scene.markers() and scene.regions(). Is: " +
+				"under Identity switches what an entity is.");
 			love.ui.text("Primitives: pick Rect or Circle, then click in the " +
 				"viewport. Polygon lays down a collision mesh point by point " +
 				"-- click back on the first point or press Return to close it, " +

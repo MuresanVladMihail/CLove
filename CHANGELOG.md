@@ -1,5 +1,20 @@
 version 0.8.0 not yet released
 ========================
+* added: markers and regions in the 2D editor -- placed things that are
+	not physics bodies. An entity has a kind: body (the default), marker (a
+	named point, drawn as a pin of fixed screen size, one snap step a side
+	so it covers a cell) or region (a named rectangle, drawn as a
+	translucent fill with an outline). Primitives gains Marker and Region;
+	Play builds bodies only; the inspector shows a kind only its sections
+	(no collision, body, filter or joints for markers and regions) and can
+	switch an entity's kind. The kinds are a family (kinds/kind.fh plus one
+	file each, found through a registry). The document is version 3 and a
+	version 2 one loads with every entity a body; opt/packages/scene reads
+	up to version 3 and adds kind(e), bodies(), markers(group),
+	regions(group), regions_at(x, y) and point(e). opt/examples/fh/game
+	builds its world from scene.bodies(). An older scene.fh refuses a
+	version 3 file rather than build bodies for its markers.
+	tests/fh/test_editor_kinds.fh, test_scene_package.fh.
 * changed: the 2D editor's viewport tools are a family: an EditorTool
 	parent (tools/tool.fh) and one file per tool -- Select, Tiles, Nav, and
 	Rect / Circle (one PlaceTool fed a spec) and Polygon -- found through an

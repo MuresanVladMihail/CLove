@@ -18,6 +18,8 @@
 #      tools/rect.fh            Rect
 #      tools/circle.fh          Circle
 #      tools/polygon.fh       Polygon
+#      tools/marker.fh          Marker  (PlaceTool, kind "marker")
+#      tools/region.fh          Region  (PlaceTool, kind "region")
 #
 #  app.tool stays the current tool's id, a string, so a host or a test can
 #  still say ed.tool = "rect".
@@ -35,6 +37,8 @@ include "tools/place.fh"
 include "tools/rect.fh"
 include "tools/circle.fh"
 include "tools/polygon.fh"
+include "tools/marker.fh"
+include "tools/region.fh"
 
 fn editor_tool_kinds() {
 	return EditorRegistry()
@@ -43,7 +47,9 @@ fn editor_tool_kinds() {
 		.add("nav", NavTool)
 		.add("rect", RectTool)
 		.add("circle", CircleTool)
-		.add("polygon", PolygonTool);
+		.add("polygon", PolygonTool)
+		.add("marker", MarkerTool)
+		.add("region", RegionTool);
 }
 
 # One of each, kept on the editor state; app.tool names the current one.

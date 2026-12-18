@@ -92,9 +92,9 @@ fn view_draw_traced_outline(app, e, cx, cy, angle) {
 	return 0;
 }
 
-fn view_draw_entity(app, e) {
+# A body: its artwork or its filled shape, and the fixture overlay.
+fn view_draw_body(app, e, pose) {
 	let f = doc_shape(app, e);
-	let pose = sim_pose(app, e);
 	let cx = pose[0];
 	let cy = pose[1];
 	let angle = pose[2];
@@ -157,10 +157,21 @@ fn view_draw_entity(app, e) {
 		}
 	}
 
+	return 0;
+}
+
+# Every entity is drawn by its kind (kinds.fh): a body as above, a marker as a
+# pin, a region as a translucent area. The primary selection's outline is the
+# same for all of them.
+fn view_draw_entity(app, e) {
+	let pose = sim_pose(app, e);
+	doc_kind(app, e).draw(app, e, pose);
+
 	if (e.id == app.selected_id) {
+		let f = doc_shape(app, e);
 		love.graphics.setColor(255, 214, 90, 255);
-		love.geometry.rectangle("line", cx, cy, f.w + 6, f.h + 6,
-			angle, 1, 1, f.w * 0.5 + 3, f.h * 0.5 + 3);
+		love.geometry.rectangle("line", pose[0], pose[1], f.w + 6, f.h + 6,
+			pose[2], 1, 1, f.w * 0.5 + 3, f.h * 0.5 + 3);
 	}
 	return 0;
 }
