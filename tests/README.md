@@ -149,6 +149,12 @@ the mixer is at work, which used to crash. And `tests/audio_none`, with
 silent, every source loading and none playing, where a stream used to crash
 it.
 
+On Linux, `tools/check.sh` runs `tests/linux_libs/check.sh` right after its
+build (the lua CI job on its own build too): from the clove binary's ELF
+NEEDED entries, OpenGL must come from `libGL.so.1` alone, which every desktop
+Linux with OpenGL has, and not from GLVND's `libOpenGL.so.0` (a package of its
+own that many systems lack), `libGLX.so.0` or `libGLU.so.1`. It runs nothing.
+
 The A* core is plain C with no engine around it, so it has a test of its own:
 `sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds
 `tests/nav/test_nav.c` with ASan and UBSan and checks every search against a

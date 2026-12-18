@@ -1,5 +1,19 @@
 version 0.8.0 not yet released
 ========================
+* fixed: a Linux clove did not start on a system with libGL but without
+	GLVND's libOpenGL.so.0 (Ubuntu 22.04 with libgl1 and no libopengl0, for
+	one): "error while loading shared libraries: libOpenGL.so.0". CMake
+	linked libOpenGL.so.0 + libGLX.so.0 wherever they were installed at
+	build time, and glew's own CMake did so whatever it was asked to. Linux
+	builds now take OpenGL from libGL.so.1 alone (OpenGL_GL_PREFERENCE
+	LEGACY in CMakeLists.txt, and glew_s linked to it), which every desktop
+	Linux with OpenGL has; GLX, EGL and Wayland contexts work through it as
+	before. A Clang build also needed libGLU.so.1, libSM, libICE and
+	libXext, none of which CLove calls; it no longer does.
+	tests/linux_libs/check.sh reads the built clove's NEEDED entries and
+	fails on libOpenGL.so.0, libGLX.so.0 or libGLU.so.1, or without
+	libGL.so.1; tools/check.sh and the lua CI job run it on every Linux
+	build. Windows and macOS link as before.
 * added: iOS (iPhone and iPad), tested in the iOS Simulator only: not yet on
 	a device, nothing signed. The same CMakeLists.txt builds it
 	(CMAKE_SYSTEM_NAME=iOS, Xcode generator), with the game inside the app;

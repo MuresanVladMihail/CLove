@@ -54,6 +54,9 @@ if [ "$mode" = ON ]; then
     python3 -B tools/check_native.py "$build"
 fi
 bin="$(cd "$build" && pwd)/clove"
+# On Linux, OpenGL from libGL.so.1 alone: no libOpenGL.so.0, which many
+# systems lack (CMakeLists.txt, OpenGL_GL_PREFERENCE).
+if [ "$(uname -s)" = Linux ]; then sh tests/linux_libs/check.sh "$bin"; fi
 export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=600 CLOVE_SCREENSHOT="$bin-timeout.png"
 sh tests/run_tests.sh "$bin"
 sh tests/hidden/run.sh "$bin"
