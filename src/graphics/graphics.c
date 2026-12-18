@@ -146,9 +146,7 @@ bool graphics_isHidden(void) { return moduleData.hidden; }
 
 /* The screen is the backend's: the window's own framebuffer, SDL's on iOS,
  * or the offscreen one of a hidden run. */
-void graphics_bindScreen(void) {
-    graphics_setTarget(CLOVE_GFX_SCREEN);
-}
+void graphics_bindScreen(void) { graphics_setTarget(CLOVE_GFX_SCREEN); }
 
 /* A box as master gave it to GL -- bottom-up on the screen, as the script
  * passes a scissor there and as glViewport takes it -- turned into the
@@ -383,9 +381,14 @@ static void graphics_setWindowFlags(bool resizable) {
  * window gets its place. False, logged, when no backend could start. */
 static bool graphics_startBackend(int width, int height, bool vsync) {
     moduleData.swapInterval = vsync ? 1 : 0;
-    clove_gfx_init_desc desc = {moduleData.title,      width,
-                                height,                moduleData.gfxFlags,
-                                moduleData.msaaSamples, moduleData.swapInterval};
+    clove_gfx_init_desc desc = {
+        .title = moduleData.title,
+        .width = width,
+        .height = height,
+        .flags = moduleData.gfxFlags,
+        .msaa_samples = moduleData.msaaSamples,
+        .swap_interval = moduleData.swapInterval,
+    };
     if (!clove_gfx_start(&desc, &moduleData.window)) {
         clove_error("Error: Could not create the window and its graphics: %s\n", SDL_GetError());
         moduleData.window = NULL;
@@ -1277,8 +1280,7 @@ void graphics_setProjection2d(struct clove_gfx_target *target, int width, int he
     }
     mat4x4 ortho;
     m4x4_newIdentity(&ortho);
-    m4x4_newOrtho(&ortho, 0, (float)width, (float)height, 0, GRAPHICS_2D_Z_NEAR,
-                  GRAPHICS_2D_Z_FAR);
+    m4x4_newOrtho(&ortho, 0, (float)width, (float)height, 0, GRAPHICS_2D_Z_NEAR, GRAPHICS_2D_Z_FAR);
     clove_gfx->device_projection(&ortho.m[0][0], target, &moduleData.projectionMatrix.m[0][0]);
 }
 

@@ -1024,7 +1024,8 @@ static SDL_WindowFlags metal_window_flags(const clove_gfx_init_desc *desc) {
     flags |= (desc->flags & CLOVE_GFX_WINDOW_FULLSCREEN) ? SDL_WINDOW_FULLSCREEN : 0;
     flags |= (desc->flags & CLOVE_GFX_WINDOW_BORDERLESS) ? SDL_WINDOW_BORDERLESS : 0;
     flags |= (desc->flags & CLOVE_GFX_WINDOW_HIGH_DENSITY) ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0;
-    flags |= (desc->flags & CLOVE_GFX_WINDOW_SHOW_LATER) ? SDL_WINDOW_HIDDEN : 0; /* shared shows it */
+    /* SHOW_LATER: made hidden, shown by shared code with its first frame */
+    flags |= (desc->flags & CLOVE_GFX_WINDOW_SHOW_LATER) ? SDL_WINDOW_HIDDEN : 0;
     return flags;
 }
 
