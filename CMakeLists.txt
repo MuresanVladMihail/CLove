@@ -468,7 +468,7 @@ message(STATUS "Copyright (c) 2015-2026, Mureşan Vlad-Mihail.")
 
 option(CLOVE_TEST_INPUT "Enable the SDL input regression fixture" OFF)
 if(CLOVE_TEST_INPUT)
-    target_sources(clove PRIVATE tests/input/events.c)
+    target_sources(clove PRIVATE tests/input/events.c tests/input/gamepad.c)
     target_compile_definitions(clove PRIVATE CLOVE_TEST_INPUT)
 endif()
 
@@ -524,7 +524,8 @@ if(CLOVE_STRICT_PORTABILITY)
     else()
         set(CLOVE_OWN_SOURCES ${SOURCE_FILES} ${SOURCE_FH_FILES} ${SOURCE_LUA_FILES})
         if(CLOVE_TEST_INPUT)
-            list(APPEND CLOVE_OWN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/input/events.c)
+            list(APPEND CLOVE_OWN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/input/events.c
+                                          ${CMAKE_CURRENT_SOURCE_DIR}/tests/input/gamepad.c)
         endif()
         list(FILTER CLOVE_OWN_SOURCES INCLUDE REGEX "\\.c$")
         list(FILTER CLOVE_OWN_SOURCES EXCLUDE REGEX "/src/3rdparty/")

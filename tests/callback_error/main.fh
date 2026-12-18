@@ -1,0 +1,34 @@
+# Every input callback fails here, the first one that runs with "boom from
+# <its name>". tests/callback_error/run.sh sends a burst of each kind of
+# input with the CLOVE_TEST_INPUT fixture and checks that the game stops
+# with that one error, reported once and as it happened, and that no
+# callback ran after it: the input callbacks used to set the error again from
+# its own text, and the events after it still called into the script.
+
+fn fail(name) {
+    println("CALLBACK_RAN " + name);
+    error("boom from " + name);
+}
+
+fn love_keypressed(k)       { fail("love_keypressed"); }
+fn love_keyreleased(k)      { fail("love_keyreleased"); }
+fn love_textinput(t)        { fail("love_textinput"); }
+fn love_mousepressed(m)     { fail("love_mousepressed"); }
+fn love_mousereleased(m)    { fail("love_mousereleased"); }
+fn love_wheelmoved(y)       { fail("love_wheelmoved"); }
+fn love_touchpressed(t)     { fail("love_touchpressed"); }
+fn love_touchmoved(t)       { fail("love_touchmoved"); }
+fn love_touchreleased(t)    { fail("love_touchreleased"); }
+fn love_joystickpressed(j)  { fail("love_joystickpressed"); }
+fn love_joystickreleased(j) { fail("love_joystickreleased"); }
+
+let frames = 0;
+fn love_update(dt, state) {
+    frames = frames + 1;
+    if (frames > 100) {
+        println("NO_CALLBACK_FAILED");
+        love.event.quit();
+    }
+}
+
+fn main() {}

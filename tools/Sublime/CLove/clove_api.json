@@ -352,14 +352,19 @@
      "getAxisCount": "src/fhapi/joystick.c",
      "getBallCount": "src/fhapi/joystick.c",
      "getButtonCount": "src/fhapi/joystick.c",
+     "getButtonLabel": "src/fhapi/joystick.c",
      "getCount": "src/fhapi/joystick.c",
      "getGamepadAxis": "src/fhapi/joystick.c",
+     "getGamepadType": "src/fhapi/joystick.c",
      "getHat": "src/fhapi/joystick.c",
      "getHatCount": "src/fhapi/joystick.c",
+     "getJoysticks": "src/fhapi/joystick.c",
      "getName": "src/fhapi/joystick.c",
+     "hasVibration": "src/fhapi/joystick.c",
      "isConnected": "src/fhapi/joystick.c",
      "isDown": "src/fhapi/joystick.c",
-     "isGamepad": "src/fhapi/joystick.c"
+     "isGamepad": "src/fhapi/joystick.c",
+     "setVibration": "src/fhapi/joystick.c"
     }
    },
    "keyboard": {

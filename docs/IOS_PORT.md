@@ -1158,7 +1158,9 @@ Verified:
 Open issues found on the way (not fixed, outside this worker's scope or
 needing a decision):
 
-- **FH joystick callbacks never fire, on any platform.**
+- **FH joystick callbacks never fire, on any platform.** (Fixed since, in
+  0.8.0: the callbacks fire, the engine keeps every connected pad, and
+  tests/fh/test_gamepad.fh checks both with virtual pads; see CHANGELOG.md.)
   `joystick_buttonDown/Up` (src/joystick.c) only call the Lua callbacks.
   `fh_joystick_pressed/released` exist but nothing calls them. On top of
   that, `joystick_added` keeps a single slot and never updates the count,

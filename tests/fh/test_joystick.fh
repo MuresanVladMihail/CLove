@@ -18,10 +18,12 @@ fn run() {
 
     if (n > 0) {
         # If a stick really is plugged in, the shape of the answers still holds.
-        check(len(love.joystick.getName(0)) >= 0, "a connected stick has a name");
-        check(love.joystick.getAxisCount(0) >= 0, "and a number of axes");
-        check(love.joystick.getButtonCount(0) >= 0, "and of buttons");
-        check(love.joystick.getHatCount(0) >= 0, "and of hats");
+        # Its id is SDL's, which starts at 1: not an index.
+        let id = love.joystick.getJoysticks()[0];
+        check(len(love.joystick.getName(id)) >= 0, "a connected stick has a name");
+        check(love.joystick.getAxisCount(id) >= 0, "and a number of axes");
+        check(love.joystick.getButtonCount(id) >= 0, "and of buttons");
+        check(love.joystick.getHatCount(id) >= 0, "and of hats");
     }
 }
 

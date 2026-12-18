@@ -38,10 +38,10 @@ fn hud_state(state, player) {
 
 # Every axis as a bar centred on zero, so a stick's rest position is visible
 # as well as its throw.
-fn hud_axes(top) {
-	let count = love.joystick.getAxisCount(0);
+fn hud_axes(pad, top) {
+	let count = love.joystick.getAxisCount(pad);
 	for (let i = 0; i < count; i++) {
-		let value = love.joystick.getAxis(0, i);
+		let value = love.joystick.getAxis(pad, i);
 		let y = top + i * 18;
 
 		love.graphics.setColor(70, 74, 88);
@@ -54,24 +54,35 @@ fn hud_axes(top) {
 	return 0;
 }
 
-fn hud_joystick(sticks) {
+# What is printed on the four face buttons, south first: ABXY on an Xbox
+# pad, cross circle square triangle on a PlayStation one, BAYX on a Switch.
+fn hud_faces(pad) {
+	let out = "";
+	let faces = ["a", "b", "x", "y"];
+	for (let i = 0; i < 4; i++) {
+		out = out + love.joystick.getButtonLabel(pad, faces[i]) + " ";
+	}
+	return out;
+}
+
+fn hud_joystick(pad) {
 	love.graphics.setColor(120, 200, 255);
 	love.graphics.print("love.joystick", LABEL_X, 262);
-	hud_row("connected", "" + sticks, 286);
+	hud_row("connected", "" + love.joystick.getCount(), 286);
 
-	if (sticks == 0 || !love.joystick.isConnected(0)) {
+	if (pad < 0) {
 		love.graphics.setColor(120, 124, 140);
 		love.graphics.print("plug a gamepad in and it appears here --", LABEL_X, 312);
-		love.graphics.print("name, axes, buttons and hats, live.", LABEL_X, 332);
+		love.graphics.print("name, kind, buttons and axes, live.", LABEL_X, 332);
 		return 0;
 	}
 
-	hud_row("name", love.joystick.getName(0), 308);
-	hud_row("gamepad", "" + love.joystick.isGamepad(0), 330);
-	hud_row("axes", "" + love.joystick.getAxisCount(0), 352);
-	hud_row("buttons", "" + love.joystick.getButtonCount(0), 374);
-	hud_row("hats", "" + love.joystick.getHatCount(0), 396);
-	hud_axes(424);
+	hud_row("name", love.joystick.getName(pad), 308);
+	hud_row("type", love.joystick.getGamepadType(pad), 330);
+	hud_row("a b x y", hud_faces(pad), 352);
+	hud_row("rumble", "" + love.joystick.hasVibration(pad), 374);
+	hud_row("buttons", "" + love.joystick.getButtonCount(pad), 396);
+	hud_axes(pad, 424);
 	return 0;
 }
 

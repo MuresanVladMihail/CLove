@@ -1,0 +1,15 @@
+# tests/callback_error/run.sh with CLOVE_TEST_INPUT=lifecycle: the app goes
+# to the background before the first frame, which calls love_focus(false)
+# and then love_visible(false), each twice as iOS sends them. love_focus
+# fails; nothing may run after it.
+
+fn fail(name) {
+    println("CALLBACK_RAN " + name);
+    error("boom from " + name);
+}
+
+fn love_focus(f)     { fail("love_focus"); }
+fn love_visible(v)   { fail("love_visible"); }
+fn love_lowmemory()  { fail("love_lowmemory"); }
+
+fn main() {}
