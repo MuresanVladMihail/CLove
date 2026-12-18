@@ -528,7 +528,9 @@ canvas texture also clears every shader slot that holds it (§5.10).
   it (`glFinish`). ios-port calls `glFinish()` itself when the app enters the
   background (`fh_mainactivity.c:194-200`, under `#ifdef CLOVE_ES`): iOS ends
   an app with GPU work in flight there, on Metal as on GL. That call becomes
-  `clove_gfx->finish()`, under the platform's `CLOVE_IOS`; nothing is drawn
+  `clove_gfx->finish()`, under the same `CLOVE_ES` as master's (iOS and
+  Android: phase 0 changes no behaviour; a `CLOVE_MOBILE` lifecycle rule
+  would be a change for after it); nothing is drawn
   until the app is back (ios-port's `love_visible(false)`). Metal commits the
   frame's upload command buffer, then its render command buffer, waits for
   both (§10's sync rule), and records later work into a new pair.
@@ -957,6 +959,10 @@ behaviour):
   (§5.3).
 - **Sends to a sampler through `sendInteger`/`sendBool`** are ignored (GL
   accepts `glUniform1i` on a sampler, which re-points a unit).
+- **A struct array's members keep their names in the reflection**
+  (`lights[0].c`, `lights[0].k`): only a trailing `[0]` is cut. Today
+  `shader.c:199` cuts the first `[0]` wherever it is, so both members are
+  listed as `lights`.
 - **A glyph page's mipmaps are rebuilt after new glyphs** (§5.11). Today they
   stay as they were when the page was made, so a font drawn with a mip filter
   samples stale levels for the new glyphs.
@@ -1092,7 +1098,7 @@ ios-port's (cd9a8d35).
 | `shader.c:62` int-to-float hint on an ES compile error | compile log | `backend/gl/gl_shader.c` |
 | `gl.h:31` OpenGLES headers | headers | `backend/gl/gl.h` |
 | `list_shaders.h:13` ES preamble, `gl_PointSize` | dialect | `backend/gl/gl_shader_source.h` |
-| `fh_mainactivity.c:194-200` `glFinish()` under `#ifdef CLOVE_ES` when the app enters the background | drain the GPU before iOS takes it | shared `fh_mainactivity.c`: `clove_gfx->finish()` under `CLOVE_IOS` (§5.7); no GL there |
+| `fh_mainactivity.c:194-200` `glFinish()` under `#ifdef CLOVE_ES` when the app enters the background | drain the GPU before iOS takes it | shared `fh_mainactivity.c`: `clove_gfx->finish()` under `CLOVE_ES`, as master's (§5.7); no GL there |
 | `error_screen.c:63, :161, :260, :299` `CLOVE_MOBILE` | error screen | shared, unchanged (no GL) |
 | `utils.h` `CLOVE_IOS`/`CLOVE_ES` | platform detection | unchanged |
 

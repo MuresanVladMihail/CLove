@@ -81,6 +81,15 @@
 
 /* ---- the GL headers ---------------------------------------------------------- */
 
+/* utils.h tells iOS from macOS (CLOVE_IOS, CLOVE_ES); without it an iOS build
+ * would reach GLEW's desktop headers. */
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE && !defined(CLOVE_IOS)
+#error "an iOS build needs utils.h to define CLOVE_IOS and CLOVE_ES"
+#endif
+#endif
+
 /* Desktop: GLEW, vendored, loading GL 3.3 core (master's gl.h). iOS: EAGL's
  * ES 3.0 headers (ios-port's gl.h); Apple marks OpenGL ES deprecated, not
  * removed. Any other CLOVE_ES (Android, a WebGL 2 build): Khronos' ES 3.0
@@ -96,13 +105,6 @@
 #include <GLES2/gl2ext.h>
 #else
 #include "../../../3rdparty/glew/include/GL/glew.h"
-#endif
-
-#if defined(__APPLE__)
-#include <TargetConditionals.h>
-#if TARGET_OS_IPHONE && !defined(CLOVE_IOS)
-#error "an iOS build needs utils.h to define CLOVE_IOS and CLOVE_ES (the ios-port branch)"
-#endif
 #endif
 
 #include <SDL3/SDL.h>
@@ -252,6 +254,7 @@ typedef struct {
     clove_gfx_target *bound;  /* set_target's, NULL = the screen (section 7) */
     clove_gfx_caps caps;      /* section 3 */
     bool anisotropy;          /* the extension is there (section 3) */
+    float line_width_max;     /* the widest line GL takes (section 3) */
     clove_gfx_texture *white; /* 1x1 opaque white (section 7) */
     gl_stream stream[2];      /* by clove_gfx_buffer_kind (section 6) */
     clove_gfx_shader *shader; /* shader_use's (section 9) */
@@ -272,7 +275,8 @@ static void gl_log(const char *fmt, ...)
     __attribute__((format(printf, 1, 2)))
 #endif
     ;
-/* CLOVE_GL_DEBUG=1 (ios-port's switch): gl_check() reports GL errors. */
+/* CLOVE_GL_DEBUG=1 (ios-port's switch): gl_check() reports GL errors, and
+ * init() prints the GL limits, in master's words (graphics.c). */
 static bool gl_debug(void);
 /* Under CLOVE_GL_DEBUG=1, logs every pending GL error with `where`. Off, it
  * calls nothing (a glGetError per call can stall a GL pipeline). */
@@ -493,6 +497,29 @@ static bool gl_debug(void) {
     return on == 1;
 }
 
+/* graphics.c's glErrorName(). */
+static const char *gl_error_name(GLenum err) {
+    switch (err) {
+    case GL_INVALID_ENUM:
+        return "GL_INVALID_ENUM";
+    case GL_INVALID_VALUE:
+        return "GL_INVALID_VALUE";
+    case GL_INVALID_OPERATION:
+        return "GL_INVALID_OPERATION";
+    case GL_INVALID_FRAMEBUFFER_OPERATION:
+        return "GL_INVALID_FRAMEBUFFER_OPERATION";
+    case GL_OUT_OF_MEMORY:
+        return "GL_OUT_OF_MEMORY";
+    default:
+        return "unknown";
+    }
+}
+
+/* graphics_checkGLError()'s line, word for word, on stdout. */
+static void gl_report_error(GLenum err, const char *where) {
+    printf("CLove GL error: %s (0x%04X) at %s\n", gl_error_name(err), (unsigned)err, where);
+}
+
 static void gl_check(const char *where) {
     if (!gl_debug()) {
         return;
@@ -502,7 +529,7 @@ static void gl_check(const char *where) {
         if (err == GL_NO_ERROR) {
             return;
         }
-        gl_log("GL error 0x%04X in %s", (unsigned)err, where);
+        gl_report_error(err, where);
     }
 }
 
@@ -537,7 +564,7 @@ static bool gl_out_of_memory(const char *where) {
         if (err == GL_OUT_OF_MEMORY) {
             out = true;
         } else if (gl_debug()) {
-            gl_log("GL error 0x%04x in %s", (unsigned)err, where);
+            gl_report_error(err, where);
         }
     }
     if (out) {
@@ -777,6 +804,44 @@ static uint32_t gl_cap_flags(void) {
     return flags;
 }
 
+/* geometry.c's findLineWidthLimit(): GL_ALIASED_LINE_WIDTH_RANGE's top, or 1
+ * in a forward-compatible core context, which refuses any width above 1
+ * whatever the range says (Mesa reports more); ES clamps by itself. */
+static void gl_line_width_limit(void) {
+    GLfloat range[2] = {1.0f, 1.0f};
+    glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, range);
+    gl.line_width_max = range[1] > 1.0f ? range[1] : 1.0f;
+#ifndef CLOVE_ES
+    GLint flags = 0;
+    glGetIntegerv(GL_CONTEXT_FLAGS, &flags);
+    if (flags & GL_CONTEXT_FLAG_FORWARD_COMPATIBLE_BIT) {
+        gl.line_width_max = 1.0f;
+    }
+#endif
+}
+
+/* graphics.c's printGLLimits() under CLOVE_GL_DEBUG=1, after the screen is
+ * bound: its line, word for word (the iOS refresh line is shared code's
+ * pacing, spec 5.7). */
+static void gl_print_limits(void) {
+    GLfloat lines[2] = {0.0f, 0.0f};
+    GLint max_texture = 0;
+    GLint max_samples = 0;
+    GLint samples = 0;
+    if (!gl_debug()) {
+        return;
+    }
+    glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, lines);
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture);
+    glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
+    glGetIntegerv(GL_SAMPLES, &samples);
+    printf("CLove GL: line width %g..%g, max texture %d, max samples %d, screen samples %d, "
+           "window framebuffer %d, screen framebuffer %u\n",
+           lines[0], lines[1], max_texture, max_samples, samples, (int)gl.window_fbo,
+           gl_screen_draw_fbo());
+    gl_check("GL limits");
+}
+
 /* After the hidden screen is bound, so GL_SAMPLES is the screen's. */
 static void gl_query_caps(void) {
     GLint value = 0;
@@ -804,6 +869,7 @@ static void gl_query_caps(void) {
     glGetIntegerv(GL_SAMPLES, &value);
     c->screen_samples = value > 1 ? value : 1; /* a sample count: never 0 (5.13) */
     c->flags = gl_cap_flags();
+    gl_line_width_limit();
 }
 
 /* Refuses a second init, a missing desc and a run without SDL's video:
@@ -851,6 +917,7 @@ static bool gl_api_init(const clove_gfx_init_desc *desc, struct SDL_Window **win
         gl_log("init: no white texture; a draw without a texture samples none");
     }
     gl_default_state();
+    gl_print_limits(); /* graphics.c:484, after the default state */
     if (window) {
         *window = gl.window;
     }
@@ -1414,6 +1481,7 @@ static clove_gfx_buffer *gl_api_buffer_new(clove_gfx_buffer_kind kind, clove_gfx
         return NULL;
     }
     gl_check("before buffer_new");
+    gl_clear_errors(); /* a stale error is not this allocation's */
     glBufferData(buffer->target, (GLsizeiptr)size, data, buffer->usage);
     if (gl_out_of_memory("buffer_new")) {
         glDeleteBuffers(1, &buffer->id);
@@ -1741,6 +1809,7 @@ static clove_gfx_texture *gl_texture_make(const clove_gfx_texture_desc *desc) {
         return NULL;
     }
     gl_check("before texture_new");
+    gl_clear_errors(); /* a stale error is not this allocation's */
     glBindTexture(GL_TEXTURE_2D, texture->id);
     for (int i = 0; format->swizzle[0] && i < GLB_SWIZZLE_CHANNELS; i++) {
         glTexParameteri(GL_TEXTURE_2D, GLB_SWIZZLE_NAMES[i], format->swizzle[i]);
@@ -2807,16 +2876,14 @@ static void gl_bind_slots(const clove_gfx_shader *shader, clove_gfx_texture *tex
     gl_texture_bind(gl_live_texture(texture));
 }
 
-/* The width glLineWidth gets: 1 where GL would refuse it (not above 0;
- * above 1 in desktop core), which is what GL then drew, so no error is left
- * queued and the pixels are today's. */
+/* The width glLineWidth gets, as geometry.c's glLineWidthFor(): no wider
+ * than the context takes, which is what GL drew after refusing a wider one,
+ * without the error; not above 0 (GL refuses it too): 1. */
 static float gl_line_width(float width) {
-#ifndef CLOVE_ES
-    if (width > 1.0f) {
+    if (!(width > 0)) {
         return 1.0f;
     }
-#endif
-    return width > 0 ? width : 1.0f;
+    return width < gl.line_width_max ? width : gl.line_width_max;
 }
 
 /* Lines get their width around the call as geometry.c:118-121 (core GL
