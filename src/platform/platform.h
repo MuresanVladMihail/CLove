@@ -28,23 +28,28 @@ void platform_init(int argc, char **argv);
 
 /* config.fh's c.audio_category: how the game's sound gets along with the
  * phone's Silent mode and with music the player already has playing.
- *   "mix"          plays in Silent mode; other audio plays on, lowered
- *                  (the default: SDL's own session)
+ *   "mix"          plays in Silent mode; other audio plays on (the default)
+ *   "solo"         plays in Silent mode; other audio stops
  *   "ambient"      Silent mode mutes it; other audio plays on
  *   "soloambient"  Silent mode mutes it; other audio stops
  * iOS only: it picks the audio session the device opens with
- * (SDL_HINT_AUDIO_CATEGORY), so it is set before audio_init(). An
- * SDL_AUDIO_CATEGORY environment variable still wins. Elsewhere a valid name
- * changes nothing. Returns false for any other name. */
+ * (SDL_HINT_AUDIO_CATEGORY), so it is set before audio_init(), and
+ * platform_audioOpened() finishes it. An SDL_AUDIO_CATEGORY environment
+ * variable still wins. Elsewhere a valid name changes nothing. Returns false
+ * for any other name. */
 bool platform_setAudioCategory(const char *name);
 
-/* Once, right after audio_init() (iOS): prints the session the device opened
- * with, as AVAudioSession reports it, e.g.
- *   CLove audio: iOS session playback, mix with others, duck others
+/* Once, right after audio_init() (iOS), device_open saying whether it opened
+ * a device: makes the session Playback for "mix" and "solo" (see
+ * platform.c), then prints the session as AVAudioSession reports it, e.g.
+ *   CLove audio: iOS session playback, mix with others
  * platform/ios/run_tests_sim.sh matches that line. Nothing elsewhere. */
-void platform_reportAudio(void);
+void platform_audioOpened(bool device_open);
 
-/* iOS only (src/platform/audio_session.m): the shared AVAudioSession's
- * category and options in words, "playback, mix with others, duck others",
- * for platform_reportAudio(). */
+/* iOS only (src/platform/audio_session.m). platform_iosAudioSession: the
+ * shared AVAudioSession's category and options in words, "playback, mix with
+ * others". platform_iosAudioSessionToPlayback: the active session becomes
+ * Playback, keeping its mix-with-others option, so Silent mode no longer
+ * mutes it; if iOS refuses, it prints why. */
 void platform_iosAudioSession(char *out, size_t size);
+void platform_iosAudioSessionToPlayback(void);

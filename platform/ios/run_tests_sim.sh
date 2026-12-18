@@ -29,6 +29,8 @@
 #  A test may also name lines its console must have, one per comment line
 #  "# ios-console: <the whole line>" in the test file: the engine's own iOS
 #  reports, such as the audio session it opened with (test_audio_session*).
+#  Those audio tests need SDL's CoreAudio driver, so leave them out of a run
+#  with SIMCTL_CHILD_SDL_AUDIO_DRIVER=dummy: there SDL sets no session up.
 #  The runner stops a test half a second after its first marker, when the app
 #  ends by itself (a crash, so no marker), or at the timeout.
 #
@@ -55,7 +57,7 @@ while [ $# -gt 0 ]; do
 		--build-dir) build_dir=$2; shift 2 ;;
 		--timeout)   timeout=$2; shift 2 ;;
 		--no-build)  build=0; shift ;;
-		-h|--help)   sed -n '3,37p' "$0" | sed 's/^#//'; exit 0 ;;
+		-h|--help)   sed -n '3,39p' "$0" | sed 's/^#//'; exit 0 ;;
 		-*)          echo "run_tests_sim.sh: unknown option '$1'" >&2; exit 2 ;;
 		*)           only+=("${1%.fh}"); shift ;;
 	esac

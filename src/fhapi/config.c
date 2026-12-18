@@ -173,8 +173,8 @@ int fh_config(struct fh_program *prog) {
         const char *category = GET_VAL_STRING_DATA(&ret);
         if (!platform_setAudioCategory(category)) {
             return fh_set_error(prog,
-                                "love_config: c.audio_category must be \"mix\", \"ambient\" "
-                                "or \"soloambient\", got '%s'",
+                                "love_config: c.audio_category must be \"mix\", \"solo\", "
+                                "\"ambient\" or \"soloambient\", got '%s'",
                                 category);
         }
     }

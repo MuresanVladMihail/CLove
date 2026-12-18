@@ -1,7 +1,7 @@
-# config.fh's c.audio_category takes "mix", "ambient" or "soloambient".
-# tests/fh/configs/xfail_config_audio_category.fh names another, and that is
-# a script error before main.fh runs, on every platform, so a typo shows up
-# on desktop and not only on a phone.
+# config.fh's c.audio_category takes "mix", "solo", "ambient" or
+# "soloambient". tests/fh/configs/xfail_config_audio_category.fh names
+# another, and that is a script error before main.fh runs, on every platform,
+# so a typo shows up on desktop and not only on a phone.
 fn love_load() {
     println("CLOVE_TEST_OK");
     love.event.quit();

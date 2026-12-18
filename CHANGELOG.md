@@ -1,19 +1,25 @@
 version 0.8.0 not yet released
 ========================
 * changed: sound on iOS plays in Silent mode by default; config.fh's
-	audio_category chooses. The audio session is now SDL's own default,
-	Playback mixed with other audio: the game is heard with Silent mode
-	on, and the player's music plays on underneath, lowered. It was
-	Ambient, which Silent mode mutes, so a phone in Silent mode played no
-	sound at all. c.audio_category = "ambient" (Silent mode mutes the game,
-	other audio plays on) or "soloambient" (muted too, other audio stops)
-	chooses another; "mix" is the default, and any other value is an
-	error on every platform. An SDL_AUDIO_CATEGORY environment variable
-	still wins. On iOS the audio device now opens after config.fh, and the
-	engine prints the session it got ("CLove audio: iOS session playback,
-	mix with others, duck others"); tests/fh/test_audio_session*.fh check
-	it in the simulator (run_tests_sim.sh's new "# ios-console:" lines).
-	Desktop sound is unchanged; the key only does something on iOS.
+	audio_category chooses. The audio session is now Playback mixed
+	with other audio: the game is heard with Silent mode on, and the
+	player's music plays on underneath at its own volume. It was Ambient,
+	which Silent mode mutes, so a phone in Silent mode played no sound at
+	all. SDL's own Playback session would lower that music for the whole
+	game (it always adds duck-others), so the device opens as Ambient and
+	the engine then makes the session Playback; SDL is not patched.
+	c.audio_category = "solo" (plays in Silent mode, other audio stops),
+	"ambient" (Silent mode mutes the game, other audio plays on) or
+	"soloambient" (muted too, other audio stops) chooses another; "mix"
+	is the default, and any other value is an error on every platform.
+	An SDL_AUDIO_CATEGORY environment variable still wins, and the
+	engine then leaves SDL's session alone. On iOS the audio device now
+	opens after config.fh, and the engine prints the session it ended
+	with ("CLove audio: iOS session playback, mix with others");
+	tests/fh/test_audio_session*.fh check it in the simulator
+	(run_tests_sim.sh's new "# ios-console:" lines, with SDL's CoreAudio
+	driver). Desktop sound is unchanged; the key only does something on
+	iOS.
 * changed: the CLove logo. The o of "Clöve" is now a pink heart under the
 	umlaut (the heart-ö), drawn on a pixel grid and as smooth vectors; the
 	owner chose it. README.md shows it in a light and a dark version.

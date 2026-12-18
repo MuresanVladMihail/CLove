@@ -1,17 +1,39 @@
 # The iOS audio session a game gets when config.fh does not choose one
-# (docs/IOS_PORT.md 2.8): SDL's own, Playback mixed with other audio, which
-# Silent mode does not mute. It used to be Ambient, and on a phone in Silent
-# mode a game made no sound at all.
+# (docs/IOS_PORT.md 2.8): "mix", Playback mixed with other audio, which Silent
+# mode does not mute and which leaves the player's music at its own volume.
+# It used to be Ambient, and on a phone in Silent mode a game made no sound at
+# all. SDL's own Playback session ducks other audio for the whole game, so
+# the engine opens the device as Ambient and then makes the session Playback.
 #
-# The engine prints the session the audio device opened with, as
-# AVAudioSession reports it, and platform/ios/run_tests_sim.sh requires this
-# line in the console:
-# ios-console: CLove audio: iOS session playback, mix with others, duck others
+# The engine prints the session it ended with, as AVAudioSession reports it,
+# and platform/ios/run_tests_sim.sh requires this line in the console:
+# ios-console: CLove audio: iOS session playback, mix with others
 #
-# Elsewhere there is no audio session and nothing to see: the test only runs.
+# The session changes while the device is open, and the device goes on
+# playing: a silent source's play head moves. (The simulator keeps playing
+# even through a deactivated session, so a stall only a phone has would not
+# show here.) Elsewhere there is no audio session, and the play head moves
+# there too.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
 
 fn love_load() {
-    println("CLOVE_TEST_OK");
-    love.event.quit();
+    let s = love.audio.newSource("assets/half_mono.wav", "static");
+    love.audio.setVolume(s, 0.0);
+    love.audio.setLooping(s, true);
+    love.audio.play(s);
+    return {"s": s, "start": love.timer.getTime()};
 }
+
+fn love_update(dt, self) {
+    # Frames without vsync take no time at all; the mixer needs some.
+    love.timer.sleep(15);
+    if (love.audio.tell(self.s) > 0) {
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+        return;
+    }
+    check(love.timer.getTime() - self.start < 5, "the play head never moved: the audio device stopped");
+}
+
 fn main() {}

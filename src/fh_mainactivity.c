@@ -714,7 +714,7 @@ static void prepare_save_directory(void) {
 static void open_audio_after_config(void) {
 #ifdef CLOVE_IOS
     audio_init(true);
-    platform_reportAudio();
+    platform_audioOpened(audio_isAvailable());
 #endif
 }
 

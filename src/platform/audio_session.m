@@ -6,10 +6,10 @@
 #   This project is free software; you can redistribute it and/or modify it
 #   under the terms of the MIT license. See LICENSE.md for details.
 */
-/* iOS only (platform/ios/ios.cmake adds it): the one thing CLove asks
- * AVAudioSession itself. SDL's CoreAudio backend sets the session up when the
- * audio device opens; this reads back what it set, for
- * platform_reportAudio(). */
+/* iOS only (platform/ios/ios.cmake adds it): what CLove asks AVAudioSession
+ * itself. SDL's CoreAudio backend sets the session up when the audio device
+ * opens; platform_audioOpened() (platform.c) may then make it Playback, and
+ * reads back what it is. */
 #import <AVFoundation/AVFoundation.h>
 
 #include <stdio.h>
@@ -56,6 +56,26 @@ void platform_iosAudioSession(char *out, size_t size) {
         }
         if (set && used < size) {
             snprintf(out + used, size - used, ", options 0x%lx", (unsigned long)set);
+        }
+    }
+}
+
+void platform_iosAudioSessionToPlayback(void) {
+    @autoreleasepool {
+        AVAudioSession *session = [AVAudioSession sharedInstance];
+        /* The session is active: SDL activated it with the category whose
+         * way with other audio the game chose (Ambient mixes, SoloAmbient
+         * does not), and that much of it stays. No duck-others: iOS would
+         * lower the player's music until the session is deactivated. */
+        AVAudioSessionCategoryOptions options =
+            session.categoryOptions & AVAudioSessionCategoryOptionMixWithOthers;
+        NSError *err = nil;
+        if (![session setCategory:AVAudioSessionCategoryPlayback
+                             mode:AVAudioSessionModeDefault
+                          options:options
+                            error:&err]) {
+            printf("CLove audio: could not make the iOS session Playback: %s\n",
+                   err.localizedDescription.UTF8String);
         }
     }
 }
