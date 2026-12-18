@@ -33,18 +33,26 @@
 # ============================================================================
 
 
-# The palette overlay, in screen pixels. It floats inside the viewport, against
-# its right edge, rather than taking a dock of its own: the sheet is only
-# wanted while something is being painted, and a fourth dock would still be
-# there for the rest of the time.
-let PAL_W       = 250;   # at most: it gives way to the scene in a narrow one
-let PAL_MIN_W   = 120;   # and below this there is no room for it at all
-let PAL_KEEP    = 150;   # of the viewport is always left for the scene
-let PAL_MARGIN  = 12;
-let PAL_PAD     = 8;
-let PAL_HEADER  = 24;
-let PAL_FOOTER  = 20;
+fn tiles_tune() {
+	return {
+		# The palette overlay, in screen pixels. It floats inside the
+		# viewport, against its right edge, rather than taking a dock of its
+		# own: the sheet is only wanted while something is being painted, and
+		# a fourth dock would still be there for the rest of the time.
+		"pal_w": 250,        # at most: it gives way to the scene in a narrow one
+		"pal_min_w": 120,    # and below this there is no room for it at all
+		"pal_keep": 150,     # of the viewport is always left for the scene
+		"pal_margin": 12,
+		"pal_pad": 8,
+		"pal_header": 24,
+		"pal_footer": 20,
 
+		# the most cells one Fill click replaces, see tiles_fill_from()
+		"fill_limit": 20000
+	};
+}
+
+let EDITOR_TILES = tiles_tune();
 
 # ============================================================================
 #  The document side
@@ -58,7 +66,7 @@ fn tiles_new_layer(id, name) {
 # A level always has one layer: painting with nowhere to paint is a state with
 # no answer to "where did my tile go", and one layer is what a map is.
 fn tilemap_empty() {
-	return { "tile_w": TILE_DEFAULT, "tile_h": TILE_DEFAULT,
+	return { "tile_w": EDITOR_DOC.tile_default, "tile_h": EDITOR_DOC.tile_default,
 	         "layers": [ tiles_new_layer(1, "Ground") ] };
 }
 
@@ -402,8 +410,8 @@ fn tileset_src(ts, tx, ty) {
 # something about are in the map at all.
 fn tile_settings_new() {
 	return { "solid": true,
-	         "friction": TILE_FRICTION,
-	         "restitution": TILE_RESTITUTION,
+	         "friction": EDITOR_DOC.tile_friction,
+	         "restitution": EDITOR_DOC.tile_restitution,
 	         "sensor": false,
 	         # Box2D's filter, the same two bit fields an entity's fixture has
 	         "category": 1, "mask": 65535, "group": 0,
@@ -609,7 +617,6 @@ fn tiles_fill_rect(app, from_cell, to_cell, erase) {
 # walks cells that *hold* something: flooding empty space has no edge to stop
 # at, and a map is unbounded -- filling the sky would be filling forever. To
 # lay tiles into empty space, drag a rectangle.
-let FILL_LIMIT = 20000;
 
 fn tiles_fill_from(app, wx, wy, erase) {
 	let layer = tiles_current_layer(app);
@@ -628,7 +635,7 @@ fn tiles_fill_from(app, wx, wy, erase) {
 	seen[tile_key(at[0], at[1])] = true;
 	let filled = 0;
 
-	while (len(stack) >= 2 && filled < FILL_LIMIT) {
+	while (len(stack) >= 2 && filled < EDITOR_TILES.fill_limit) {
 		let cy = stack[len(stack) - 1];
 		let cx = stack[len(stack) - 2];
 		stack = drop_last(drop_last(stack));
@@ -1072,21 +1079,22 @@ fn tiles_draw_brush(app) {
 # it, and gives up entirely when there is nothing left to narrow into. A game's
 # window is not going to be 1280 wide because the palette would like it to be.
 fn tiles_palette_width(app) {
-	return math_min(PAL_W, app.vp_w - PAL_KEEP - PAL_MARGIN * 2);
+	let t = EDITOR_TILES;
+	return math_min(t.pal_w, app.vp_w - t.pal_keep - t.pal_margin * 2);
 }
 
 fn tiles_palette_open(app) {
 	return app.tool == "tile" && app.pal_open && app.mode != "play" &&
-		tiles_palette_width(app) >= PAL_MIN_W;
+		tiles_palette_width(app) >= EDITOR_TILES.pal_min_w;
 }
 
 # [x, y, w, h] on screen, or null when it is not up.
 fn tiles_palette_rect(app) {
 	if (!tiles_palette_open(app)) { return null; }
 	let w = tiles_palette_width(app);
-	let x = app.vp_x + app.vp_w - w - PAL_MARGIN;
-	let y = app.vp_y + PAL_MARGIN;
-	let h = app.vp_h - PAL_MARGIN * 2;
+	let x = app.vp_x + app.vp_w - w - EDITOR_TILES.pal_margin;
+	let y = app.vp_y + EDITOR_TILES.pal_margin;
+	let h = app.vp_h - EDITOR_TILES.pal_margin * 2;
 	return [x, y, w, h];
 }
 
@@ -1094,8 +1102,9 @@ fn tiles_palette_rect(app) {
 fn tiles_palette_sheet_rect(app) {
 	let r = tiles_palette_rect(app);
 	if (r == null) { return null; }
-	return [r[0] + PAL_PAD, r[1] + PAL_HEADER,
-	        r[2] - PAL_PAD * 2, r[3] - PAL_HEADER - PAL_FOOTER];
+	return [r[0] + EDITOR_TILES.pal_pad, r[1] + EDITOR_TILES.pal_header,
+	        r[2] - EDITOR_TILES.pal_pad * 2,
+	        r[3] - EDITOR_TILES.pal_header - EDITOR_TILES.pal_footer];
 }
 
 # The sheet is fitted to the palette's width, so the tiles are as big as the
@@ -1278,9 +1287,9 @@ fn tiles_palette_draw(app) {
 	let ts = tiles_current_set(app);
 	if (ts == null) {
 		love.graphics.setColor(190, 195, 205, 255);
-		love.graphics.print("No spritesheet yet.", r[0] + PAL_PAD, r[1] + 6);
+		love.graphics.print("No spritesheet yet.", r[0] + EDITOR_TILES.pal_pad, r[1] + 6);
 		love.graphics.print("Inspector > Tilemap > Add sheet",
-			r[0] + PAL_PAD, r[1] + 6 + love.font.getHeight() + 4);
+			r[0] + EDITOR_TILES.pal_pad, r[1] + 6 + love.font.getHeight() + 4);
 		love.graphics.setColor(255, 255, 255, 255);
 		return 0;
 	}
@@ -1292,7 +1301,7 @@ fn tiles_palette_draw(app) {
 		title = title + "  (" + (tiles_set_index(app, ts.id) + 1) + "/" +
 			len(tiles_sets(app)) + ")";
 	}
-	love.graphics.print(title, r[0] + PAL_PAD, r[1] + 5);
+	love.graphics.print(title, r[0] + EDITOR_TILES.pal_pad, r[1] + 5);
 
 	let arrows = tiles_palette_arrows(app);
 	if (arrows != null) {
@@ -1412,7 +1421,8 @@ fn tiles_palette_draw(app) {
 	} else {
 		footer = footer + "   click or drag a block, Shift for solid";
 	}
-	love.graphics.print(footer, r[0] + PAL_PAD, r[1] + r[3] - PAL_FOOTER + 2);
+	love.graphics.print(footer, r[0] + EDITOR_TILES.pal_pad,
+		r[1] + r[3] - EDITOR_TILES.pal_footer + 2);
 	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
@@ -1429,8 +1439,8 @@ fn tiles_palette_draw(app) {
 
 fn tiles_clamp_tile(v) {
 	let n = math_floor(v + 0.5);
-	if (n < TILE_MIN) { n = TILE_MIN; }
-	if (n > TILE_MAX) { n = TILE_MAX; }
+	if (n < EDITOR_DOC.tile_min) { n = EDITOR_DOC.tile_min; }
+	if (n > EDITOR_DOC.tile_max) { n = EDITOR_DOC.tile_max; }
 	return n;
 }
 
@@ -1450,7 +1460,7 @@ fn tiles_apply_to_selection(app) {
 	for (let i = 0; i < len(sel); i++) {
 		sel[i].sprite = { "path": ts.path, "quad": [src[0], src[1], src[2], src[3]] };
 	}
-	love.ui.clear_textbox(SPRITE_BOX);
+	love.ui.clear_textbox(EDITOR_IDS.sprite_box);
 	log_line(app, "sprite: " + ts.name + " " + app.brush[1] + "," + app.brush[2] +
 		" on " + len(sel));
 	return 0;
@@ -1489,6 +1499,8 @@ fn tiles_entity_from_brush(app) {
 }
 
 fn tiles_sheet_section(app) {
+	let ui = EDITOR_UI;
+	let ids = EDITOR_IDS;
 	let sets = tiles_sets(app);
 
 	love.ui.layout_row(1, [-1], 0);
@@ -1502,7 +1514,7 @@ fn tiles_sheet_section(app) {
 		love.ui.pushId(ts.id);
 		let mark = "  ";
 		if (app.tile_set == ts.id) { mark = "> "; }
-		if (love.ui.button(mark + ts.name, ALIGN_LEFT)) {
+		if (love.ui.button(mark + ts.name, ui.align_left)) {
 			app.tile_set = ts.id;
 			app.pal_scroll = 0;
 		}
@@ -1510,10 +1522,10 @@ fn tiles_sheet_section(app) {
 	}
 
 	love.ui.layout_row(2, [-90, -1], 0);
-	if (love.ui.button("Add sheet...", ALIGN_CENTER)) { browser_open_tileset(app); }
+	if (love.ui.button("Add sheet...", ui.align_center)) { browser_open_tileset(app); }
 	tip(app, "Pick a spritesheet. Only its path is stored -- relative when " +
 		"the file is inside the game folder, absolute otherwise.");
-	if (ui_button_enabled("Remove", len(sets) > 0, ALIGN_CENTER)) {
+	if (ui_button_enabled("Remove", len(sets) > 0, ui.align_center)) {
 		tiles_remove_set(app, app.tile_set);
 	}
 	tip(app, "Take the sheet out of the level, and with it every cell painted " +
@@ -1524,8 +1536,8 @@ fn tiles_sheet_section(app) {
 
 	love.ui.layout_row(3, [46, 74, -1], 0);
 	love.ui.label("Tile:");
-	let tw = tiles_clamp_tile(love.ui.number(ts.tile_w, 1, ID_NUM_TILE_W, ALIGN_CENTER, 0));
-	let th = tiles_clamp_tile(love.ui.number(ts.tile_h, 1, ID_NUM_TILE_H, ALIGN_CENTER, 0));
+	let tw = tiles_clamp_tile(love.ui.number(ts.tile_w, 1, ids.num_tile_w, ui.align_center, 0));
+	let th = tiles_clamp_tile(love.ui.number(ts.tile_h, 1, ids.num_tile_h, ui.align_center, 0));
 	if (tw != ts.tile_w || th != ts.tile_h) {
 		doc_begin_edit(app);
 		ts.tile_w = tw;
@@ -1537,8 +1549,10 @@ fn tiles_sheet_section(app) {
 		"merely wrong.");
 
 	love.ui.label("Gaps:");
-	let margin = math_max(0, math_floor(love.ui.number(ts.margin, 1, ID_NUM_MARGIN, ALIGN_CENTER, 0) + 0.5));
-	let spacing = math_max(0, math_floor(love.ui.number(ts.spacing, 1, ID_NUM_SPACING, ALIGN_CENTER, 0) + 0.5));
+	let margin = math_max(0, math_floor(
+		love.ui.number(ts.margin, 1, ids.num_margin, ui.align_center, 0) + 0.5));
+	let spacing = math_max(0, math_floor(
+		love.ui.number(ts.spacing, 1, ids.num_spacing, ui.align_center, 0) + 0.5));
 	if (margin != ts.margin || spacing != ts.spacing) {
 		doc_begin_edit(app);
 		ts.margin = margin;
@@ -1569,12 +1583,13 @@ fn tiles_sheet_section(app) {
 # -- so a patch of ice is friction 0.05 here rather than a special case
 # somewhere in a game.
 fn tiles_tile_section(app, ts, tx, ty) {
+	let ids = EDITOR_IDS;
 	# The brush's own flag: this tile collides wherever it is painted, in any
 	# layer. Off by default, and off again on a second click -- a level full of
 	# solid grass is a level nobody can walk through.
 	let solid = tileset_is_solid(ts, tx, ty);
 	if (love.ui.checkbox("tile " + tx + "," + ty + " is solid", solid,
-	                     TILE_CHECK_BASE + 2)) {
+	                     ids.tile_check_base + 2)) {
 		tiles_toggle_tile_solid(app, ts, tx, ty);
 		return 0;                # the settings below belong to the old answer
 	}
@@ -1589,11 +1604,11 @@ fn tiles_tile_section(app, ts, tx, ty) {
 	love.ui.layout_row(3, [64, 56, -1], 0);
 	love.ui.label("Friction:");
 	let friction = round_to(math_max(0, love.ui.number(t.friction, 0.01,
-		ID_NUM_TILE_FRICTION)), 3);
+		ids.num_tile_friction)), 3);
 	love.ui.label("");
 	love.ui.label("Bounce:");
 	let bounce = round_to(math_max(0, love.ui.number(t.restitution, 0.01,
-		ID_NUM_TILE_BOUNCE)), 3);
+		ids.num_tile_bounce)), 3);
 	love.ui.label("");
 	if (friction != t.friction || bounce != t.restitution) {
 		doc_begin_edit(app);
@@ -1605,7 +1620,7 @@ fn tiles_tile_section(app, ts, tx, ty) {
 		"its own friction rather than taking the floor's.");
 
 	love.ui.layout_row(1, [-1], 0);
-	if (love.ui.checkbox("sensor", t.sensor, TILE_CHECK_BASE + 3)) {
+	if (love.ui.checkbox("sensor", t.sensor, ids.tile_check_base + 3)) {
 		doc_begin_edit(app);
 		t.sensor = !t.sensor;
 	}
@@ -1614,7 +1629,7 @@ fn tiles_tile_section(app, ts, tx, ty) {
 
 	love.ui.layout_row(2, [64, -1], 0);
 	love.ui.label("Name:");
-	let box = love.ui.textbox(TILE_NAME_BOX, t.name);
+	let box = love.ui.textbox(ids.tile_name_box, t.name);
 	if (box[0] != 0 && box[1] != t.name) {
 		doc_begin_edit(app);
 		t.name = box[1];
@@ -1625,8 +1640,8 @@ fn tiles_tile_section(app, ts, tx, ty) {
 		"An entity's user data is its id, a number; this is a string.");
 
 	# Box2D's filter, the same two bit fields an entity's fixture has
-	let category = inspector_bit_row(app, "layer:", t.category, ID_TILE_CATEGORY);
-	let mask = inspector_bit_row(app, "hits:", t.mask, ID_TILE_MASK);
+	let category = inspector_bit_row(app, "layer:", t.category, ids.tile_category);
+	let mask = inspector_bit_row(app, "hits:", t.mask, ids.tile_mask);
 	if (category != t.category || mask != t.mask) {
 		doc_begin_edit(app);
 		t.category = category;
@@ -1639,6 +1654,8 @@ fn tiles_tile_section(app, ts, tx, ty) {
 }
 
 fn tiles_layer_section(app) {
+	let ui = EDITOR_UI;
+	let ids = EDITOR_IDS;
 	let layers = tiles_layers(app);
 	let current = tiles_current_layer(app);
 
@@ -1649,13 +1666,13 @@ fn tiles_layer_section(app) {
 		love.ui.layout_row(3, [78, 46, -1], 0);
 		let mark = "  ";
 		if (current != null && current.id == layer.id) { mark = "> "; }
-		if (love.ui.button(mark + layer.name, ALIGN_LEFT)) { app.tile_layer = layer.id; }
+		if (love.ui.button(mark + layer.name, ui.align_left)) { app.tile_layer = layer.id; }
 
-		if (love.ui.checkbox("vis", layer.visible, TILE_CHECK_BASE)) {
+		if (love.ui.checkbox("vis", layer.visible, ids.tile_check_base)) {
 			doc_begin_edit(app);
 			layer.visible = !layer.visible;
 		}
-		if (love.ui.checkbox("solid", layer.solid, TILE_CHECK_BASE + 1)) {
+		if (love.ui.checkbox("solid", layer.solid, ids.tile_check_base + 1)) {
 			doc_begin_edit(app);
 			layer.solid = !layer.solid;
 		}
@@ -1667,12 +1684,12 @@ fn tiles_layer_section(app) {
 	}
 
 	love.ui.layout_row(4, [58, 58, 58, -1], 0);
-	if (love.ui.button("Add", ALIGN_CENTER)) { tiles_add_layer(app); }
-	if (ui_button_enabled("Delete", len(layers) > 1, ALIGN_CENTER)) {
+	if (love.ui.button("Add", ui.align_center)) { tiles_add_layer(app); }
+	if (ui_button_enabled("Delete", len(layers) > 1, ui.align_center)) {
 		tiles_delete_layer(app, app.tile_layer);
 	}
-	if (love.ui.button("Down", ALIGN_CENTER)) { tiles_move_layer(app, app.tile_layer, -1); }
-	if (love.ui.button("Up", ALIGN_CENTER)) { tiles_move_layer(app, app.tile_layer, 1); }
+	if (love.ui.button("Down", ui.align_center)) { tiles_move_layer(app, app.tile_layer, -1); }
+	if (love.ui.button("Up", ui.align_center)) { tiles_move_layer(app, app.tile_layer, 1); }
 	tip(app, "This list is the draw order, front last -- the same rule the " +
 		"hierarchy follows for entities.");
 
@@ -1682,7 +1699,7 @@ fn tiles_layer_section(app) {
 	if (current != null) {
 		love.ui.layout_row(2, [64, -1], 0);
 		love.ui.label("Name:");
-		let box = love.ui.textbox(LAYER_NAME_BOX, current.name);
+		let box = love.ui.textbox(ids.layer_name_box, current.name);
 		if (box[0] != 0 && len(box[1]) > 0 && box[1] != current.name) {
 			doc_begin_edit(app);
 			current.name = box[1];
@@ -1693,7 +1710,7 @@ fn tiles_layer_section(app) {
 	let cells = 0;
 	if (current != null) { cells = len(current.cells); }
 	love.ui.label(cells + " cells here");
-	if (ui_button_enabled("Clear", cells > 0, ALIGN_CENTER)) {
+	if (ui_button_enabled("Clear", cells > 0, ui.align_center)) {
 		tiles_clear_layer(app, current);
 	}
 	return 0;
@@ -1709,7 +1726,7 @@ fn tiles_layer_section(app) {
 fn tiles_mode_button(app, mode, label) {
 	let caption = "  " + label;
 	if (app.tile_mode == mode) { caption = "> " + label; }
-	if (love.ui.button(caption, ALIGN_CENTER)) { app.tile_mode = mode; }
+	if (love.ui.button(caption, EDITOR_UI.align_center)) { app.tile_mode = mode; }
 	return 0;
 }
 
@@ -1723,7 +1740,7 @@ fn tiles_mode_section(app) {
 	# had already taken the width
 	love.ui.layout_row(1, [-1], 0);
 	if (love.ui.checkbox("erase (or hold Shift)", app.tile_erase,
-	                     TILE_CHECK_BASE + 4)) {
+	                     EDITOR_IDS.tile_check_base + 4)) {
 		app.tile_erase = !app.tile_erase;
 	}
 	tip(app, "Brush paints the cell under the cursor, and drags a stroke. " +
@@ -1735,16 +1752,18 @@ fn tiles_mode_section(app) {
 }
 
 fn tiles_panel(app) {
+	let ui = EDITOR_UI;
 	let opt = 0;
-	if (app.tool == "tile") { opt = OPT_EXPANDED; }
+	if (app.tool == "tile") { opt = ui.opt_expanded; }
 	if (!love.ui.header("Tilemap", opt)) { return 0; }
 
 	let m = tiles_map(app);
 
 	love.ui.layout_row(3, [46, 74, -1], 0);
 	love.ui.label("Cell:");
-	let cw = tiles_clamp_tile(love.ui.number(m.tile_w, 1, ID_NUM_CELL_W, ALIGN_CENTER, 0));
-	let ch = tiles_clamp_tile(love.ui.number(m.tile_h, 1, ID_NUM_CELL_H, ALIGN_CENTER, 0));
+	let ids = EDITOR_IDS;
+	let cw = tiles_clamp_tile(love.ui.number(m.tile_w, 1, ids.num_cell_w, ui.align_center, 0));
+	let ch = tiles_clamp_tile(love.ui.number(m.tile_h, 1, ids.num_cell_h, ui.align_center, 0));
 	if (cw != m.tile_w || ch != m.tile_h) {
 		doc_begin_edit(app);
 		m.tile_w = cw;
@@ -1755,7 +1774,7 @@ fn tiles_panel(app) {
 		"gap, so this is the map's grid, not the artwork's.");
 
 	love.ui.layout_row(1, [-1], 0);
-	if (love.ui.button("Paint tiles", ALIGN_CENTER)) {
+	if (love.ui.button("Paint tiles", ui.align_center)) {
 		app.tool = "tile";
 		app.pal_open = true;
 		log_line(app, "tool: tile -- click paints, Shift erases");
@@ -1764,20 +1783,20 @@ fn tiles_panel(app) {
 	tip(app, "The Tiles tool: the palette opens over the viewport, a click " +
 		"paints the cell under the cursor and Shift+click rubs it out.");
 
-	if (love.ui.header("Sheets", OPT_EXPANDED)) { tiles_sheet_section(app); }
-	if (love.ui.header("Layers", OPT_EXPANDED)) { tiles_layer_section(app); }
+	if (love.ui.header("Sheets", ui.opt_expanded)) { tiles_sheet_section(app); }
+	if (love.ui.header("Layers", ui.opt_expanded)) { tiles_layer_section(app); }
 
 	love.ui.layout_row(1, [-1], 0);
 	if (ui_button_enabled("Brush -> selected sprite",
 	                      app.brush != null && doc_selected(app) != null,
-	                      ALIGN_CENTER)) {
+	                      ui.align_center)) {
 		tiles_apply_to_selection(app);
 	}
 	tip(app, "Give everything selected the brush's tile as its sprite -- the " +
 		"same sheet, cropped to that one tile. Entities take a tile the same " +
 		"way the map does.");
 
-	if (ui_button_enabled("Brush -> new entity", app.brush != null, ALIGN_CENTER)) {
+	if (ui_button_enabled("Brush -> new entity", app.brush != null, ui.align_center)) {
 		tiles_entity_from_brush(app);
 	}
 	tip(app, "A dynamic body one cell big, in the middle of the view, wearing " +

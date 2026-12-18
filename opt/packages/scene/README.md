@@ -283,5 +283,5 @@ vocabulary.
 When you do build a Box2D world from a scene, put the entity's `id` in the
 body's and the fixture's user data. A collision callback is handed fixtures
 and nothing else, so that id is the only way back from a contact to the thing
-in the level that caused it — `opt/examples/fh/editor/world.fh` does the same
+in the level that caused it — `opt/packages/editor/world.fh` does the same
 for the editor's Play mode.

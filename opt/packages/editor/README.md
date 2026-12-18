@@ -49,14 +49,29 @@ fn love_wheelmoved(y)    { editor_wheelmoved(y); }
 fn love_quit()           { return editor_quit(); }
 
 fn love_keypressed(k) {
-    if (k[0] == "f1" && !k[2]) { editor_toggle(g.ed); return 0; }
+    if (k[0] == "f1" && !k[2]) { editor_toggle(HOST.game.ed); return 0; }
     editor_keypressed(k);
 }
 ```
 
+where `HOST` is the one global map the game parks its state in, since these
+callbacks are handed none.
+
 `love_quit()` returning true aborts the quit, which is how the unsaved-changes
 prompt catches the window's close button. Forward it or that prompt never
 appears.
+
+## Globals
+
+FH compiles every global initializer of a program into one function whose
+constant pool holds 255 values, names included — and that pool is shared by the
+packages and the game. The editor's only globals are `EDITOR_INPUT` and a few
+maps of numbers (`EDITOR_UI`, `EDITOR_IDS`, `EDITOR_DOC`, `EDITOR_TILES`,
+`EDITOR_BROWSER`); everything else is a function. A game that includes the
+editor and the scene package still has room for more than 100 globals of its
+own, which `tests/fh/test_editor_headroom.fh` checks. Keep new code that way: a
+tunable goes into its module's map, a lone value or a literal table becomes a
+function.
 
 ## Tiles
 

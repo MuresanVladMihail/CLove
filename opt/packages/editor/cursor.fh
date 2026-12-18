@@ -15,103 +15,110 @@
 #
 #  Each glyph is a little pixel mask: 'o' is the dark outline, '#' the light
 #  body, anything else transparent. One rectangle per run of equal cells.
+#
+#  The masks are built by a function and kept on the editor state
+#  (app.glyphs, from editor_new) rather than held in a global: see the note on
+#  the editor's numbers in const.fh.
 # ============================================================================
 
 
-let PIXEL = 2;   # screen pixels per mask cell
+fn cursor_pixel() { return 2; }   # screen pixels per mask cell
 
-let GLYPHS = {
-	"arrow": [
-		"o..........",
-		"oo.........",
-		"o#o........",
-		"o##o.......",
-		"o###o......",
-		"o####o.....",
-		"o#####o....",
-		"o######o...",
-		"o#######o..",
-		"o########o.",
-		"o#####oooo.",
-		"o##o##o....",
-		"o#o.o##o...",
-		"oo..o##o...",
-		"o....o##o..",
-		"......oo o."
-	],
-	"cross": [
-		".....o.....",
-		".....o.....",
-		".....o.....",
-		".....o.....",
-		"ooooo#ooooo",
-		".....o.....",
-		".....o.....",
-		".....o....."
-	],
-	"resize_h": [
-		"..o.....o..",
-		".oo.....oo.",
-		"oo#ooooo#oo",
-		".oo.....oo.",
-		"..o.....o.."
-	],
-	"resize_v": [
-		"..o..",
-		".o#o.",
-		"oo#oo",
-		"..#..",
-		"..#..",
-		"..#..",
-		"oo#oo",
-		".o#o.",
-		"..o.."
-	],
-	"resize_d1": [
-		"oooooo..",
-		"o###o...",
-		"o##o....",
-		"o#o#o...",
-		"oo..o#o.",
-		"o....o#o",
-		".....o##",
-		"...oooooo"
-	],
-	"resize_d2": [
-		"..oooooo",
-		"...o###o",
-		"....o##o",
-		"...o#o#o",
-		".o#o..oo",
-		"o#o....o",
-		"##o.....",
-		"oooooo.."
-	],
-	"rotate": [
-		"..ooooo..",
-		".o#####o.",
-		"o#o...o#o",
-		"o#o...o#o",
-		"o#o...o#o",
-		".o#####o.",
-		"..ooooo..",
-		"...ooo...",
-		"..ooooo.."
-	],
-	"grab": [
-		"..oo.oo....",
-		".o##o##o...",
-		".o##o##oo..",
-		"o##o##o##o.",
-		"o##o##o##o.",
-		"o#########o",
-		".o########o",
-		".o########o",
-		"..o#######o",
-		"..o######o.",
-		"...oooooo.."
-	]
-};
+fn cursor_glyphs() {
+	return {
+		"arrow": [
+			"o..........",
+			"oo.........",
+			"o#o........",
+			"o##o.......",
+			"o###o......",
+			"o####o.....",
+			"o#####o....",
+			"o######o...",
+			"o#######o..",
+			"o########o.",
+			"o#####oooo.",
+			"o##o##o....",
+			"o#o.o##o...",
+			"oo..o##o...",
+			"o....o##o..",
+			"......oo o."
+		],
+		"cross": [
+			".....o.....",
+			".....o.....",
+			".....o.....",
+			".....o.....",
+			"ooooo#ooooo",
+			".....o.....",
+			".....o.....",
+			".....o....."
+		],
+		"resize_h": [
+			"..o.....o..",
+			".oo.....oo.",
+			"oo#ooooo#oo",
+			".oo.....oo.",
+			"..o.....o.."
+		],
+		"resize_v": [
+			"..o..",
+			".o#o.",
+			"oo#oo",
+			"..#..",
+			"..#..",
+			"..#..",
+			"oo#oo",
+			".o#o.",
+			"..o.."
+		],
+		"resize_d1": [
+			"oooooo..",
+			"o###o...",
+			"o##o....",
+			"o#o#o...",
+			"oo..o#o.",
+			"o....o#o",
+			".....o##",
+			"...oooooo"
+		],
+		"resize_d2": [
+			"..oooooo",
+			"...o###o",
+			"....o##o",
+			"...o#o#o",
+			".o#o..oo",
+			"o#o....o",
+			"##o.....",
+			"oooooo.."
+		],
+		"rotate": [
+			"..ooooo..",
+			".o#####o.",
+			"o#o...o#o",
+			"o#o...o#o",
+			"o#o...o#o",
+			".o#####o.",
+			"..ooooo..",
+			"...ooo...",
+			"..ooooo.."
+		],
+		"grab": [
+			"..oo.oo....",
+			".o##o##o...",
+			".o##o##oo..",
+			"o##o##o##o.",
+			"o##o##o##o.",
+			"o#########o",
+			".o########o",
+			".o########o",
+			"..o#######o",
+			"..o######o.",
+			"...oooooo.."
+		]
+	};
+}
+
 
 fn cursor_hide_system(app) {
 	love.mouse.setVisible(false);
@@ -257,7 +264,8 @@ fn cursor_update(app, inside) {
 #  panel. One rectangle per horizontal run keeps the command count small.
 
 fn cursor_draw_glyph(app, name, x, y) {
-	let rows = GLYPHS[name];
+	let rows = app.glyphs[name];
+	let px = cursor_pixel();
 	for (let r = 0; r < len(rows); r++) {
 		let row = rows[r];
 		let c = 0;
@@ -273,8 +281,7 @@ fn cursor_draw_glyph(app, name, x, y) {
 				} else {
 					love.graphics.setColor(245, 246, 250, 255);
 				}
-				love.geometry.rectangle("fill", x + c * PIXEL, y + r * PIXEL,
-					run * PIXEL, PIXEL);
+				love.geometry.rectangle("fill", x + c * px, y + r * px, run * px, px);
 				c = c + run;
 			} else {
 				c = c + 1;
@@ -292,9 +299,9 @@ fn cursor_draw(app) {
 	if (app.cursor_kind == "arrow") {
 		cursor_draw_glyph(app, "arrow", x, y);
 	} else {
-		let rows = GLYPHS[app.cursor_kind];
-		let w = len(rows[0]) * PIXEL;
-		let h = len(rows) * PIXEL;
+		let rows = app.glyphs[app.cursor_kind];
+		let w = len(rows[0]) * cursor_pixel();
+		let h = len(rows) * cursor_pixel();
 		cursor_draw_glyph(app, app.cursor_kind, x - w * 0.5, y - h * 0.5);
 	}
 

@@ -16,24 +16,25 @@
 
 
 fn prefs_defaults(app) {
-	app.grid           = GRID_DEFAULT;
+	let ui = EDITOR_UI;
+	app.grid           = EDITOR_DOC.grid_default;
 	app.snap           = true;
 	app.show_grid      = true;
 	app.show_fixtures  = true;
 	app.tips           = true;    # hover help; off for anyone who knows the tool
-	app.panel_l        = PANEL_W; # the docks, dragged by the grooves between
-	app.panel_r        = PANEL_W;
-	app.hier_h         = HIER_H;
-	theme_apply(app, THEME_DEFAULT);
-	app.scene_path     = SCENE_PATH;   # which level is open; see scenes.fh
+	app.panel_l        = ui.panel_w; # the docks, dragged by the grooves between
+	app.panel_r        = ui.panel_w;
+	app.hier_h         = ui.hier_h;
+	theme_apply(app, editor_theme_default());
+	app.scene_path     = EDITOR_DOC.scene_path;   # which level is open; see scenes.fh
 	app.prefs_dirty    = false;
 	return 0;
 }
 
 fn prefs_clamp_grid(v) {
 	let n = math_floor(v + 0.5);
-	if (n < GRID_MIN) { return GRID_MIN; }
-	if (n > GRID_MAX) { return GRID_MAX; }
+	if (n < EDITOR_DOC.grid_min) { return EDITOR_DOC.grid_min; }
+	if (n > EDITOR_DOC.grid_max) { return EDITOR_DOC.grid_max; }
 	return n;
 }
 
@@ -51,9 +52,9 @@ fn prefs_touch(app) {
 }
 
 fn prefs_load(app) {
-	if (io_filetype(PREFS_PATH) != "file") { return false; }
+	if (io_filetype(EDITOR_DOC.prefs_path) != "file") { return false; }
 
-	let file = io_open(PREFS_PATH, "r");
+	let file = io_open(EDITOR_DOC.prefs_path, "r");
 	let text = io_read(file);
 	io_close(file);
 
@@ -70,7 +71,7 @@ fn prefs_load(app) {
 	if (contains_key(parsed, "panel_r")) { app.panel_r = parsed.panel_r; }
 	if (contains_key(parsed, "hier_h")) { app.hier_h = parsed.hier_h; }
 
-	# A theme is a list of [name, [r, g, b]] the same shape THEME_DEFAULT has,
+	# A theme is a list of [name, [r, g, b]] the same shape editor_theme_default() has,
 	# so a file written by an older editor -- or one Revert emptied -- simply
 	# leaves the default in place.
 	if (contains_key(parsed, "theme") && type(parsed.theme) == "array") {
@@ -88,7 +89,7 @@ fn prefs_load(app) {
 }
 
 fn prefs_save(app) {
-	let file = io_open(PREFS_PATH, "w");
+	let file = io_open(EDITOR_DOC.prefs_path, "w");
 	io_write(file, json_stringify({
 		"grid": app.grid,
 		"snap": app.snap,

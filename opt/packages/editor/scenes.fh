@@ -20,7 +20,7 @@
 
 fn scenes_is_scene_file(name) {
 	if (!path_has_suffix(name, ".json")) { return false; }
-	return name != PREFS_PATH;
+	return name != EDITOR_DOC.prefs_path;
 }
 
 fn scenes_list(app) {
@@ -133,10 +133,11 @@ fn scenes_request(app, path) {
 # --- the toolbar menu -------------------------------------------------------
 
 fn scenes_menu(app) {
+	let ui = EDITOR_UI;
 	let label = app.scene_path;
 	if (app.dirty) { label = app.scene_path + " *"; }
 
-	if (love.ui.button(label, ALIGN_CENTER)) {
+	if (love.ui.button(label, ui.align_center)) {
 		scenes_refresh(app);
 		love.ui.open_popup("scenes");
 	}
@@ -159,7 +160,7 @@ fn scenes_menu(app) {
 			# two levels never share a name, but the id stack costs nothing and
 			# keeps this honest if one ever does
 			love.ui.pushId(i);
-			if (love.ui.button(row, ALIGN_LEFT)) {
+			if (love.ui.button(row, ui.align_left)) {
 				scenes_request(app, name);
 				close_menu = true;
 			}
@@ -169,19 +170,19 @@ fn scenes_menu(app) {
 		if (len(app.scene_files) == 0) { love.ui.label("no levels yet"); }
 
 		love.ui.label("");
-		if (love.ui.button("New level...", ALIGN_LEFT)) {
+		if (love.ui.button("New level...", ui.align_left)) {
 			scenes_ask_name(app, "new", scenes_suggest_name(app));
 			close_menu = true;
 		}
-		if (love.ui.button("Save as...", ALIGN_LEFT)) {
+		if (love.ui.button("Save as...", ui.align_left)) {
 			scenes_ask_name(app, "copy", scenes_suggest_name(app));
 			close_menu = true;
 		}
-		if (love.ui.button("Rename...", ALIGN_LEFT)) {
+		if (love.ui.button("Rename...", ui.align_left)) {
 			scenes_ask_name(app, "rename", app.scene_path);
 			close_menu = true;
 		}
-		if (love.ui.button("Delete level...", ALIGN_LEFT)) {
+		if (love.ui.button("Delete level...", ui.align_left)) {
 			app.delete_scene = app.scene_path;
 			close_menu = true;
 		}
@@ -199,29 +200,30 @@ fn scenes_menu(app) {
 # --- the two modals ---------------------------------------------------------
 
 fn scenes_unsaved_dialog(app) {
+	let ui = EDITOR_UI;
 	if (app.scene_pending == null) { return 0; }
 
 	let h = dialog_height(3);   # two wrapped lines of text, then the buttons
-	if (love.ui.begin_window("Unsaved changes", dialog_x(app, DIALOG_W), dialog_y(app, h),
-	                         DIALOG_W, h,
+	if (love.ui.begin_window("Unsaved changes", dialog_x(app, ui.dialog_w), dialog_y(app, h),
+	                         ui.dialog_w, h,
 	                         love.ui.opt("noresize") + love.ui.opt("noclose"))) {
 		love.ui.layout_row(1, [-1], 0);
 		love.ui.text(app.scene_path + " has unsaved changes. Opening " +
 			app.scene_pending + " will drop them.");
 
 		love.ui.layout_row(3, [-190, -95, -1], 0);
-		if (love.ui.button("Save first", ALIGN_CENTER)) {
+		if (love.ui.button("Save first", ui.align_center)) {
 			doc_save(app, app.scene_path);
 			let next = app.scene_pending;
 			app.scene_pending = null;
 			scenes_open(app, next);
 		}
-		if (love.ui.button("Discard", ALIGN_CENTER)) {
+		if (love.ui.button("Discard", ui.align_center)) {
 			let next = app.scene_pending;
 			app.scene_pending = null;
 			scenes_open(app, next);
 		}
-		if (love.ui.button("Cancel", ALIGN_CENTER)) { app.scene_pending = null; }
+		if (love.ui.button("Cancel", ui.align_center)) { app.scene_pending = null; }
 
 		love.ui.end_window();
 	}
@@ -233,7 +235,7 @@ fn scenes_unsaved_dialog(app) {
 # justify three near-identical modals -- or three text box ids, and microui
 # only has so many.
 fn scenes_ask_name(app, mode, suggestion) {
-	love.ui.clear_textbox(NEW_SCENE_BOX);
+	love.ui.clear_textbox(EDITOR_IDS.new_scene_box);
 	app.name_dialog = { "mode": mode, "name": suggestion };
 	return 0;
 }
@@ -271,21 +273,22 @@ fn scenes_apply_name(app, mode, name) {
 }
 
 fn scenes_name_dialog(app) {
+	let ui = EDITOR_UI;
 	if (app.name_dialog == null) { return 0; }
 
 	let mode = app.name_dialog.mode;
 	let h = dialog_height(3);   # label, text box, buttons
 	if (love.ui.begin_window(scenes_dialog_title(mode),
-	                         dialog_x(app, DIALOG_W), dialog_y(app, h), DIALOG_W, h,
+	                         dialog_x(app, ui.dialog_w), dialog_y(app, h), ui.dialog_w, h,
 	                         love.ui.opt("noresize") + love.ui.opt("noclose"))) {
 		love.ui.layout_row(1, [-1], 0);
-		love.ui.label("File name, next to " + PREFS_PATH + ":");
+		love.ui.label("File name, next to " + EDITOR_DOC.prefs_path + ":");
 
-		let box = love.ui.textbox(NEW_SCENE_BOX, app.name_dialog.name);
+		let box = love.ui.textbox(EDITOR_IDS.new_scene_box, app.name_dialog.name);
 		let name = string_trim(box[1]);
 
 		love.ui.layout_row(2, [-95, -1], 0);
-		if (love.ui.button("OK", ALIGN_CENTER)) {
+		if (love.ui.button("OK", ui.align_center)) {
 			if (len(name) > 0) {
 				if (!path_has_suffix(name, ".json")) { name = name + ".json"; }
 				if (name == app.scene_path) {
@@ -298,7 +301,7 @@ fn scenes_name_dialog(app) {
 				}
 			}
 		}
-		if (love.ui.button("Cancel", ALIGN_CENTER)) { app.name_dialog = null; }
+		if (love.ui.button("Cancel", ui.align_center)) { app.name_dialog = null; }
 
 		love.ui.end_window();
 	}
@@ -308,23 +311,24 @@ fn scenes_name_dialog(app) {
 # Removing a level takes the file with it, so it asks first and names the file
 # it is about to remove.
 fn scenes_delete_dialog(app) {
+	let ui = EDITOR_UI;
 	if (app.delete_scene == null) { return 0; }
 
 	let h = dialog_height(3);
-	if (love.ui.begin_window("Delete level", dialog_x(app, DIALOG_W), dialog_y(app, h),
-	                         DIALOG_W, h,
+	if (love.ui.begin_window("Delete level", dialog_x(app, ui.dialog_w), dialog_y(app, h),
+	                         ui.dialog_w, h,
 	                         love.ui.opt("noresize") + love.ui.opt("noclose"))) {
 		love.ui.layout_row(1, [-1], 0);
 		love.ui.text("Delete " + app.delete_scene +
 			"? The file is removed from disk and this cannot be undone.");
 
 		love.ui.layout_row(2, [-95, -1], 0);
-		if (love.ui.button("Delete", ALIGN_CENTER)) {
+		if (love.ui.button("Delete", ui.align_center)) {
 			let gone = app.delete_scene;
 			app.delete_scene = null;
 			scenes_delete(app, gone);
 		}
-		if (love.ui.button("Cancel", ALIGN_CENTER)) { app.delete_scene = null; }
+		if (love.ui.button("Cancel", ui.align_center)) { app.delete_scene = null; }
 
 		love.ui.end_window();
 	}
@@ -346,7 +350,7 @@ fn scenes_delete(app, path) {
 		scenes_request(app, left[0]);
 	} else {
 		app.scene_path = "";
-		scenes_request(app, SCENE_PATH);
+		scenes_request(app, EDITOR_DOC.scene_path);
 	}
 	return 0;
 }
@@ -354,28 +358,29 @@ fn scenes_delete(app, path) {
 # Closing with unsaved work. Reached from Esc and, thanks to love_quit()
 # answering true, from the window's close button too.
 fn scenes_quit_dialog(app) {
+	let ui = EDITOR_UI;
 	if (!app.quitting) { return 0; }
 
 	let h = dialog_height(2);   # one line of text, then the buttons
-	if (love.ui.begin_window("Quit", dialog_x(app, DIALOG_W), dialog_y(app, h),
-	                         DIALOG_W, h,
+	if (love.ui.begin_window("Quit", dialog_x(app, ui.dialog_w), dialog_y(app, h),
+	                         ui.dialog_w, h,
 	                         love.ui.opt("noresize") + love.ui.opt("noclose"))) {
 		love.ui.layout_row(1, [-1], 0);
 		love.ui.text(app.scene_path + " has unsaved changes.");
 
 		love.ui.layout_row(3, [-190, -95, -1], 0);
-		if (love.ui.button("Save and quit", ALIGN_CENTER)) {
+		if (love.ui.button("Save and quit", ui.align_center)) {
 			doc_save(app, app.scene_path);
 			app.force_quit = true;
 			love.mouse.setVisible(true);
 			love.event.quit();
 		}
-		if (love.ui.button("Quit anyway", ALIGN_CENTER)) {
+		if (love.ui.button("Quit anyway", ui.align_center)) {
 			app.force_quit = true;
 			love.mouse.setVisible(true);
 			love.event.quit();
 		}
-		if (love.ui.button("Cancel", ALIGN_CENTER)) { app.quitting = false; }
+		if (love.ui.button("Cancel", ui.align_center)) { app.quitting = false; }
 
 		love.ui.end_window();
 	}

@@ -18,7 +18,7 @@
 # ============================================================================
 
 
-fn panels_groups_to_text(app, e) {
+fn inspector_groups_to_text(app, e) {
 	let out = "";
 	for (let i = 0; i < len(e.groups); i++) {
 		if (i > 0) { out = out + ", "; }
@@ -27,7 +27,7 @@ fn panels_groups_to_text(app, e) {
 	return out;
 }
 
-fn panels_text_to_groups(app, text) {
+fn inspector_text_to_groups(app, text) {
 	let out = [];
 	let parts = string_split(text, ",");
 	for (let i = 0; i < len(parts); i++) {
@@ -37,20 +37,20 @@ fn panels_text_to_groups(app, text) {
 	return out;
 }
 
-fn panels_shape_button(app, f, label) {
+fn inspector_shape_button(app, f, label) {
 	let caption = "  " + label;
 	if (f.shape == label) { caption = "> " + label; }
-	if (love.ui.button(caption, ALIGN_CENTER)) {
+	if (love.ui.button(caption, EDITOR_UI.align_center)) {
 		doc_begin_edit(app);
 		f.shape = label;
 	}
 	return 0;
 }
 
-fn panels_body_type_button(app, e, label) {
+fn inspector_body_type_button(app, e, label) {
 	let caption = "  " + label;
 	if (e.body.type == label) { caption = "> " + label; }
-	if (love.ui.button(caption, ALIGN_CENTER)) {
+	if (love.ui.button(caption, EDITOR_UI.align_center)) {
 		doc_begin_edit(app);
 		e.body.type = label;
 	}
@@ -61,8 +61,10 @@ fn panels_body_type_button(app, e, label) {
 # saved with the level and a game reads them through the scene package -- so
 # they are edited here rather than in the editor's own Settings.
 fn inspector_level(app, open_it) {
+	let ui = EDITOR_UI;
+	let ids = EDITOR_IDS;
 	let opt = 0;
-	if (open_it) { opt = OPT_EXPANDED; }
+	if (open_it) { opt = ui.opt_expanded; }
 
 	love.ui.layout_row(1, [-1], 0);
 	if (!love.ui.header("Level", opt)) { return 0; }
@@ -71,12 +73,12 @@ fn inspector_level(app, open_it) {
 
 	love.ui.layout_row(2, [86, -1], 0);
 	love.ui.label("gravity X:");
-	let gx = round_to(love.ui.number(g[0], 5, ID_NUM_GRAV_X, ALIGN_CENTER, 0), 2);
+	let gx = round_to(love.ui.number(g[0], 5, ids.num_grav_x, ui.align_center, 0), 2);
 	tip(app, "Sideways pull, in pixels per second squared. Wind, or a level " +
 		"that is on its side.");
 
 	love.ui.label("gravity Y:");
-	let gy = round_to(love.ui.number(g[1], 5, ID_NUM_GRAV_Y, ALIGN_CENTER, 0), 2);
+	let gy = round_to(love.ui.number(g[1], 5, ids.num_grav_y, ui.align_center, 0), 2);
 	tip(app, "Downward pull, in pixels per second squared. Positive is down, " +
 		"the way the screen is. 900 is roughly earth at 30 pixels a metre.");
 
@@ -90,7 +92,7 @@ fn inspector_level(app, open_it) {
 	}
 
 	love.ui.label("meter:");
-	let meter = love.ui.number(app.doc_data.meter, 1, ID_NUM_METER, ALIGN_CENTER, 0);
+	let meter = love.ui.number(app.doc_data.meter, 1, ids.num_meter, ui.align_center, 0);
 	if (meter < 1) { meter = 1; }
 	tip(app, "Pixels per Box2D metre. Box2D is tuned for objects a metre or " +
 		"so across, so this is what keeps a 90-pixel crate from behaving like " +
@@ -103,23 +105,25 @@ fn inspector_level(app, open_it) {
 
 	love.ui.layout_row(2, [-95, -1], 0);
 	love.ui.label(doc_count(app) + " entities");
-	if (love.ui.button("Reset", ALIGN_CENTER)) {
-		let same = app.doc_data.gravity[0] == LEVEL_GRAVITY[0] &&
-			app.doc_data.gravity[1] == LEVEL_GRAVITY[1] &&
-			app.doc_data.meter == LEVEL_METER;
+	let gravity = EDITOR_DOC.level_gravity;
+	let default_meter = EDITOR_DOC.level_meter;
+	if (love.ui.button("Reset", ui.align_center)) {
+		let same = app.doc_data.gravity[0] == gravity[0] &&
+			app.doc_data.gravity[1] == gravity[1] &&
+			app.doc_data.meter == default_meter;
 		if (!same) {
 			doc_begin_edit(app);
-			app.doc_data.gravity[0] = LEVEL_GRAVITY[0];
-			app.doc_data.gravity[1] = LEVEL_GRAVITY[1];
-			app.doc_data.meter = LEVEL_METER;
+			app.doc_data.gravity[0] = gravity[0];
+			app.doc_data.gravity[1] = gravity[1];
+			app.doc_data.meter = default_meter;
 			if (app.mode == "play") {
-				love.world.setGravity(app.world, LEVEL_GRAVITY[0], LEVEL_GRAVITY[1]);
+				love.world.setGravity(app.world, gravity[0], gravity[1]);
 			}
 			log_line(app, "level settings back to the default");
 		}
 	}
 	tip(app, "Gravity and the metre back to what a new level starts with: " +
-		LEVEL_GRAVITY[0] + ", " + LEVEL_GRAVITY[1] + " and " + LEVEL_METER +
+		gravity[0] + ", " + gravity[1] + " and " + default_meter +
 		". Undoable, like any other edit.");
 	return 0;
 }
@@ -127,7 +131,7 @@ fn inspector_level(app, open_it) {
 # A hand-drawn collision mesh: how many points it has, whether Box2D will get
 # the shape as drawn, and a way to add one without aiming at an edge.
 #
-# Box2D 3 takes convex polygons of at most MAX_HULL_POINTS points, so a concave
+# Box2D 3 takes convex polygons of at most max_hull_points points, so a concave
 # or over-long one is simulated as its hull. That is worth saying out loud
 # rather than letting someone wonder why their notch does nothing.
 fn inspector_polygon(app, e, f) {
@@ -152,8 +156,8 @@ fn inspector_polygon(app, e, f) {
 	}
 
 	love.ui.layout_row(2, [-95, -1], 0);
-	if (love.ui.button("Add point", ALIGN_CENTER)) { polygon_add_vertex(app, e); }
-	if (love.ui.button("Recentre", ALIGN_CENTER)) { doc_polygon_recentre(app, e); }
+	if (love.ui.button("Add point", EDITOR_UI.align_center)) { polygon_add_vertex(app, e); }
+	if (love.ui.button("Recentre", EDITOR_UI.align_center)) { doc_polygon_recentre(app, e); }
 	love.ui.layout_row(1, [-1], 0);
 	love.ui.label("drag a vertex to move it, Shift+click to remove");
 	return 0;
@@ -164,27 +168,28 @@ fn inspector_polygon(app, e, f) {
 # only when each one's layer is in the other's mask -- so a coin on layer 2
 # that hits only layer 1 will land on the ground and pass through other coins.
 #
-# The document keeps the full 16 bits; the inspector shows the low FILTER_BITS
+# The document keeps the full 16 bits; the inspector shows the low filter_bits
 # of each, which is as many toggles as fit without the panel becoming a
 # switchboard.
 fn inspector_bit_row(app, label, value, id_base) {
+	let ui = EDITOR_UI;
 	love.ui.layout_row(2, [56, -1], 0);
 	love.ui.label(label);
 
 	let widths = [];
-	for (let i = 0; i < FILTER_BITS; i++) { append(widths, 22); }
+	for (let i = 0; i < ui.filter_bits; i++) { append(widths, 22); }
 	append(widths, -1);
-	love.ui.layout_row(FILTER_BITS + 1, widths, 0);
+	love.ui.layout_row(ui.filter_bits + 1, widths, 0);
 
 	let out = value;
-	for (let i = 0; i < FILTER_BITS; i++) {
+	for (let i = 0; i < ui.filter_bits; i++) {
 		let mark = "" + (i + 1);
 		if (bit_has(value, i)) { mark = "[" + (i + 1) + "]"; }
 
 		# every toggle shares the label of some other row's toggle, so the
 		# index goes on the id stack
 		love.ui.pushId(id_base + i);
-		if (love.ui.button(mark, ALIGN_CENTER)) { out = bit_toggle(out, i); }
+		if (love.ui.button(mark, ui.align_center)) { out = bit_toggle(out, i); }
 		love.ui.popId();
 	}
 	love.ui.label("");
@@ -214,6 +219,7 @@ fn inspector_filter(app, e, f) {
 # the joints already touching it, so a hinge can be found and removed from
 # either end.
 fn inspector_joints(app, e) {
+	let ui = EDITOR_UI;
 	if (!love.ui.header("Joints", 0)) { return 0; }
 
 	let mine = doc_joints_of(app, e.id);
@@ -227,10 +233,10 @@ fn inspector_joints(app, e) {
 
 		love.ui.label("with " + other.name + ":");
 		love.ui.layout_row(2, [-95, -1], 0);
-		if (love.ui.button("Distance", ALIGN_CENTER)) {
+		if (love.ui.button("Distance", ui.align_center)) {
 			doc_add_joint(app, "distance", a, b);
 		}
-		if (love.ui.button("Revolute", ALIGN_CENTER)) {
+		if (love.ui.button("Revolute", ui.align_center)) {
 			doc_add_joint(app, "revolute", a, b);
 		}
 	} else {
@@ -257,15 +263,17 @@ fn inspector_joints(app, e) {
 		# every row's button says the same thing, so the joint id keeps them
 		# apart on the id stack
 		love.ui.pushId(j.id);
-		if (love.ui.button("Remove", ALIGN_CENTER)) { doc_delete_joint(app, j.id); }
+		if (love.ui.button("Remove", ui.align_center)) { doc_delete_joint(app, j.id); }
 		love.ui.popId();
 	}
 	return 0;
 }
 
 fn panels_inspector(app) {
-	if (panels_dock(app, "Inspector", app.screen_w - app.panel_r, TOOLBAR_H,
-	                app.panel_r, app.screen_h - TOOLBAR_H)) {
+	let ui = EDITOR_UI;
+	let ids = EDITOR_IDS;
+	if (panels_dock(app, "Inspector", app.screen_w - app.panel_r, ui.toolbar_h,
+	                app.panel_r, app.screen_h - ui.toolbar_h)) {
 		love.ui.layout_row(1, [-1], 0);
 		love.ui.label("INSPECTOR");
 
@@ -298,13 +306,13 @@ fn panels_inspector(app) {
 			love.ui.text("Playing. Edits apply to the document, not to the running simulation.");
 		}
 
-		if (love.ui.header("Identity", OPT_EXPANDED)) {
+		if (love.ui.header("Identity", ui.opt_expanded)) {
 			love.ui.layout_row(2, [56, -1], 0);
 			love.ui.label("Id:");
 			love.ui.label("" + e.id);
 			love.ui.label("Name:");
 
-			let box = love.ui.textbox(NAME_BOX, e.name);
+			let box = love.ui.textbox(ids.name_box, e.name);
 			# box[0] is a MU_RES_* bitmask, box[1] the current text
 			if (box[0] != 0 && len(box[1]) > 0 && box[1] != e.name) {
 				doc_begin_edit(app);
@@ -312,13 +320,13 @@ fn panels_inspector(app) {
 			}
 		}
 
-		if (love.ui.header("Groups", OPT_EXPANDED)) {
+		if (love.ui.header("Groups", ui.opt_expanded)) {
 			love.ui.layout_row(1, [-1], 0);
-			let current = panels_groups_to_text(app, e);
-			let box = love.ui.textbox(GROUP_BOX, current);
+			let current = inspector_groups_to_text(app, e);
+			let box = love.ui.textbox(ids.group_box, current);
 			if (box[0] != 0 && box[1] != current) {
 				doc_begin_edit(app);
-				e.groups = panels_text_to_groups(app, box[1]);
+				e.groups = inspector_text_to_groups(app, box[1]);
 			}
 			tip(app, "Tags a game queries on: scene.in_group(\"pickups\"). " +
 				"Groups say what a thing is; properties say with what " +
@@ -331,16 +339,16 @@ fn panels_inspector(app) {
 		props_panel(app, e);
 		links_panel(app, e);
 
-		if (love.ui.header("Collision", OPT_EXPANDED)) {
+		if (love.ui.header("Collision", ui.opt_expanded)) {
 			# Two rows of two: four across the inspector's 250px left "polygon"
 			# reading as "olyg". A positive first width, because microui reads
 			# a negative one as "the container's width plus this" -- two of
 			# those fill the row each and give one button per line.
 			love.ui.layout_row(2, [112, -1], 0);
-			panels_shape_button(app, f, "rect");
-			panels_shape_button(app, f, "circle");
-			panels_shape_button(app, f, "traced");
-			panels_shape_button(app, f, "polygon");
+			inspector_shape_button(app, f, "rect");
+			inspector_shape_button(app, f, "circle");
+			inspector_shape_button(app, f, "traced");
+			inspector_shape_button(app, f, "polygon");
 			tip(app, "What Box2D actually collides with. rect and circle are " +
 				"the fixture box; traced follows vector artwork; polygon is a " +
 				"mesh you draw yourself.");
@@ -358,7 +366,7 @@ fn panels_inspector(app) {
 			}
 		}
 
-		if (love.ui.header("Sprite", OPT_EXPANDED)) {
+		if (love.ui.header("Sprite", ui.opt_expanded)) {
 			# Only the path is stored, plus the crop when the artwork is one
 			# tile of a sheet. love.graphics.newImage() takes .svg and .png
 			# alike, so the format never has to be recorded.
@@ -366,7 +374,7 @@ fn panels_inspector(app) {
 			let current = "";
 			if (e.sprite != null) { current = e.sprite.path; }
 
-			let box = love.ui.textbox(SPRITE_BOX, current);
+			let box = love.ui.textbox(ids.sprite_box, current);
 			if (box[0] != 0 && box[1] != current) {
 				doc_begin_edit(app);
 				if (len(box[1]) == 0) {
@@ -378,15 +386,15 @@ fn panels_inspector(app) {
 
 			# typing a path works, but browsing for one is the usual way in
 			love.ui.layout_row(2, [-90, -1], 0);
-			if (love.ui.button("Browse...", ALIGN_CENTER)) { browser_open(app, e); }
+			if (love.ui.button("Browse...", ui.align_center)) { browser_open(app, e); }
 			tip(app, "Pick an image from anywhere on the machine. Only the " +
 				"path is stored -- relative when it is inside the game " +
 				"folder, absolute otherwise.");
-			if (love.ui.button("Clear", ALIGN_CENTER)) {
+			if (love.ui.button("Clear", ui.align_center)) {
 				if (e.sprite != null) {
 					doc_begin_edit(app);
 					e.sprite = null;
-					love.ui.clear_textbox(SPRITE_BOX);
+					love.ui.clear_textbox(ids.sprite_box);
 				}
 			}
 
@@ -399,7 +407,7 @@ fn panels_inspector(app) {
 				let q = e.sprite.quad;
 				love.ui.layout_row(2, [-90, -1], 0);
 				love.ui.label("tile " + q[0] + "," + q[1] + " " + q[2] + "x" + q[3]);
-				if (love.ui.button("Whole", ALIGN_CENTER)) {
+				if (love.ui.button("Whole", ui.align_center)) {
 					doc_begin_edit(app);
 					e.sprite = { "path": e.sprite.path };
 				}
@@ -420,20 +428,20 @@ fn panels_inspector(app) {
 			}
 		}
 
-		if (love.ui.header("Transform", OPT_EXPANDED)) {
+		if (love.ui.header("Transform", ui.opt_expanded)) {
 			# love.ui.number() is a drag-to-edit field: no fixed range,
 			# which is what coordinates and sizes want.
 			love.ui.layout_row(2, [56, -1], 0);
 			love.ui.label("X:");
-			let x = love.ui.number(e.transform.x, 1, ID_NUM_X);
+			let x = love.ui.number(e.transform.x, 1, ids.num_x);
 			love.ui.label("Y:");
-			let y = love.ui.number(e.transform.y, 1, ID_NUM_Y);
+			let y = love.ui.number(e.transform.y, 1, ids.num_y);
 			love.ui.label("W:");
-			let w = love.ui.number(f.w, 1, ID_NUM_W);
+			let w = love.ui.number(f.w, 1, ids.num_w);
 			love.ui.label("H:");
-			let h = love.ui.number(f.h, 1, ID_NUM_H);
+			let h = love.ui.number(f.h, 1, ids.num_h);
 			love.ui.label("Angle:");
-			let a = love.ui.number(e.transform.angle, 0.01, ID_NUM_ANGLE);
+			let a = love.ui.number(e.transform.angle, 0.01, ids.num_angle);
 
 			x = round_to(x, 2);
 			y = round_to(y, 2);
@@ -452,23 +460,23 @@ fn panels_inspector(app) {
 			}
 		}
 
-		if (love.ui.header("Body", OPT_EXPANDED)) {
+		if (love.ui.header("Body", ui.opt_expanded)) {
 			# microui reads a negative width as "container width + w", so a
 			# row of them makes the first cell swallow the whole line.
 			love.ui.layout_row(3, [62, 72, -1], 0);
-			panels_body_type_button(app, e, "static");
-			panels_body_type_button(app, e, "dynamic");
-			panels_body_type_button(app, e, "kinematic");
+			inspector_body_type_button(app, e, "static");
+			inspector_body_type_button(app, e, "dynamic");
+			inspector_body_type_button(app, e, "kinematic");
 
 			love.ui.layout_row(2, [86, -1], 0);
 			love.ui.label("Density:");
-			let d = love.ui.number(f.density, 0.05, ID_NUM_DENSITY);
+			let d = love.ui.number(f.density, 0.05, ids.num_density);
 			love.ui.label("Friction:");
-			let fr = love.ui.number(f.friction, 0.02, ID_NUM_FRICTION);
+			let fr = love.ui.number(f.friction, 0.02, ids.num_friction);
 			love.ui.label("Bounce:");
-			let re = love.ui.number(f.restitution, 0.02, ID_NUM_BOUNCE);
+			let re = love.ui.number(f.restitution, 0.02, ids.num_bounce);
 			love.ui.label("Gravity:");
-			let gs = love.ui.number(e.body.gravity_scale, 0.05, ID_NUM_GRAVITY);
+			let gs = love.ui.number(e.body.gravity_scale, 0.05, ids.num_gravity);
 
 			d  = round_to(math_max(d, 0), 3);
 			fr = round_to(math_max(fr, 0), 3);
@@ -498,14 +506,14 @@ fn panels_inspector(app) {
 		inspector_filter(app, e, f);
 		inspector_joints(app, e);
 
-		if (love.ui.header("Appearance", OPT_EXPANDED)) {
+		if (love.ui.header("Appearance", ui.opt_expanded)) {
 			love.ui.layout_row(2, [56, -1], 0);
 			love.ui.label("R:");
-			let r = love.ui.slider(e.color[0], 0, 255, 1, ID_COL_R, ALIGN_CENTER);
+			let r = love.ui.slider(e.color[0], 0, 255, 1, ids.col_r, ui.align_center);
 			love.ui.label("G:");
-			let g = love.ui.slider(e.color[1], 0, 255, 1, ID_COL_G, ALIGN_CENTER);
+			let g = love.ui.slider(e.color[1], 0, 255, 1, ids.col_g, ui.align_center);
 			love.ui.label("B:");
-			let b = love.ui.slider(e.color[2], 0, 255, 1, ID_COL_B, ALIGN_CENTER);
+			let b = love.ui.slider(e.color[2], 0, 255, 1, ids.col_b, ui.align_center);
 
 			r = round_to(r, 0);
 			g = round_to(g, 0);
@@ -535,7 +543,7 @@ fn panels_inspector(app) {
 			} else {
 				love.ui.label("tints the sprite");
 			}
-			if (love.ui.button("White", ALIGN_CENTER)) {
+			if (love.ui.button("White", ui.align_center)) {
 				if (e.color[0] != 255 || e.color[1] != 255 || e.color[2] != 255) {
 					doc_begin_edit(app);
 					e.color[0] = 255;
@@ -552,11 +560,9 @@ fn panels_inspector(app) {
 		}
 
 		love.ui.layout_row(1, [-1], 0);
-		if (love.ui.button("Delete entity", ALIGN_CENTER)) { app.confirm = true; }
+		if (love.ui.button("Delete entity", ui.align_center)) { app.confirm = true; }
 
 		love.ui.end_window();
 	}
 	return 0;
 }
-
-# --- console, status, theme, confirm --------------------------------

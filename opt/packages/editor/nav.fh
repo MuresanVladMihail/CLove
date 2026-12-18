@@ -398,7 +398,7 @@ fn nav_mode_buttons(app) {
 		let mode = app.nav_modes[ids[i]];
 		let caption = "  " + mode.label;
 		if (app.nav_mode == ids[i]) { caption = "> " + mode.label; }
-		if (love.ui.button(caption, ALIGN_CENTER)) { app.nav_mode = ids[i]; }
+		if (love.ui.button(caption, EDITOR_UI.align_center)) { app.nav_mode = ids[i]; }
 		tip(app, mode.tip);
 	}
 	return 0;
@@ -421,6 +421,7 @@ fn nav_summary_text(app, route) {
 }
 
 fn nav_routes_section(app) {
+	let ui = EDITOR_UI;
 	let routes = nav_routes(app);
 	let current = nav_current_route(app);
 
@@ -431,7 +432,7 @@ fn nav_routes_section(app) {
 		love.ui.layout_row(2, [-64, -1], 0);
 		let mark = "  ";
 		if (current != null && current.id == route.id) { mark = "> "; }
-		if (love.ui.button(mark + route.name + " (" + len(route.points) + ")", ALIGN_LEFT)) {
+		if (love.ui.button(mark + route.name + " (" + len(route.points) + ")", ui.align_left)) {
 			app.nav_route = route.id;
 		}
 		if (love.ui.checkbox("loop", route.loop, nav_check_base() + 2)) {
@@ -444,12 +445,12 @@ fn nav_routes_section(app) {
 	}
 
 	love.ui.layout_row(3, [58, 58, -1], 0);
-	if (love.ui.button("New", ALIGN_CENTER)) { nav_add_route(app); }
-	if (ui_button_enabled("Delete", current != null, ALIGN_CENTER)) {
+	if (love.ui.button("New", ui.align_center)) { nav_add_route(app); }
+	if (ui_button_enabled("Delete", current != null, ui.align_center)) {
 		nav_delete_route(app, current.id);
 		current = nav_current_route(app);
 	}
-	if (ui_button_enabled("Clear", current != null && len(current.points) > 0, ALIGN_CENTER)) {
+	if (ui_button_enabled("Clear", current != null && len(current.points) > 0, ui.align_center)) {
 		doc_begin_edit(app);
 		current.points = [];
 	}
@@ -489,14 +490,15 @@ fn nav_overlay_section(app) {
 }
 
 fn nav_panel(app) {
+	let ui = EDITOR_UI;
 	let opt = 0;
-	if (app.tool == "nav") { opt = OPT_EXPANDED; }
+	if (app.tool == "nav") { opt = ui.opt_expanded; }
 	if (!love.ui.header("Navigation", opt)) { return 0; }
 
 	let nav = nav_doc(app);
 
 	love.ui.layout_row(1, [-1], 0);
-	if (love.ui.button("Edit navigation", ALIGN_CENTER)) { nav_select_tool(app); }
+	if (love.ui.button("Edit navigation", ui.align_center)) { nav_select_tool(app); }
 	tip(app, "The Navigation tool: mark cells a walker may not enter, lay " +
 		"down routes, and see the A* path between their waypoints.");
 	if (app.tool == "nav") { nav_mode_buttons(app); }
@@ -517,11 +519,11 @@ fn nav_panel(app) {
 
 	love.ui.layout_row(2, [-64, -1], 0);
 	love.ui.label(len(nav.blocked) + " cells marked");
-	if (ui_button_enabled("Clear", len(nav.blocked) > 0, ALIGN_CENTER)) {
+	if (ui_button_enabled("Clear", len(nav.blocked) > 0, ui.align_center)) {
 		nav_clear_marked(app);
 	}
 
-	if (love.ui.header("Routes", OPT_EXPANDED)) { nav_routes_section(app); }
+	if (love.ui.header("Routes", ui.opt_expanded)) { nav_routes_section(app); }
 	if (love.ui.header("Show", 0)) { nav_overlay_section(app); }
 	return 0;
 }

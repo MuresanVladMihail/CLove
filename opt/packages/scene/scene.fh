@@ -29,9 +29,14 @@
 #  Version 2 documents also carry a tile map -- the spritesheets the level was
 #  painted from and the cells painted out of them. Version 1 ones do not, and
 #  read back as a map with no sheets and no cells rather than as an error.
+#
+#  The package declares no globals: FH compiles every global initializer of a
+#  program into one function with a 255-constant pool, and that pool belongs to
+#  the game. The newest document version it reads is a function for the same
+#  reason.
 # ============================================================================
 
-let SCENE_SUPPORTED_VERSION = 2;
+fn scene_supported_version() { return 2; }
 
 # ---------------------------------------------------------------------------
 #  Scene(source)
@@ -60,9 +65,9 @@ fn Scene(source) {
 	if (!contains_key(doc, "version")) {
 		error("Scene(): this is not a scene document (no version field)");
 	}
-	if (doc.version > SCENE_SUPPORTED_VERSION) {
+	if (doc.version > scene_supported_version()) {
 		error("Scene(): document version " + doc.version +
-			" is newer than this package understands (" + SCENE_SUPPORTED_VERSION + ")");
+			" is newer than this package understands (" + scene_supported_version() + ")");
 	}
 	if (!contains_key(doc, "entities")) {
 		doc.entities = [];
@@ -322,8 +327,8 @@ fn Scene(source) {
 	#          love.graphics.draw(img, quad, c[0] * size[0], c[1] * size[1]);
 	#      }
 	#
-	#  Build the quads once, not per frame -- and a love_graphics_newBatch()
-	#  is what you want for a map of any size.
+	#  Build the quads once, not per frame -- and a sprite batch
+	#  (love.graphics.newSpriteBatch) is what you want for a map of any size.
 
 	scene.tilemap = fn() {
 		if (!contains_key(doc, "tilemap")) {

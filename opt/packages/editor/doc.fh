@@ -119,9 +119,9 @@ fn doc_new_entity(app, id, name, kind, x, y, w, h, r, g, b) {
 
 fn doc_empty(app) {
 	return {
-		"version": DOC_VERSION,
-		"meter": LEVEL_METER,
-		"gravity": [LEVEL_GRAVITY[0], LEVEL_GRAVITY[1]],
+		"version": EDITOR_DOC.version,
+		"meter": EDITOR_DOC.level_meter,
+		"gravity": [EDITOR_DOC.level_gravity[0], EDITOR_DOC.level_gravity[1]],
 		"next_id": 1,
 		"entities": [],
 		# The spritesheets this level draws tiles from, and the map painted
@@ -421,7 +421,7 @@ fn doc_selected(app) {
 #  when the format grows a field.
 
 fn doc_push_undo(app) {
-	history_push(app, UNDO_LIMIT);
+	history_push(app, EDITOR_DOC.undo_limit);
 	return 0;
 }
 
@@ -607,14 +607,14 @@ fn doc_migrate(app, parsed) {
 		log_line(app, "load failed: not a scene file");
 		return null;
 	}
-	if (parsed.version > DOC_VERSION) {
+	if (parsed.version > EDITOR_DOC.version) {
 		log_line(app, "load failed: scene version " + parsed.version +
-			" is newer than this editor (" + DOC_VERSION + ")");
+			" is newer than this editor (" + EDITOR_DOC.version + ")");
 		return null;
 	}
-	if (!contains_key(parsed, "meter")) { parsed.meter = LEVEL_METER; }
+	if (!contains_key(parsed, "meter")) { parsed.meter = EDITOR_DOC.level_meter; }
 	if (!contains_key(parsed, "gravity")) {
-		parsed.gravity = [LEVEL_GRAVITY[0], LEVEL_GRAVITY[1]];
+		parsed.gravity = [EDITOR_DOC.level_gravity[0], EDITOR_DOC.level_gravity[1]];
 	}
 	if (!contains_key(parsed, "entities")) { parsed.entities = []; }
 	if (!contains_key(parsed, "joints")) { parsed.joints = []; }
@@ -626,11 +626,13 @@ fn doc_migrate(app, parsed) {
 	if (!contains_key(parsed, "tilemap")) { parsed.tilemap = tilemap_empty(); }
 	# A cell size is divided by to find the cell under a point, so a
 	# hand-edited zero would be an infinity rather than an error message.
-	if (!contains_key(parsed.tilemap, "tile_w") || parsed.tilemap.tile_w < TILE_MIN) {
-		parsed.tilemap.tile_w = TILE_DEFAULT;
+	let tile_min = EDITOR_DOC.tile_min;
+	let tile_default = EDITOR_DOC.tile_default;
+	if (!contains_key(parsed.tilemap, "tile_w") || parsed.tilemap.tile_w < tile_min) {
+		parsed.tilemap.tile_w = tile_default;
 	}
-	if (!contains_key(parsed.tilemap, "tile_h") || parsed.tilemap.tile_h < TILE_MIN) {
-		parsed.tilemap.tile_h = TILE_DEFAULT;
+	if (!contains_key(parsed.tilemap, "tile_h") || parsed.tilemap.tile_h < tile_min) {
+		parsed.tilemap.tile_h = tile_default;
 	}
 	if (!contains_key(parsed.tilemap, "layers") || len(parsed.tilemap.layers) == 0) {
 		parsed.tilemap.layers = [ tiles_new_layer(1, "Ground") ];
@@ -674,8 +676,8 @@ fn doc_migrate(app, parsed) {
 			}
 			tk = next_key(ts.tiles, tk);
 		}
-		if (!contains_key(ts, "tile_w") || ts.tile_w < TILE_MIN) { ts.tile_w = TILE_DEFAULT; }
-		if (!contains_key(ts, "tile_h") || ts.tile_h < TILE_MIN) { ts.tile_h = TILE_DEFAULT; }
+		if (!contains_key(ts, "tile_w") || ts.tile_w < tile_min) { ts.tile_w = tile_default; }
+		if (!contains_key(ts, "tile_h") || ts.tile_h < tile_min) { ts.tile_h = tile_default; }
 	}
 	for (let i = 0; i < len(parsed.entities); i++) {
 		if (!contains_key(parsed.entities[i], "groups")) { parsed.entities[i].groups = []; }
@@ -704,10 +706,10 @@ fn doc_migrate(app, parsed) {
 	# It is this editor's document now, whatever it was on disk: saving it
 	# would write the fields filled in above, and a file that claims version 1
 	# while carrying version 2 data is the one thing a version field is for.
-	if (parsed.version < DOC_VERSION) {
+	if (parsed.version < EDITOR_DOC.version) {
 		log_line(app, "migrated a version " + parsed.version + " level to " +
-			DOC_VERSION);
-		parsed.version = DOC_VERSION;
+			EDITOR_DOC.version);
+		parsed.version = EDITOR_DOC.version;
 	}
 	return parsed;
 }

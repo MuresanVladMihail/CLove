@@ -162,7 +162,7 @@ fn view_draw_entity(app, e) {
 fn view_draw_contacts(app) {
 	for (let i = 0; i < len(app.contacts); i++) {
 		let c = app.contacts[i];
-		let fade = c.life / CONTACT_LIFE;
+		let fade = c.life / sim_contact_life();
 
 		# The ring is an annotation, not part of the scene, so it keeps a
 		# constant size on screen: divided by the zoom, since this is drawn
@@ -206,6 +206,7 @@ fn view_draw_draft(app) {
 # A handle at every vertex of the selected polygon, screen sized so it stays
 # grabbable at any zoom -- the same reason the gizmo's grips are.
 fn view_draw_vertices(app, e) {
+	let ui = EDITOR_UI;
 	let poly = doc_polygon(app, e);
 	if (poly == null || doc_shape(app, e).shape != "polygon") { return 0; }
 
@@ -223,11 +224,11 @@ fn view_draw_vertices(app, e) {
 		} else {
 			love.graphics.setColor(235, 238, 245, 255);
 		}
-		love.geometry.rectangle("fill", p[0] - HANDLE_HALF, p[1] - HANDLE_HALF,
-			HANDLE_HALF * 2, HANDLE_HALF * 2);
+		love.geometry.rectangle("fill", p[0] - ui.handle_half, p[1] - ui.handle_half,
+			ui.handle_half * 2, ui.handle_half * 2);
 		love.graphics.setColor(30, 34, 42, 255);
-		love.geometry.rectangle("line", p[0] - HANDLE_HALF, p[1] - HANDLE_HALF,
-			HANDLE_HALF * 2, HANDLE_HALF * 2);
+		love.geometry.rectangle("line", p[0] - ui.handle_half, p[1] - ui.handle_half,
+			ui.handle_half * 2, ui.handle_half * 2);
 	}
 	love.graphics.setColor(255, 255, 255, 255);
 	return 0;

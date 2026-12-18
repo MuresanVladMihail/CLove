@@ -35,6 +35,7 @@ fn gizmo_handle_screen(app, e, hx, hy) {
 
 # every grip, in the order they are hit-tested: small and specific first
 fn gizmo_handles(app, e) {
+	let ui = EDITOR_UI;
 	let f = doc_shape(app, e);
 	let out = [];
 
@@ -43,9 +44,9 @@ fn gizmo_handles(app, e) {
 	let ca = math_cos(e.transform.angle);
 	let sa = math_sin(e.transform.angle);
 	append(out, { "id": "rotate", "hx": 0.0, "hy": 0.0,
-	              "x": top[0] + sa * ROT_OFFSET,
-	              "y": top[1] - ca * ROT_OFFSET,
-	              "r": HANDLE_HALF + 2 });
+	              "x": top[0] + sa * ui.rot_offset,
+	              "y": top[1] - ca * ui.rot_offset,
+	              "r": ui.handle_half + 2 });
 
 	# Eight resize grips. The directions are floats on purpose: they end up in
 	# math_atan2() when the cursor picks a glyph for the grip, and FH's math_*
@@ -62,20 +63,20 @@ fn gizmo_handles(app, e) {
 	for (let i = 0; i < len(dirs); i++) {
 		let p = gizmo_handle_screen(app, e, dirs[i][0], dirs[i][1]);
 		append(out, { "id": "scale", "hx": dirs[i][0], "hy": dirs[i][1],
-		              "x": p[0], "y": p[1], "r": HANDLE_HALF });
+		              "x": p[0], "y": p[1], "r": ui.handle_half });
 	}
 
 	# axis arrows and the free-move square
 	let cw = doc_center(app, e);
 	let c = cam_to_screen(app, cw[0], cw[1]);
 	append(out, { "id": "move_x", "hx": 0.0, "hy": 0.0,
-	              "x": c[0] + ca * ARROW_LEN, "y": c[1] + sa * ARROW_LEN,
-	              "r": HANDLE_HALF + 2 });
+	              "x": c[0] + ca * ui.arrow_len, "y": c[1] + sa * ui.arrow_len,
+	              "r": ui.handle_half + 2 });
 	append(out, { "id": "move_y", "hx": 0.0, "hy": 0.0,
-	              "x": c[0] - sa * ARROW_LEN, "y": c[1] + ca * ARROW_LEN,
-	              "r": HANDLE_HALF + 2 });
+	              "x": c[0] - sa * ui.arrow_len, "y": c[1] + ca * ui.arrow_len,
+	              "r": ui.handle_half + 2 });
 	append(out, { "id": "move", "hx": 0.0, "hy": 0.0,
-	              "x": c[0], "y": c[1], "r": HANDLE_HALF + 3 });
+	              "x": c[0], "y": c[1], "r": ui.handle_half + 3 });
 
 	return out;
 }
@@ -91,7 +92,7 @@ fn gizmo_hit(app, e, sx, sy) {
 
 fn gizmo_snap_angle(app, radians) {
 	if (!app.snap) { return radians; }
-	let step = ROT_SNAP * math_pi() / 180.0;
+	let step = EDITOR_UI.rot_snap * math_pi() / 180.0;
 	return math_floor(radians / step + 0.5) * step;
 }
 
@@ -207,6 +208,7 @@ fn gizmo_apply(app, e) {
 # screen space: the camera transform has already been popped, so the grips
 # keep the same size no matter how far you have zoomed out
 fn gizmo_draw(app, e) {
+	let ui = EDITOR_UI;
 	let cw = doc_center(app, e);
 	let c = cam_to_screen(app, cw[0], cw[1]);
 	let ca = math_cos(e.transform.angle);
@@ -214,24 +216,24 @@ fn gizmo_draw(app, e) {
 
 	# X axis, red
 	love.graphics.setColor(230, 90, 80, 255);
-	love.geometry.line([c[0], c[1], c[0] + ca * ARROW_LEN, c[1] + sa * ARROW_LEN]);
-	love.geometry.circle("fill", c[0] + ca * ARROW_LEN, c[1] + sa * ARROW_LEN, 4, 10);
+	love.geometry.line([c[0], c[1], c[0] + ca * ui.arrow_len, c[1] + sa * ui.arrow_len]);
+	love.geometry.circle("fill", c[0] + ca * ui.arrow_len, c[1] + sa * ui.arrow_len, 4, 10);
 
 	# Y axis, green
 	love.graphics.setColor(120, 210, 110, 255);
-	love.geometry.line([c[0], c[1], c[0] - sa * ARROW_LEN, c[1] + ca * ARROW_LEN]);
-	love.geometry.circle("fill", c[0] - sa * ARROW_LEN, c[1] + ca * ARROW_LEN, 4, 10);
+	love.geometry.line([c[0], c[1], c[0] - sa * ui.arrow_len, c[1] + ca * ui.arrow_len]);
+	love.geometry.circle("fill", c[0] - sa * ui.arrow_len, c[1] + ca * ui.arrow_len, 4, 10);
 
 	let handles = gizmo_handles(app, e);
 	for (let i = 0; i < len(handles); i++) {
 		let h = handles[i];
 		if (h.id == "scale") {
 			love.graphics.setColor(235, 235, 240, 255);
-			love.geometry.rectangle("fill", h.x - HANDLE_HALF, h.y - HANDLE_HALF,
-				HANDLE_HALF * 2, HANDLE_HALF * 2);
+			love.geometry.rectangle("fill", h.x - ui.handle_half, h.y - ui.handle_half,
+				ui.handle_half * 2, ui.handle_half * 2);
 			love.graphics.setColor(40, 44, 54, 255);
-			love.geometry.rectangle("line", h.x - HANDLE_HALF, h.y - HANDLE_HALF,
-				HANDLE_HALF * 2, HANDLE_HALF * 2);
+			love.geometry.rectangle("line", h.x - ui.handle_half, h.y - ui.handle_half,
+				ui.handle_half * 2, ui.handle_half * 2);
 		} else if (h.id == "rotate") {
 			let top = gizmo_handle_screen(app, e, 0, -1);
 			love.graphics.setColor(120, 190, 255, 255);

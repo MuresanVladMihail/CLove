@@ -3,10 +3,15 @@
 # ----------------------------------------------------------------------------
 #      include "packages/editor/editor.fh"
 #
+#      # the input callbacks are handed no state map, so the game parks its
+#      # state in one global map of its own
+#      let HOST = { "game": null };
+#
 #      fn love_load() {
 #          let g = {};
 #          g.ed = editor_new({ "scene": "level1.json" });
 #          g.seen = editor_revision(g.ed);
+#          HOST.game = g;
 #          return g;
 #      }
 #
@@ -27,8 +32,8 @@
 #      fn love_mousereleased(m)     { editor_mousereleased(m); }
 #      fn love_wheelmoved(y)        { editor_wheelmoved(y); }
 #      fn love_quit()               { return editor_quit(); }
-#      fn editor_keypressed(k) {
-#          if (k[0] == "f1" && !k[2]) { editor_toggle(g.ed); return 0; }
+#      fn love_keypressed(k) {
+#          if (k[0] == "f1" && !k[2]) { editor_toggle(HOST.game.ed); return 0; }
 #          editor_keypressed(k);
 #      }
 #
@@ -43,6 +48,10 @@
 #  until the next editor_update() picks it up. That is why the host forwards
 #  them rather than the package defining love_mousepressed itself: FH has one
 #  global namespace, and a game needs those names for its own input.
+#
+#  The package declares no global of its own besides EDITOR_INPUT and a few
+#  maps of numbers (const.fh says why), so a game keeps nearly all of FH's
+#  global constant pool for itself -- see tests/fh/test_editor_headroom.fh.
 #
 #  Modules, in dependency order. `include` is textual and resolves relative to
 #  the including file, so a game only needs this one path.
@@ -136,9 +145,9 @@ fn editor_keypressed(k) {
 # ============================================================================
 
 fn snap_value(app, v) {
-	# prefs_set_grid() keeps app.grid at GRID_MIN or above, so the division is
+	# prefs_set_grid() keeps app.grid at grid_min or above, so the division is
 	# safe, but a stale editor.json is outside this file's control
-	if (!app.snap || app.grid < GRID_MIN) { return round_to(v, 2); }
+	if (!app.snap || app.grid < EDITOR_DOC.grid_min) { return round_to(v, 2); }
 	return math_floor((v + app.grid * 0.5) / app.grid) * app.grid;
 }
 
@@ -358,8 +367,8 @@ fn polygon_vertex_at(app, e, sx, sy) {
 		let wx = c[0] + poly[i] * ca - poly[i + 1] * sa;
 		let wy = c[1] + poly[i] * sa + poly[i + 1] * ca;
 		let p = cam_to_screen(app, wx, wy);
-		if (math_abs(sx - p[0]) <= HANDLE_HALF + 2 &&
-		    math_abs(sy - p[1]) <= HANDLE_HALF + 2) {
+		if (math_abs(sx - p[0]) <= EDITOR_UI.handle_half + 2 &&
+		    math_abs(sy - p[1]) <= EDITOR_UI.handle_half + 2) {
 			return i;
 		}
 	}
@@ -879,6 +888,7 @@ fn editor_new(opts) {
 
 	app.cursor_kind = "arrow";
 	app.cursor_label = "";
+	app.glyphs = cursor_glyphs();   # the drawn cursor's masks, built once
 	app.popup_open = false;   # set while a microui popup is on screen
 	app.tip = null;           # the hover help to show this frame, if any
 
@@ -918,7 +928,7 @@ fn editor_new(opts) {
 	log_line(app, "editor ready");
 
 	if (prefs_load(app)) {
-		log_line(app, "grid " + app.grid + " (from " + PREFS_PATH + ")");
+		log_line(app, "grid " + app.grid + " (from " + EDITOR_DOC.prefs_path + ")");
 	}
 	# an explicit level wins over what editor.json remembered
 	if (contains_key(opts, "scene") && opts.scene != null) {
@@ -952,6 +962,7 @@ fn editor_quit() {
 
 
 fn editor_update(app, dt) {
+	let ids = EDITOR_IDS;
 	if (!app.active) { return 0; }
 
 	editor_layout(app);
@@ -964,7 +975,7 @@ fn editor_update(app, dt) {
 	let layer_id = -1;
 	if (layer != null) { layer_id = layer.id; }
 	if (layer_id != app.last_tile_layer) {
-		love.ui.clear_textbox(LAYER_NAME_BOX);
+		love.ui.clear_textbox(ids.layer_name_box);
 		app.last_tile_layer = layer_id;
 	}
 
@@ -974,7 +985,7 @@ fn editor_update(app, dt) {
 		brush_key = app.brush[0] + ":" + app.brush[1] + "," + app.brush[2];
 	}
 	if (brush_key != app.last_brush) {
-		love.ui.clear_textbox(TILE_NAME_BOX);
+		love.ui.clear_textbox(ids.tile_name_box);
 		app.last_brush = brush_key;
 	}
 
@@ -983,12 +994,12 @@ fn editor_update(app, dt) {
 
 	if (app.selected_id != app.last_selected) {
 		# hand the text boxes back to microui so they re-seed from the new entity
-		love.ui.clear_textbox(NAME_BOX);
-		love.ui.clear_textbox(SPRITE_BOX);
-		love.ui.clear_textbox(GROUP_BOX);
-		love.ui.clear_textbox(PROP_KEY_BOX);
-		love.ui.clear_textbox(PROP_VAL_BOX);
-		love.ui.clear_textbox(LINK_KEY_BOX);
+		love.ui.clear_textbox(ids.name_box);
+		love.ui.clear_textbox(ids.sprite_box);
+		love.ui.clear_textbox(ids.group_box);
+		love.ui.clear_textbox(ids.prop_key_box);
+		love.ui.clear_textbox(ids.prop_val_box);
+		love.ui.clear_textbox(ids.link_key_box);
 		app.prop_key = "";
 		app.prop_value = "";
 		app.link_key = "";

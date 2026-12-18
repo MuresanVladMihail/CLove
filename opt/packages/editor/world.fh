@@ -168,7 +168,7 @@ fn sim_build_joints(app) {
 # The points are kept for a moment and drawn fading, because a contact that
 # lasts one step is exactly the one you are trying to see.
 
-let CONTACT_LIFE = 0.6;   # seconds a contact mark stays on screen
+fn sim_contact_life() { return 0.6; }   # seconds a contact mark stays on screen
 
 fn sim_begin_contact(a, b, contact) {
 	let app = EDITOR_INPUT.app;
@@ -182,7 +182,7 @@ fn sim_begin_contact(a, b, contact) {
 		append(app.contacts, {
 			"x": points[i], "y": points[i + 1],
 			"a": ida, "b": idb,
-			"life": CONTACT_LIFE
+			"life": sim_contact_life()
 		});
 	}
 	return 0;

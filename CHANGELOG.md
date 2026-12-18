@@ -1,5 +1,22 @@
 version 0.8.0 not yet released
 ========================
+* changed: the 2D editor and scene packages give FH's global constant pool
+	back to the game. FH compiles every global initializer of a program into
+	one function with a 255-constant pool, names included, and the two
+	packages' ~100 globals left a host room for exactly one more -- so a game
+	with a global per module (Stuck in the Box, Idolbreakers) could not host
+	the F1 editor. The packages now declare EDITOR_INPUT plus five maps of
+	numbers (EDITOR_UI, EDITOR_IDS, EDITOR_DOC, EDITOR_TILES, EDITOR_BROWSER),
+	each built by a function; lists (the palette, the theme, the cursor
+	glyphs, image extensions) and lone values are functions. A host now has
+	room for about 120 globals of its own; tests/fh/test_editor_headroom.fh
+	declares 100. Code that read DOC_VERSION or TILE_DEFAULT reads
+	EDITOR_DOC.version and EDITOR_DOC.tile_default. The editor's PIXEL, which
+	would also have clashed with a game's own, is gone. Doc fixes alongside:
+	the editor.fh header example, the scene.fh sprite batch comment, stale
+	opt/examples/fh/editor paths in SKILLS.md and the scene README, the Help
+	text on the grid step, and a SKILLS.md section on the editor and scene
+	packages.
 * fixed: the 2D editor's Play failed on any level holding a sensor -- an
 	entity with Sensor ticked, or a tile marked sensor -- with "Box2D 3
 	cannot turn sensing on or off after a Fixture exists". Box2D 3 decides
