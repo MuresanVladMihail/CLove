@@ -51,6 +51,21 @@ string(REPLACE "<" "&lt;"  CLOVE_IOS_PLIST_DISPLAY_NAME "${CLOVE_IOS_PLIST_DISPL
 string(REPLACE ">" "&gt;"  CLOVE_IOS_PLIST_DISPLAY_NAME "${CLOVE_IOS_PLIST_DISPLAY_NAME}")
 
 # ----------------------------------------------------------------------------
+# The Files app. With CLOVE_IOS_FILES the app's Documents folder
+# (love.filesystem.getHomeDirectory() .. "/Documents") is "On My iPhone" ->
+# the app in the Files app, so what a game writes there (a photo of the
+# player's work, say) can be opened, shared or deleted. Saves belong in the
+# save directory, which the Files app never shows.
+# ----------------------------------------------------------------------------
+set(CLOVE_IOS_PLIST_FILES "")
+if(CLOVE_IOS_FILES)
+    set(CLOVE_IOS_PLIST_FILES "<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>")
+endif()
+
+# ----------------------------------------------------------------------------
 # Launch screen: a storyboard whose only view is CLOVE_IOS_LAUNCH_COLOR,
 # compiled by ibtool in Xcode's resources phase (UILaunchStoryboardName in
 # Info.plist). iOS shows it from the tap until the app draws, and SDL keeps a

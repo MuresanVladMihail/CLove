@@ -8,6 +8,8 @@
 */
 #include "keyboard.h"
 
+#include "callback.h"
+
 #include "../include/keyboard.h"
 #include "tools.h"
 
@@ -23,7 +25,7 @@ int fh_keyboard_keypressed(SDL_Keycode key, bool repeat) {
         return -1;
     }
     /* Optional callback: a game that doesn't handle keys must not be an error. */
-    if (!fh_function_exists(moduleData.prog, "love_keypressed")) {
+    if (!fh_callback_wanted(moduleData.prog, "love_keypressed")) {
         return 0;
     }
     struct fh_value keyName = fh_new_string(moduleData.prog, keyboard_getKeyName(key));
@@ -38,14 +40,11 @@ int fh_keyboard_keypressed(SDL_Keycode key, bool repeat) {
     arr->items[1] = keyAsNumber;
     arr->items[2] = isrepeat;
 
-    if (fh_call_function(moduleData.prog, "love_keypressed", &args, 1, NULL) < 0) {
-        return fh_set_error(moduleData.prog, "ERROR: %s\n", fh_get_error(moduleData.prog));
-    }
-    return 0;
+    return fh_callback_call(moduleData.prog, "love_keypressed", &args, 1);
 }
 
 int fh_keyboard_keyreleased(SDL_Keycode key) {
-    if (!fh_function_exists(moduleData.prog, "love_keyreleased")) {
+    if (!fh_callback_wanted(moduleData.prog, "love_keyreleased")) {
         return 0;
     }
     struct fh_value keyName = fh_new_string(moduleData.prog, keyboard_getKeyName(key));
@@ -58,10 +57,7 @@ int fh_keyboard_keyreleased(SDL_Keycode key) {
     arr->items[0] = keyName;
     arr->items[1] = keyAsNumber;
 
-    if (fh_call_function(moduleData.prog, "love_keyreleased", &args, 1, NULL) < 0) {
-        return fh_set_error(moduleData.prog, "ERROR: %s\n", fh_get_error(moduleData.prog));
-    }
-    return 0;
+    return fh_callback_call(moduleData.prog, "love_keyreleased", &args, 1);
 }
 
 int fh_keyboard_textInput(char const* text) {
@@ -70,14 +66,11 @@ int fh_keyboard_textInput(char const* text) {
      * so an unguarded call here killed any game that only defines
      * love_keypressed.
      */
-    if (!fh_function_exists(moduleData.prog, "love_textinput")) {
+    if (!fh_callback_wanted(moduleData.prog, "love_textinput")) {
         return 0;
     }
     struct fh_value textObj = fh_new_string(moduleData.prog, text);
-    if (fh_call_function(moduleData.prog, "love_textinput", &textObj, 1, NULL) < 0) {
-        return fh_set_error(moduleData.prog, "ERROR: %s\n", fh_get_error(moduleData.prog));
-    }
-    return 0;
+    return fh_callback_call(moduleData.prog, "love_textinput", &textObj, 1);
 }
 
 static int fn_love_keyboard_isDown(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {

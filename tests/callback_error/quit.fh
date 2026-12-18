@@ -1,0 +1,19 @@
+# tests/callback_error/run.sh with CLOVE_TEST_INPUT=quit: the window's close
+# button asks love_quit(), which fails. The game stops with that error, said
+# once; love_quit is not asked a second time when the loop ends.
+
+fn love_quit() {
+    println("CALLBACK_RAN love_quit");
+    error("boom from love_quit");
+}
+
+let frames = 0;
+fn love_update(dt, state) {
+    frames = frames + 1;
+    if (frames > 100) {
+        println("NO_CALLBACK_FAILED");
+        love.event.quit();
+    }
+}
+
+fn main() {}

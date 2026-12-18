@@ -36,6 +36,13 @@ jobs:
       - name: Build for devices (unsigned)
         run: platform/ios/build_ios.sh --sdk iphoneos --bundle-id org.clove.ci
 
+      # The same with the 3D scenes (CLOVE_3D, build_ios.sh --3d): Box3D, the
+      # scene renderer and its shaders, under Xcode's warnings.
+      - name: Build for devices with 3D (unsigned)
+        run: |
+          platform/ios/build_ios.sh --3d --sdk iphoneos --bundle-id org.clove.ci \
+              --build-dir build-ios-device-3d
+
       - name: Simulator
         id: sim
         run: |
@@ -64,6 +71,13 @@ jobs:
         run: |
           tests/ios_present/run.sh --device "${{ steps.sim.outputs.udid }}" \
               --build-dir build-ios-sim --out ios-artifacts/present
+
+      # The 3D scenes on GL ES 3.0: the scene shaders compile and a pass seen
+      # from straight above, as Artisan Workshop sees its bench, fills the screen.
+      - name: 3D scenes on the simulator
+        run: |
+          tests/ios_3d/run.sh --device "${{ steps.sim.outputs.udid }}" \
+              --build-dir build-ios-3d --out ios-artifacts/scene3d
 
       - name: Demo screenshot
         run: |

@@ -8,6 +8,8 @@
 */
 #include "config.h"
 
+#include "callback.h"
+
 #include "../3rdparty/FH/src/value.h"
 
 #include "../include/love.h"
@@ -25,8 +27,10 @@ int fh_config(struct fh_program *prog) {
 
     struct fh_value config = fh_new_map(prog);
 
-    if (fh_call_function(prog, "love_config", &config, 1, NULL) < 0) {
-        return fh_set_error(prog, "ERROR in love_config: %s\n", fh_get_error(prog));
+    /* On a failure the error stays as FH set it, for fh_main_activity_load()
+     * to report. */
+    if (fh_callback_call(prog, "love_config", &config, 1) < 0) {
+        return -1;
     }
 
     struct fh_map* map = GET_VAL_MAP(&config);

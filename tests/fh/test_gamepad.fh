@@ -1,0 +1,434 @@
+# love.joystick with gamepads (src/joystick.c, src/fhapi/joystick.c): which
+# kind of pad it is, what is printed on its buttons, its motors, the press
+# and release callbacks, and pads coming and going.
+#
+# In the plain suite nothing is plugged in (or whatever a developer has):
+# getJoysticks() agrees with getCount(), and every binding refuses a pad that
+# is not there, an id that is no id, and bad arguments, instead of reading
+# past them.
+#
+# Built with -DCLOVE_TEST_INPUT=ON and run with CLOVE_TEST_INPUT=gamepad, the
+# fixture (tests/input/gamepad.c) plugs in five virtual pads, each holding
+# one button down: a plain stick and a DualSense (054C:0CE6, its buttons in
+# DirectInput's order) before the engine starts, then an Xbox Series pad
+# (045E:0B12), a Switch Pro (057E:2009, no motors) and a second plain stick
+# (no motors) before the first frame.
+# This checks:
+#   - love_load sees the two that were there at the start;
+#   - getJoysticks() lists all five as integer ids, in the order they came,
+#     which also takes the engine's list past the four it has room for;
+#   - getGamepadType(): "ps5", "xboxone", "switchpro"; "unknown" for a stick;
+#   - getButtonLabel() of the face buttons: cross/circle/square/triangle on the
+#     DualSense, a/b/x/y on the Xbox pad, A on the east button of the Switch
+#     Pro, "unknown" for a stick and for buttons with no letter;
+#   - love_joystickpressed once per held button: a name from a gamepad, a
+#     number from a stick, never both for one press;
+#   - isDown() by name reads the gamepad button, by number the raw one;
+#   - hasVibration(), setVibration()'s strengths reaching the motors (the
+#     fixture echoes the last rumble on the right stick), a 10 s rumble still
+#     going 0.3 s later, 0 seconds stopping it, a 0.1 s rumble lasting 0.1 s
+#     and no more (the fixture reports how long a rumble lasted on the left
+#     stick), and false from a pad with no motors, even to a stop;
+#   - love_joystickreleased of a gamepad button, by name, once, when the
+#     DualSense lets go of it (it does when its rumble stops);
+#   - unplugging the first pad in the list and one in the middle (the stick
+#     and the Xbox pad, which the fixture unplugs when told to rumble at
+#     full): they leave getJoysticks(), getCount() and isConnected(), each
+#     releases the button it held, and every pad left still answers for
+#     itself, in the order it came.
+
+let FIXTURE = os_getenv("CLOVE_TEST_INPUT") == "gamepad";
+let ROLES = ["stick", "ps5", "xbox", "switch", "stick2"];   # the order they come in
+let NAMES = ["CLove test stick", "CLove test DualSense", "CLove test Xbox Series",
+             "CLove test Switch Pro", "CLove test stick 2"];
+let AXIS_MAX = 32767;
+let LASTED_AXIS = 0;   # raw axes the fixture reports a rumble on
+let ECHO_LOW = 2;
+let ECHO_HIGH = 3;
+let HOLD = 0.3;        # seconds the 10 s rumble must still be going
+let SHORT = 0.1;       # seconds of the Xbox pad's short rumble
+let WAIT = 3.0;        # seconds any step may take before the test fails
+let WAIT_FRAME_MS = 10;
+let T = {
+    "pads": null, "phase": "plug", "since": 0.0, "started": 0.0, "count": 0,
+    "pressed": [], "released": []
+};
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+fn near(a, b) { return math_abs(a - b) < 0.0001; }
+
+fn love_joystickpressed(j)  { append(T.pressed, j); }
+fn love_joystickreleased(j) { append(T.released, j); }
+
+fn joined(list) {
+    let out = "";
+    for (let i = 0; i < len(list); i++) { out = out + " " + list[i]; }
+    return "[" + out + " ]";
+}
+
+fn contains(list, value) {
+    for (let i = 0; i < len(list); i++) {
+        if (list[i] == value) { return true; }
+    }
+    return false;
+}
+
+fn count_of(list, value) {
+    let n = 0;
+    for (let i = 0; i < len(list); i++) {
+        if (list[i] == value) { n = n + 1; }
+    }
+    return n;
+}
+
+# The fixture's pads that are plugged in, by role.
+fn find_pads() {
+    let ids = love.joystick.getJoysticks();
+    let found = {"n": 0};
+    for (let i = 0; i < len(ids); i++) {
+        let name = love.joystick.getName(ids[i]);
+        for (let r = 0; r < len(ROLES); r++) {
+            if (NAMES[r] == name) { found[ROLES[r]] = ids[i]; found.n = found.n + 1; }
+        }
+    }
+    return found;
+}
+
+# The roles of the fixture's pads in getJoysticks(), in its order.
+fn listed_roles(p) {
+    let ids = love.joystick.getJoysticks();
+    let out = [];
+    for (let i = 0; i < len(ids); i++) {
+        for (let r = 0; r < len(ROLES); r++) {
+            if (p[ROLES[r]] == ids[i]) { append(out, ROLES[r]); }
+        }
+    }
+    return out;
+}
+
+fn check_roles(p, want, what) {
+    let got = listed_roles(p);
+    check(joined(got) == joined(want), what + ": getJoysticks() should list " + joined(want)
+          + " in the order they came, got " + joined(got));
+}
+
+fn check_list() {
+    let ids = love.joystick.getJoysticks();
+    check(len(ids) == love.joystick.getCount(), "getJoysticks() has getCount() ids");
+    for (let i = 0; i < len(ids); i++) {
+        check(type(ids[i]) == "integer", "a joystick id is an integer");
+        check(love.joystick.isConnected(ids[i]), "every id listed is connected");
+        check(ids[i] != 0, "SDL ids start at 1");
+    }
+    check(!pcall(love.joystick.getJoysticks, 1).ok, "getJoysticks takes no argument");
+}
+
+fn check_missing() {
+    let j = love.joystick;
+    let nan = math_huge() - math_huge();
+    let not_ids = [9999, -1, 0, 1.5, 1099511627776, nan, math_huge()];   # 2^40
+    for (let i = 0; i < len(not_ids); i++) {
+        let id = not_ids[i];
+        check(!j.isConnected(id), "" + id + " is no id that is connected");
+        check(!pcall(j.getName, id).ok, "getName(" + id + ") must error");
+        check(!pcall(j.getGamepadType, id).ok, "getGamepadType(" + id + ") must error");
+        check(!pcall(j.isDown, id, "a").ok, "isDown(" + id + ") must error");
+    }
+    check(!pcall(j.getButtonLabel, 9999, "a").ok, "getButtonLabel of a missing pad must error");
+    check(!pcall(j.hasVibration, 9999).ok, "hasVibration of a missing pad must error");
+    check(!pcall(j.setVibration, 9999, 1, 1, 1).ok, "setVibration of a missing pad must error");
+    check(!pcall(j.getGamepadType).ok, "getGamepadType needs an id");
+    check(!pcall(j.getGamepadType, "one").ok, "the id is a number");
+    check(!pcall(j.isConnected, "one").ok, "isConnected's id is a number");
+    check(!pcall(j.getButtonLabel, 9999).ok, "getButtonLabel needs a button");
+    check(!pcall(j.setVibration, 9999, 1, 1).ok, "setVibration needs four arguments");
+}
+
+# The pads plugged in before the start: love_load sees them, before any
+# frame has read SDL's events.
+fn check_at_start() {
+    let p = find_pads();
+    check(p.n == 2, "love_load should see the stick and the DualSense that were plugged in "
+          + "before the start, saw " + p.n + " of the fixture's pads");
+    check(p.stick != null && p.ps5 != null, "the two there at the start are the stick and the DualSense");
+    check_roles(p, ["stick", "ps5"], "at the start");
+    check(love.joystick.getGamepadType(p.ps5) == "ps5", "the DualSense is a ps5 in love_load");
+    check(!love.joystick.isGamepad(p.stick), "the stick is no gamepad");
+    check(len(T.pressed) == 0, "no press before the first frame");
+}
+
+fn check_types(p) {
+    let j = love.joystick;
+    check(j.getGamepadType(p.ps5) == "ps5", "054C:0CE6 is a ps5, got " + j.getGamepadType(p.ps5));
+    check(j.getGamepadType(p.xbox) == "xboxone", "045E:0B12 is an xboxone");
+    check(j.getGamepadType(p.switch) == "switchpro", "057E:2009 is a switchpro");
+    check(j.getGamepadType(p.stick) == "unknown", "a joystick that is no gamepad is unknown");
+    check(j.getGamepadType(p.stick2) == "unknown", "and so is the second stick");
+    check(j.isGamepad(p.ps5) && j.isGamepad(p.xbox) && j.isGamepad(p.switch), "three gamepads");
+    check(!j.isGamepad(p.stick) && !j.isGamepad(p.stick2), "and two plain joysticks");
+}
+
+fn check_labels(id, expected, what) {
+    let buttons = ["a", "b", "x", "y"];
+    for (let i = 0; i < 4; i++) {
+        let label = love.joystick.getButtonLabel(id, buttons[i]);
+        check(label == expected[i], what + ": \"" + buttons[i] + "\" should be labelled "
+              + expected[i] + ", got " + label);
+    }
+    check(love.joystick.getButtonLabel(id, "start") == "unknown", what + ": start has no letter");
+}
+
+fn check_all_labels(p) {
+    let none = ["unknown", "unknown", "unknown", "unknown"];
+    check_labels(p.ps5, ["cross", "circle", "square", "triangle"], "DualSense");
+    check_labels(p.xbox, ["a", "b", "x", "y"], "Xbox");
+    check_labels(p.switch, ["b", "a", "y", "x"], "Switch Pro");   # A is east
+    check_labels(p.stick, none, "stick");
+    check_labels(p.stick2, none, "stick 2");
+    let j = love.joystick;
+    check(!pcall(j.getButtonLabel, p.ps5, "cross").ok, "a label is not a button name");
+    check(!pcall(j.getButtonLabel, p.ps5, 0).ok, "getButtonLabel takes a name, not a number");
+    check(!pcall(j.getButtonLabel, p.ps5, "a", 1).ok, "getButtonLabel takes two arguments");
+    check(j.getButtonLabel(p.ps5, "A") == "cross", "button names are SDL's, any case");
+    check(j.getButtonLabel(p.ps5, "misc2") == "unknown", "misc2..misc6 are button names too");
+}
+
+# The presses or releases of our pads, in order, as "id:button".
+fn events_of(p, log) {
+    let out = [];
+    for (let i = 0; i < len(log); i++) {
+        let id = log[i][0];
+        for (let r = 0; r < len(ROLES); r++) {
+            if (p[ROLES[r]] == id) {
+                check(type(id) == "integer", "the callback's id is an integer");
+                append(out, "" + id + ":" + log[i][1]);
+            }
+        }
+    }
+    return out;
+}
+
+fn held_buttons(p) {
+    return ["" + p.stick + ":2", "" + p.ps5 + ":a", "" + p.xbox + ":y", "" + p.switch + ":b",
+            "" + p.stick2 + ":3"];
+}
+
+# Each press once, and nothing else since: a release that came as a press
+# would be one too many.
+fn check_presses(p) {
+    let got = events_of(p, T.pressed);
+    let want = held_buttons(p);
+    check(len(got) == len(want), "" + len(want) + " presses expected, got " + len(got) + ": "
+          + joined(got));
+    for (let i = 0; i < len(want); i++) {
+        check(count_of(got, want[i]) == 1, "press " + want[i] + " once in " + joined(got));
+    }
+}
+
+fn check_held(p) {
+    check_presses(p);
+    check(len(events_of(p, T.released)) == 0, "nothing was released");
+    let j = love.joystick;
+    check(j.isDown(p.ps5, "a") && !j.isDown(p.ps5, "b") && !j.isDown(p.ps5, "x"),
+          "the DualSense holds a only (its mapping puts it on raw button 1)");
+    check(j.isDown(p.ps5, 1) && !j.isDown(p.ps5, 0), "a number is the raw button");
+    check(j.isDown(p.xbox, "y") && !j.isDown(p.xbox, "a"), "the Xbox pad holds y");
+    check(j.isDown(p.switch, "b"), "the Switch Pro holds b");
+    check(j.isDown(p.stick, 2) && !j.isDown(p.stick, 0), "the stick holds button 2");
+    check(j.isDown(p.stick, "x"), "a name on a plain stick is that raw button (x = 2)");
+    check(j.isDown(p.stick2, 3) && !j.isDown(p.stick2, 2), "the second stick holds button 3");
+    check(!j.isDown(p.ps5, "misc6"), "misc6 is a button name (SDL 3.4's), and not held");
+    check(!pcall(j.isDown, p.ps5, "cross").ok, "isDown refuses a name that is no button");
+}
+
+# 0..65535 halved on an axis of -32767..32767 reads back as the strength.
+fn echo_is(id, low, high) {
+    return near(love.joystick.getAxis(id, ECHO_LOW), low)
+        && near(love.joystick.getAxis(id, ECHO_HIGH), high);
+}
+
+# How many milliseconds the pad's last rumble lasted, by SDL's clock.
+fn lasted_ms(id) {
+    return math_floor(love.joystick.getAxis(id, LASTED_AXIS) * AXIS_MAX + 0.5);
+}
+
+fn check_vibration_args(p) {
+    let j = love.joystick;
+    check(j.hasVibration(p.ps5) && j.hasVibration(p.xbox), "the DualSense and Xbox pad rumble");
+    check(!j.hasVibration(p.switch), "the fixture's Switch Pro has no motors");
+    check(j.hasVibration(p.stick), "the stick has (it unplugs when told to rumble at full)");
+    check(!j.hasVibration(p.stick2), "the second stick has none");
+    let inf = math_huge();
+    check(!pcall(j.setVibration, p.ps5, 1.5, 0, 1).ok, "a strength above 1 must error");
+    check(!pcall(j.setVibration, p.ps5, 0, -0.1, 1).ok, "a strength below 0 must error");
+    check(!pcall(j.setVibration, p.ps5, 0, 0, -1).ok, "negative seconds must error");
+    check(!pcall(j.setVibration, p.ps5, inf - inf, 0, 1).ok, "NaN must error");
+    check(!pcall(j.setVibration, p.ps5, 0, 0, inf).ok, "infinite seconds must error");
+    check(!pcall(j.setVibration, p.ps5, "1", 0, 1).ok, "a strength is a number");
+    check(!pcall(j.setVibration, p.ps5, 0, 0, 1, 1).ok, "setVibration takes four arguments");
+    check(echo_is(p.ps5, 0, 0), "and none of those reached the motors");
+}
+
+fn start_vibration(p) {
+    let j = love.joystick;
+    T.started = love.timer.getTime();
+    check(j.setVibration(p.ps5, 0.25, 0.75, 10), "the DualSense takes a rumble");
+    check(j.setVibration(p.xbox, 1, 0, 10), "and so does the Xbox pad");
+    check(!j.setVibration(p.switch, 0.5, 0.5, 1), "a pad with no motors says false");
+    check(!j.setVibration(p.switch, 0, 0, 0), "to a stop too: it took nothing");
+    check(!j.setVibration(p.stick2, 0, 0, 0), "and so does a plain stick with none");
+}
+
+fn next(phase) {
+    T.phase = phase;
+    T.since = love.timer.getTime();
+}
+
+# A hidden frame takes well under a millisecond, and tools/check.sh ends a
+# run after 600 frames (CLOVE_SCREENSHOT_FRAME), so a frame spent waiting
+# also waits a little in wall time: WAIT runs out first.
+fn wait_frame() { love.timer.sleep(WAIT_FRAME_MS); }
+
+fn waited_too_long(what) {
+    check(love.timer.getTime() - T.since < WAIT, "timed out waiting for " + what);
+    wait_frame();
+}
+
+fn step_plug() {
+    T.pads = find_pads();
+    if (T.pads.n < len(ROLES)) { waited_too_long("the five virtual pads"); return; }
+    let p = T.pads;
+    T.count = love.joystick.getCount();
+    check_list();
+    check_roles(p, ROLES, "all five");
+    check(p.stick < p.ps5 && p.ps5 < p.xbox && p.xbox < p.switch && p.switch < p.stick2,
+          "SDL's ids grow in the order the pads came");
+    check_types(p);
+    check_all_labels(p);
+    check_held(p);
+    check_vibration_args(p);
+    start_vibration(p);
+    next("rumble");
+}
+
+# The strengths arrive at the fixture's next update, at the end of the frame.
+fn step_rumble() {
+    let p = T.pads;
+    if (!echo_is(p.ps5, 0.25, 0.75) || !echo_is(p.xbox, 1, 0)) {
+        waited_too_long("the motors to get 0.25/0.75 and 1/0");
+        return;
+    }
+    next("hold");
+}
+
+# Both 10 s rumbles are still going HOLD seconds after they started. SDL
+# reads the motors back before it ends a rumble whose time is up, so a frame
+# right after setVibration() sees the strengths whatever the duration was:
+# only waiting shows that it lasts.
+fn step_hold() {
+    let p = T.pads;
+    let held = love.timer.getTime() - T.started;
+    check(echo_is(p.ps5, 0.25, 0.75) && echo_is(p.xbox, 1, 0),
+          "a 10 s rumble stopped after " + held + " s");
+    if (held < HOLD) { wait_frame(); return; }
+    check(love.joystick.setVibration(p.ps5, 0.5, 0.5, 0), "0 seconds is taken");
+    check(love.joystick.setVibration(p.xbox, 0.6, 0.3, SHORT), "and a short rumble");
+    next("stop");
+}
+
+fn check_stopped(p) {
+    let ps5_ms = lasted_ms(p.ps5);
+    check(ps5_ms >= HOLD * 1000 - 10, "the DualSense rumbled until it was stopped, at least "
+          + HOLD + " s; the fixture says " + ps5_ms + " ms");
+    let xbox_ms = lasted_ms(p.xbox);
+    println("the rumbles lasted " + ps5_ms + " ms (DualSense) and " + xbox_ms + " ms (Xbox)");
+    check(xbox_ms >= SHORT * 1000 && xbox_ms < 1000, "the Xbox pad's " + SHORT
+          + " s rumble lasted that long, and well short of the 10 s one it replaced; "
+          + "the fixture says " + xbox_ms + " ms");
+    check_presses(p);
+    let released = events_of(p, T.released);
+    check(joined(released) == "[ " + p.ps5 + ":a ]", "the DualSense let go of \"a\": one "
+          + "release, by name, expected; got " + joined(released));
+    check(!love.joystick.isDown(p.ps5, "a") && !love.joystick.isDown(p.ps5, 1),
+          "and \"a\" is up, as its raw button");
+}
+
+# 0 seconds stops the DualSense at once (SDL would rumble for ever on a
+# duration of 0), and it lets go of its button; the Xbox pad's short rumble
+# ends by itself.
+fn step_stop() {
+    let p = T.pads;
+    let xbox_short = echo_is(p.xbox, 0.6, 0.3);
+    if (!echo_is(p.ps5, 0, 0) || !echo_is(p.xbox, 0, 0)) {
+        check(xbox_short || echo_is(p.xbox, 0, 0),
+              "the Xbox pad's motors are at 0.6/0.3 until the short rumble ends");
+        waited_too_long("the rumbles to stop");
+        return;
+    }
+    check_stopped(p);
+    check(love.joystick.setVibration(p.stick, 1, 1, 1), "the stick takes a rumble");
+    check(love.joystick.setVibration(p.xbox, 1, 1, 1), "and the Xbox pad");
+    next("unplug");
+}
+
+# Each pad left answers with its own name, kind, labels and buttons.
+fn check_left(p) {
+    let j = love.joystick;
+    check(j.getName(p.ps5) == NAMES[1] && j.getGamepadType(p.ps5) == "ps5"
+          && j.getButtonLabel(p.ps5, "a") == "cross", "the DualSense is still itself");
+    check(j.getName(p.switch) == NAMES[3] && j.getGamepadType(p.switch) == "switchpro"
+          && j.getButtonLabel(p.switch, "b") == "a" && j.isDown(p.switch, "b"),
+          "the Switch Pro is still itself");
+    check(j.getName(p.stick2) == NAMES[4] && j.getGamepadType(p.stick2) == "unknown"
+          && j.isDown(p.stick2, 3), "the second stick is still itself");
+}
+
+fn step_unplug() {
+    let p = T.pads;
+    let j = love.joystick;
+    if (j.isConnected(p.stick) || j.isConnected(p.xbox)) {
+        waited_too_long("the stick and the Xbox pad to unplug");
+        return;
+    }
+    check_roles(p, ["ps5", "switch", "stick2"], "after unplugging the first and a middle one");
+    check(j.getCount() == T.count - 2, "getCount() drops by two");
+    check(!pcall(j.getName, p.stick).ok && !pcall(j.getName, p.xbox).ok,
+          "their ids are an error now");
+    check_left(p);
+    let released = events_of(p, T.released);
+    let want = ["" + p.ps5 + ":a", "" + p.stick + ":2", "" + p.xbox + ":y"];
+    check(len(released) == len(want), "three releases expected, got " + joined(released));
+    for (let i = 0; i < len(want); i++) {
+        check(count_of(released, want[i]) == 1, "release " + want[i] + " once in "
+              + joined(released) + ": an unplugged pad lets go of what it held");
+    }
+    check_presses(p);
+    check_list();
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+    next("done");
+}
+
+fn love_load() {
+    check_list();
+    check_missing();
+    if (!FIXTURE) {
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    } else {
+        check_at_start();
+    }
+    next("plug");
+    return {};
+}
+
+fn love_update(dt, state) {
+    if (!FIXTURE) { return; }
+    if (T.phase == "plug") { step_plug(); }
+    elif (T.phase == "rumble") { step_rumble(); }
+    elif (T.phase == "hold") { step_hold(); }
+    elif (T.phase == "stop") { step_stop(); }
+    elif (T.phase == "unplug") { step_unplug(); }
+}
+
+fn main() {}

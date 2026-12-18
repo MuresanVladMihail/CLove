@@ -13,7 +13,11 @@
 # own arguments -- so anything they touch lives in a module-level map.
 #
 #   move with WASD or the arrows, or a gamepad stick
-#   T  trail on/off      escape  quit
+#   T  trail on/off      escape  quit      a gamepad button rumbles the pad
+#
+# A joystick's id is SDL's, from love.joystick.getJoysticks(): it starts at 1
+# and is not an index. love_joystickpressed(j) hands back j = [id, button],
+# the button by name ("a" is the south button, whatever is printed on it).
 #
 #   cd opt/examples/fh/input && ../../../../build/clove
 #
@@ -31,7 +35,7 @@ let TEXT_LIMIT = 28;
 let APP = {
 	"player": null,
 	"log": null,
-	"sticks": 0,
+	"pad": -1,
 	"last_key": "-",
 	"text": "",
 	"wheel": 0,
@@ -41,7 +45,6 @@ let APP = {
 fn love_load() {
 	APP.player = Player(320.0, 270.0, [28, 76, 620, 470]);
 	APP.log = EventLog(8);
-	APP.sticks = love.joystick.getCount();
 	return APP;
 }
 
@@ -94,7 +97,11 @@ fn love_wheelmoved(y) {
 }
 
 fn love_joystickpressed(j) {
-	APP.log.add("joystick " + j[0] + " button " + j[1]);
+	let label = "";
+	if (type(j[1]) == "string") { label = "  (" + love.joystick.getButtonLabel(j[0], j[1]) + ")"; }
+	APP.log.add("joystick " + j[0] + " button " + j[1] + label);
+	# A short, light buzz: the low (heavy) motor at 0.4, the high one at 0.2.
+	if (love.joystick.hasVibration(j[0])) { love.joystick.setVibration(j[0], 0.4, 0.2, 0.12); }
 	return 0;
 }
 
@@ -105,8 +112,17 @@ fn love_joystickreleased(j) {
 
 # --- polling ----------------------------------------------------------------
 
+# The first pad that is plugged in, or -1. Pads come and go while the game
+# runs, so this is asked every frame.
+fn first_pad() {
+	let ids = love.joystick.getJoysticks();
+	if (len(ids) == 0) { return -1; }
+	return ids[0];
+}
+
 fn love_update(dt, app) {
-	app.player.update(dt, app.sticks > 0);
+	app.pad = first_pad();
+	app.player.update(dt, app.pad);
 	return 0;
 }
 
@@ -126,7 +142,7 @@ fn love_draw(app) {
 		20, 38);
 
 	hud_state(app, app.player);
-	hud_joystick(app.sticks);
+	hud_joystick(app.pad);
 
 	love.graphics.setColor(120, 200, 255);
 	love.graphics.print("events", 20, 510);

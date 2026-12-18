@@ -17,7 +17,9 @@
 
 void fh_joystick_register(struct fh_program *prog);
 
-void fh_joystick_pressed(int id, int button);
-void fh_joystick_released(int id, int button);
+/* SDL_EVENT_GAMEPAD_BUTTON_DOWN/UP and SDL_EVENT_JOYSTICK_BUTTON_DOWN/UP:
+ * love_joystickpressed(j) / love_joystickreleased(j), j = [id, button]. */
+void fh_joystick_gamepadButton(const SDL_GamepadButtonEvent *event);
+void fh_joystick_joystickButton(const SDL_JoyButtonEvent *event);
 
 #endif

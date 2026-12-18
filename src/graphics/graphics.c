@@ -81,7 +81,7 @@ static struct {
 
     mat4x4 projectionMatrix;
     const char *title;
-    char *ownedTitle;   // the copy setTitle() made, if any
+    char *ownedTitle; // the copy setTitle() made, if any
     int x;
     int y;
     bool isCreated;
@@ -101,8 +101,8 @@ static struct {
         SDL_Point maxSize;
         bool bordered;
     } windowed;
-    int swapInterval;    // what vsync asked for, 0 when off
-    Uint64 refreshNs;    // one refresh of the display, for a hidden window's pace
+    int swapInterval; // what vsync asked for, 0 when off
+    Uint64 refreshNs; // one refresh of the display, for a hidden window's pace
     Uint64 lastPresentNs;
 } moduleData;
 
@@ -211,7 +211,6 @@ SDL_Window *graphics_getWindow(void) {
 
     return NULL;
 }
-
 
 void graphics_bindDefaultVao(void) {
     // In core profile (macOS), a VAO must be bound for glVertexAttribPointer / glDraw*.

@@ -174,7 +174,13 @@ fn love_config(c) {
 - `love_mousepressed(m)` , `love_mousereleased(m)` , `love_wheelmoved(y)`
 - `love_touchpressed(t)` , `love_touchmoved(t)` , `love_touchreleased(t)` —
   fingers on a touch screen (see "Touch" below)
-- `love_joystickpressed(...)` , `love_joystickreleased(...)`
+- `love_joystickpressed(j)` , `love_joystickreleased(j)` — `j = [id, button]`;
+  see "Gamepads" below
+
+An error in one of them stops the game with that error, reported once with
+its traceback. No input, window or lifecycle callback runs after it, not
+even for the rest of the input that came in the same frame; `love_quit()`
+still does, to clean up.
 
 The two mouse-button callbacks take **one** argument, an array
 `[x, y, button, istouch]` — not separate arguments — with `button` one of
@@ -573,19 +579,83 @@ LOVE has no `love.tween` — this is CLove's, and it is deliberately small. See
 ## Gamepads — `src/joystick.c`
 
 ```fh
-if (love.joystick.getCount() > 0 && love.joystick.isConnected(0)) {
-    let x = love.joystick.getAxis(0, 0);      # -1..1
-    if (love.joystick.isDown(0, "a")) { ... }
+let ids = love.joystick.getJoysticks();          # connected ids, in the order they came
+if (len(ids) > 0) {
+    let id = ids[0];
+    let x = love.joystick.getGamepadAxis(id, 0);  # left stick, -1..1
+    if (love.joystick.isDown(id, "a")) { ... }    # the south button
+}
+fn love_joystickpressed(j) {                      # j = [id, button]
+    if (j[1] == "a") { jump(j[0]); }
 }
 ```
 
-Every call takes the joystick id the `love_joystickpressed(j)` /
-`love_joystickreleased(j)` callbacks report as `j[0]`. `getCount`,
-`isConnected`, `getName`, `isGamepad`, `isDown` (by name or number),
-`getAxis`, `getGamepadAxis`, `getAxisCount`, `getButtonCount`,
-`getBallCount`, `getHatCount`, `getHat`. Asking about an id that is not
-plugged in is a script error rather than a crash, except `isConnected`, which
-answers `false` — that is the question it is being asked.
+An id is SDL's instance id: an integer that starts at 1 and is never reused,
+so a pad unplugged and plugged back in comes back with a new one. It is not an
+index; `getJoysticks()` lists the ids that are connected now, in the order
+they came, and `getCount()` how many. Pads plugged in before the game starts
+are there already in `love_load`. Every call takes an id. Asking about one
+that is not plugged in, or a number that is no id (`-1`, `1.5`, `2^40`), is a
+script error rather than a crash, except `isConnected`, which answers `false`
+— that is the question it is being asked. The rest: `getName`, `isGamepad`,
+`isDown` (by name or number), `getAxis`, `getGamepadAxis`, `getAxisCount`,
+`getButtonCount`, `getBallCount`, `getHatCount`, `getHat`, and the four below.
+
+`love_joystickpressed(j)` / `love_joystickreleased(j)` get `j = [id, button]`.
+For a gamepad (`isGamepad(id)`, a pad SDL has a mapping for) `button` is the
+name of the gamepad button, once per press; for any other joystick it is the
+raw button number. Unplugging a pad releases what it held, by the same name
+or number.
+
+Button names are SDL's: `"a"`, `"b"`, `"x"`, `"y"`, `"back"`, `"guide"`,
+`"start"`, `"leftstick"`, `"rightstick"`, `"leftshoulder"`, `"rightshoulder"`,
+`"dpup"`, `"dpdown"`, `"dpleft"`, `"dpright"`, `"misc1"`, `"paddle1"`..
+`"paddle4"`, `"touchpad"`, `"misc2"`..`"misc6"` (a GameCube pad's trigger
+clicks are `"misc3"` and `"misc4"`). `"a"`, `"b"`, `"x"`, `"y"` are
+**positions** — the south, east, west and north face buttons — not what is
+printed on them.
+`isDown(id, name)` reads the gamepad button wherever the pad's mapping puts
+it; `isDown(id, number)` reads the raw button.
+
+- `love.joystick.getGamepadType(id)` — the kind of pad: `"ps3"`, `"ps4"`,
+  `"ps5"`, `"xbox360"`, `"xboxone"` (Xbox One and Series), `"switchpro"`,
+  `"joyconleft"`, `"joyconright"`, `"joyconpair"`, `"gamecube"`, `"steam"`,
+  `"standard"` (a gamepad SDL knows no kind of), or `"unknown"` for a joystick
+  that is not a gamepad.
+- `love.joystick.getButtonLabel(id, button)` — what is printed on that
+  button: `"a"`, `"b"`, `"x"`, `"y"`, `"cross"`, `"circle"`, `"square"`,
+  `"triangle"`, or `"unknown"` (not a face button, or not a gamepad).
+- `love.joystick.setVibration(id, low, high, seconds)` — rumble the
+  low-frequency (heavy) and high-frequency (light) motors at 0..1 for
+  `seconds`; `0` seconds stops it, and SDL stops any rumble after 65.535 s.
+  Returns `true` if the pad took it; a pad with no motors says `false` to
+  everything, a stop included. A new call replaces the one before.
+- `love.joystick.hasVibration(id)` — whether SDL can rumble it at all.
+
+**Drawing button prompts.** Ask for the label of the position the game uses
+and draw that, rather than guessing from the type: the south button is
+`"cross"` on a PlayStation pad, `"a"` on an Xbox pad and `"b"` on a Switch pad,
+whose A is east.
+
+```fh
+let GLYPHS = {"cross": "✕", "circle": "○", "square": "□", "triangle": "△"};
+fn prompt(id, button) {                       # prompt(id, "a") for "jump"
+    let label = love.joystick.getButtonLabel(id, button);
+    if (GLYPHS[label] != null) { return GLYPHS[label]; }  # PlayStation
+    if (label != "unknown") { return string_upper(label); } # A B X Y
+    return button;                            # start, dpup, a plain stick
+}
+```
+
+Draw ✕○□△ as images or with a font that has them; the default font has no
+glyph for them. A PlayStation prompt reads best in the shapes' own colours
+(cross blue, circle red, square pink, triangle green), an Xbox one in A green,
+B red, X blue, Y yellow, and a Nintendo one in a single colour.
+`getGamepadType()` is for the rest of the picture: which pad to draw on a
+CONTROLS page, "OPTIONS" or "MENU" for `"start"`.
+
+`love.joystick.setVibration(id, 0.8, 0.3, 0.2)` is a stomp; `(1, 1, 0.4)`
+a blast. Check `hasVibration(id)` before offering a rumble setting.
 
 ## Vector art (SVG) — `src/graphics/svg.c`
 
@@ -1040,7 +1110,10 @@ file through `stdio`, not PhysFS — so a path chosen this way loads as it is.
 ## Timer — `src/fhapi/timer.c`
 
 `love.timer.getTime`, `getDelta`, `getFPS`, `getAverageDelta`,
-`love.timer.sleep(ms)`.
+`love.timer.sleep(ms)`. `sleep` takes milliseconds (a fraction is cut off);
+a negative count sleeps 0 ms, as in LOVE, so `sleep(budget - spent)` in a
+frame limiter is safe when a frame ran long. No count, an infinite or NaN one,
+or one past 2^32 - 1 is a script error.
 
 ## UI — `src/fhapi/ui.c`
 

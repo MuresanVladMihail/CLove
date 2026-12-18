@@ -118,6 +118,21 @@ renderer, and the differences are small and in a few places:
   no `GL_TEXTURE_LOD_BIAS`; `glGetTexLevelParameteriv` (ES 3.1) is not
   called -- level 0 is assumed uploaded, which every caller does first.
 
+**The 3D scenes** (`CLOVE_3D`: `love.scene`, `love.model`, GLB models,
+Box3D) build for iOS with `platform/ios/build_ios.sh --3d`. Their renderer
+(`src/scene3d/render.c`) is GL 3.3 core of the same kind, so it differs on
+ES only in its shaders' first line: `#version 300 es` and highp floats and
+ints in both stages (a uniform both stages declare, such as `layer`, must
+have one precision on ES or the program does not link). Under the Xcode
+generator `-Wshorten-64-to-32` is on, and the scene sources build with
+`-Werror`, so their size conversions are explicit. `tests/ios_3d/run.sh`
+checks it in the simulator (CI: "3D scenes on the simulator"); Artisan
+Workshop is the game that needs it. In the simulator's software renderer
+the Orbit harbor seen at eye level (tests/golden/scenes/3d_world.fh) loses
+some large sky triangles that desktop GL draws at the same size; a scene
+seen from above, as the test and Artisan Workshop draw, loses nothing. Not
+yet seen on a device.
+
 Why not Metal now: OpenGL ES still ships in the iOS 27.3 SDK, runs on the
 GPU on devices, and keeps one renderer for every platform. Rewriting the
 renderer for Metal (or SDL_GPU) is a project of its own; ANGLE (GLES over
@@ -150,6 +165,12 @@ reporting window sizes exactly as before.
   demand, trailing `/`. On iOS the engine makes it PhysFS's write directory
   before `main.fh` runs. Check with
   `xcrun simctl get_app_container <udid> <bundle id> data`.
+- What the player should be able to take out of the game (a picture of
+  their work) goes to `<container>/Documents/`
+  (`love.filesystem.getHomeDirectory() .. "/Documents"`), and
+  `build_ios.sh --files` shows that folder in the Files app ("On My iPhone"
+  -> the app: `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`).
+  The Files app never shows the save directory.
 
 ### 2.6 App lifecycle
 
@@ -1191,7 +1212,9 @@ Verified:
 Open issues found on the way (not fixed, outside this worker's scope or
 needing a decision):
 
-- **FH joystick callbacks never fire, on any platform.**
+- **FH joystick callbacks never fire, on any platform.** (Fixed since, in
+  0.8.0: the callbacks fire, the engine keeps every connected pad, and
+  tests/fh/test_gamepad.fh checks both with virtual pads; see CHANGELOG.md.)
   `joystick_buttonDown/Up` (src/joystick.c) only call the Lua callbacks.
   `fh_joystick_pressed/released` exist but nothing calls them. On top of
   that, `joystick_added` keeps a single slot and never updates the count,

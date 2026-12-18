@@ -20,6 +20,16 @@ version 0.8.0 not yet released
 	(run_tests_sim.sh's new "# ios-console:" lines, with SDL's CoreAudio
 	driver). Desktop sound is unchanged; the key only does something on
 	iOS.
+* added: the 3D scenes on iOS. platform/ios/build_ios.sh --3d builds the
+	app with CLOVE_3D (love.scene, love.model, GLB models, Box3D); the
+	scene shaders take the GLSL ES 3.00 version line and highp precision
+	on OpenGL ES, and the scene sources build under Xcode's 64-to-32-bit
+	warnings. tests/ios_3d/run.sh draws a GLB from above in the iOS
+	Simulator and checks the screen; CI runs it and an unsigned device
+	build with 3D.
+* added: platform/ios/build_ios.sh --files (CLOVE_IOS_FILES): the app's
+	Documents folder shows in the Files app, for what a game writes there
+	for the player to keep.
 * fixed: on iOS, a signed device build that only changed the game's files
 	(an incremental build) left the app with a broken signature ("a sealed
 	resource is missing or invalid"), and the phone refused to launch it.
@@ -108,6 +118,74 @@ version 0.8.0 not yet released
 	platform/ios/run_tests_sim.sh runs the FH test suite in a simulator,
 	one app with every test, and .github/workflows/ios.yml runs it in CI.
 	Decisions, state and open risks: docs/IOS_PORT.md.
+* added: gamepad kinds, button labels and vibration for FH games.
+	love.joystick.getGamepadType(id) is SDL's name for the pad: "ps3",
+	"ps4", "ps5", "xbox360", "xboxone", "switchpro", "joyconleft",
+	"joyconright", "joyconpair", "gamecube", "steam", "standard" (a pad SDL
+	knows no kind of), "unknown" for a joystick that is not a gamepad.
+	love.joystick.getButtonLabel(id, button) is what is printed on a
+	button: "a", "b", "x", "y", "cross", "circle", "square", "triangle", or
+	"unknown". CLove's "a", "b", "x", "y" are positions (south, east, west,
+	north), so a game draws the prompt from the label: cross on a
+	PlayStation pad's "a", A on a Switch pad's "b".
+	love.joystick.setVibration(id, low, high, seconds) rumbles the two
+	motors at 0..1 for that long (SDL stops at 65.535 s); 0 seconds stops
+	it, where SDL's 0 ms would rumble until told otherwise. It returns
+	whether the pad took it, false on a pad with no motors even for a stop,
+	and love.joystick.hasVibration(id) says whether it can.
+	love.joystick.getJoysticks() lists the ids of the connected joysticks,
+	in the order they came: SDL's ids start at 1 and are not indices.
+	tests/fh/test_gamepad.fh, with five virtual pads (a plain stick and a
+	DualSense there from the start, then an Xbox Series pad, a Switch Pro
+	and a second stick) that tools/check.sh plugs in through SDL's virtual
+	joystick driver (CLOVE_TEST_INPUT=gamepad, tests/input/gamepad.c). It
+	times the rumbles, releases a gamepad button and unplugs the first pad
+	in the list and one in the middle.
+* fixed: love_joystickpressed(j) and love_joystickreleased(j) never reached
+	an FH game: the engine passed joystick buttons to the Lua callbacks
+	only. Now j = [id, button] with an integer id; button is the gamepad
+	button's name ("a", "dpup", "touchpad", ...) for a gamepad, once per
+	press, and the raw button number for a joystick that is not one.
+	Unplugging a pad releases the buttons it held.
+* fixed: love.joystick kept room for one joystick and its count was the
+	number plugged in at start, never updated. A pad plugged in after the
+	start was invisible to every call (Bluetooth pads usually are), a later
+	one took the first one's place, two at the start read past the end of
+	the list (Stuck in the Box stayed keyboard-only then), unplugging left
+	the pad open, and quitting with a pad that was there at the start
+	dereferenced a null pointer. The engine now keeps every connected pad,
+	in the order they came, and love_load sees those that were plugged in
+	before the game started. isConnected() of an id that is not there no
+	longer prints an error. An id that is no id (-1, 1.5, 2^40, NaN) went
+	straight into a cast to SDL's unsigned 32-bit id, which C leaves
+	undefined; every call refuses it now, and isConnected() says false.
+* fixed: love.joystick.isDown(id, name) on a gamepad read the raw button
+	with the gamepad button's number, which is another button on a pad
+	whose driver orders them differently (DirectInput puts square first). It
+	reads the gamepad button through SDL's mapping now; a number is still
+	the raw button. A name that is no button is an error instead of "a".
+	The names are SDL's, so "misc1", "paddle1".."paddle4", "touchpad" and
+	"misc2".."misc6" work too.
+* fixed: love.timer.sleep(ms) read an argument that was not there when it
+	was given none, and cast the milliseconds to a short on their way to
+	SDL_Delay's unsigned 32 bits, so sleep(-1) or sleep(40000) slept for
+	about 49 days. A negative count sleeps 0 ms now, as LOVE's does, so a
+	frame limiter's sleep(budget - spent) that dips below 0 is safe; a
+	missing or non-finite count, or one past 2^32 - 1, is an error.
+	tests/fh/test_timer_sleep.fh.
+* fixed: an error in an input, window or lifecycle callback (love_keypressed,
+	love_mousepressed, love_touchpressed, love_joystickpressed, love_focus,
+	love_resize, ...), in love_config or in a love_quit asked by the
+	window's close button was reported wrapped in itself, "error:
+	main.fh:2:30: error: boom", with its traceback twice: the engine set
+	or printed the error from its own rendered text first, and fh_get_error()
+	renders into the buffer it reads. And the rest of the frame's input
+	still ran the script, on top of the failed call, so a second failure
+	replaced the first one's message. The error is reported once as it
+	happened now, and no callback runs after it (src/fhapi/callback.c);
+	love_quit() still gets its chance to clean up when the loop is over.
+	tests/callback_error/run.sh, which tools/check.sh runs with a burst of
+	each kind of input.
 * added: touch input on every platform with a touch screen. The callbacks
 	love_touchpressed(t), love_touchmoved(t) and love_touchreleased(t), with
 	t = [id, x, y, dx, dy, pressure] (id a small integer, the same while the

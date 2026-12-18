@@ -24,6 +24,8 @@
 
 #include "touch.h"
 
+#include "callback.h"
+
 #include "../include/touch.h"
 #include "../include/utils.h"
 
@@ -43,7 +45,7 @@ enum { POLL_ID, POLL_X, POLL_Y, POLL_PRESSURE, POLL_ARG_COUNT };
 static void call_touch(const char *name, int id, double x, double y, double dx, double dy,
                        float pressure) {
     struct fh_program *prog = moduleData.prog;
-    if (!prog || !fh_function_exists(prog, name)) {
+    if (!fh_callback_wanted(prog, name)) {
         return;
     }
 
@@ -58,12 +60,7 @@ static void call_touch(const char *name, int id, double x, double y, double dx, 
     items[TOUCH_DX] = fh_new_number(dx);
     items[TOUCH_DY] = fh_new_number(dy);
     items[TOUCH_PRESSURE] = fh_new_number(pressure);
-
-    /* Like the mouse callbacks: an error in the callback stops the game with
-     * its message, through the main loop. */
-    if (fh_call_function(prog, name, &t, 1, NULL) < 0) {
-        fh_set_error(prog, "%s", fh_get_error(prog));
-    }
+    fh_callback_call(prog, name, &t, 1);
 }
 
 void fh_touch_pressed(int id, double x, double y, double dx, double dy, float pressure) {

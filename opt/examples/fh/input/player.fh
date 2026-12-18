@@ -11,7 +11,7 @@ let TRAIL_MAX = 400;      # points, as flat x/y pairs
 fn Player(x, y, bounds) {
 	let self = { "x": x, "y": y, "trail": true, "path": [] };
 
-	self.axis_input = fn(stick) {
+	self.axis_input = fn(pad) {
 		let dx = 0.0;
 		let dy = 0.0;
 
@@ -20,15 +20,20 @@ fn Player(x, y, bounds) {
 		if (love.keyboard.isDown("up") || love.keyboard.isDown("w")) { dy = dy - 1.0; }
 		if (love.keyboard.isDown("down") || love.keyboard.isDown("s")) { dy = dy + 1.0; }
 
-		# A gamepad stick, if one is plugged in. The small values around
-		# centre are dead zone, not intent.
-		if (stick && love.joystick.isConnected(0)) {
-			let ax = love.joystick.getAxis(0, 0);
-			let ay = love.joystick.getAxis(0, 1);
-			if (ax * ax + ay * ay > DEAD_ZONE2) {
-				dx = dx + ax;
-				dy = dy + ay;
-			}
+		# A gamepad's left stick, if one is plugged in (pad is its id, or -1).
+		# The small values around centre are dead zone, not intent.
+		let ax = 0.0;
+		let ay = 0.0;
+		if (pad >= 0 && love.joystick.isGamepad(pad)) {
+			ax = love.joystick.getGamepadAxis(pad, 0);
+			ay = love.joystick.getGamepadAxis(pad, 1);
+		} elif (pad >= 0 && love.joystick.getAxisCount(pad) >= 2) {
+			ax = love.joystick.getAxis(pad, 0);    # a plain joystick: its first two
+			ay = love.joystick.getAxis(pad, 1);
+		}
+		if (ax * ax + ay * ay > DEAD_ZONE2) {
+			dx = dx + ax;
+			dy = dy + ay;
 		}
 		return [dx, dy];
 	};
@@ -52,8 +57,8 @@ fn Player(x, y, bounds) {
 		return 0;
 	};
 
-	self.update = fn(dt, stick) {
-		let move = self.axis_input(stick);
+	self.update = fn(dt, pad) {
+		let move = self.axis_input(pad);
 		let dx = move[0] * SPEED * dt;
 		let dy = move[1] * SPEED * dt;
 

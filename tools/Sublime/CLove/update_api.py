@@ -110,10 +110,10 @@ CALLBACKS = [
      'y is a number'),
     ('love_joystickpressed',
      'fn love_joystickpressed(j) {\n\t# j = [id, button]\n\t$0\n}',
-     'j is the array [id, button]'),
+     'j is the array [id, button]; button is a name ("a", "dpup") on a gamepad, a number on a plain joystick'),
     ('love_joystickreleased',
      'fn love_joystickreleased(j) {\n\t# j = [id, button]\n\t$0\n}',
-     'j is the array [id, button]'),
+     'j is the array [id, button]; button is a name on a gamepad, a number on a plain joystick'),
 ]
 
 # config.fh keys read by fh_config_load() in src/fhapi/config.c.
