@@ -10,7 +10,6 @@
 
 #include <stdbool.h>
 
-#include "gl.h"
 #include "vector.h"
 #include "quad.h"
 #include "image.h"

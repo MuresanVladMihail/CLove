@@ -2,7 +2,6 @@
 #include "../include/graphics.h"
 #include "../include/vertex.h"
 #include "backend/backend.h"
-#include "backend/gl/gl_bridge.h" /* bridge: until 0c (the colour texture's GL name) */
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -20,7 +19,6 @@ bool graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
     c->color = clove_gfx->texture_new(&desc);
     c->target = c->color ? clove_gfx->target_new(c->color, false) : NULL;
     graphics_bindScreen();
-    graphics_checkGLError("graphics_Canvas_new");
     if (!c->target) { /* the backend said why; the caller reports it */
         clove_gfx->texture_free(c->color);
         c->color = NULL;
@@ -28,7 +26,6 @@ bool graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
         return false;
     }
 
-    c->image.texID = clove_gfx_gl_texture_name(c->color); /* bridge: until 0c step 8 */
     /* The canvas owns the texture (gfx stays NULL: graphics_Image_free()
      * does not free it). It reads back as texture_new() made it: linear,
      * and repeating, GL's own wrap, which no setFilter() ever clamped. */
@@ -66,7 +63,6 @@ void graphics_Canvas_free(graphics_Canvas *canvas) {
     canvas->gfx = NULL;
     canvas->target = NULL;
     canvas->color = NULL;
-    canvas->image.texID = 0;
     canvas->image.texture = NULL;
 }
 

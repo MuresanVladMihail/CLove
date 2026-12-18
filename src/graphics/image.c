@@ -19,7 +19,6 @@
 #include "../include/svg.h"
 #include "../include/utils.h"
 #include "backend/backend.h"
-#include "backend/gl/gl_bridge.h" /* bridge: until 0c step 8 (the texture's GL name) */
 
 #include <string.h>
 
@@ -119,9 +118,7 @@ static void graphics_Image_freeTexture(graphics_Image *img) {
     }
     img->texture = NULL;
     img->gfx = NULL;
-    img->texID = 0;
     if (img->ref) {
-        img->ref->texID = 0;
         img->ref->texture = NULL;
     }
 }
@@ -158,9 +155,7 @@ static bool graphics_Image_replaceTexture(graphics_Image *img, int w, int h,
     img->ref = ref;
     img->texture = made;
     img->gfx = clove_gfx;
-    img->texID = clove_gfx_gl_texture_name(made); /* bridge: until 0c step 8 */
     if (img->ref) {
-        img->ref->texID = img->texID;
         img->ref->texture = made;
     }
     img->format = (int)format;
@@ -233,7 +228,6 @@ static int graphics_Image_rasterizeVector(graphics_Image *img, float scale) {
         graphics_Texture_setWrap(img->texture, &img->filter, &img->wrap);
     }
     graphics_Texture_refreshMipmaps(img->texture, &img->filter);
-    graphics_checkGLError("vector image upload");
 
     img->texWidth = w;
     img->texHeight = h;
@@ -319,7 +313,6 @@ bool graphics_Image_new_with_ImageData(graphics_Image *dst, image_ImageData *dat
     dst->format = -1;
     dst->filter = graphics_Texture_newFilter;
     dst->wrap = defaultWrap;
-    dst->texID = 0;
     dst->path = NULL;
     dst->width = 0;
     dst->height = 0;
@@ -370,7 +363,6 @@ bool graphics_Image_refresh(graphics_Image *img, image_ImageData *data) {
     }
 
     graphics_Texture_setFilter(img->texture, &defaultFilter, &img->filter, &img->wrap);
-    graphics_checkGLError("image upload");
     return uploaded;
 }
 

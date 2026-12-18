@@ -25,7 +25,6 @@
 #include "../include/shader.h"
 #include "../include/batch.h"
 #include "backend/backend.h"
-#include "backend/gl/gl_bridge.h" /* bridge: until 0c step 8 (a page's GL name) */
 #include "vera_ttf.c"
 
 #include FT_GLYPH_H
@@ -99,7 +98,6 @@ static void graphics_GlyphMap_newTexture(graphics_GlyphMap *map) {
         graphics_Texture_setFilter(page, &filter, &map->filters[n], &wrap);
     }
     ++map->numTextures;
-    graphics_checkGLError("glyph page");
 }
 
 static graphics_Glyph const *graphics_Font_findGlyph(graphics_Font *font, unsigned unicode) {
@@ -331,7 +329,7 @@ static bool prepareBatches(graphics_Font *font, size_t chars) {
         }
         moduleData.batches = newData;
         for (int i = moduleData.batchcapacity; i < pages; ++i) {
-            /* Only texID/width/height are filled in (below), so the rest (the
+            /* Only texture/width/height are filled in (below), so the rest (the
              * vector-art fields among them) has to start out zeroed. */
             graphics_Image *img = calloc(1, sizeof(graphics_Image));
             if (!img) {
@@ -353,7 +351,6 @@ static bool prepareBatches(graphics_Font *font, size_t chars) {
         }
         graphics_Image *img = (graphics_Image *) batch->texture;
         img->texture = font->glyphs.textures[i];
-        img->texID = clove_gfx_gl_texture_name(font->glyphs.textures[i]); /* bridge: until 0c */
         img->width = font->glyphs.textureWidth;
         img->height = font->glyphs.textureHeight;
     }

@@ -12,7 +12,6 @@
 #include <string.h>
 
 #include "../include/graphics.h"
-#include "../include/gl.h"
 #include "../include/utils.h"
 #include "../include/vector.h"
 #include "../include/matrixstack.h"
@@ -205,40 +204,6 @@ SDL_Window *graphics_getWindow(void) {
         return moduleData.window;
 
     return NULL;
-}
-
-bool graphics_isGLDebug(void) { return moduleData.glDebug; }
-
-static const char *glErrorName(GLenum err) {
-    switch (err) {
-    case GL_INVALID_ENUM:
-        return "GL_INVALID_ENUM";
-    case GL_INVALID_VALUE:
-        return "GL_INVALID_VALUE";
-    case GL_INVALID_OPERATION:
-        return "GL_INVALID_OPERATION";
-    case GL_INVALID_FRAMEBUFFER_OPERATION:
-        return "GL_INVALID_FRAMEBUFFER_OPERATION";
-    case GL_OUT_OF_MEMORY:
-        return "GL_OUT_OF_MEMORY";
-    default:
-        return "unknown";
-    }
-}
-
-int graphics_checkGLError(const char *where) {
-    if (!moduleData.glDebug || !moduleData.isCreated) {
-        return 0;
-    }
-    /* glGetError hands back one flag per call; a few at most are set. */
-    enum { MOST_FLAGS = 8 };
-    int count = 0;
-    GLenum err;
-    while ((err = glGetError()) != GL_NO_ERROR && count < MOST_FLAGS) {
-        printf("CLove GL error: %s (0x%04X) at %s\n", glErrorName(err), (unsigned)err, where);
-        count++;
-    }
-    return count;
 }
 
 /* A .app bundle's Info.plist makes the process a regular app, Dock icon and
@@ -810,7 +775,6 @@ void graphics_swap(void) {
     if (!moduleData.hasWindow) {
         return;
     }
-    graphics_checkGLError("end of frame");
     if (moduleData.hidden) {
         graphics_presentHidden();
     } else {
@@ -1416,7 +1380,6 @@ static unsigned char *graphics_readScreen(int w, int h) {
         free(pixels); /* rows top-down, resolved: the backend's read */
         pixels = NULL;
     }
-    graphics_checkGLError("captureScreenshot");
     return pixels;
 }
 

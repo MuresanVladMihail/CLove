@@ -9,6 +9,7 @@
 
 #include "../include/mesh.h"
 #include "../include/geometry.h"
+#include "../include/utils.h"
 #include "backend/backend.h"
 #include <stdlib.h>
 

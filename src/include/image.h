@@ -11,7 +11,6 @@
 #include <stdbool.h>
 
 #include "imagedata.h"
-#include "gl.h"
 #include "vector.h"
 #include "quad.h"
 #include "gltools.h"
@@ -19,13 +18,12 @@
 struct clove_gfx_backend;
 struct clove_gfx_texture;
 
-/* The GL name an image's texture has now, shared with the shader texture
+/* The texture an image has now, shared with the shader texture
  * units it was sent to: an image that makes a new texture (a refresh with
  * data of another size, a vector re-rasterize) updates it, and a freed image
- * sets it to 0, so a shader never samples a deleted name. Freed with its
+ * sets it to NULL, so a shader never samples a freed texture. Freed with its
  * last holder. */
 typedef struct graphics_TextureRef {
-    unsigned int texID;
     struct clove_gfx_texture *texture; /* what a shader's slot samples */
     int holders;
 } graphics_TextureRef;
@@ -34,12 +32,10 @@ graphics_TextureRef *graphics_TextureRef_retain(graphics_TextureRef *ref);
 void graphics_TextureRef_release(graphics_TextureRef *ref);
 
 typedef struct {
-    // The graphics backend's texture, the backend that made it (an image freed
-    // after the graphics shut down still frees it), and its GL name for the
-    // raw-GL draws of phase 0c (bridge: until 0c step 8).
+    // The graphics backend's texture, and the backend that made it (an image
+    // freed after the graphics shut down still frees it).
     struct clove_gfx_texture *texture;
     const struct clove_gfx_backend *gfx;
-    unsigned int texID;
     // The name shaders hold (NULL for a canvas's or a glyph page's image).
     graphics_TextureRef *ref;
     // What getFilter()/getWrap() read back (gltools.h).

@@ -200,14 +200,12 @@ static void lifecycle_callback(lifecycle_Event event) {
         set_focus(false);
         break;
     case LIFECYCLE_DID_ENTER_BACKGROUND:
-#ifdef CLOVE_ES
         /* Drain what the last frame sent before iOS takes the GPU
-         * away: a device kills an app that has GL work in flight, or
-         * issues any, in the background. */
+         * away: a device kills an app that has GPU work in flight, or
+         * issues any, in the background. Only mobile systems send this. */
         if (graphics_getWindow()) {
             graphics_finish();
         }
-#endif
         audio_suspend();
         touch_releaseAll();
         visible_callback(false);
@@ -327,11 +325,7 @@ static int clove_fail(void) {
  * clove_finish()'s GL teardown may run either. graphics_init() printed why;
  * someone who started the game from a desktop icon sees no terminal, so the
  * reason is also shown in a message box (not under the test runner). */
-#ifdef CLOVE_ES
-#define CLOVE_GL_NEEDED "OpenGL ES 3.0"
-#else
-#define CLOVE_GL_NEEDED "OpenGL 3.3"
-#endif
+#define CLOVE_GL_NEEDED "OpenGL 3.3 (OpenGL ES 3.0 on a phone)"
 
 static int clove_fail_graphics(void) {
     static const char message[] =

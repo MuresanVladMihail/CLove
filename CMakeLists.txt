@@ -422,10 +422,6 @@ include(cmake/gfx_gl.cmake)
 list(APPEND SOURCE_FILES src/graphics/backend/backend.c)
 if(CLOVE_GFX_GL)
     set(CLOVE_GFX_LIBRARIES clove_gfx_gl)
-else()
-    # Until phase 0c ends, shared code still draws with raw GL through the GL
-    # backend's bridge (src/graphics/backend/gl/gl_bridge.h).
-    message(FATAL_ERROR "clove needs the GL backend until phase 0c: -DCLOVE_GFX_GL=ON")
 endif()
 
 # The Metal backend and its test driver (CLOVE_GFX_METAL, Apple only, off by

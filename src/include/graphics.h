@@ -14,8 +14,8 @@
 #include "quad.h"
 
 #include "../3rdparty/SDL3/include/SDL3/SDL.h"
-#include "../include/gl.h"
 #include "../graphics/backend/backend.h"
+#include "utils.h"
 
 /*
  * The width of the window in pixels
@@ -253,12 +253,6 @@ void graphics_shear(float kx, float ky);
  * app's Documents folder (see image_writePath()). */
 int graphics_captureScreenshot(const char *path);
 
-/* CLOVE_GL_DEBUG=1 in the environment: glGetError is checked at the end of
- * every frame and after uploads, and the GL limits are printed at start.
- * graphics_checkGLError() prints what it finds, tagged with `where`, and
- * returns how many errors; without CLOVE_GL_DEBUG it does nothing at all. */
-bool graphics_isGLDebug(void);
-int graphics_checkGLError(const char *where);
 
 /* Points the 2D projection and the GL viewport at a window of this size,
  * without touching the window itself. What a user-driven resize needs: SDL has

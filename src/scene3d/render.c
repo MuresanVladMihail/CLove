@@ -2,6 +2,7 @@
 #include "scene.h"
 #include "frustum.h"
 #include "../include/graphics.h"
+#include "../include/gl.h" /* raw GL until W3 (docs 12) */
 #include "../include/filesystem.h"
 #include "../include/stb_image.c"
 #define CGLTF_IMPLEMENTATION
