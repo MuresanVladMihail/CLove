@@ -56,7 +56,11 @@ enum {
     GT_TRAIT_PIPELINE_CACHE = 1u << 5,
     /* gl_FragCoord.y counts from the top of the screen (Metal); without it,
      * from the bottom (GL). Canvases count from their top on both. */
-    GT_TRAIT_FRAGCOORD_TOP = 1u << 6
+    GT_TRAIT_FRAGCOORD_TOP = 1u << 6,
+    /* A fragment input no vertex output feeds is refused at shader_new
+     * (Metal, through glslang's cross-stage checks). Without it either
+     * outcome is right: Mesa's GL links such a pair, as master hands it out. */
+    GT_TRAIT_STRICT_LINK = 1u << 7
 };
 
 /* A backend under test, as its driver describes it. */
