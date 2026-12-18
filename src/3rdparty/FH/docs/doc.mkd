@@ -200,6 +200,22 @@ c.next();
 print(c.read());   # 2
 ```
 
+Closures made in a loop: every round of a `while`, `for` or `repeat` gets
+its own copy of the variables declared with `let` inside the loop body, so
+each closure keeps the values of the round that made it. The loop variable
+of a `for` is different: it is declared once, before the first round, so
+every closure that captures it sees the same variable and, after the loop,
+its last value. Copy it into the body to keep one value per round:
+
+```
+let fs = [];
+for (let i = 0; i < 3; i = i + 1) {
+    let j = i;                        # a new j every round
+    append(fs, fn() { return j; });   # fs[0]() is 0, fs[2]() is 2
+}
+# `fn() { return i; }` instead would give 3 for all three
+```
+
 A function definition can carry a docstring, retrievable with
 `docstring(fn)`:
 
@@ -680,7 +696,7 @@ while (k != null) {
 | `string_find(s, needle)` | Returns the byte index of the first occurrence of `needle` in `s`, or `-1` if not found. |
 | `string_match(s, pattern)` | Matches `s` against a regex `pattern` (see `src/regex/re.c`); returns the match index, or `null` if no match. |
 | `string_reverse(s)` | Returns `s` reversed. |
-| `string_substr(s, start, len)` | Returns the `len`-byte substring of `s` starting at byte `start`. |
+| `string_substr(s, start, len)` | Returns the `len`-byte substring of `s` starting at byte `start`; a `len` past the end of `s` stops at the end. |
 | `string_char(x)` | A digit ⇄ character helper, **not general character indexing**: if `x` is a string, returns the integer value of its first character treated as an ASCII digit (`ord(x[0]) - ord('0')`); if `x` is an integer `0-9`, returns the 1-character string for that digit. |
 | `string_trim(s)` | Returns `s` with leading/trailing whitespace removed. |
 | `string_format(fmt, ...)` | Like `printf` but returns a string instead of printing. Specifiers: `%d`/`%u`/`%x` (integer), `%f`/`%g` (float), `%s`/`%c` (string), `%%`. |
