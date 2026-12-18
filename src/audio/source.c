@@ -7,56 +7,57 @@
 #   under the terms of the MIT license. See LICENSE.md for details.
 */
 
-
 #include "../include/utils.h"
 #include "../include/source.h"
-
+#include "../include/audiooutput.h"
 
 void audio_SourceCommon_init(audio_SourceCommon *source) {
 
     source->loop = false;
+    source->state = audio_SourceState_stopped;
 
     ALenum err; // openAL error checker
 
-	alGenSources(1, &source->source);
-	err = alGetError();
+    /* OpenAL keeps the first error until someone asks, so whatever an earlier
+     * call left would count against alGenSources(). */
+    (void)alGetError();
+    alGenSources(1, &source->source);
+    err = alGetError();
 
-	if (err != AL_NO_ERROR) {
-		clove_error("Error: Could not generate openAL source \n");
+    if (err != AL_NO_ERROR) {
+        clove_error("Error: Could not generate openAL source \n");
         return;
     }
 
-	source->state = audio_SourceState_stopped;
+    alSourcef(source->source, AL_PITCH, 1);
+    err = alGetError();
 
-	alSourcef(source->source, AL_PITCH, 1);
-	err = alGetError();
+    if (err != AL_NO_ERROR)
+        clove_error("Error: Could not set openAL pitch \n");
 
-	if (err != AL_NO_ERROR)
-		clove_error("Error: Could not set openAL pitch \n");
+    alSourcef(source->source, AL_GAIN, 1);
+    err = alGetError();
 
-	alSourcef(source->source, AL_GAIN, 1);
-	err = alGetError();
+    if (err != AL_NO_ERROR)
+        clove_error("Error: Could not set openAL gain \n");
 
-	if (err != AL_NO_ERROR)
-		clove_error("Error: Could not set openAL gain \n");
+    alSource3f(source->source, AL_POSITION, 0.0f, 0.0f, 0.0f);
+    err = alGetError();
 
-	alSource3f(source->source, AL_POSITION, 0.0f, 0.0f, 0.0f);
-	err = alGetError();
+    if (err != AL_NO_ERROR)
+        clove_error("Error: Could not set openAL position \n");
 
-	if (err != AL_NO_ERROR)
-		clove_error("Error: Could not set openAL position \n");
+    alSource3f(source->source, AL_VELOCITY, 0.0f, 0.0f, 0.0f);
+    err = alGetError();
 
-	alSource3f(source->source, AL_VELOCITY, 0.0f, 0.0f, 0.0f);
-	err = alGetError();
+    if (err != AL_NO_ERROR)
+        clove_error("Error: Could not set openAL velocity \n");
 
-	if (err != AL_NO_ERROR)
-		clove_error("Error: Could not set openAL velocity \n");
+    alSourcei(source->source, AL_LOOPING, AL_FALSE);
+    err = alGetError();
 
-	alSourcei(source->source, AL_LOOPING, AL_FALSE);
-	err = alGetError();
-
-	if (err != AL_NO_ERROR)
-		clove_error("Error: Could not set openAL looping \n");
+    if (err != AL_NO_ERROR)
+        clove_error("Error: Could not set openAL looping \n");
 }
 
 void audio_SourceCommon_setLooping(audio_SourceCommon *source, bool value){
@@ -76,10 +77,18 @@ void audio_SourceCommon_stop(audio_SourceCommon *source) {
   alSourceStop(source->source);
 }
 
+/* mojoAL hands play() to its mixer thread, which then loads the source's
+ * buffer into the source's SDL stream without a lock. Deleting the source
+ * frees that stream, and lets go of the buffer, so a source dropped right
+ * after play() took the mixer down with it: the mixer is kept out meanwhile.
+ * Once deleted, it is stopped and has no stream or buffer, and the mixer
+ * passes over it. */
 void audio_SourceCommon_free(audio_SourceCommon *source) {
-  audio_SourceCommon_stop(source);
-  alSourcei(source->source, AL_BUFFER, AL_NONE);
-  alDeleteSources(1, &source->source);
+    audio_lockMixer();
+    audio_SourceCommon_stop(source);
+    alSourcei(source->source, AL_BUFFER, AL_NONE);
+    alDeleteSources(1, &source->source);
+    audio_unlockMixer();
 }
 
 audio_SourceState audio_SourceCommon_getState(audio_SourceCommon const *source) {

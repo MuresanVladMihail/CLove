@@ -35,6 +35,29 @@ version 0.8.0 not yet released
 * fixed: love.mouse.setPosition()/setX()/setY() in a hidden run no longer
 	moves the real pointer: SDL warps it even for a window not on screen. The
 	game and the built-in UI get the motion event a warp would send instead.
+* fixed: a crash, now and then, when a sound was freed just after play():
+	one the game dropped as soon as it played it, when the garbage
+	collector came by at once, or one played just before the game quit.
+	mojoAL hands play() to its mixer thread, which then loads the source
+	without a lock, and the garbage collector deleted the source meanwhile:
+	the mixer read its freed stream (a segmentation fault, or a hang on a
+	mutex in freed memory). CLove now keeps the mixer out while it deletes
+	a source. test_audio_wav crashed on a CI runner this way.
+	tests/audio_free, run by tools/check.sh with the dummy device mixing
+	without pause, crashed or hung in 5 runs of 5 before the fix.
+* fixed: a static source made right after another was collected could start
+	as "playing": play() then did nothing and it was never heard. Freeing a
+	static source left an OpenAL error behind, and the next source made took
+	it for its own and stopped setting itself up. New test
+	test_audio_source_after_gc.
+* fixed: test_audio_stream_tell_loop failed now and then on CI's macOS Intel
+	runner with "nothing was compared with the sound". It read tell() once a
+	frame and stopped after three loops, and comparing with the tone takes
+	two readings within 0.15 s of a loop, so frames that far apart left it
+	with nothing to compare. It now reads tell() about every millisecond for
+	part of each frame, and runs until it has compared at least three times
+	with the tone and three times with the silence, for at most 20 s, with a
+	message saying how far it got.
 * fixed: tests/audio_device failed now and then on a slow CI runner
 	(macOS Intel) with nothing wrong: SDL's dummy device keeps an uneven
 	pace, and the speed after the format change came out 1.42 times the
