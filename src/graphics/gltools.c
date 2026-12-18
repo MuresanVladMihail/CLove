@@ -38,8 +38,9 @@ float graphics_Texture_getMaxAnisotropy(void) {
  * setFilter(filter): the modes as GL's filters name them (min "none" is
  * nearest, any mip mode but none and nearest is linear), the LOD bias only
  * with a mip filter on a GL that has it (desktop), the anisotropy as GL
- * clamped it, 1 without the extension; a NaN, which GL refuses, leaves the
- * anisotropy as it was. */
+ * clamped it, 1 without the extension. A NaN anisotropy leaves it as it was:
+ * what a GL does with one differs (Mesa stores its largest), the backend
+ * sends none (docs 5.14). */
 static graphics_Filter graphics_Texture_stored(const graphics_Filter *previous,
                                                const graphics_Filter *filter) {
     clove_gfx_caps caps;
@@ -90,6 +91,13 @@ static clove_gfx_sampler graphics_Texture_sampler(const graphics_Filter *stored,
 void graphics_Texture_setFilter(struct clove_gfx_texture *texture, const graphics_Filter *filter,
                                 graphics_Filter *stored, graphics_Wrap *wrap) {
     *stored = graphics_Texture_stored(stored, filter);
+    if (!texture) {
+        /* No level 0 (an image the backend could not make: 0 x 0, past the
+         * largest texture): master then set no mip filter, and read back
+         * none with no bias. */
+        stored->mipmapMode = graphics_FilterMode_none;
+        stored->mipmapLodBias = 0.0f;
+    }
     wrap->horMode = graphics_WrapMode_clamp;
     wrap->verMode = graphics_WrapMode_clamp;
     if (!clove_gfx || !texture) {

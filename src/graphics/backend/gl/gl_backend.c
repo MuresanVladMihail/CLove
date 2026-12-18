@@ -1946,8 +1946,8 @@ static GLint gl_min_filter(const clove_gfx_sampler *sampler) {
 
 /* #67's setAnisotropy() (gltools.c:56-65): with the extension, always, even
  * 1, clamped as clampf(a, 1, largest) = maxf(1, minf(largest, a)) with its
- * comparisons. A NaN passes clampf; GL refuses it and keeps the old value:
- * skipped here, the same state without the GL error. */
+ * comparisons. A NaN passes clampf; what GL then does depends on the driver
+ * (Mesa stores its largest): skipped here, so the old value stays (docs 5.14). */
 static void gl_texture_anisotropy(float wanted) {
     float largest = gl.caps.max_anisotropy;
     float anisotropy = largest < wanted ? largest : wanted;

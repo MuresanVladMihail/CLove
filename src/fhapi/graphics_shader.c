@@ -434,7 +434,17 @@ static int fn_love_shader_sendTexture(struct fh_program *prog,
     if (shader->referencedTextures >= graphics_getMaxTextureUnits())
         return fh_set_error(prog, "Reached maximum number, '%d' of textures per shader", graphics_getMaxTextureUnits());
 
-    shader->shader.textureUnits[shader->referencedTextures++].boundTexture = v->img->texID;
+    // Past the shader's last extra sampler a send is ignored (docs 5.14):
+    // the counter used to walk past the end of textureUnits, a heap write.
+    if (shader->referencedTextures >= shader->shader.textureUnitCount) {
+        *ret = fh_new_null();
+        return 0;
+    }
+
+    // The image's shared name, not its GL name now: the image may make a new
+    // texture later (a refresh with data of another size, a vector re-raster).
+    graphics_ShaderTextureUnit_set(&shader->shader.textureUnits[shader->referencedTextures++],
+                                   v->img->ref);
     *ret = fh_new_null();
     return 0;
 }

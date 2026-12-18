@@ -855,9 +855,10 @@ on-disk cache (§5.9). The 3D world shader's GLSL in
   - `love.image.refresh()` resets filter and wrap to the defaults
     (LINEAR/LINEAR, no mips, anisotropy 1; CLAMP).
 - **What `getFilter` returns** is what GL reports today, derived on the CPU
-  (`gltools.c:135-190`): min and mag as set; mip as set (the "no level 0 yet"
-  fallback of `gltools.c:44-47` cannot happen, since `texture_new` always
-  defines level 0); LOD bias 0 when mip is NONE or `CAP_LOD_BIAS` is unset
+  (`gltools.c:135-190`): min and mag as set; mip as set, except on an image
+  the backend could not make a texture for (0 x 0, past the largest texture),
+  which has no level 0 and reads back mip NONE, as master's "no level 0 yet"
+  fallback (`gltools.c:44-47`) made it; LOD bias 0 when mip is NONE or `CAP_LOD_BIAS` is unset
   (ES reports 0 today), else the bias last set; anisotropy clamped to
   [1, `caps.max_anisotropy`], 1 without `CAP_ANISOTROPY`.
 - **Mipmaps, GL's rule**: any texture can get a mip chain at any time.
@@ -975,7 +976,7 @@ GL calls that change in phase 0b and draw no pixel differently
   or the window's where SDL kept the window smaller; master read the window's
   size, or an offscreen screen's. They differ only for an offscreen screen
   in a window SDL kept smaller than asked.
-- `CLOVE_GL_DEBUG`: `texture_new` takes the GL errors pending before it,
+- `CLOVE_GL_DEBUG`: `texture_new` and `buffer_new` take the GL errors pending before them,
   so one left by raw GL is reported there, and the GL limits line comes
   before the modules start.
 - The default state (the initial blend quirk, the enables, the pixel
@@ -1013,11 +1014,19 @@ And in phase 0c-1 (textures and buffers), with the goldens still bit-exact:
   wrap; with a mip filter `texture_mipmaps()` follows it (master built the
   chain before setting the filters: the same texels).
 - An image refreshed with data of its size and channels is written in
-  place (`glTexSubImage2D`); data of another size or channels makes a new
-  texture, with a new GL name (master re-specified the same texture). A
-  shader sent the image before keeps the old name until phase 0c-2 moves
-  shaders, so it samples nothing there; it is the one behaviour this
-  changes, and only for that order of calls.
+  place (`glTexSubImage2D`); data of another size or channels, and a vector
+  image re-rasterized at a new scale, makes a new texture with a new GL name
+  (master re-specified the same texture), made before the old one is freed,
+  so a failure keeps the old one. A shader sent the image follows it: its
+  texture unit holds the image's shared name record
+  (`graphics_TextureRef`), which a new texture updates and a freed image
+  zeroes (`tests/fh/test_shader_texture_refresh`).
+- `getFilter()`/`getWrap()` bind nothing: master's readback bound the
+  texture on unit 0, so a textureless mesh drawn with a custom shader right
+  after one sampled that texture (the white texture of the deliberate
+  changes below ends that in phase 0c-2).
+- A NaN anisotropy leaves the anisotropy as it was: master passed it to GL,
+  where it depended on the driver (Mesa stored its largest).
 - A glyph page starts from zeros, an empty glyph uploads nothing, and a
   page with a mip filter builds its chain again before the next draw after
   new glyphs (below).

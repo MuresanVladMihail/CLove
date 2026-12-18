@@ -95,17 +95,16 @@ static void graphics_batch_makeIndexBuffer(int quadCount) {
     moduleData.indexBufferSize = quadCount;
 }
 
+/* Again after a shutdown: what an earlier start made is let go first. */
 void graphics_batch_init(void) {
-    moduleData.indices = NULL;
-    moduleData.ibo = 0;
-    moduleData.sharedIndexBufferData = NULL;
-    moduleData.indexBufferSize = 0;
+    graphics_Batch_shutdown();
     graphics_batch_makeIndexBuffer(128);
 }
 
-/* A vertex buffer of `quads` quads, nothing in it yet; 0 without one. */
+/* A vertex buffer of `quads` quads, nothing in it yet; NULL without one
+ * (none of 0 quads: Metal refuses an empty buffer). */
 static struct clove_gfx_buffer *graphics_Batch_buffer(graphics_BatchUsage usage, size_t quads) {
-    if (!clove_gfx) {
+    if (!clove_gfx || quads == 0) {
         return NULL;
     }
     return clove_gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, (clove_gfx_usage)usage,
@@ -113,23 +112,36 @@ static struct clove_gfx_buffer *graphics_Batch_buffer(graphics_BatchUsage usage,
 }
 
 /* Grown or shrunk: a new buffer in place of the old one (master
- * re-specified the same buffer), and the vertex array pointed at it. */
+ * re-specified the same buffer), and the vertex array pointed at it. When
+ * the buffer or the CPU copy cannot be made the batch keeps the size it
+ * had (emptied, as a resize empties it). */
 void graphics_Batch_changeBufferSize(graphics_Batch *batch, int newSize) {
-    CLOVE_SAFE_FREE(batch->vertexData);
-    batch->vertexData = malloc(4 * newSize * sizeof(graphics_Vertex));
-    struct clove_gfx_buffer *vertices = graphics_Batch_buffer(batch->usage, (size_t)newSize);
-    if (vertices) {
-        if (clove_gfx) {
-            clove_gfx->buffer_free(batch->vertices);
-        }
-        batch->vertices = vertices;
-        batch->vbo = clove_gfx_gl_buffer_name(vertices); /* bridge: until 0c step 8 */
-        glBindVertexArray(batch->vao);
-        graphics_Batch_attributes(batch->vbo);
-        glBindVertexArray(0);
-    }
-    batch->maxCount = newSize;
     batch->insertPos = 0;
+    if (newSize < 0) {
+        return;
+    }
+    graphics_Vertex *data = malloc(4 * (size_t)newSize * sizeof(graphics_Vertex) + 1);
+    struct clove_gfx_buffer *vertices = graphics_Batch_buffer(batch->usage, (size_t)newSize);
+    if (!data || (newSize > 0 && !vertices)) {
+        clove_error("Error: could not resize a batch to %d sprites\n", newSize);
+        free(data);
+        if (vertices) {
+            clove_gfx->buffer_free(vertices);
+        }
+        return;
+    }
+    free(batch->vertexData);
+    batch->vertexData = data;
+    if (batch->vertices && batch->gfx) {
+        batch->gfx->buffer_free(batch->vertices);
+    }
+    batch->vertices = vertices;
+    batch->gfx = vertices ? clove_gfx : NULL;
+    batch->vbo = clove_gfx_gl_buffer_name(vertices); /* bridge: until 0c step 8 */
+    glBindVertexArray(batch->vao);
+    graphics_Batch_attributes(batch->vbo);
+    glBindVertexArray(0);
+    batch->maxCount = newSize;
 
     graphics_batch_makeIndexBuffer(newSize);
 }
@@ -137,10 +149,7 @@ void graphics_Batch_changeBufferSize(graphics_Batch *batch, int newSize) {
 void graphics_Batch_new(graphics_Batch *batch, graphics_Image const *texture, size_t maxSize,
                         graphics_BatchUsage usage) {
     // Safety: make sure the shared index buffer is created before any batch VAO tries to reference
-    // it.
-    if (moduleData.indices == NULL) {
-        graphics_batch_init();
-    }
+    // it (graphics_batch_makeIndexBuffer() below grows it to this batch's size).
     batch->texture = texture;
     batch->vertexData = malloc(4 * maxSize * sizeof(graphics_Vertex));
     batch->maxCount = maxSize;
@@ -151,6 +160,7 @@ void graphics_Batch_new(graphics_Batch *batch, graphics_Image const *texture, si
     graphics_batch_makeIndexBuffer(maxSize);
 
     batch->vertices = graphics_Batch_buffer(usage, maxSize);
+    batch->gfx = batch->vertices ? clove_gfx : NULL;
     batch->vbo = clove_gfx_gl_buffer_name(batch->vertices); /* bridge: until 0c step 8 */
 
     glGenVertexArrays(1, &batch->vao);
@@ -202,7 +212,7 @@ int graphics_Batch_add(graphics_Batch *batch, graphics_Quad const *q, float x, f
 
 void graphics_Batch_set(graphics_Batch *batch, int id, graphics_Quad const *q, float x, float y,
                         float r, float sx, float sy, float ox, float oy, float kx, float ky) {
-    if (id >= batch->insertPos)
+    if (id < 0 || id >= batch->insertPos) /* a negative id wrote before vertexData */
         return;
 
     mat3x3 transform;
@@ -241,10 +251,14 @@ static const graphics_Quad fullQuad = {0.0f, 0.0f, 1.0f, 1.0f};
 
 void graphics_Batch_draw(graphics_Batch *batch, float x, float y, float r, float sx, float sy,
                          float ox, float oy, float kx, float ky) {
-    if (batch->insertPos == 0)
+    /* Nothing to draw, or no buffers to draw from (none could be made, or
+     * the shared index buffer could not grow to this many sprites). */
+    if (batch->insertPos == 0 || !batch->vertices || !moduleData.indices)
         return;
 
     graphics_batch_makeIndexBuffer(batch->insertPos);
+    if (moduleData.indexBufferSize < batch->insertPos)
+        return; /* the indices could not grow: drawing would read past them */
 
     glBindVertexArray(batch->vao);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, moduleData.ibo);
@@ -316,14 +330,15 @@ void graphics_Batch_free(graphics_Batch *batch) {
     // graphics_Batch_new, owned by the image it came from). It must NOT be
     // freed here — doing so double-freed the image's graphics_Image, since
     // the image's own destructor (the fhapi image onFree callback) frees it.
-    if (batch->vao != 0) {
+    if (batch->vao != 0 && clove_gfx) { /* no GL for it after a shutdown */
         glDeleteVertexArrays(1, &batch->vao);
-        batch->vao = 0;
     }
-    if (batch->vertices != NULL && clove_gfx) {
-        clove_gfx->buffer_free(batch->vertices);
+    batch->vao = 0;
+    if (batch->vertices != NULL && batch->gfx) {
+        batch->gfx->buffer_free(batch->vertices); /* without GL after a shutdown */
     }
     batch->vertices = NULL;
+    batch->gfx = NULL;
     batch->vbo = 0;
 
     CLOVE_SAFE_FREE(batch->vertexData);

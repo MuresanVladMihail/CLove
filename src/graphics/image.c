@@ -103,6 +103,9 @@ static clove_gfx_format graphics_Image_format(int channels) {
 }
 
 static unsigned char *graphics_Image_expandRgb(const unsigned char *rgb, int w, int h) {
+    if (!rgb || w <= 0 || h <= 0) {
+        return NULL;
+    }
     size_t count = (size_t)w * (size_t)h;
     unsigned char *rgba = malloc(count * 4);
     if (!rgba) {
@@ -124,6 +127,22 @@ static void graphics_Image_freeTexture(graphics_Image *img) {
     img->texture = NULL;
     img->gfx = NULL;
     img->texID = 0;
+    if (img->ref) {
+        img->ref->texID = 0;
+    }
+}
+
+graphics_TextureRef *graphics_TextureRef_retain(graphics_TextureRef *ref) {
+    if (ref) {
+        ref->holders++;
+    }
+    return ref;
+}
+
+void graphics_TextureRef_release(graphics_TextureRef *ref) {
+    if (ref && --ref->holders <= 0) {
+        free(ref);
+    }
 }
 
 static bool texture_matches(const graphics_Image *img, int w, int h, clove_gfx_format format) {
@@ -144,26 +163,39 @@ static bool graphics_Image_upload(graphics_Image *img, int w, int h, int channel
     if (channels == 3) {
         expanded = graphics_Image_expandRgb(pixels, w, h);
         if (!expanded) {
-            clove_error("Error: out of memory for a %dx%d image\n", w, h);
+            clove_error("Error: no pixels, or out of memory, for a %dx%d image\n", w, h);
             return false;
         }
         pixels = expanded;
     }
     clove_gfx_format format = graphics_Image_format(channels);
     clove_gfx_texture *texture = img->texture;
+    bool ok = true;
     if (texture && img->gfx == clove_gfx && texture_matches(img, w, h, format)) {
         clove_gfx->texture_write(texture, NULL, pixels);
     } else {
-        graphics_Image_freeTexture(img);
+        /* The new texture first: when it cannot be made, the image keeps the
+         * one it has. */
         const clove_gfx_texture_desc desc = {w, h, format, false, false, pixels};
-        img->texture = clove_gfx->texture_new(&desc);
-        img->gfx = img->texture ? clove_gfx : NULL;
-        img->texID = clove_gfx_gl_texture_name(img->texture); /* bridge: until 0c step 8 */
-        img->format = (int)format;
-        *made = img->texture != NULL;
+        clove_gfx_texture *madeTexture = clove_gfx->texture_new(&desc);
+        ok = madeTexture != NULL;
+        if (ok) {
+            graphics_TextureRef *ref = img->ref;
+            img->ref = NULL; /* freeTexture() would zero it; the new name follows */
+            graphics_Image_freeTexture(img);
+            img->ref = ref;
+            img->texture = madeTexture;
+            img->gfx = clove_gfx;
+            img->texID = clove_gfx_gl_texture_name(madeTexture); /* bridge: until 0c step 8 */
+            if (img->ref) {
+                img->ref->texID = img->texID;
+            }
+            img->format = (int)format;
+            *made = true;
+        }
     }
     free(expanded);
-    return img->texture != NULL;
+    return ok;
 }
 
 int graphics_Image_isVector(graphics_Image const *img) {
@@ -190,8 +222,7 @@ static int graphics_Image_rasterizeVector(graphics_Image *img, float scale) {
     free(pixels);
     if (!uploaded) {
         clove_error("Error: could not make a %dx%d texture for vector art\n", w, h);
-        img->texWidth = img->texHeight = 0;
-        return 0;
+        return 0; /* the texture it had stays */
     }
 
     /* The filter and wrap stay what the game set: master kept the texture
@@ -278,6 +309,10 @@ static const graphics_Filter defaultFilter = {
 };
 
 bool graphics_Image_new_with_ImageData(graphics_Image *dst, image_ImageData *data) {
+    dst->ref = calloc(1, sizeof(graphics_TextureRef));
+    if (dst->ref) {
+        dst->ref->holders = 1; /* the image's own */
+    }
     dst->texture = NULL;
     dst->gfx = NULL;
     dst->format = -1;
@@ -318,8 +353,10 @@ bool graphics_Image_refresh(graphics_Image *img, image_ImageData *data) {
                                           data->surface, &made);
     (void)made;
 
-    img->texWidth = uploaded ? data->w : 0;
-    img->texHeight = uploaded ? data->h : 0;
+    if (uploaded) { /* else the texture it had stays, with its size */
+        img->texWidth = data->w;
+        img->texHeight = data->h;
+    }
     img->width = data->w;
     img->height = data->h;
     img->path = data->path;
@@ -342,6 +379,8 @@ void graphics_Image_free(graphics_Image *obj) {
         obj->svg = NULL;
     }
     graphics_Image_freeTexture(obj);
+    graphics_TextureRef_release(obj->ref);
+    obj->ref = NULL;
 }
 
 void graphics_Image_setFilter(graphics_Image *img, graphics_Filter const *filter) {
@@ -363,6 +402,9 @@ void graphics_Image_draw(graphics_Image *image, graphics_Quad const *quadRect, f
                          float r, float sx, float sy, float ox, float oy, float kx, float ky) {
     graphics_Image_updateVectorScale(image, sx, sy);
 
+    if (quad.vao == 0) {
+        return; /* the graphics have not started, or the quad could not be made */
+    }
     glBindVertexArray(quad.vao);
     glBindBuffer(GL_ARRAY_BUFFER, quad.vbo);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, quad.ibo);

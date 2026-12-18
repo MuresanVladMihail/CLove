@@ -33,12 +33,14 @@ typedef enum {
 } graphics_MeshDrawMode;
 
 struct clove_gfx_buffer;
+struct clove_gfx_backend;
 
 typedef struct {
     /* The backend's buffers and their GL names for the raw-GL draws of
      * phase 0c (bridge: until 0c step 8). */
     struct clove_gfx_buffer *vertices;
     struct clove_gfx_buffer *indices;
+    const struct clove_gfx_backend *gfx; /* the backend that made them */
     GLuint vbo;
     GLuint ibo;
     size_t vertexBytes; /* the sizes the buffers were made with */

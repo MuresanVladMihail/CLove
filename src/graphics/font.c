@@ -167,19 +167,25 @@ static graphics_Glyph const *graphics_Font_findGlyph(graphics_Font *font, unsign
         font->glyphs.currentRowHeight = GlyphTexturePadding;
     }
 
+    // A full page: a new one, and the cursor at its start. When no page could
+    // be made the glyph gets none and the cursor stays: it must not overwrite
+    // the glyphs of the last page.
+    bool noPage = font->glyphs.numTextures == 0;
     if (font->glyphs.currentY + GlyphTexturePadding + b.rows > font->glyphs.textureHeight) {
-        font->glyphs.currentX = GlyphTexturePadding;
-        font->glyphs.currentY = GlyphTexturePadding;
-        font->glyphs.currentRowHeight = GlyphTexturePadding;
+        int pages = font->glyphs.numTextures;
         graphics_GlyphMap_newTexture(&font->glyphs);
+        noPage = font->glyphs.numTextures == pages;
+        if (!noPage) {
+            font->glyphs.currentX = GlyphTexturePadding;
+            font->glyphs.currentY = GlyphTexturePadding;
+            font->glyphs.currentRowHeight = GlyphTexturePadding;
+        }
     }
-
-    // TODO: create new texture if current texture is full
 
     // Upload the glyph into the current page. An empty glyph (a space) has
     // no pixels; a page with a mip filter builds its chain again before the
     // next draw (loadGlyphs()).
-    int page = font->glyphs.numTextures - 1;
+    int page = noPage ? -1 : font->glyphs.numTextures - 1;
     if (page >= 0 && b.width > 0 && b.rows > 0 && buf && clove_gfx &&
         font->glyphs.gfx == clove_gfx) {
         const clove_gfx_rect rect = {font->glyphs.currentX, font->glyphs.currentY, (int)b.width,
@@ -194,15 +200,18 @@ static graphics_Glyph const *graphics_Font_findGlyph(graphics_Font *font, unsign
     newGlyph->bearingX = font->face->glyph->metrics.horiBearingX >> 6;
     newGlyph->bearingY = font->face->glyph->metrics.horiBearingY >> 6;
     newGlyph->advance = font->face->glyph->metrics.horiAdvance >> 6;
-    newGlyph->textureIdx = font->glyphs.numTextures - 1;
+    newGlyph->textureIdx = page;
     newGlyph->textureCoords.x = (float) font->glyphs.currentX / (float) font->glyphs.textureWidth;
     newGlyph->textureCoords.y = (float) font->glyphs.currentY / (float) font->glyphs.textureHeight;
     newGlyph->textureCoords.w = (float) b.width / (float) font->glyphs.textureWidth;
     newGlyph->textureCoords.h = (float) b.rows / (float) font->glyphs.textureHeight;
 
     // Advance to render position for next glyph
-    font->glyphs.currentX += b.width + GlyphTexturePadding;
-    font->glyphs.currentRowHeight = max(font->glyphs.currentRowHeight, b.rows + GlyphTexturePadding);
+    if (!noPage) {
+        font->glyphs.currentX += b.width + GlyphTexturePadding;
+        font->glyphs.currentRowHeight =
+            max(font->glyphs.currentRowHeight, b.rows + GlyphTexturePadding);
+    }
 
     CLOVE_SAFE_FREE(buf);
     FT_Done_Glyph(g);
