@@ -1,0 +1,46 @@
+# ============================================================================
+#  kinds/kind.fh -- EntityKind, the parent of what an entity is
+# ----------------------------------------------------------------------------
+#  Most of what a 2D or top-down level places is data, not a body: a spawn
+#  point, a grave that spawns, a boss's entrance, the patch of floor that is a
+#  foothold. So an entity has a kind -- "body" (the default: a Box2D body with
+#  a fixture), "marker" (a point) or "region" (a rectangle) -- and each kind is
+#  a constructor in kinds/*.fh that starts from this one. kinds.fh registers
+#  them; nothing else asks which kind it is holding.
+#
+#      kind.id / kind.label / kind.tip
+#      kind.has_body            does Play build a Box2D body for it
+#      kind.rotates             does it have an angle: the gizmo's rotate
+#                               knob and the inspector's Angle field. A
+#                               marker is a point and a region is read
+#                               axis-aligned (scene.regions_at), so neither
+#                               does -- a turned one would draw one way and
+#                               be read another
+#      kind.shows(section)      does the inspector show this optional
+#                               section for it: "collision", "sprite",
+#                               "body", "filter", "joints". Identity,
+#                               groups, properties, links, transform and
+#                               appearance are every kind's, and not listed
+#      kind.draw(app, e, pose)  in the viewport, inside the camera transform;
+#                               pose is [centre x, centre y, angle]
+#      kind.size(app)           [w, h] a new one is placed at
+# ============================================================================
+
+fn EntityKind(spec) {
+	let kind = {};
+	kind.id = spec.id;
+	kind.label = spec.label;
+	kind.tip = spec.tip;
+	kind.has_body = spec.has_body;
+	kind.rotates = spec?.["rotates"] == true;
+
+	let sections = {};
+	let given = spec?.["sections"];
+	if (given == null) { given = []; }
+	for (let i = 0; i < len(given); i++) { sections[given[i]] = true; }
+	kind.shows = fn(section) { return contains_key(sections, section); };
+
+	kind.draw = fn(app, e, pose) { return 0; };
+	kind.size = fn(app) { return [spec.w, spec.h]; };
+	return kind;
+}

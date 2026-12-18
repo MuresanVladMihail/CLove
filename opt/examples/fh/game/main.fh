@@ -25,6 +25,24 @@
 #
 #  What main.fh is, is the wiring: forward the input callbacks, keep the world
 #  in step with the document, and draw.
+#
+#  Try a marker: F1, Primitives > Marker, click where the crate should start,
+#  type "spawn" under Groups, F1 -- world.fh puts it there.
+#
+#  This one is a platformer with its levels beside main.fh. A top-down game
+#  keeps them in a folder of their own and starts each level with no gravity
+#  and the cell its art is cut to, with placing snapped to those cells:
+#
+#      g.ed = editor_new({ "scene": "arena.json", "standalone": false,
+#                          "active": false, "levels": "levels",
+#                          "defaults": { "gravity": [0, 0], "cell": [16, 16] },
+#                          "snap_cells": true });
+#
+#  and reads the level back with Scene(editor_scene_file(g.ed)). Its spawns and
+#  graves are markers (scene.markers("spawn"), scene.point()), its triggers
+#  regions (scene.regions_at(x, y)), and what a cell means comes from the
+#  tile's name (scene.tile_name_at(cx, cy), scene.solid_at(x, y)). See
+#  packages/editor/README.md.
 # ============================================================================
 
 include "packages/editor/editor.fh"

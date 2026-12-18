@@ -8,7 +8,7 @@
 #
 #  Saved document (scene.json):
 #
-#    { "version": 2,
+#    { "version": 3,
 #      "meter": 30,               # pixels per Box2D metre this map was authored at
 #      "gravity": [0, 900],       # pixels per second squared
 #      "next_id": 4,
@@ -32,7 +32,8 @@
 #      "joints": [ { "id": 5, "type": "distance", "a": 2, "b": 3,
 #                    "anchor": [300, 200], "collide": false } ],
 #      "entities": [
-#        { "id": 1, "name": "Ground", "visible": true, "groups": ["terrain"],
+#        { "id": 1, "name": "Ground", "kind": "body",   # or "marker", "region"
+#          "visible": true, "groups": ["terrain"],
 #          "props":     { "damage": 0 },   # free-form, authored per entity
 #          "links":     { "exit": 7 },      # named references to other entities
 #          "transform": { "x": 290, "y": 600, "angle": 0, "sx": 1, "sy": 1 },
@@ -83,6 +84,9 @@ fn doc_new_entity(app, id, name, kind, x, y, w, h, r, g, b) {
 	return {
 		"id": id,
 		"name": name,
+		# What it is: "body" (a Box2D body), "marker" (a point) or "region"
+		# (a rectangle) -- see kinds.fh. Only a body gets one in Play.
+		"kind": "body",
 		"visible": true,
 		# Godot-style tags. The scene package queries on these, so game
 		# code can ask for "pickups" instead of hard-coding names.
@@ -117,11 +121,46 @@ fn doc_new_entity(app, id, name, kind, x, y, w, h, r, g, b) {
 	};
 }
 
+# What a new level starts as -- gravity, the metre and the map's cell -- with
+# whatever a host gave editor_new() as "defaults" laid over the editor's own.
+# A top-down game passes { "gravity": [0, 0], "cell": [16, 16] } once rather
+# than resetting every level it makes by hand. Anything missing or malformed
+# keeps the editor's value.
+fn doc_level_defaults(given) {
+	let d = EDITOR_DOC;
+	let out = { "gravity": [d.level_gravity[0], d.level_gravity[1]],
+	            "meter": d.level_meter,
+	            "cell": [d.tile_default, d.tile_default] };
+	if (type(given) != "map") { return out; }
+
+	let g = given?.["gravity"];
+	if (type(g) == "array" && len(g) == 2 && is_number(g[0]) && is_number(g[1])) {
+		out.gravity = [g[0], g[1]];
+	}
+	if (is_number(given?.["meter"]) && given.meter >= 1) { out.meter = given.meter; }
+	let c = given?.["cell"];
+	if (type(c) == "array" && len(c) == 2 && is_number(c[0]) && is_number(c[1])) {
+		out.cell = [tiles_clamp_tile(c[0]), tiles_clamp_tile(c[1])];
+	}
+	return out;
+}
+
+# The defaults this editor was made with; an app map built by hand (a test, a
+# tool) gets the editor's own.
+fn doc_defaults(app) {
+	if (contains_key(app, "defaults")) { return app.defaults; }
+	return doc_level_defaults(null);
+}
+
 fn doc_empty(app) {
+	let defaults = doc_defaults(app);
+	let map = tilemap_empty();
+	map.tile_w = defaults.cell[0];
+	map.tile_h = defaults.cell[1];
 	return {
-		"version": DOC_VERSION,
-		"meter": LEVEL_METER,
-		"gravity": [LEVEL_GRAVITY[0], LEVEL_GRAVITY[1]],
+		"version": EDITOR_DOC.version,
+		"meter": defaults.meter,
+		"gravity": [defaults.gravity[0], defaults.gravity[1]],
 		"next_id": 1,
 		"entities": [],
 		# The spritesheets this level draws tiles from, and the map painted
@@ -129,7 +168,7 @@ fn doc_empty(app) {
 		# document is the same shape whether or not anyone paints -- so
 		# nothing downstream has to ask whether the fields are there.
 		"tilesets": [],
-		"tilemap": tilemap_empty(),
+		"tilemap": map,
 		# What a walker may not enter and the routes it follows, on the tile
 		# map's grid. Only what was authored: paths are worked out, never
 		# saved. See nav.fh.
@@ -140,6 +179,23 @@ fn doc_empty(app) {
 		# that one mean something different from deleting the other.
 		"joints": []
 	};
+}
+
+# Gravity and the metre back to what a new level starts with: the Level
+# panel's Reset. Answers false, and opens no undo step, when they already are.
+fn doc_reset_level(app) {
+	let d = doc_defaults(app);
+	let g = app.doc_data.gravity;
+	if (g[0] == d.gravity[0] && g[1] == d.gravity[1] && app.doc_data.meter == d.meter) {
+		return false;
+	}
+	doc_begin_edit(app);
+	app.doc_data.gravity = [d.gravity[0], d.gravity[1]];
+	app.doc_data.meter = d.meter;
+	# a world that is already running takes it now, the way the fields do
+	if (app.mode == "play") { love.world.setGravity(app.world, d.gravity[0], d.gravity[1]); }
+	log_line(app, "level settings back to the default");
+	return true;
 }
 
 fn doc_add(app, name, kind, x, y, w, h, r, g, b) {
@@ -421,7 +477,7 @@ fn doc_selected(app) {
 #  when the format grows a field.
 
 fn doc_push_undo(app) {
-	history_push(app, UNDO_LIMIT);
+	history_push(app, EDITOR_DOC.undo_limit);
 	return 0;
 }
 
@@ -488,28 +544,183 @@ fn doc_clone_entity(app, e) {
 	return json_parse(json_stringify(e));
 }
 
-fn doc_duplicate(app) {
-	let originals = doc_selected_entities(app);
-	if (len(originals) == 0) { return 0; }
+# --- copy and paste ------------------------------------------------
+#
+# The clipboard is the selection as JSON text: its entities in document order,
+# the joints whose two ends are both in it, the top-left corner of the lot, and
+# the level it came from. It lives on the editor state rather than in the
+# document, so it outlasts a switch of level -- keep a "prefabs" level and
+# paste from it -- and text, so nothing done to the level afterwards reaches
+# into it.
+#
+# Pasting gives every entity and joint a fresh id from the level's counter
+# (the two share it) and points the copies' links and joints at each other. A
+# link to something that was not copied is kept only when pasting into the
+# level it came from and the thing is still there: in another level that id is
+# another entity, or none.
+
+fn doc_clip_of_selection(app) {
+	let entities = doc_entities(app);
+	let picked = [];
+	let ids = {};
+	for (let i = 0; i < len(entities); i++) {
+		if (doc_is_selected(app, entities[i].id)) {
+			append(picked, entities[i]);
+			ids["" + entities[i].id] = true;
+		}
+	}
+	if (len(picked) == 0) { return null; }
+
+	let joints = [];
+	let all = doc_joints(app);
+	for (let i = 0; i < len(all); i++) {
+		if (contains_key(ids, "" + all[i].a) && contains_key(ids, "" + all[i].b)) {
+			append(joints, all[i]);
+		}
+	}
+
+	let first = doc_bounds(app, picked[0]);
+	let x = first[0];
+	let y = first[1];
+	for (let i = 1; i < len(picked); i++) {
+		let b = doc_bounds(app, picked[i]);
+		x = math_min(x, b[0]);
+		y = math_min(y, b[1]);
+	}
+	return json_stringify({ "entities": picked, "joints": joints, "x": x, "y": y,
+	                        "level": app.scene_path });
+}
+
+# Copy the selection; answers how many entities went onto the clipboard.
+fn doc_copy(app) {
+	let clip = doc_clip_of_selection(app);
+	if (clip == null) { return 0; }
+	app.clipboard = clip;
+	let n = len(json_parse(clip).entities);
+	log_line(app, "copied " + n);
+	return n;
+}
+
+# Where the clipboard's group was, [x, y], or null when it is empty.
+fn doc_clip_origin(app) {
+	if (app?.["clipboard"] == null) { return null; }
+	let clip = json_parse(app.clipboard);
+	return [clip.x, clip.y];
+}
+
+# The name a pasted entity gets, so that pasting a spawner three times leaves
+# three names a game can tell apart with scene.find(). A name the editor gave
+# ("Marker 2", the prefix and the old id) follows the new id: "Marker 7". Any
+# other name is kept when the level does not have it yet -- a door pasted into
+# a fresh level is still "Door" -- and gets " copy", then " copy 2", ... when
+# it does. `taken` holds every name in use, the pasted ones included.
+fn doc_paste_name(name, old_id, new_id, taken) {
+	let tail = " " + old_id;
+	let n = len(name);
+	let t = len(tail);
+	if (n > t && string_substr(name, n - t, t) == tail) {
+		name = string_substr(name, 0, n - t) + " " + new_id;
+	}
+	if (!contains_key(taken, name)) { return name; }
+	let base = name + " copy";
+	let out = base;
+	for (let i = 2; contains_key(taken, out); i++) { out = base + " " + i; }
+	return out;
+}
+
+# Puts a clipboard's contents into the level with its top-left corner at x, y,
+# as one undo step, and selects what it made. Answers a map from each copied
+# id (as text) to its new one -- empty when there was nothing to paste.
+fn doc_paste_clip(app, clip_text, x, y) {
+	if (clip_text == null) { return {}; }
+	let clip = json_parse(clip_text);
+	if (len(clip.entities) == 0) { return {}; }
+
+	doc_end_edit(app);
 	doc_begin_edit(app);
 
-	let made = [];
-	for (let i = 0; i < len(originals); i++) {
-		let e = originals[i];
-		let copy = doc_clone_entity(app, e);
-		copy.id = app.doc_data.next_id;
-		app.doc_data.next_id = copy.id + 1;
-		copy.name = e.name + " copy";
-		copy.transform.x = e.transform.x + app.grid;
-		copy.transform.y = e.transform.y + app.grid;
+	let dx = x - clip.x;
+	let dy = y - clip.y;
+	let same_level = clip?.["level"] == app.scene_path;
 
-		append(app.doc_data.entities, copy);
-		append(made, copy.id);
+	let remap = {};
+	for (let i = 0; i < len(clip.entities); i++) {
+		remap["" + clip.entities[i].id] = app.doc_data.next_id;
+		app.doc_data.next_id = app.doc_data.next_id + 1;
+	}
+
+	let taken = {};
+	let present = app.doc_data.entities;
+	for (let i = 0; i < len(present); i++) { taken[present[i].name] = true; }
+
+	let made = [];
+	for (let i = 0; i < len(clip.entities); i++) {
+		let e = clip.entities[i];
+		let old_id = e.id;
+		e.id = remap["" + e.id];
+		e.name = doc_paste_name(e.name, old_id, e.id, taken);
+		taken[e.name] = true;
+		e.transform.x = round_to(e.transform.x + dx, 2);
+		e.transform.y = round_to(e.transform.y + dy, 2);
+
+		let links = doc_links(app, e);
+		let dead = [];
+		let k = next_key(links, null);
+		while (k != null) {
+			let target = "" + links[k];
+			if (contains_key(remap, target)) {
+				links[k] = remap[target];
+			} else if (!same_level || doc_find(app, links[k]) == null) {
+				append(dead, k);
+			}
+			k = next_key(links, k);
+		}
+		for (let d = 0; d < len(dead); d++) { delete(links, dead[d]); }
+
+		append(app.doc_data.entities, e);
+		append(made, e.id);
+	}
+
+	for (let i = 0; i < len(clip.joints); i++) {
+		let j = clip.joints[i];
+		j.id = app.doc_data.next_id;
+		app.doc_data.next_id = j.id + 1;
+		j.a = remap["" + j.a];
+		j.b = remap["" + j.b];
+		j.anchor = [round_to(j.anchor[0] + dx, 2), round_to(j.anchor[1] + dy, 2)];
+		append(doc_joints(app), j);
 	}
 
 	# the copies become the selection, so dragging straight away moves them
 	app.selection = made;
 	app.selected_id = made[len(made) - 1];
+	doc_end_edit(app);
+	return remap;
+}
+
+# Paste the clipboard with its top-left corner at x, y.
+fn doc_paste(app, x, y) {
+	let remap = doc_paste_clip(app, app?.["clipboard"], x, y);
+	if (len(remap) == 0) {
+		log_line(app, "nothing to paste");
+		return 0;
+	}
+	log_line(app, "pasted " + len(remap));
+	return len(remap);
+}
+
+# Copy and paste one grid step across, without touching the clipboard -- so
+# the copies' links and joints point at each other, the way a paste's do.
+fn doc_duplicate(app) {
+	let clip = doc_clip_of_selection(app);
+	if (clip == null) { return 0; }
+	let primary = app.selected_id;
+	let at = json_parse(clip);
+	let remap = doc_paste_clip(app, clip, at.x + snap_step_x(app), at.y + snap_step_y(app));
+
+	let made = app.selection;
+	# the primary is the copy of the one that was primary
+	if (contains_key(remap, "" + primary)) { app.selected_id = remap["" + primary]; }
 	log_line(app, "duplicated " + len(made));
 	return 0;
 }
@@ -592,8 +803,17 @@ fn doc_delete_selected(app) {
 #  save directory instead -- right for a game's save games, wrong for a
 #  level file that belongs in the repository beside its assets.
 
+# Answers whether the level was written. io_open() raises rather than
+# answering null, and a folder gone read-only, a full disk or a name taken by a
+# directory is no reason to end the session and lose the level with it -- so
+# it is asked through pcall, a failure is logged, and the level stays dirty.
 fn doc_save(app, path) {
-	let file = io_open(path, "w");
+	let opened = pcall(io_open, path, "w");
+	if (!opened.ok) {
+		log_line(app, "could not save " + path);
+		return false;
+	}
+	let file = opened.value;
 	# `true` asks for indented output, so the file stays diffable
 	io_write(file, json_stringify(app.doc_data, true));
 	io_close(file);
@@ -607,14 +827,14 @@ fn doc_migrate(app, parsed) {
 		log_line(app, "load failed: not a scene file");
 		return null;
 	}
-	if (parsed.version > DOC_VERSION) {
+	if (parsed.version > EDITOR_DOC.version) {
 		log_line(app, "load failed: scene version " + parsed.version +
-			" is newer than this editor (" + DOC_VERSION + ")");
+			" is newer than this editor (" + EDITOR_DOC.version + ")");
 		return null;
 	}
-	if (!contains_key(parsed, "meter")) { parsed.meter = LEVEL_METER; }
+	if (!contains_key(parsed, "meter")) { parsed.meter = EDITOR_DOC.level_meter; }
 	if (!contains_key(parsed, "gravity")) {
-		parsed.gravity = [LEVEL_GRAVITY[0], LEVEL_GRAVITY[1]];
+		parsed.gravity = [EDITOR_DOC.level_gravity[0], EDITOR_DOC.level_gravity[1]];
 	}
 	if (!contains_key(parsed, "entities")) { parsed.entities = []; }
 	if (!contains_key(parsed, "joints")) { parsed.joints = []; }
@@ -626,11 +846,13 @@ fn doc_migrate(app, parsed) {
 	if (!contains_key(parsed, "tilemap")) { parsed.tilemap = tilemap_empty(); }
 	# A cell size is divided by to find the cell under a point, so a
 	# hand-edited zero would be an infinity rather than an error message.
-	if (!contains_key(parsed.tilemap, "tile_w") || parsed.tilemap.tile_w < TILE_MIN) {
-		parsed.tilemap.tile_w = TILE_DEFAULT;
+	let tile_min = EDITOR_DOC.tile_min;
+	let tile_default = EDITOR_DOC.tile_default;
+	if (!contains_key(parsed.tilemap, "tile_w") || parsed.tilemap.tile_w < tile_min) {
+		parsed.tilemap.tile_w = tile_default;
 	}
-	if (!contains_key(parsed.tilemap, "tile_h") || parsed.tilemap.tile_h < TILE_MIN) {
-		parsed.tilemap.tile_h = TILE_DEFAULT;
+	if (!contains_key(parsed.tilemap, "tile_h") || parsed.tilemap.tile_h < tile_min) {
+		parsed.tilemap.tile_h = tile_default;
 	}
 	if (!contains_key(parsed.tilemap, "layers") || len(parsed.tilemap.layers) == 0) {
 		parsed.tilemap.layers = [ tiles_new_layer(1, "Ground") ];
@@ -674,13 +896,20 @@ fn doc_migrate(app, parsed) {
 			}
 			tk = next_key(ts.tiles, tk);
 		}
-		if (!contains_key(ts, "tile_w") || ts.tile_w < TILE_MIN) { ts.tile_w = TILE_DEFAULT; }
-		if (!contains_key(ts, "tile_h") || ts.tile_h < TILE_MIN) { ts.tile_h = TILE_DEFAULT; }
+		if (!contains_key(ts, "tile_w") || ts.tile_w < tile_min) { ts.tile_w = tile_default; }
+		if (!contains_key(ts, "tile_h") || ts.tile_h < tile_min) { ts.tile_h = tile_default; }
 	}
 	for (let i = 0; i < len(parsed.entities); i++) {
+		# version 2 and earlier had bodies only
+		if (type(parsed.entities[i]?.["kind"]) != "string") { parsed.entities[i].kind = "body"; }
 		if (!contains_key(parsed.entities[i], "groups")) { parsed.entities[i].groups = []; }
 		if (!contains_key(parsed.entities[i], "props")) { parsed.entities[i].props = {}; }
 		if (!contains_key(parsed.entities[i], "links")) { parsed.entities[i].links = {}; }
+		# a marker or a region has no angle (kinds/kind.fh); one written by
+		# hand with one is read axis-aligned by the game, so it is shown so
+		if (!doc_kind(app, parsed.entities[i]).rotates) {
+			parsed.entities[i].transform.angle = 0;
+		}
 
 		let fixtures = parsed.entities[i].fixtures;
 		for (let k = 0; k < len(fixtures); k++) {
@@ -704,10 +933,10 @@ fn doc_migrate(app, parsed) {
 	# It is this editor's document now, whatever it was on disk: saving it
 	# would write the fields filled in above, and a file that claims version 1
 	# while carrying version 2 data is the one thing a version field is for.
-	if (parsed.version < DOC_VERSION) {
+	if (parsed.version < EDITOR_DOC.version) {
 		log_line(app, "migrated a version " + parsed.version + " level to " +
-			DOC_VERSION);
-		parsed.version = DOC_VERSION;
+			EDITOR_DOC.version);
+		parsed.version = EDITOR_DOC.version;
 	}
 	return parsed;
 }

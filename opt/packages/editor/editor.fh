@@ -3,10 +3,15 @@
 # ----------------------------------------------------------------------------
 #      include "packages/editor/editor.fh"
 #
+#      # the input callbacks are handed no state map, so the game parks its
+#      # state in one global map of its own
+#      let HOST = { "game": null };
+#
 #      fn love_load() {
 #          let g = {};
 #          g.ed = editor_new({ "scene": "level1.json" });
 #          g.seen = editor_revision(g.ed);
+#          HOST.game = g;
 #          return g;
 #      }
 #
@@ -27,8 +32,8 @@
 #      fn love_mousereleased(m)     { editor_mousereleased(m); }
 #      fn love_wheelmoved(y)        { editor_wheelmoved(y); }
 #      fn love_quit()               { return editor_quit(); }
-#      fn editor_keypressed(k) {
-#          if (k[0] == "f1" && !k[2]) { editor_toggle(g.ed); return 0; }
+#      fn love_keypressed(k) {
+#          if (k[0] == "f1" && !k[2]) { editor_toggle(HOST.game.ed); return 0; }
 #          editor_keypressed(k);
 #      }
 #
@@ -44,6 +49,10 @@
 #  them rather than the package defining love_mousepressed itself: FH has one
 #  global namespace, and a game needs those names for its own input.
 #
+#  The package declares no global of its own besides EDITOR_INPUT and a few
+#  maps of numbers (const.fh says why), so a game keeps nearly all of FH's
+#  global constant pool for itself -- see tests/fh/test_editor_headroom.fh.
+#
 #  Modules, in dependency order. `include` is textual and resolves relative to
 #  the including file, so a game only needs this one path.
 #
@@ -54,12 +63,18 @@
 #      camera.fh      pan, zoom, world <-> screen
 #      sprites.fh     the image cache
 #      tiles.fh       spritesheets, the tile map, and the palette
+#      brush/         what the Tiles tool paints with: a block of a sheet
+#                     (sheet.fh) or cells copied off the map (map.fh)
+#      registry.fh    EditorRegistry: id -> constructor, for every family
+#      kinds.fh       what an entity is: body, marker, region -- kinds/
 #      nav.fh         blocked cells, routes, and the A* path between waypoints
 #      poly.fh        cutting a drawn outline into convex pieces for Box2D
 #      trace.fh       collision traced from vector art
 #      world.fh       Edit and Play, the Box2D side
 #      gizmo.fh       the transform handles
 #      cursor.fh      the drawn cursor
+#      tools.fh       the viewport tools: Select, Tiles, Nav, Rect, Circle,
+#                     Polygon, Marker, Region -- one file each under tools/
 #      view.fh        the viewport
 #      browser.fh     the "pick an image" dialog
 #      scenes.fh      levels: the Scene menu and switching between them
@@ -74,12 +89,18 @@ include "properties.fh"
 include "camera.fh"
 include "sprites.fh"
 include "tiles.fh"
+include "brush/brush.fh"
+include "brush/sheet.fh"
+include "brush/map.fh"
+include "registry.fh"
+include "kinds.fh"
 include "nav.fh"
 include "poly.fh"
 include "trace.fh"
 include "world.fh"
 include "gizmo.fh"
 include "cursor.fh"
+include "tools.fh"
 include "view.fh"
 include "browser.fh"
 include "scenes.fh"
@@ -87,24 +108,50 @@ include "inspector.fh"
 include "panels.fh"
 
 
+# Input that arrives while a hosted editor is switched off belongs to the
+# game. The host forwards every event either way (see the header), and
+# editor_update() does not run while it is off, so whatever was parked would
+# wait and land on the first frame after F1: the player's E flipping the erase
+# switch, R picking the Rect mode, a click in the game painting a tile. So it
+# is not parked at all. With no editor made yet there is nothing to drop it
+# for, and it is parked as before.
+fn editor_input_off() {
+	let app = EDITOR_INPUT.app;
+	return app != null && !app.active;
+}
+
+# What was parked and not yet picked up: dropped when the editor is switched
+# on, so nothing from before that moment reaches it.
+fn editor_input_clear() {
+	EDITOR_INPUT.keys = [];
+	EDITOR_INPUT.press = null;
+	EDITOR_INPUT.released = false;
+	if (EDITOR_INPUT.app != null) { EDITOR_INPUT.app.wheel = 0; }
+	return 0;
+}
+
 # The modifier is read here, not when the press is handled a frame later, for
 # the same reason the keyboard's is: by then Shift may already have been let
 # go, and a shift-click would arrive as a plain one. m is [x, y, button].
 fn editor_mousepressed(m) {
+	if (editor_input_off()) { return 0; }
 	EDITOR_INPUT.press = {
 		"x": m[0], "y": m[1], "button": m[2],
-		"shift": love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift")
+		"shift": love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift"),
+		# Option on a Mac; the Tiles tool picks from the map with it
+		"alt": love.keyboard.isDown("lalt") || love.keyboard.isDown("ralt")
 	};
 	return 0;
 }
 
 fn editor_mousereleased(m) {
+	if (editor_input_off()) { return 0; }
 	EDITOR_INPUT.released = true;
 	return 0;
 }
 
 fn editor_wheelmoved(y) {
-	if (EDITOR_INPUT.app == null) { return 0; }
+	if (EDITOR_INPUT.app == null || editor_input_off()) { return 0; }
 	EDITOR_INPUT.app.wheel = EDITOR_INPUT.app.wheel + y;
 	return 0;
 }
@@ -122,7 +169,7 @@ fn editor_wheelmoved(y) {
 # k is [name, keycode, isrepeat]; a repeat is dropped, since one press of
 # Ctrl+Z means one undo however long it is held.
 fn editor_keypressed(k) {
-	if (k[2]) { return 0; }
+	if (k[2] || editor_input_off()) { return 0; }
 
 	let ctrl = love.keyboard.isDown("lctrl") || love.keyboard.isDown("rctrl") ||
 		love.keyboard.isDown("lgui") || love.keyboard.isDown("rgui");
@@ -135,11 +182,39 @@ fn editor_keypressed(k) {
 #  Shared helpers
 # ============================================================================
 
-fn snap_value(app, v) {
-	# prefs_set_grid() keeps app.grid at GRID_MIN or above, so the division is
-	# safe, but a stale editor.json is outside this file's control
-	if (!app.snap || app.grid < GRID_MIN) { return round_to(v, 2); }
-	return math_floor((v + app.grid * 0.5) / app.grid) * app.grid;
+# --- snapping ---------------------------------------------------------------
+#
+# What Snap rounds to on each axis: the grid step, or -- with Settings > Snap
+# to tile cells on -- the tile map's cell, which need not be square. Every
+# placement goes through snap_x/snap_y: a new shape, a drag, the gizmo, a
+# polygon point, Brush -> new entity. So with cells on, what you place lines up
+# with what you paint.
+
+fn snap_step_x(app) {
+	if (app.snap_cells) { return tiles_map(app).tile_w; }
+	return app.grid;
+}
+
+fn snap_step_y(app) {
+	if (app.snap_cells) { return tiles_map(app).tile_h; }
+	return app.grid;
+}
+
+# A position, rounded to the nearest multiple of `step`. prefs_set_grid() and
+# the cell field keep both steps at grid_min or above, so the division is safe,
+# but a stale editor.json is outside this file's control.
+fn snap_to(app, v, step) {
+	if (!app.snap || step < EDITOR_DOC.grid_min) { return round_to(v, 2); }
+	return math_floor((v + step * 0.5) / step) * step;
+}
+
+fn snap_x(app, v) { return snap_to(app, v, snap_step_x(app)); }
+fn snap_y(app, v) { return snap_to(app, v, snap_step_y(app)); }
+
+# A size rather than a position: whole steps, and never less than one.
+fn snap_size(app, v, step) {
+	if (!app.snap || step < EDITOR_DOC.grid_min) { return v; }
+	return math_max(math_floor(v / step + 0.5) * step, step);
 }
 
 fn hit_test(app, wx, wy) {
@@ -153,29 +228,6 @@ fn hit_test(app, wx, wy) {
 	return -1;
 }
 
-
-fn spawn_at(app, wx, wy) {
-	let w = 80;
-	let h = 80;
-	if (app.tool == "circle") {
-		w = 56;
-		h = 56;
-	}
-
-	let c = next_colour(app);
-
-	let name = "Rect " + app.doc_data.next_id;
-	if (app.tool == "circle") { name = "Circle " + app.doc_data.next_id; }
-
-	doc_begin_edit(app);
-	let e = doc_add(app, name, app.tool,
-		snap_value(app, wx - w * 0.5), snap_value(app, wy - h * 0.5),
-		w, h, c[0], c[1], c[2]);
-
-	doc_select_only(app, e.id);
-	log_line(app, "added " + name);
-	return 0;
-}
 
 # Dragging moves everything selected, not just the one under the cursor, so
 # each entity remembers where it was when the drag started. Recomputing from a
@@ -201,8 +253,8 @@ fn drag_apply(app) {
 	for (let i = 0; i < len(app.drag_start); i++) {
 		if (app.drag_start[i][0] == app.selected_id) { lead = app.drag_start[i]; }
 	}
-	let nx = snap_value(app, lead[1] + app.wx - app.drag_from[0]);
-	let ny = snap_value(app, lead[2] + app.wy - app.drag_from[1]);
+	let nx = snap_x(app, lead[1] + app.wx - app.drag_from[0]);
+	let ny = snap_y(app, lead[2] + app.wy - app.drag_from[1]);
 	let dx = nx - lead[1];
 	let dy = ny - lead[2];
 
@@ -307,8 +359,8 @@ fn polygon_click(app, wx, wy) {
 		}
 	}
 
-	append(app.draft, snap_value(app, wx));
-	append(app.draft, snap_value(app, wy));
+	append(app.draft, snap_x(app, wx));
+	append(app.draft, snap_y(app, wy));
 	return 0;
 }
 
@@ -358,8 +410,8 @@ fn polygon_vertex_at(app, e, sx, sy) {
 		let wx = c[0] + poly[i] * ca - poly[i + 1] * sa;
 		let wy = c[1] + poly[i] * sa + poly[i + 1] * ca;
 		let p = cam_to_screen(app, wx, wy);
-		if (math_abs(sx - p[0]) <= HANDLE_HALF + 2 &&
-		    math_abs(sy - p[1]) <= HANDLE_HALF + 2) {
+		if (math_abs(sx - p[0]) <= EDITOR_UI.handle_half + 2 &&
+		    math_abs(sy - p[1]) <= EDITOR_UI.handle_half + 2) {
 			return i;
 		}
 	}
@@ -373,8 +425,8 @@ fn polygon_move_vertex(app, e, index, wx, wy) {
 	# world -> local, undoing the entity's rotation
 	let ca = math_cos(-e.transform.angle);
 	let sa = math_sin(-e.transform.angle);
-	let dx = snap_value(app, wx) - c[0];
-	let dy = snap_value(app, wy) - c[1];
+	let dx = snap_x(app, wx) - c[0];
+	let dy = snap_y(app, wy) - c[1];
 
 	let lx = round_to(dx * ca - dy * sa, 2);
 	let ly = round_to(dx * sa + dy * ca, 2);
@@ -464,6 +516,7 @@ fn viewport_input(app, dt) {
 
 	let pressed = false;
 	let add = false;
+	let alt = false;
 	let px = app.mx;
 	let py = app.my;
 	if (press != null && press.button == "l") {
@@ -471,6 +524,7 @@ fn viewport_input(app, dt) {
 		px = press.x;
 		py = press.y;
 		add = press.shift;
+		alt = press.alt == true;
 	}
 
 	# where the button went down, in world units
@@ -522,16 +576,11 @@ fn viewport_input(app, dt) {
 	# The palette floats over the viewport rather than beside it, so it gets
 	# the press before the scene does -- and the wheel too, which scrolls the
 	# sheet there instead of zooming the camera.
-	if (app.tool == "tile" && !app.confirm && app.browser == null) {
+	if (!app.confirm && app.browser == null) {
 		if (tiles_palette_input(app, pressed && press_inside, px, py, add)) {
 			# the gesture still ends where the button comes up, even when
 			# that happens over the palette rather than over the scene
-			if (released) {
-				app.paint = null;
-				app.tile_rect = null;
-				app.dragging = false;
-				app.gizmo = null;
-			}
+			if (released) { editor_gesture_reset(app); }
 			cursor_update(app, inside);
 			return 0;
 		}
@@ -556,150 +605,42 @@ fn viewport_input(app, dt) {
 		return 0;
 	}
 
+	# The current tool has the gesture from here: the press, every frame the
+	# button stays down, and the release. Which tool it is does not matter to
+	# this function -- see tools.fh.
+	let tool = editor_tool(app);
 	if (pressed && press_inside && !app.confirm && app.browser == null &&
 	    app.scene_pending == null && app.name_dialog == null &&
 	    app.delete_scene == null && !app.quitting) {
-		if (app.tool == "polygon") {
-			polygon_click(app, pwx, pwy);
-		} else if (app.tool == "nav") {
-			# Shift from the press, for the reason the tile branch gives
-			nav_press(app, pwx, pwy, add);
-		} else if (app.tool == "tile") {
-			# Shift is read from the press, not from what is held now: by the
-			# time the event is handled a frame later it may already be up,
-			# and half an erase stroke would paint. It flips the Erase switch
-			# rather than being the only way to erase.
-			let erase = tiles_erasing(app, add);
-
-			if (app.tile_mode == "rect") {
-				# nothing lands until the button comes up: what is being
-				# dragged out is a rectangle, and half of one is not an edit
-				app.tile_rect = tiles_cell_of(app, pwx, pwy);
-				app.paint = { "erase": erase };
-			} else if (app.tile_mode == "fill") {
-				tiles_fill_from(app, pwx, pwy, erase);
-			} else {
-				app.paint = { "erase": erase };
-				app.paint_from = [pwx, pwy];
-				tiles_paint(app, pwx, pwy, erase);
-			}
-		} else if (app.tool == "select") {
-			# A vertex of the selected polygon wins over everything: it is the
-			# smallest target on screen and it sits on top of the shape it
-			# belongs to. Shift removes one instead of moving it.
-			let sel = doc_selected(app);
-			let vertex = -1;
-			if (sel != null && len(app.selection) == 1) {
-				vertex = polygon_vertex_at(app, sel, px, py);
-			}
-			if (vertex >= 0) {
-				if (add) {
-					polygon_delete_vertex(app, sel, vertex);
-				} else {
-					app.vertex = vertex;
-				}
-			}
-
-			# a grip of the current selection wins over picking something new,
-			# so a handle that overhangs another entity still works. The grips
-			# only appear for one entity, so this cannot fire on a multi
-			# selection.
-			let handle = null;
-			if (vertex < 0 && sel != null && len(app.selection) == 1) {
-				handle = gizmo_hit(app, sel, px, py);
-			}
-
-			if (vertex >= 0) {
-				# already handled above
-			} else if (handle != null) {
-				gizmo_begin(app, sel, handle, pwx, pwy);
-			} else {
-				let hit = hit_test(app, pwx, pwy);
-
-				if (hit < 0) {
-					# empty space: shift keeps what is selected, a plain press
-					# starts a marquee from here
-					if (!add) { doc_select_none(app); }
-					app.marquee = [pwx, pwy];
-					app.marquee_add = add;
-				} else if (add) {
-					doc_select_toggle(app, hit);
-				} else if (!doc_is_selected(app, hit)) {
-					doc_select_only(app, hit);
-				} else {
-					# already in the selection: keep the rest, drag them all
-					app.selected_id = hit;
-				}
-
-				if (hit >= 0) { drag_begin(app, pwx, pwy); }
-			}
-		} else {
-			spawn_at(app, pwx, pwy);
-		}
+		tool.press(app, { "wx": pwx, "wy": pwy, "sx": px, "sy": py, "shift": add,
+		                  "alt": alt });
 	}
 
-	# Dragging the brush paints a stroke: the cells between where the mouse was
-	# last frame and where it is now, so a fast drag does not leave gaps.
-	if (app.paint != null && down && app.tile_rect != null) {
-		# a rectangle is only previewed while it is dragged; the cells are
-		# laid down when the button comes up
-	} else if (app.paint != null && down) {
-		# The stroke is only laid down over the scene, but where it has got to
-		# is remembered either way: a drag that leaves the viewport and comes
-		# back used to paint the line between the two, straight through
-		# everything it had passed over outside.
-		if (inside) {
-			tiles_paint_line(app, app.paint_from[0], app.paint_from[1],
-				app.wx, app.wy, app.paint.erase);
-		}
-		app.paint_from = [app.wx, app.wy];
-	}
+	if (down) { tool.drag(app, app.wx, app.wy, inside); }
 
-	# A navigation stroke or a waypoint being dragged follows the pointer the
-	# same way, over the scene only; it ends when the button comes up.
-	if (app.nav_gesture && down && inside) {
-		nav_drag(app, app.wx, app.wy);
-	} else if (app.nav_gesture && !down) {
-		nav_release(app);
-	}
-
-	if (app.vertex >= 0 && down) {
-		let e = doc_selected(app);
-		if (e != null) { polygon_move_vertex(app, e, app.vertex, app.wx, app.wy); }
-	} else if (app.gizmo != null && down) {
-		let e = doc_selected(app);
-		if (e != null) { gizmo_apply(app, e); }
-	} else if (app.dragging && down) {
-		drag_apply(app);
-	}
-
-	if (released) {
-		# the rectangle is filled where it was let go, not where it started
-		if (app.tile_rect != null) {
-			let erase = false;
-			if (app.paint != null) { erase = app.paint.erase; }
-			tiles_fill_rect(app, app.tile_rect,
-				tiles_cell_of(app, app.wx, app.wy), erase);
-			app.tile_rect = null;
-		}
-
-		if (app.marquee != null) { marquee_finish(app); }
-		nav_release(app);
-
-		# the box follows the points once a vertex has been let go, so the
-		# entity's position still means its top-left corner
-		if (app.vertex >= 0) {
-			let e = doc_selected(app);
-			if (e != null) { doc_polygon_recentre(app, e); }
-		}
-		app.vertex = -1;
-		app.dragging = false;
-		app.gizmo = null;
-		app.paint = null;
+	# A release ends the gesture, and so does a button found up with one still
+	# open -- the release can be lost to a dialog or a switched-off editor.
+	if (released || (!down && tool.busy(app))) {
+		tool.release(app, app.wx, app.wy);
+		editor_gesture_reset(app);
 	}
 
 	cursor_update(app, inside);
 	return 0;
+}
+
+# Ctrl+V: the group's top-left corner on the snapped cursor while the pointer
+# is over the scene, or one grid step from where the group was copied.
+fn editor_paste(app) {
+	let origin = doc_clip_origin(app);
+	if (origin == null) {
+		log_line(app, "nothing to paste");
+		return 0;
+	}
+	if (app.hover_viewport) {
+		return doc_paste(app, snap_x(app, app.wx), snap_y(app, app.wy));
+	}
+	return doc_paste(app, origin[0] + snap_step_x(app), origin[1] + snap_step_y(app));
 }
 
 fn shortcut(app, name, ctrl) {
@@ -737,8 +678,16 @@ fn shortcut(app, name, ctrl) {
 	if (ctrl) {
 		if (name == "z") { doc_undo(app); return 0; }
 		if (name == "y") { doc_redo(app); return 0; }
-		if (name == "s") { doc_save(app, app.scene_path); return 0; }
+		if (name == "s") { scenes_save(app); return 0; }
 		if (name == "d") { doc_duplicate(app); return 0; }
+		if (name == "c") { doc_copy(app); return 0; }
+		if (name == "v") { editor_paste(app); return 0; }
+		# Cut is Copy and then the Delete confirmation: a keystroke does not
+		# take something out of the level without asking
+		if (name == "x") {
+			if (doc_copy(app) > 0) { app.confirm = true; }
+			return 0;
+		}
 		if (name == "n") {
 			scenes_ask_name(app, "new", scenes_suggest_name(app));
 			return 0;
@@ -757,7 +706,14 @@ fn shortcut(app, name, ctrl) {
 
 	# Framing is a viewport command, so it only answers while the pointer is
 	# over the viewport -- the panels are full of text boxes.
-	if (name == "f" && app.hover_viewport) { cam_frame_all(app); }
+	if (name == "f" && app.hover_viewport) { cam_frame_all(app); return 0; }
+
+	# The current tool's own keys first (the Tiles tool's B R G E [ ]), then
+	# the keys that pick a tool (V T N). A text box being typed into has the
+	# keyboard to itself -- shortcuts() drops everything while it does.
+	if (editor_tool(app).keypressed(app, name)) { return 0; }
+	let id = editor_tool_for_key(app, name);
+	if (id != null) { editor_select_tool(app, id); }
 	return 0;
 }
 
@@ -770,7 +726,9 @@ fn shortcuts(app) {
 	# naming an entity would fire every shortcut the name happens to contain.
 	if (love.ui.capturesKeyboard()) { return 0; }
 
-	for (let i = 0; i < len(keys); i++) {
+	# Esc can switch a hosted editor off part way through the list; what
+	# follows it in the same frame was meant for the game.
+	for (let i = 0; i < len(keys) && app.active; i++) {
 		shortcut(app, keys[i][0], keys[i][1]);
 	}
 	return 0;
@@ -782,6 +740,16 @@ fn shortcuts(app) {
 #   "standalone" true when the editor *is* the program, so Esc quits it;
 #                embedded in a game, Esc only switches it off
 #   "active"     whether it starts switched on (standalone defaults to true)
+#   "levels"     a folder, relative to the game directory (or absolute),
+#                that holds the levels and editor.json; created when it is
+#                missing. The Scene menu lists, makes, renames and deletes
+#                only in there. Without it the levels sit in the game
+#                directory itself.
+#   "defaults"   what a new level starts as: { "gravity": [x, y], "meter": m,
+#                "cell": [w, h] }, any of them; also what Level > Reset puts
+#                back. See doc_level_defaults().
+#   "snap_cells" whether Snap starts out rounding to the tile map's cell
+#                rather than the grid, until editor.json says otherwise
 fn editor_new(opts) {
 	let app = {};
 
@@ -789,6 +757,22 @@ fn editor_new(opts) {
 	app.standalone = contains_key(opts, "standalone") && opts.standalone;
 	app.active = app.standalone;
 	if (contains_key(opts, "active")) { app.active = opts.active; }
+
+	# Where the levels and editor.json live, relative to the game directory;
+	# "" is the game directory itself. Trimmed of "./" and trailing slashes,
+	# so "levels/" and "./levels" name the same folder as "levels".
+	app.levels_dir = "";
+	if (type(opts?.["levels"]) == "string") {
+		let dir = string_trim(opts.levels);
+		while (len(dir) > 1 && string_substr(dir, 0, 2) == "./") {
+			dir = string_substr(dir, 2, len(dir) - 2);
+		}
+		while (len(dir) > 0 && path_is_sep(string_substr(dir, len(dir) - 1, 1))) {
+			dir = string_substr(dir, 0, len(dir) - 1);
+		}
+		if (dir != ".") { app.levels_dir = dir; }
+	}
+	app.defaults = doc_level_defaults(opts?.["defaults"]);
 
 	# Bumped by every change to the document, so a host can tell whether
 	# anything it derived from the level is out of date without diffing it.
@@ -812,6 +796,7 @@ fn editor_new(opts) {
 	app.undo = [];
 	app.redo = [];
 	app.edit_pushed = false;
+	app.clipboard = null;     # Ctrl+C's copy, as JSON; outlasts a level switch
 
 	app.mode = "edit";
 	app.world = null;
@@ -823,24 +808,23 @@ fn editor_new(opts) {
 	app.pan_x = 0;
 	app.pan_y = 0;
 
-	app.tool      = "select";
-
 	# The tile side. All of it is a session choice rather than document data:
 	# which sheet the palette shows, which layer is painted, and what the
 	# brush is holding are the editor's state, not the level's -- reopening a
 	# level should not tell you which tile you had picked last time.
 	app.tile_set   = -1;      # the tileset the palette shows
 	app.tile_layer = -1;      # the layer a click paints into
-	app.brush      = null;    # [tileset id, column, row], or null
+	app.brush      = null;    # a TileBrush (brush/*.fh), or null
+	app.tile_pick  = null;    # an Alt+drag's first cell, copying the map
 	app.paint      = null;    # { "erase": bool } while a paint gesture runs
 	app.paint_from = null;    # where the last painted cell was, for the line
 	app.pal_open   = true;    # the palette, while the Tiles tool is up
 	app.pal_scroll = 0;       # how far down the sheet it is scrolled
 	app.pal_drag   = null;    # the first tile of a block being dragged out
 	app.pal_drag_to = null;   # and how far it has got
-	app.tile_mode  = "brush"; # "brush", "rect" or "fill"
 	app.tile_erase = false;   # the switch Shift flips
 	app.tile_rect  = null;    # the corner a rectangle is being dragged from
+	app.place_from = null;    # where a Region drag started (tools/region.fh)
 	app.last_tile_layer = -2; # so the layer's name box can be re-seeded
 	app.last_brush = "";      # and the tile's, which belongs to the brush
 	app.solid_runs = [];      # what the map collides as, kept between frames
@@ -852,7 +836,12 @@ fn editor_new(opts) {
 	# and the A* preview. Session state, like the tile side's; see nav.fh.
 	nav_init(app);
 
+	# One of each tool, the current one (Select), and the Tiles tool's modes
+	# (app.tile_mode is "brush", "rect" or "fill"); see tools.fh.
+	editor_tools_init(app);
+
 	prefs_defaults(app);      # grid, snap, what is drawn, and the dock sizes
+	if (contains_key(opts, "snap_cells")) { app.snap_cells = opts.snap_cells == true; }
 	editor_layout(app);
 	app.show_style = false;
 	app.confirm   = false;
@@ -879,6 +868,7 @@ fn editor_new(opts) {
 
 	app.cursor_kind = "arrow";
 	app.cursor_label = "";
+	app.glyphs = cursor_glyphs();   # the drawn cursor's masks, built once
 	app.popup_open = false;   # set while a microui popup is on screen
 	app.tip = null;           # the hover help to show this frame, if any
 
@@ -913,20 +903,26 @@ fn editor_new(opts) {
 	app.console_panel   = love.ui.newContainer();
 	app.hierarchy_panel = love.ui.newContainer();
 
+	kinds_init(app);          # body, marker, region: see kinds.fh
 	app.doc_data = doc_empty(app);
 
 	log_line(app, "editor ready");
 
+	scenes_make_dir(app);
 	if (prefs_load(app)) {
-		log_line(app, "grid " + app.grid + " (from " + PREFS_PATH + ")");
+		log_line(app, "grid " + app.grid + " (from " +
+			level_file(app, EDITOR_DOC.prefs_path) + ")");
 	}
-	# an explicit level wins over what editor.json remembered
+	# An explicit level wins over what editor.json remembered. With a levels
+	# folder it names a file in there, so a path given anyway is cut back to
+	# its name rather than doubled up.
 	if (contains_key(opts, "scene") && opts.scene != null) {
 		app.scene_path = opts.scene;
+		if (len(app.levels_dir) > 0) { app.scene_path = path_name(opts.scene); }
 	}
 
-	if (io_filetype(app.scene_path) == "file") {
-		doc_load(app, app.scene_path);
+	if (scenes_on_disk(app)) {
+		scenes_reload(app);
 	} else {
 		log_line(app, "no " + app.scene_path + " yet -- starting empty");
 	}
@@ -952,6 +948,7 @@ fn editor_quit() {
 
 
 fn editor_update(app, dt) {
+	let ids = EDITOR_IDS;
 	if (!app.active) { return 0; }
 
 	editor_layout(app);
@@ -964,17 +961,14 @@ fn editor_update(app, dt) {
 	let layer_id = -1;
 	if (layer != null) { layer_id = layer.id; }
 	if (layer_id != app.last_tile_layer) {
-		love.ui.clear_textbox(LAYER_NAME_BOX);
+		love.ui.clear_textbox(ids.layer_name_box);
 		app.last_tile_layer = layer_id;
 	}
 
 	# and the same for the tile's name, which belongs to the brush
-	let brush_key = "none";
-	if (app.brush != null) {
-		brush_key = app.brush[0] + ":" + app.brush[1] + "," + app.brush[2];
-	}
+	let brush_key = tiles_brush_key(app);
 	if (brush_key != app.last_brush) {
-		love.ui.clear_textbox(TILE_NAME_BOX);
+		love.ui.clear_textbox(ids.tile_name_box);
 		app.last_brush = brush_key;
 	}
 
@@ -983,12 +977,12 @@ fn editor_update(app, dt) {
 
 	if (app.selected_id != app.last_selected) {
 		# hand the text boxes back to microui so they re-seed from the new entity
-		love.ui.clear_textbox(NAME_BOX);
-		love.ui.clear_textbox(SPRITE_BOX);
-		love.ui.clear_textbox(GROUP_BOX);
-		love.ui.clear_textbox(PROP_KEY_BOX);
-		love.ui.clear_textbox(PROP_VAL_BOX);
-		love.ui.clear_textbox(LINK_KEY_BOX);
+		love.ui.clear_textbox(ids.name_box);
+		love.ui.clear_textbox(ids.sprite_box);
+		love.ui.clear_textbox(ids.group_box);
+		love.ui.clear_textbox(ids.prop_key_box);
+		love.ui.clear_textbox(ids.prop_val_box);
+		love.ui.clear_textbox(ids.link_key_box);
 		app.prop_key = "";
 		app.prop_value = "";
 		app.link_key = "";
@@ -1036,17 +1030,16 @@ fn editor_draw(app) {
 fn editor_active(app) { return app.active; }
 
 # Switching off hands the mouse back and stops the simulation if Play was
-# running: the game underneath is about to want both.
+# running: the game underneath is about to want both. Switching on starts from
+# an empty input queue: nothing the game was sent reaches the editor.
 fn editor_set_active(app, on) {
 	if (app.active == on) { return 0; }
 	app.active = on;
+	if (on && EDITOR_INPUT.app == app) { editor_input_clear(); }
 	if (!on) {
 		if (app.mode == "play") { sim_stop(app); }
 		love.mouse.setVisible(true);
-		app.dragging = false;
-		app.gizmo = null;
-		app.paint = null;
-		nav_release(app);
+		editor_gesture_reset(app);
 	}
 	return 0;
 }
@@ -1062,5 +1055,13 @@ fn editor_toggle(app) {
 fn editor_revision(app) { return app.revision; }
 
 fn editor_document(app) { return app.doc_data; }
+
+# The level that is open, by its bare file name: with a "levels" folder that is
+# a name inside it ("arena.json"), not a path a host can open as it is.
 fn editor_scene_path(app) { return app.scene_path; }
+
+# The same level as a path from the game directory -- "data/levels/arena.json"
+# with a levels folder, the bare name without one -- which is what Scene() or
+# io_open() take.
+fn editor_scene_file(app) { return level_file(app, app.scene_path); }
 

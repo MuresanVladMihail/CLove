@@ -1,0 +1,233 @@
+# Markers and regions: placed things that are not physics bodies.
+#
+# Most of what a 2D or top-down level places is data -- a spawn point, a grave
+# that spawns, a lever's spot, a trigger, a foothold. Each used to be a box
+# with a fixture: Play built a static body for every spawn point, and a game
+# building its world from scene.all() had to know to skip them. Now an entity
+# has a kind -- body, marker or region -- Play builds bodies only, the
+# inspector shows only the sections a kind has, and the scene package hands
+# them back by kind. The document is version 3; a version 2 one reads as all
+# bodies.
+
+include "packages/editor/editor.fh"
+include "packages/scene/scene.fh"
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+# A press at one point and the release at another, the way viewport_input()
+# hands a gesture to the current tool; a click is the two at the same point.
+fn gesture(ed, tool, x0, y0, x1, y1) {
+    editor_select_tool(ed, tool);
+    let t = editor_tool(ed);
+    ed.wx = x0;
+    ed.wy = y0;
+    t.press(ed, { "wx": x0, "wy": y0, "sx": 0, "sy": 0, "shift": false });
+    ed.wx = x1;
+    ed.wy = y1;
+    t.drag(ed, x1, y1, true);
+    t.release(ed, x1, y1);
+    editor_gesture_reset(ed);
+    doc_end_edit(ed);
+    return doc_selected(ed);
+}
+
+fn place(ed, tool, x, y) { return gesture(ed, tool, x, y, x, y); }
+
+# The Region tool lays an area out by dragging, corners on the cells; a
+# click still drops a default-sized one. It used to drop a fixed 160x120 box
+# whatever was dragged, and sizing it meant switching to Select for its grips.
+fn drag_out_regions(ed) {
+    let before = doc_count(ed);
+    let r = gesture(ed, "region", 37, 21, 101, 70);
+    check(doc_count(ed) == before + 1, "a drag makes one region");
+    check(r.kind == "region", "a region");
+    let f = doc_shape(ed, r);
+    check(r.transform.x == 32 && r.transform.y == 16,
+          "its corner on the cell nearest the press: " + r.transform.x + ", " + r.transform.y);
+    check(f.w == 64 && f.h == 48, "and the far corner where it was let go: " + f.w + "x" + f.h);
+
+    # dragged up and to the left, it is the same rectangle
+    let back = gesture(ed, "region", 101, 70, 37, 21);
+    check(back.transform.x == 32 && back.transform.y == 16 &&
+          doc_shape(ed, back).w == 64 && doc_shape(ed, back).h == 48,
+          "a drag the other way lays out the same area");
+
+    # a drag smaller than a cell is still a cell across
+    let small = gesture(ed, "region", 40, 40, 46, 44);
+    check(doc_shape(ed, small).w == 16 && doc_shape(ed, small).h == 16, "never less than a cell");
+
+    # a click: the default size, as before
+    let clicked = place(ed, "region", 300, 300);
+    let cf = doc_shape(ed, clicked);
+    check(cf.w == 160 && cf.h == 128, "a click drops the default size, in cells: " +
+          cf.w + "x" + cf.h);
+    check(ed.place_from == null, "and the gesture is over");
+
+    # the release is the edit; the press alone lays nothing down
+    editor_tool(ed).press(ed, { "wx": 10, "wy": 10, "sx": 0, "sy": 0, "shift": false });
+    check(doc_count(ed) == before + 4, "a press alone adds nothing yet");
+    check(editor_tool(ed).busy(ed), "the tool holds the gesture");
+    editor_gesture_reset(ed);
+    check(!editor_tool(ed).busy(ed), "until it is dropped");
+    return 0;
+}
+
+fn has_handle(ed, e, id) {
+    let hs = gizmo_handles(ed, e);
+    for (let i = 0; i < len(hs); i++) { if (hs[i].id == id) { return true; } }
+    return false;
+}
+
+fn run(ed) {
+    let m = tiles_map(ed);
+    m.tile_w = 16;
+    m.tile_h = 16;
+    ed.snap = true;
+    ed.snap_cells = true;
+
+    let floor = place(ed, "rect", 160, 300);
+    let spawn = place(ed, "marker", 40, 40);
+    let trigger = place(ed, "region", 200, 120);
+    spawn.groups = ["spawn"];
+    trigger.groups = ["arena"];
+    trigger.name = "Arena trigger";
+
+    check(floor.kind == "body", "a rect is a body");
+    check(spawn.kind == "marker", "the Marker tool makes a marker");
+    check(trigger.kind == "region", "the Region tool makes a region");
+
+    # a marker covers the cell clicked, so its point is the cell's centre
+    let s = doc_shape(ed, spawn);
+    check(s.w == 16 && s.h == 16, "a marker is one cell: " + s.w + "x" + s.h);
+    check(spawn.transform.x == 32 && spawn.transform.y == 32, "the cell clicked");
+    let c = doc_center(ed, spawn);
+    check(c[0] == 40 && c[1] == 40, "its point is the cell's centre");
+    check(hit_test(ed, 40, 40) == spawn.id, "and a click there picks it");
+
+    # --- Play builds bodies only ---
+    sim_play(ed);
+    check(sim_body_of(ed, floor.id) != null, "the floor gets a body");
+    check(sim_body_of(ed, spawn.id) == null, "the marker gets none");
+    check(sim_body_of(ed, trigger.id) == null, "nor does the region");
+    check(love.world.getBodyCount(ed.world) == 1, "one body in the world");
+    sim_stop(ed);
+
+    # --- what the inspector shows ---
+    check(doc_kind(ed, floor).shows("collision") && doc_kind(ed, floor).shows("joints"),
+          "a body has collision and joints");
+    check(!doc_kind(ed, spawn).shows("collision") && !doc_kind(ed, spawn).shows("body") &&
+          !doc_kind(ed, spawn).shows("filter") && !doc_kind(ed, spawn).shows("joints"),
+          "a marker has none of them");
+    check(!doc_kind(ed, trigger).shows("sprite") && !doc_kind(ed, trigger).shows("body"),
+          "nor does a region");
+    check(doc_kind(ed, { "id": 99 }).id == "body", "no kind at all is a body");
+    check(doc_kind(ed, { "kind": "dragon" }).id == "body", "and so is one nobody knows");
+
+    # --- a save and load round trip keeps the kind ---
+    let back = doc_migrate(ed, json_parse(json_stringify(ed.doc_data, true)));
+    let kinds = {};
+    for (let i = 0; i < len(back.entities); i++) { kinds[back.entities[i].name] = back.entities[i].kind; }
+    check(kinds["Arena trigger"] == "region", "a region comes back a region");
+    check(back.version == 3, "the document is version 3");
+
+    # --- a version 2 file: every entity a body ---
+    let old = { "version": 2, "entities": [
+        { "id": 1, "name": "Crate", "visible": true,
+          "transform": { "x": 0, "y": 0, "angle": 0, "sx": 1, "sy": 1 },
+          "color": [200, 150, 90], "sprite": null,
+          "body": { "type": "dynamic", "fixed_rotation": false, "gravity_scale": 1 },
+          "fixtures": [ { "shape": "rect", "w": 32, "h": 32, "density": 1,
+                          "friction": 0.4, "restitution": 0.1, "sensor": false } ] } ] };
+    let migrated = doc_migrate(ed, old);
+    check(migrated.entities[0].kind == "body", "a version 2 entity loads as a body");
+    check(migrated.version == 3, "and the level is version 3 now");
+
+    # --- the scene package by kind ---
+    let scene = Scene(editor_document(ed));
+    check(len(scene.bodies()) == 1 && scene.bodies()[0].id == floor.id, "bodies() is the floor");
+    check(len(scene.markers(null)) == 1, "one marker");
+    check(len(scene.markers("spawn")) == 1 && len(scene.markers("boss")) == 0, "by group");
+    let p = scene.point(scene.markers("spawn")[0]);
+    check(p[0] == 40 && p[1] == 40, "its point");
+    check(len(scene.regions("arena")) == 1, "the region by group");
+    let tb = doc_bounds(ed, trigger);
+    check(len(scene.regions_at(tb[0] + 1, tb[1] + 1)) == 1, "regions_at inside");
+    check(len(scene.regions_at(tb[0] - 1, tb[1])) == 0, "and not outside");
+
+    # --- only a body turns ---
+    # A region is read axis-aligned by regions_at(), and a marker is a point;
+    # a rotate knob or an Angle field on them drew something the game would
+    # not read. So the gizmo has no knob for them.
+    check(doc_kind(ed, floor).rotates, "a body rotates");
+    check(!doc_kind(ed, spawn).rotates && !doc_kind(ed, trigger).rotates,
+          "a marker and a region do not");
+    check(has_handle(ed, floor, "rotate"), "the body's gizmo has the rotate knob");
+    check(!has_handle(ed, trigger, "rotate"), "the region's has none");
+    check(!has_handle(ed, spawn, "rotate"), "nor the marker's");
+    check(has_handle(ed, trigger, "scale"), "it still resizes");
+
+    # --- switching a kind is an edit, and undoable ---
+    doc_select_only(ed, floor.id);
+    doc_begin_edit(ed);
+    floor.transform.angle = 0.6;
+    doc_end_edit(ed);
+    inspector_set_kind(ed, floor, "region");
+    doc_end_edit(ed);
+    check(doc_kind(ed, doc_find(ed, floor.id)).id == "region", "a box can become a region");
+    check(doc_find(ed, floor.id).transform.angle == 0,
+          "squared up: the area drawn is the area regions_at() reads");
+    doc_undo(ed);
+    check(doc_find(ed, floor.id).kind == "body", "and undo makes it a body again");
+    check(doc_find(ed, floor.id).transform.angle == 0.6, "turned as it was");
+
+    # a turned region written by hand loads squared up
+    let turned = json_parse(json_stringify(ed.doc_data));
+    for (let i = 0; i < len(turned.entities); i++) {
+        if (turned.entities[i].id == trigger.id) { turned.entities[i].transform.angle = 0.5; }
+        if (turned.entities[i].id == floor.id) { turned.entities[i].transform.angle = 0.5; }
+    }
+    let loaded = doc_migrate(ed, turned);
+    for (let i = 0; i < len(loaded.entities); i++) {
+        let e = loaded.entities[i];
+        if (e.id == trigger.id) { check(e.transform.angle == 0, "a region's angle is dropped on load"); }
+        if (e.id == floor.id) { check(e.transform.angle == 0.5, "a body keeps its angle"); }
+    }
+
+    # copy and paste keep the kind
+    doc_select_only(ed, spawn.id);
+    doc_copy(ed);
+    doc_paste(ed, 64, 64);
+    check(doc_selected(ed).kind == "marker", "a pasted marker is a marker");
+
+    drag_out_regions(ed);
+    return 0;
+}
+
+fn love_load() {
+    let ed = editor_new({ "scene": "no_such_level.json", "standalone": false, "active": true });
+    run(ed);
+    doc_select_only(ed, 2);
+    return { "ed": ed, "frames": 0 };
+}
+
+# a few frames with a marker selected: the pins, the regions and the
+# inspector's short form are drawn for real
+fn love_update(dt, g) {
+    editor_update(g.ed, dt);
+    g.frames = g.frames + 1;
+    if (g.frames == 3) { doc_select_only(g.ed, 3); }
+    if (g.frames == 4) {
+        # a Region drag under way: its outline is drawn for real
+        editor_select_tool(g.ed, "region");
+        g.ed.place_from = [20, 20];
+    }
+    if (g.frames == 6) {
+        editor_gesture_reset(g.ed);
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn love_draw(g) { editor_draw(g.ed); }
+
+fn main() {}

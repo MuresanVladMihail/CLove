@@ -1,0 +1,42 @@
+# ============================================================================
+#  tools/tile_mode.fh -- TileMode, the parent of the Tiles tool's modes
+# ----------------------------------------------------------------------------
+#  Three ways to lay tiles down -- Brush, Rect, Fill -- and one switch, erase,
+#  that turns any of them into its opposite. Each mode is a constructor in
+#  tools/tile_mode_*.fh that starts from this one; the Tiles tool keeps one of
+#  each (registered in tools/tiles.fh) and hands the current one the gesture,
+#  the way the Navigation tool does with NavMode.
+#
+#      mode.id / mode.label / mode.key / mode.tip
+#      mode.verb(erase)             what a click does, for the cursor
+#      mode.press(app, wx, wy, erase)
+#      mode.drag(app, wx, wy, inside)
+#      mode.release(app, wx, wy)
+#      mode.footprint(app)          [cols, rows] of cells the next click
+#                                   covers, for the outline under the cursor
+# ============================================================================
+
+fn TileMode(spec) {
+	let mode = {};
+	mode.id = spec.id;
+	mode.label = spec.label;
+	mode.key = spec.key;
+	mode.tip = spec.tip;
+
+	mode.verb = fn(erase) {
+		if (erase) { return spec.erase_verb; }
+		return spec.paint_verb;
+	};
+
+	mode.press = fn(app, wx, wy, erase) { return 0; };
+	mode.drag = fn(app, wx, wy, inside) { return 0; };
+	mode.release = fn(app, wx, wy) { return 0; };
+
+	# the brush's size, by default: a stamp covers what the brush holds
+	mode.footprint = fn(app) {
+		let b = tiles_brush(app);
+		if (b == null) { return [1, 1]; }
+		return [b.w, b.h];
+	};
+	return mode;
+}
