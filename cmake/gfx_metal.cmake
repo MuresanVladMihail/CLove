@@ -1,0 +1,55 @@
+#
+#   clove
+#
+#   Copyright (C) 2026 Muresan Vlad
+#
+#   This project is free software; you can redistribute it and/or modify it
+#   under the terms of the MIT license. See LICENSE.md for details.
+#
+
+# CLove's own Metal backend (docs/GRAPHICS_BACKEND.md sections 4 and 10): one
+# file, src/graphics/backend/metal/metal_backend.m, for macOS and iOS.
+# Objective-C with ARC, Metal and QuartzCore, and the run-time shader
+# translator (cmake/shaderxc.cmake, which CMakeLists.txt includes first).
+#
+# Phase 1 builds the backend as a library of its own plus its test driver,
+# tests/gfx_metal. It is not linked into clove yet: shared code goes behind the
+# interface in phase 0b-c, and backend.c's registry names clove_gfx_metal then.
+
+if(APPLE)
+    set(CLOVE_GFX_METAL_DEFAULT ON)
+else()
+    set(CLOVE_GFX_METAL_DEFAULT OFF)
+endif()
+option(CLOVE_GFX_METAL "Metal graphics backend (Apple only)" ${CLOVE_GFX_METAL_DEFAULT})
+
+if(CLOVE_GFX_METAL AND NOT APPLE)
+    message(FATAL_ERROR "CLOVE_GFX_METAL is for macOS and iOS only; turn it off here")
+endif()
+if(CLOVE_GFX_METAL AND NOT CLOVE_SHADERXC)
+    message(FATAL_ERROR "CLOVE_GFX_METAL needs the shader translator: -DCLOVE_SHADERXC=ON")
+endif()
+
+if(CLOVE_GFX_METAL)
+    add_library(clove_gfx_metal STATIC EXCLUDE_FROM_ALL
+        src/graphics/backend/metal/metal_backend.m)
+    target_include_directories(clove_gfx_metal PUBLIC src/graphics/backend)
+    target_compile_definitions(clove_gfx_metal PUBLIC CLOVE_GFX_METAL)
+    # CMakeLists.txt gives C and C++ the macOS minimum through their flags;
+    # Objective-C does not get those, so without it the files would be built
+    # for the SDK's own version and could call API the minimum lacks.
+    target_compile_options(clove_gfx_metal PRIVATE -fobjc-arc -Wall -Wextra ${MTCL_BUILD_FLAGS})
+    target_link_libraries(clove_gfx_metal PUBLIC
+        clove_shaderxc
+        ${SDL_LIBRARIES}
+        "-framework Metal"
+        "-framework QuartzCore"
+        "-framework Foundation")
+
+    # The test driver: hidden, windowless, pictures and pixel probes.
+    # Not built by default; tests/gfx_metal/run.sh builds and runs it.
+    file(GLOB CLOVE_GFX_METAL_TEST_SOURCES CONFIGURE_DEPENDS
+        tests/gfx_metal/*.c tests/gfx_metal/spike/*.c)
+    add_executable(gfx_metal_test EXCLUDE_FROM_ALL ${CLOVE_GFX_METAL_TEST_SOURCES})
+    target_link_libraries(gfx_metal_test clove_gfx_metal ${OS_SPECIFIC_LIBRARIES})
+endif()

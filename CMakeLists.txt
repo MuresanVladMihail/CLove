@@ -296,6 +296,8 @@ set(BOX2D_LIBRARIES box2d)
 
 # The run-time GLSL to MSL shader translator (CLOVE_SHADERXC).
 include(cmake/shaderxc.cmake)
+# The Metal backend and its test driver (CLOVE_GFX_METAL, Apple only).
+include(cmake/gfx_metal.cmake)
 
 # ----------------------------------------------------------------------------
 # Targets
