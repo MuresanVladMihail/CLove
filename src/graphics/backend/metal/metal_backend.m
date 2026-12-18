@@ -2134,8 +2134,7 @@ static void metal_ring_shutdown(void) {
 }
 
 /* Moves every resident of r into dedicated storage before its region is
- * reused. If a move fails the buffer keeps the region (its storage retains
- * the chunk): its bytes may change, but nothing crashes. */
+ * reused. A buffer whose move fails loses its storage (and its bytes). */
 static void metal_ring_evacuate(metal_ring_slot *r) {
     clove_gfx_buffer *b = r->residents;
     r->residents = NULL;
@@ -2144,14 +2143,12 @@ static void metal_ring_evacuate(metal_ring_slot *r) {
         metal_region moved;
         b->ring_next = NULL;
         b->ring_slot = -1;
-        if (metal_storage_new(b->size, b->storage.cpu, &moved)) {
-            b->storage = moved;
-            b->last_used = 0;
-            metal_g.stats.frame.buffer_evacuations++;
-        } else {
+        if (!metal_storage_new(b->size, b->storage.cpu, &moved)) {
             metal_log("a buffer could not leave the ring: its contents are lost");
-            b->storage.serial = 0;
         }
+        metal_g.stats.frame.buffer_evacuations += moved.buffer != nil;
+        b->storage = moved; /* empty on failure: it binds nothing until written */
+        b->last_used = 0;
         b = next;
     }
 }
@@ -2197,14 +2194,16 @@ static void metal_ring_begin_frame(int slot) {
 }
 
 /* Fits size bytes at `align` into the current chunk or a later one; false
- * when none has room. */
+ * when none has room, leaving the free room for smaller requests. */
 static bool metal_ring_fit(metal_ring_slot *r, size_t size, size_t align, metal_region *out,
                            clove_gfx_buffer **chunk_out) {
-    for (; r->current < r->count; r->current++, r->offset = 0) {
-        clove_gfx_buffer *chunk = &r->chunks[r->current];
-        size_t at = metal_align_up(r->offset, align);
+    for (int i = r->current; i < r->count; i++) {
+        clove_gfx_buffer *chunk = &r->chunks[i];
+        size_t from = i == r->current ? r->offset : 0;
+        size_t at = metal_align_up(from, align);
         if (at <= chunk->size && size <= chunk->size - at) {
-            metal_g.stats.frame.ring_bytes += at - r->offset + size;
+            metal_g.stats.frame.ring_bytes += at - from + size;
+            r->current = i;
             r->offset = at + size;
             out->buffer = chunk->storage.buffer;
             out->offset = at;
@@ -2214,7 +2213,7 @@ static bool metal_ring_fit(metal_ring_slot *r, size_t size, size_t align, metal_
             return true;
         }
     }
-    return false; /* current == count: the next chunk added is used from 0 */
+    return false;
 }
 
 /* metal_ring_alloc, also saying which chunk (stream_alloc's handle). */
@@ -2359,7 +2358,10 @@ static bool metal_buffer_binding(clove_gfx_buffer *buffer, metal_binding *out) {
     if (buffer->storage.serial != 0 && buffer->storage.serial != metal_frame_serial() &&
         !buffer->stream_chunk && metal_frame_active()) {
         bool changing = buffer->last_written + 1 >= metal_frame_serial();
-        metal_g.stats.frame.buffer_evacuations += metal_buffer_move(buffer, changing, 0, 0, false);
+        if (!metal_buffer_move(buffer, changing, 0, 0, false)) {
+            return false; /* never bind the earlier region: the draw is skipped */
+        }
+        metal_g.stats.frame.buffer_evacuations++;
     }
     out->buffer = buffer->storage.buffer;
     out->offset = buffer->storage.offset;
@@ -2461,49 +2463,25 @@ static void *metal_api_stream_alloc(clove_gfx_buffer_kind kind, size_t size,
 /* The Metal backend's textures, samplers and canvases (targets).
  * Worker B (docs/GRAPHICS_BACKEND.md 5.6, 5.11, 10; metal-plan.md).
  *
- * Formats (docs 5.11): RGBA8 -> RGBA8Unorm; ALPHA8 -> R8Unorm swizzled to
- * (1, 1, 1, r); LUMINANCE_ALPHA8 -> RG8Unorm swizzled to (r, r, r, g).
- * Without features.swizzle (or under CLOVE_METAL_NO_SWIZZLE=1) both are
- * stored as RGBA8, expanded on the CPU at every upload. Canvases are private;
- * the rest shared (unified memory) or managed; mipmapped ones are also
- * render targets (generateMipmaps renders).
- *
- * texture_write(t, rect, pixels): the cheapest path that keeps GL's order
- * (docs 5.6; the spike's four). t->last_used covers every GPU use of the
- * current backing: draws, the canvas as a target (section 4), our blits.
- *   1. DIRECT: not a canvas, idle (last_used <= completed): replaceRegion.
- *   2. RENAME: whole, busy, not a canvas, no mips: an idle spare backing (or
- *      a new one) takes the busy one's place, which is parked until its frame
- *      completes; last_used and this frame's records reset.
- *   3. UPLOAD: outside a frame, or rect unused this frame, no in-stream write
- *      to t this frame and no pending clear on t as the bound canvas (an
- *      earlier write the upload command buffer would overtake: the spike's
- *      fix): staged, blitted in metal_upload_blit() (metal_upload_barrier()
- *      first on an overlap with this frame's uploads to t; outside a frame
- *      metal_upload_flush() commits it).
- *   4. INSTREAM: otherwise: blitted in metal_pass_blit() (ends the pass, runs
- *      a pending clear first; the next draw loads). A second one to t in the
- *      same blit encoder ends it first, so overlapping copies stay ordered.
- * writes[] counts each. texture_mipmaps() takes 3 or 4 for the whole texture.
- *
- * Samplers: cached by the whole clove_gfx_sampler, normalised (anisotropy
- * 1..max, no lod bias without features.lod_bias); a new texture's default is
- * LINEAR/LINEAR, no mips, CLAMP/CLAMP, anisotropy 1.
- *
- * Targets: the colour must be a render_target texture; depth is a private
- * Depth32Float of the same size. Live targets are listed, so target_free
- * refuses an unknown target, and texture_free of a live canvas's colour
- * waits for that canvas's target_free (section 4 reads target->color).
+ * ALPHA8 is R8Unorm swizzled to (1, 1, 1, r), LUMINANCE_ALPHA8 RG8Unorm to
+ * (r, r, r, g); without features.swizzle both are RGBA8, expanded on the CPU
+ * at every upload. Only canvases are render targets (Metal forbids that with
+ * a swizzle). texture_write takes the cheapest of the four paths of section 1
+ * that keeps GL's order (docs 5.6); t->last_used covers every GPU use of the
+ * current backing. UPLOAD needs: outside a frame, or rect unused this frame,
+ * no in-stream write to t this frame, and no pending clear on t as the bound
+ * canvas (an earlier write the upload command buffer would overtake).
+ * Overlapping blits to t get a new encoder, so they stay ordered.
+ * texture_mipmaps takes UPLOAD or INSTREAM; a texture made without a chain
+ * gets one first, as glGenerateMipmap does. Live canvases are listed:
+ * target_free refuses an unknown one, texture_free of a live canvas's colour
+ * waits for its target_free. After shutdown frees destroy at once.
  */
 
-/* Sampler states cached; past this a sampler is built uncached (logged once). */
+/* Sampler states cached; past this, entries are replaced in turn. */
 #define METAL_SAMPLER_CACHE 64
 /* Staged rows are padded to this (copyFromBuffer's row stride). */
 #define METAL_STAGING_ROW_ALIGN 4
-/* The largest texture when section 3 has not read the device's limit. */
-#define METAL_TEXTURE_SIZE_DEFAULT 16384
-/* Live canvases the registry starts with room for (it doubles). */
-#define METAL_TARGETS_INITIAL 16
 
 /* Texel channels and the RGBA8 texel. */
 enum { TEXEL_R, TEXEL_G, TEXEL_B, TEXEL_A, TEXEL_RGBA };
@@ -2524,16 +2502,12 @@ typedef struct {
 static const clove_gfx_sampler METAL_SAMPLER_DEFAULT = {
     .min = CLOVE_GFX_FILTER_LINEAR, .mag = CLOVE_GFX_FILTER_LINEAR, .max_anisotropy = 1.0f};
 
-static const char *const METAL_WRITE_NAMES[METAL_WRITE_PATHS] = {"direct", "rename", "upload",
-                                                                 "instream"};
-
 static metal_sampler_entry metal_samplers[METAL_SAMPLER_CACHE];
 static int metal_sampler_count;
 static clove_gfx_texture *metal_white;
-static bool metal_swizzle; /* features.swizzle when the module started */
-static metal_target_entry *metal_targets;
+static clove_gfx_texture *metal_black;
+static metal_target_entry *metal_targets; /* grown one entry at a time */
 static int metal_target_count;
-static int metal_target_capacity;
 
 static bool metal_rect_overlap(const clove_gfx_rect *a, const clove_gfx_rect *b) {
     return a->x < b->x + b->w && b->x < a->x + a->w && a->y < b->y + b->h && b->y < a->y + a->h;
@@ -2576,8 +2550,6 @@ static void metal_texels_copy(const clove_gfx_texture *t, uint8_t *dst, size_t s
     }
 }
 
-/* ---- samplers ---------------------------------------------------------------- */
-
 static id<MTLSamplerState> metal_sampler_build(const clove_gfx_sampler *s) {
     MTLSamplerDescriptor *d = [MTLSamplerDescriptor new];
     if (!d) {
@@ -2594,15 +2566,16 @@ static id<MTLSamplerState> metal_sampler_build(const clove_gfx_sampler *s) {
                                                         : MTLSamplerAddressModeClampToEdge;
     d.tAddressMode = s->wrap_v == CLOVE_GFX_WRAP_REPEAT ? MTLSamplerAddressModeRepeat
                                                         : MTLSamplerAddressModeClampToEdge;
-    d.maxAnisotropy = (NSUInteger)s->max_anisotropy;
+    d.maxAnisotropy = (NSUInteger)__builtin_lroundf(s->max_anisotropy);
+#if METAL_SDK_HAS_LOD_BIAS
     if (@available(macOS 26.0, iOS 26.0, *)) {
-        d.lodBias = s->lod_bias; /* 0 without features.lod_bias (metal_sampler_get) */
+        d.lodBias = s->lod_bias; /* 0 unless supported and mipmapped (metal_sampler_get) */
     }
+#endif
     return [metal_g.device newSamplerStateWithDescriptor:d];
 }
 
 static id<MTLSamplerState> metal_sampler_get(const clove_gfx_sampler *desc) {
-    static bool full_logged;
     clove_gfx_sampler key; /* no padding: compared with memcmp */
     float most = metal_g.features.max_anisotropy > 1.0f ? metal_g.features.max_anisotropy : 1.0f;
     id<MTLSamplerState> state;
@@ -2610,25 +2583,29 @@ static id<MTLSamplerState> metal_sampler_get(const clove_gfx_sampler *desc) {
         return nil;
     }
     key = *desc;
-    key.max_anisotropy = desc->max_anisotropy < 1.0f ? 1.0f : desc->max_anisotropy;
-    key.max_anisotropy = key.max_anisotropy > most ? most : key.max_anisotropy;
-    key.lod_bias = metal_g.features.lod_bias ? desc->lod_bias : 0.0f;
+    key.max_anisotropy = __builtin_isfinite(key.max_anisotropy) && key.max_anisotropy > 1.0f
+                             ? (key.max_anisotropy < most ? key.max_anisotropy : most)
+                             : 1.0f; /* NaN and infinity too */
+    /* As gltools.c: a bias only with mipmaps; none without the API. */
+    bool bias =
+        METAL_SDK_HAS_LOD_BIAS && metal_g.features.lod_bias && desc->mip != CLOVE_GFX_MIP_NONE;
+    key.lod_bias = bias && __builtin_isfinite(desc->lod_bias) ? desc->lod_bias : 0.0f;
     for (int i = 0; i < metal_sampler_count; i++) {
         if (memcmp(&metal_samplers[i].desc, &key, sizeof key) == 0) {
             return metal_samplers[i].state;
         }
     }
     state = metal_sampler_build(&key);
-    metal_g.stats.samplers++;
     if (!state) {
         metal_log("a sampler state could not be made");
-    } else if (metal_sampler_count < METAL_SAMPLER_CACHE) {
-        metal_samplers[metal_sampler_count].desc = key;
-        metal_samplers[metal_sampler_count++].state = state;
-    } else if (!full_logged) {
-        full_logged = true;
-        metal_log("the sampler cache is full: samplers are built uncached");
+        return nil;
     }
+    int slot = metal_sampler_count < METAL_SAMPLER_CACHE
+                   ? metal_sampler_count++
+                   : metal_g.stats.samplers % METAL_SAMPLER_CACHE;
+    metal_g.stats.samplers++; /* textures keep the states they hold */
+    metal_samplers[slot].desc = key;
+    metal_samplers[slot].state = state;
     return state;
 }
 
@@ -2642,10 +2619,7 @@ static id<MTLTexture> metal_texture_backing(const clove_gfx_texture *t) {
     id<MTLTexture> texture = nil;
     if (d) {
         d.mipmapLevelCount = (NSUInteger)t->mip_levels;
-        d.usage = MTLTextureUsageShaderRead;
-        if (t->render_target || t->mip_levels > 1) {
-            d.usage |= MTLTextureUsageRenderTarget;
-        }
+        d.usage = MTLTextureUsageShaderRead | (t->render_target ? MTLTextureUsageRenderTarget : 0);
 #if TARGET_OS_OSX
         d.storageMode = t->render_target                  ? MTLStorageModePrivate
                         : metal_g.features.unified_memory ? MTLStorageModeShared
@@ -2669,6 +2643,9 @@ static id<MTLTexture> metal_texture_backing(const clove_gfx_texture *t) {
 
 static void metal_texture_destroy(void *object) {
     clove_gfx_texture *t = object;
+    if (!t) {
+        return;
+    }
     t->mtl = nil;
     t->sampler = nil;
     for (int i = 0; i < METAL_TEXTURE_SPARES; i++) {
@@ -2702,8 +2679,6 @@ static bool metal_texture_rename(clove_gfx_texture *t) {
     t->last_used = t->used_serial = t->instream_serial = t->upload_serial = 0;
     return true;
 }
-
-/* ---- the write paths ------------------------------------------------------------ */
 
 /* The cheapest path that keeps GL's order for a write of r (cpu: false for
  * texture_mipmaps, which has no CPU path). */
@@ -2820,58 +2795,108 @@ static bool metal_write_gpu(clove_gfx_texture *t, const clove_gfx_rect *r, const
 
 static void metal_write_count(const clove_gfx_texture *t, const clove_gfx_rect *r,
                               metal_write_path path, const char *what) {
+    static const char *const NAMES[METAL_WRITE_PATHS] = {"direct", "rename", "upload", "instream"};
     metal_g.stats.frame.writes[path]++;
     if (metal_debug()) {
-        metal_log("%s %dx%d at (%d, %d) of a %dx%d texture: %s", what, r->w, r->h, r->x, r->y,
-                  t->width, t->height, METAL_WRITE_NAMES[path]);
+        metal_log("%s %dx%d at (%d, %d) of %dx%d: %s", what, r->w, r->h, r->x, r->y, t->width,
+                  t->height, NAMES[path]);
     }
 }
 
-/* ---- module ---------------------------------------------------------------- */
+static int metal_mip_levels(int w, int h) {
+    return w > 1 || h > 1 ? 1 + metal_mip_levels(w / 2, h / 2) : 1;
+}
 
-static bool metal_textures_init(void) {
-    static const uint8_t WHITE[TEXEL_RGBA] = {METAL_TEXEL_MAX, METAL_TEXEL_MAX, METAL_TEXEL_MAX,
-                                              METAL_TEXEL_MAX};
-    const clove_gfx_texture_desc desc = {1, 1, CLOVE_GFX_FORMAT_RGBA8, false, false, NULL};
-    const clove_gfx_rect all = {0, 0, 1, 1};
-    metal_swizzle = metal_g.features.swizzle; /* section 3 honours CLOVE_METAL_NO_SWIZZLE=1 */
-    metal_white = metal_api_texture_new(&desc);
-    if (!metal_white || !metal_write_cpu(metal_white, &all, WHITE)) {
-        metal_log("the white texture could not be made");
+/* texture_mipmaps on a texture made without a chain: as glGenerateMipmap, it
+ * gets one. A backing with every level takes level 0 by a blit ordered like
+ * any write (path); the old one stays with the draws that used it. Not for a
+ * canvas: section 4 renders into the backing it described. */
+static bool metal_texture_add_chain(clove_gfx_texture *t, metal_write_path path) {
+    const clove_gfx_rect all = {0, 0, t->width, t->height};
+    if (t->render_target) {
+        metal_log("texture_mipmaps: a canvas made without mipmaps keeps one level");
         return false;
     }
+    t->mip_levels = metal_mip_levels(t->width, t->height);
+    id<MTLTexture> fresh = t->mip_levels > 1 ? metal_texture_backing(t) : nil;
+    id<MTLBlitCommandEncoder> blit = fresh ? metal_write_encoder(t, &all, path) : nil;
+    if (!blit) {
+        t->mip_levels = 1;
+        return false;
+    }
+    [blit copyFromTexture:t->mtl
+              sourceSlice:0
+              sourceLevel:0
+                toTexture:fresh
+         destinationSlice:0
+         destinationLevel:0
+               sliceCount:1
+               levelCount:1];
+    t->mtl = fresh;
+    for (int i = 0; i < METAL_TEXTURE_SPARES; i++) {
+        t->spare[i] = nil; /* one level: no longer a rename candidate */
+    }
+    metal_write_count(t, &all, path, "texture_mipmaps: a chain for");
     return true;
 }
 
-static void metal_textures_shutdown(void) {
-    if (metal_white) {
-        metal_texture_destroy(metal_white);
-        metal_white = NULL;
+/* A 1x1 RGBA8 texture of (grey, grey, grey, 1). */
+static clove_gfx_texture *metal_texture_solid(uint8_t grey) {
+    const uint8_t rgba[TEXEL_RGBA] = {grey, grey, grey, METAL_TEXEL_MAX};
+    const clove_gfx_texture_desc desc = {1, 1, CLOVE_GFX_FORMAT_RGBA8, false, false, NULL};
+    const clove_gfx_rect all = {0, 0, 1, 1};
+    clove_gfx_texture *t = metal_api_texture_new(&desc);
+    if (t) {
+        metal_write_cpu(t, &all, rgba); /* RGBA8 has no expansion to fail */
     }
+    return t;
+}
+
+static bool metal_textures_init(void) {
+    metal_white = metal_texture_solid(METAL_TEXEL_MAX);
+    metal_black = metal_texture_solid(0);
+    if (!metal_white || !metal_black) {
+        metal_log("the white and black textures could not be made");
+    }
+    return metal_white && metal_black;
+}
+
+/* Only the backend's own: the solid textures, the cache, and colours the
+ * game freed while their canvas lived (the canvases stay the game's). */
+static void metal_textures_shutdown(void) {
+    for (int i = 0; i < metal_target_count; i++) {
+        if (metal_targets[i].free_color) {
+            metal_texture_destroy(metal_targets[i].target->color);
+            metal_targets[i].target->color = NULL;
+        }
+    }
+    free(metal_targets);
+    metal_targets = NULL;
+    metal_target_count = 0;
     for (int i = 0; i < METAL_SAMPLER_CACHE; i++) {
         metal_samplers[i].state = nil;
     }
     metal_sampler_count = 0;
-    free(metal_targets);
-    metal_targets = NULL;
-    metal_target_count = metal_target_capacity = 0;
+    metal_texture_destroy(metal_white);
+    metal_texture_destroy(metal_black);
+    metal_white = metal_black = NULL;
 }
 
 static clove_gfx_texture *metal_white_texture(void) { return metal_white; }
 
+static clove_gfx_texture *metal_black_texture(void) { return metal_black; }
+
 static void metal_texture_mark_used(clove_gfx_texture *texture, const clove_gfx_rect *rect) {
     uint64_t serial = metal_frame_serial();
-    clove_gfx_rect all;
     if (!texture) {
         return;
     }
-    all = (clove_gfx_rect){0, 0, texture->width, texture->height};
-    rect = rect ? rect : &all;
-    if (texture->used_serial != serial) {
-        texture->used = *rect;
-        texture->used_serial = serial;
+    clove_gfx_rect r = rect ? *rect : (clove_gfx_rect){0, 0, texture->width, texture->height};
+    if (texture->used_serial == serial) {
+        metal_rect_union(&texture->used, &r);
     } else {
-        metal_rect_union(&texture->used, rect);
+        texture->used = r;
+        texture->used_serial = serial;
     }
     texture->last_used = serial;
 }
@@ -2888,12 +2913,9 @@ static void metal_texture_binding(clove_gfx_texture *texture, __strong id<MTLTex
     }
 }
 
-/* ---- table: textures -------------------------------------------------------- */
-
 /* desc is one texture_new can make (logged when not). */
 static bool metal_texture_desc_ok(const clove_gfx_texture_desc *desc) {
-    int most = metal_g.features.max_texture_size > 0 ? metal_g.features.max_texture_size
-                                                     : METAL_TEXTURE_SIZE_DEFAULT;
+    int most = metal_g.features.max_texture_size;
     if (!desc || !metal_g.device) {
         return false;
     }
@@ -2908,6 +2930,8 @@ static bool metal_texture_desc_ok(const clove_gfx_texture_desc *desc) {
 }
 
 static clove_gfx_texture *metal_api_texture_new(const clove_gfx_texture_desc *desc) {
+    static const MTLPixelFormat FORMATS[] = {MTLPixelFormatRGBA8Unorm, MTLPixelFormatR8Unorm,
+                                             MTLPixelFormatRG8Unorm}; /* by clove_gfx_format */
     @autoreleasepool {
         clove_gfx_texture *t;
         if (!metal_texture_desc_ok(desc) || !(t = calloc(1, sizeof *t))) {
@@ -2916,27 +2940,17 @@ static clove_gfx_texture *metal_api_texture_new(const clove_gfx_texture_desc *de
         t->width = desc->width;
         t->height = desc->height;
         t->format = desc->format;
-        t->expanded = desc->format != CLOVE_GFX_FORMAT_RGBA8 && !metal_swizzle;
-        t->pixel_format = t->expanded || desc->format == CLOVE_GFX_FORMAT_RGBA8
-                              ? MTLPixelFormatRGBA8Unorm
-                          : desc->format == CLOVE_GFX_FORMAT_ALPHA8 ? MTLPixelFormatR8Unorm
-                                                                    : MTLPixelFormatRG8Unorm;
+        t->expanded = desc->format != CLOVE_GFX_FORMAT_RGBA8 && !metal_g.features.swizzle;
+        t->pixel_format = FORMATS[t->expanded ? CLOVE_GFX_FORMAT_RGBA8 : desc->format];
         t->render_target = desc->render_target;
-        t->mip_levels = 1;
-        for (int side = desc->mipmaps ? (t->width > t->height ? t->width : t->height) : 1; side > 1;
-             side /= 2) {
-            t->mip_levels++;
-        }
-        t->sampler_desc = METAL_SAMPLER_DEFAULT;
+        t->mip_levels = desc->mipmaps ? metal_mip_levels(t->width, t->height) : 1;
         t->sampler = metal_sampler_get(&METAL_SAMPLER_DEFAULT);
         t->mtl = metal_texture_backing(t);
         if (!t->mtl || !t->sampler) {
             metal_texture_destroy(t);
             return NULL;
         }
-        if (desc->pixels) {
-            metal_api_texture_write(t, NULL, desc->pixels);
-        }
+        metal_api_texture_write(t, NULL, desc->pixels); /* NULL: undefined contents */
         return t;
     }
 }
@@ -2946,7 +2960,6 @@ static void metal_api_texture_write(clove_gfx_texture *texture, const clove_gfx_
     @autoreleasepool {
         clove_gfx_rect r;
         metal_write_path path;
-        bool ok;
         if (!texture || !pixels || !texture->mtl) {
             return;
         }
@@ -2961,9 +2974,8 @@ static void metal_api_texture_write(clove_gfx_texture *texture, const clove_gfx_
         if (path == METAL_WRITE_RENAME && !metal_texture_rename(texture)) {
             path = metal_write_choose(texture, &r, false);
         }
-        ok = path <= METAL_WRITE_RENAME ? metal_write_cpu(texture, &r, pixels)
-                                        : metal_write_gpu(texture, &r, pixels, path);
-        if (ok) {
+        if (path <= METAL_WRITE_RENAME ? metal_write_cpu(texture, &r, pixels)
+                                       : metal_write_gpu(texture, &r, pixels, path)) {
             metal_write_count(texture, &r, path, "texture_write");
         }
     }
@@ -2973,11 +2985,14 @@ static void metal_api_texture_mipmaps(clove_gfx_texture *texture) {
     @autoreleasepool {
         clove_gfx_rect all;
         metal_write_path path;
-        if (!texture || !texture->mtl || texture->mip_levels <= 1) {
+        if (!texture || !texture->mtl) {
             return;
         }
         all = (clove_gfx_rect){0, 0, texture->width, texture->height};
         path = metal_write_choose(texture, &all, false);
+        if (texture->mip_levels == 1 && !metal_texture_add_chain(texture, path)) {
+            return;
+        }
         if (metal_write_gpu(texture, &all, NULL, path)) {
             metal_write_count(texture, &all, path, "texture_mipmaps");
         }
@@ -2987,12 +3002,8 @@ static void metal_api_texture_mipmaps(clove_gfx_texture *texture) {
 static void metal_api_texture_sampler(clove_gfx_texture *texture,
                                       const clove_gfx_sampler *sampler) {
     @autoreleasepool {
-        id<MTLSamplerState> state;
-        if (!texture || !sampler || !(state = metal_sampler_get(sampler))) {
-            return;
-        }
-        texture->sampler = state;
-        texture->sampler_desc = *sampler;
+        id<MTLSamplerState> state = texture ? metal_sampler_get(sampler) : nil;
+        texture->sampler = state ? state : texture->sampler;
     }
 }
 
@@ -3012,7 +3023,11 @@ static metal_target_entry *metal_targets_find(const clove_gfx_target *target,
 static void metal_api_texture_free(clove_gfx_texture *texture) {
     @autoreleasepool {
         metal_target_entry *canvas;
-        if (!texture || texture == metal_white) {
+        if (!texture || texture == metal_white || texture == metal_black) {
+            return;
+        }
+        if (!metal_g.up) {
+            metal_texture_destroy(texture); /* after shutdown: nothing is on the GPU */
             return;
         }
         canvas = texture->render_target ? metal_targets_find(NULL, texture) : NULL;
@@ -3026,8 +3041,6 @@ static void metal_api_texture_free(clove_gfx_texture *texture) {
     }
 }
 
-/* ---- table: targets ---------------------------------------------------------- */
-
 static void metal_target_destroy(void *object) {
     clove_gfx_target *target = object;
     target->depth = nil;
@@ -3035,43 +3048,32 @@ static void metal_target_destroy(void *object) {
 }
 
 static bool metal_targets_add(clove_gfx_target *target) {
-    if (metal_target_count == metal_target_capacity) {
-        int capacity = metal_target_capacity ? metal_target_capacity * 2 : METAL_TARGETS_INITIAL;
-        metal_target_entry *list = realloc(metal_targets, sizeof *list * (size_t)capacity);
-        if (!list) {
-            return false;
-        }
+    metal_target_entry *list =
+        realloc(metal_targets, sizeof *list * (size_t)(metal_target_count + 1));
+    if (list) {
         metal_targets = list;
-        metal_target_capacity = capacity;
+        metal_targets[metal_target_count++] = (metal_target_entry){target, false};
     }
-    metal_targets[metal_target_count++] = (metal_target_entry){target, false};
-    return true;
-}
-
-static id<MTLTexture> metal_target_depth(int w, int h) {
-    MTLTextureDescriptor *d =
-        [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float
-                                                           width:(NSUInteger)w
-                                                          height:(NSUInteger)h
-                                                       mipmapped:NO];
-    if (!d) {
-        return nil;
-    }
-    d.usage = MTLTextureUsageRenderTarget;
-    d.storageMode = MTLStorageModePrivate;
-    return [metal_g.device newTextureWithDescriptor:d];
+    return list != NULL;
 }
 
 static clove_gfx_target *metal_api_target_new(clove_gfx_texture *color, bool depth) {
     @autoreleasepool {
         clove_gfx_target *target = NULL;
+        MTLTextureDescriptor *d;
         if (!color || !color->render_target || !color->mtl) {
             metal_log("target_new refused: the colour texture was not made as a render target");
             return NULL;
         }
+        d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float
+                                                               width:(NSUInteger)color->width
+                                                              height:(NSUInteger)color->height
+                                                           mipmapped:NO];
+        d.usage = MTLTextureUsageRenderTarget;
+        d.storageMode = MTLStorageModePrivate;
         if ((target = calloc(1, sizeof *target))) {
             target->color = color;
-            target->depth = depth ? metal_target_depth(color->width, color->height) : nil;
+            target->depth = depth && d ? [metal_g.device newTextureWithDescriptor:d] : nil;
         }
         if (target && (!depth || target->depth) && metal_targets_add(target)) {
             return target;
@@ -3087,20 +3089,21 @@ static clove_gfx_target *metal_api_target_new(clove_gfx_texture *color, bool dep
 static void metal_api_target_free(clove_gfx_target *target) {
     @autoreleasepool {
         metal_target_entry *entry = target ? metal_targets_find(target, NULL) : NULL;
-        clove_gfx_texture *color = entry ? target->color : NULL;
-        bool free_color = entry && entry->free_color;
+        if (target && !metal_g.up) {
+            metal_target_destroy(target); /* after shutdown: nothing is on the GPU */
+            return;
+        }
         if (!entry) {
             if (target) {
                 metal_log("target_free refused: not a live canvas");
             }
             return;
         }
+        clove_gfx_texture *color = entry->free_color ? target->color : NULL;
         *entry = metal_targets[--metal_target_count];
         metal_frame_forget_target(target);
         metal_defer_destroy(metal_target_destroy, target, target->last_used);
-        if (free_color) {
-            metal_api_texture_free(color);
-        }
+        metal_api_texture_free(color); /* NULL unless it was freed while the canvas lived */
     }
 }
 

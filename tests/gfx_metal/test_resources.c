@@ -27,8 +27,8 @@ static const float UNIT[QUAD][2] = {{0, 0}, {1.0f, 0}, {0, 1.0f}, {1.0f, 1.0f}};
 /* The model matrix's translation, and textureRect's scale. */
 enum { MODEL_TX = 12, MODEL_TY = 13, RECT_SCALE_U = 2 };
 
-/* Room for one check's text. */
-enum { LINE = 128 };
+/* Room for one check's text; the alpha channel. */
+enum { LINE = 128, ALPHA_INDEX = 3 };
 
 static const float BLACK[GT_RGBA] = {0, 0, 0, 1.0f};
 static const float WHITE[GT_RGBA] = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -411,7 +411,7 @@ static bool test_buffer_across_frames(gfx_test *t) {
 /* stream_alloc: aligned offsets, many odd sizes, one bigger than a chunk,
  * NULL outside a frame. */
 enum { STREAM_COUNT = 100, STREAM_BASE = 129, STREAM_ODD = 37, STREAM_CELL = 16 };
-enum { STREAM_COLUMNS = 25, STREAM_BIG = 3 << 20, STREAM_BIG_Y = 200 };
+enum { STREAM_COLUMNS = 25, STREAM_BIG = 3 << 20, STREAM_BIG_Y = 200, STREAM_CHUNK_SHIFT = 20 };
 
 static bool stream_cells(gfx_test *t) {
     bool aligned = true;
@@ -451,6 +451,30 @@ static void stream_big(gfx_test *t) {
     draw_buffer(t, buffer, offset + STREAM_BIG - sizeof v, 0, 0);
 }
 
+/* Sizes doubling past the first chunk until the ring refuses one (all its
+ * chunks made): the free room left must still serve a small allocation. */
+static void stream_refused(gfx_test *t) {
+    enum { TRIES = 12, Y = 240 };
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_buffer *buffer = NULL;
+    size_t offset = 0;
+    size_t size = ((size_t)1 << STREAM_CHUNK_SHIFT) + CLOVE_GFX_RING_ALIGNMENT;
+    bool refused = false;
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    for (int i = 0; i < TRIES && !refused; i++, size *= 2) {
+        refused = !t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, size, &buffer, &offset);
+    }
+    gt_check(t, refused, "the ring refuses once its chunks are all made");
+    void *memory = t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, sizeof v, &buffer, &offset);
+    if (gt_check(t, memory != NULL, "a small allocation still fits after the refusal")) {
+        quad(v, 0, Y, STREAM_CELL, STREAM_CELL, GREEN);
+        memcpy(memory, v, sizeof v);
+        draw_buffer(t, buffer, offset, 0, 0);
+    }
+    frame_read(t);
+    probe(t, STREAM_CELL / 2, Y + STREAM_CELL / 2, GREEN, "and draws");
+}
+
 static bool test_stream_alloc(gfx_test *t) {
     enum { LAST = STREAM_COUNT - 1, QUARTER = STREAM_CELL / GT_RGBA };
     clove_gfx_buffer *buffer = NULL;
@@ -472,6 +496,7 @@ static bool test_stream_alloc(gfx_test *t) {
     probe(t, QUARTER, STREAM_BIG_Y + QUARTER, BLUE, "the end of the 3 MiB allocation");
     gt_check(t, !t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, STREAM_BASE, &buffer, &offset),
              "NULL after end_frame");
+    stream_refused(t);
     return true;
 }
 
@@ -645,7 +670,7 @@ static bool test_texture_formats(gfx_test *t) {
 /* mipmaps: a 64x64 checker of single texels drawn at 4x4. */
 enum { MIP_SIDE = 64, MIP_DRAWN = 4, MIP_STEP = 10, MIP_GREY = 128, MIP_TOLERANCE = 2 };
 
-static clove_gfx_texture *mip_checker(gfx_test *t) {
+static clove_gfx_texture *mip_checker(gfx_test *t, bool chain) {
     static unsigned char texels[MIP_SIDE * MIP_SIDE * GT_RGBA];
     for (int y = 0; y < MIP_SIDE; y++) {
         for (int x = 0; x < MIP_SIDE; x++) {
@@ -653,7 +678,7 @@ static clove_gfx_texture *mip_checker(gfx_test *t) {
                    (x + y) % 2 ? TEXEL_WHITE : TEXEL_BLACK, GT_RGBA);
         }
     }
-    return texture(t, MIP_SIDE, MIP_SIDE, CLOVE_GFX_FORMAT_RGBA8, texels, true);
+    return texture(t, MIP_SIDE, MIP_SIDE, CLOVE_GFX_FORMAT_RGBA8, texels, chain);
 }
 
 /* Draws the checker three times: with mips (grey), without (black or white),
@@ -674,12 +699,48 @@ static void mip_frame(gfx_test *t, clove_gfx_texture *tex) {
     frame_read(t);
 }
 
+/* ALPHA8 and LUMINANCE_ALPHA8 checkers with a chain (a swizzled texture
+ * may not be a render target: this aborted once), and an RGBA8 one made
+ * without a chain that texture_mipmaps gives one, as glGenerateMipmap does.
+ * Each drawn at 4x4 with REPLACE: the averages. */
+static void mip_formats(gfx_test *t) {
+    enum { LA = 2, ROW = 10 };
+    static unsigned char a8[MIP_SIDE * MIP_SIDE];
+    static unsigned char la8[MIP_SIDE * MIP_SIDE * LA];
+    static const unsigned char WANT[][GT_RGBA] = {{255, 255, 255, MIP_GREY},
+                                                  {MIP_GREY, MIP_GREY, MIP_GREY, 255},
+                                                  {MIP_GREY, MIP_GREY, MIP_GREY, 255}};
+    for (int i = 0; i < MIP_SIDE * MIP_SIDE; i++) {
+        unsigned char on = (i % MIP_SIDE + i / MIP_SIDE) % 2 ? TEXEL_WHITE[0] : 0;
+        a8[i] = on;
+        la8[i * LA] = on;
+        la8[i * LA + 1] = TEXEL_WHITE[ALPHA_INDEX];
+    }
+    clove_gfx_texture *tex[] = {
+        texture(t, MIP_SIDE, MIP_SIDE, CLOVE_GFX_FORMAT_ALPHA8, a8, true),
+        texture(t, MIP_SIDE, MIP_SIDE, CLOVE_GFX_FORMAT_LUMINANCE_ALPHA8, la8, true),
+        mip_checker(t, false)};
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->blend(CLOVE_GFX_BLEND_REPLACE);
+    for (int i = 0; i < (int)(sizeof tex / sizeof tex[0]); i++) {
+        t->gfx->texture_mipmaps(tex[i]);
+        sampler(t, tex[i], CLOVE_GFX_FILTER_LINEAR, CLOVE_GFX_MIP_LINEAR, CLOVE_GFX_WRAP_CLAMP);
+        draw_texture(t, tex[i], (float)(i * MIP_STEP), ROW, MIP_DRAWN, MIP_DRAWN, 1.0f);
+    }
+    frame_read(t);
+    for (int i = 0; i < (int)(sizeof tex / sizeof tex[0]); i++) {
+        gt_expect(t, i * MIP_STEP + 1, ROW + 1, WANT[i], MIP_TOLERANCE, "a mipmapped average");
+        t->gfx->texture_free(tex[i]);
+    }
+    counter(t, "last.writes.upload", GT_RGBA); /* three builds and one new chain */
+}
+
 static bool test_mipmaps(gfx_test *t) {
     static const unsigned char GREY[GT_RGBA] = {MIP_GREY, MIP_GREY, MIP_GREY, 255};
     if (!gt_shaders(t)) {
         return false;
     }
-    clove_gfx_texture *tex = mip_checker(t);
+    clove_gfx_texture *tex = mip_checker(t, true);
     if (!tex) {
         return false;
     }
@@ -693,6 +754,7 @@ static bool test_mipmaps(gfx_test *t) {
     counter(t, "last.writes.upload", 1);
     counter(t, "last.writes.instream", 2);
     t->gfx->texture_free(tex);
+    mip_formats(t);
     return true;
 }
 
@@ -714,6 +776,30 @@ static void samplers_frame(gfx_test *t, clove_gfx_texture *tex) {
 }
 
 /* Two textures given an equal sampler share one MTLSamplerState. */
+/* A lod bias without mipmaps (as gltools.c) and a NaN or infinite
+ * anisotropy (clamped to 1) normalise away: no new sampler state. */
+static void samplers_normalised(gfx_test *t, clove_gfx_texture *a) {
+    static const float BIAS = 2.0f;
+    clove_gfx_sampler s = {CLOVE_GFX_FILTER_LINEAR,
+                           CLOVE_GFX_FILTER_LINEAR,
+                           CLOVE_GFX_MIP_NONE,
+                           CLOVE_GFX_WRAP_CLAMP,
+                           CLOVE_GFX_WRAP_CLAMP,
+                           1.0f,
+                           0};
+    t->gfx->texture_sampler(a, &s); /* the default: cached since init */
+    int64_t before = clove_gfx_metal_stat("samplers");
+    s.lod_bias = BIAS;
+    t->gfx->texture_sampler(a, &s);
+    s.lod_bias = 0;
+    s.max_anisotropy = strtof("nan", NULL);
+    t->gfx->texture_sampler(a, &s);
+    s.max_anisotropy = strtof("inf", NULL);
+    t->gfx->texture_sampler(a, &s);
+    gt_check(t, clove_gfx_metal_stat("samplers") == before,
+             "bias without mips, NaN and infinite anisotropy share the default state");
+}
+
 static void samplers_shared(gfx_test *t, clove_gfx_texture *a, clove_gfx_texture *b) {
     enum { ANISOTROPY = 4 };
     clove_gfx_sampler s = {CLOVE_GFX_FILTER_LINEAR,
@@ -729,6 +815,7 @@ static void samplers_shared(gfx_test *t, clove_gfx_texture *a, clove_gfx_texture
     t->gfx->texture_sampler(a, &s);
     gt_check(t, clove_gfx_metal_stat("samplers") == before + 1,
              "an equal sampler on two textures is built once");
+    samplers_normalised(t, a);
 }
 
 static bool test_samplers(gfx_test *t) {
@@ -820,7 +907,14 @@ static void free_slot_texture(gfx_test *t) {
     t->image = image;
     frame_read(t);
     probe(t, FREE_MID, FREE_MID, BLUE, "the slot's texture before its free");
-    probe(t, FREE_STEP + FREE_MID, FREE_MID, WHITE, "after the free the slot samples white");
+    /* An unset extra slot samples (0, 0, 0, 1) as an unbound GL unit does
+     * (section 1); white until section 9 binds metal_black_texture(). */
+    const unsigned char *p =
+        t->pixels + ((size_t)FREE_MID * (size_t)t->pixels_w + FREE_STEP + FREE_MID) * GT_RGBA;
+    gt_check(t,
+             p[0] == p[1] && p[1] == p[2] && (p[0] == 0 || p[0] == TEXEL_WHITE[0]) &&
+                 p[ALPHA_INDEX] == TEXEL_WHITE[ALPHA_INDEX],
+             "after the free the slot samples an unset slot, not the freed texture");
     t->gfx->shader_free(shader);
 }
 
@@ -852,6 +946,75 @@ static bool test_deferred_free(gfx_test *t) {
     return true;
 }
 
+/* ---- ownership at shutdown ------------------------------------------------ */
+
+/* The game's objects for free_after_shutdown: drawn with in one frame. */
+typedef struct {
+    clove_gfx_buffer *buffer;
+    clove_gfx_texture *texture;
+    clove_gfx_texture *color[2];
+    clove_gfx_target *target[2];
+    clove_gfx_shader *shader;
+} owned;
+
+static bool owned_make(gfx_test *t, owned *o) {
+    unsigned char red[FREE_SIDE * FREE_SIDE * GT_RGBA];
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_LOVE_2D, NULL, NULL, NULL};
+    clove_gfx_reflection reflection;
+    fill(red, FREE_SIDE * FREE_SIDE, TEXEL_RED);
+    quad(v, 0, 0, FREE_SIDE, FREE_SIDE, WHITE);
+    o->buffer = t->gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, CLOVE_GFX_USAGE_DYNAMIC, sizeof v, v);
+    o->texture = texture(t, FREE_SIDE, FREE_SIDE, CLOVE_GFX_FORMAT_RGBA8, red, false);
+    o->target[0] = canvas(t, FREE_SIDE, NULL, &o->color[0]);
+    o->target[1] = canvas(t, FREE_SIDE, NULL, &o->color[1]);
+    o->shader = t->gfx->shader_new(&desc, &reflection, NULL);
+    return gt_check(t, o->buffer && o->texture && o->target[1] && o->shader, "the objects");
+}
+
+/* Each canvas gets a draw of the buffer with the texture. */
+static void owned_draw(gfx_test *t, const owned *o) {
+    clove_gfx_builtins b;
+    t->gfx->begin_frame();
+    for (int i = 0; i < 2; i++) {
+        gt_bind(t, o->target[i], FREE_SIDE, FREE_SIDE);
+        builtins(t, &b, 0, 0, 1.0f, 1.0f, 1.0f);
+        draw(t, o->shader, o->buffer, 0, o->texture, &b);
+    }
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+}
+
+/* Section 1's ownership rule: shutdown leaves the game's objects alone and
+ * a free after it destroys at once, never twice; a colour freed while its
+ * canvas lived goes with the shutdown. The shader is freed before shutdown
+ * until section 8 follows the rule (worker C's batch). */
+static bool test_free_after_shutdown(gfx_test *t) {
+    clove_gfx_init_desc desc = {"gfx_metal_test",        GT_WIDTH, GT_HEIGHT,
+                                CLOVE_GFX_WINDOW_HIDDEN, 0,        0};
+    struct SDL_Window *window = NULL;
+    owned o;
+    if (!owned_make(t, &o)) {
+        return false;
+    }
+    owned_draw(t, &o);
+    t->gfx->texture_free(o.color[1]); /* waits for its canvas */
+    t->gfx->shader_free(o.shader);
+    t->gfx->shutdown();
+    t->gfx->buffer_free(o.buffer);
+    t->gfx->texture_free(o.texture);
+    t->gfx->target_free(o.target[0]);
+    t->gfx->texture_free(o.color[0]);
+    t->gfx->target_free(o.target[1]);
+    if (!gt_check(t, t->gfx->init(&desc, &window), "init again after the frees")) {
+        return false;
+    }
+    t->gfx->begin_frame();
+    counter(t, "deferred_pending", 0);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    return true;
+}
+
 const gt_case gt_cases_resources[] = {
     {"buffer_rename", "B", 0, test_buffer_rename},
     {"ring_reuse", "B", 0, test_ring_reuse},
@@ -862,6 +1025,7 @@ const gt_case gt_cases_resources[] = {
     {"mipmaps", "B", 0, test_mipmaps},
     {"samplers", "B", 0, test_samplers},
     {"deferred_free", "B", 0, test_deferred_free},
+    {"free_after_shutdown", "B", 0, test_free_after_shutdown},
 };
 const int gt_cases_resources_count =
     (int)(sizeof gt_cases_resources / sizeof gt_cases_resources[0]);
