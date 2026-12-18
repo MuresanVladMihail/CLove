@@ -112,7 +112,7 @@ static void ortho(float m[GT_MAT4], float w, float h) {
     memset(m, 0, sizeof(float[GT_MAT4]));
     m[X] = 2.0f / w;
     m[Y] = -2.0f / h;
-    m[Z] = -2.0f / (f - n);
+    m[Z] = 2.0f / (f - n); /* CMath: -2 / (near - far) */
     m[TX] = -1.0f;
     m[TY] = 1.0f;
     m[TZ] = -(f + n) / (f - n);
