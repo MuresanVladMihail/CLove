@@ -129,8 +129,8 @@ static uint32_t buildWideLine(uint32_t vertices, bool loop) {
     const float half = moduleData.lineWidth * 0.5f;
 
     /* points in window space, then the unit direction of each segment */
-    float *p = malloc(sizeof(float) * 2 * (size_t) vertices);
-    float *d = malloc(sizeof(float) * 2 * (size_t) segments);
+    float *p = malloc(sizeof(float) * 2 * (size_t)vertices);
+    float *d = malloc(sizeof(float) * 2 * (size_t)segments);
     if (!p || !d) {
         free(p);
         free(d);
@@ -155,7 +155,7 @@ static uint32_t buildWideLine(uint32_t vertices, bool loop) {
             d[2 * k + 1] = dy / len;
             any = true;
         } else {
-            d[2 * k] = d[2 * k + 1] = 0.0f;   /* filled in below */
+            d[2 * k] = d[2 * k + 1] = 0.0f; /* filled in below */
         }
     }
     if (!any) {
@@ -175,7 +175,7 @@ static uint32_t buildWideLine(uint32_t vertices, bool loop) {
         }
     }
 
-    if (!growBuffers(2 * (size_t) vertices, 6 * (size_t) segments)) {
+    if (!growBuffers(2 * (size_t)vertices, 6 * (size_t)segments)) {
         free(p);
         free(d);
         return 0;
@@ -196,7 +196,7 @@ static uint32_t buildWideLine(uint32_t vertices, bool loop) {
         } else {
             mx /= mlen;
             my /= mlen;
-            float c = mx * nox + my * noy;   /* cos of half the turn */
+            float c = mx * nox + my * noy; /* cos of half the turn */
             float scale = half / (c > 0.25f ? c : 0.25f);
             ox = mx * scale;
             oy = my * scale;

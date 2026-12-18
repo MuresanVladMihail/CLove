@@ -38,13 +38,13 @@ extern bool clove_reload;
  * build -- OpenGL ES 3.0, UIKit, a read-only app bundle -- and must not pick
  * up CLOVE_MACOSX, which (through CLOVE_DESKTOP) means GLEW and desktop GL. */
 #if defined(__APPLE__)
-#	include <TargetConditionals.h>
-#	if TARGET_OS_IPHONE
-#		define CLOVE_IOS 6
-#		define CLOVE_ES 10
-#	else
-#		define CLOVE_MACOSX 2
-#	endif
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#define CLOVE_IOS 6
+#define CLOVE_ES 10
+#else
+#define CLOVE_MACOSX 2
+#endif
 #endif
 
 #if defined(WIN32) || defined(_WIN32)
@@ -68,7 +68,7 @@ extern bool clove_reload;
 /* A touch screen and an OS that owns the app's lifetime: no window to size,
  * no quit button, saves outside the (read-only) game directory. */
 #if defined(CLOVE_IOS) || defined(CLOVE_ANDROID)
-#   define CLOVE_MOBILE 30
+#define CLOVE_MOBILE 30
 #endif
 
 #if defined(CLOVE_MACOSX) || defined(CLOVE_LINUX) || defined(CLOVE_WINDOWS)

@@ -53,10 +53,10 @@ const char* filesystem_getSaveDirectory(const char* company, const char* projNam
  * an identity or organization (opt-in -- the write directory used to stay
  * unset until setIdentity()).
  */
-bool filesystem_setSaveIdentity(const char* organization, const char* identity);
+bool filesystem_setSaveIdentity(const char *organization, const char *identity);
 bool filesystem_useSaveDirectory(void);
-const char* filesystem_getSaveOrganization(void);
-const char* filesystem_getSaveIdentity(void);
+const char *filesystem_getSaveOrganization(void);
+const char *filesystem_getSaveIdentity(void);
 /* whether anything has set PhysFS's write directory yet */
 bool filesystem_hasWriteDirectory(void);
 int filesystem_read(char const* filename, char** output);

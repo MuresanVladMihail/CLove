@@ -19,4 +19,3 @@ void timer_sleep(uint32_t ms);
 void timer_init(void);
 /* after the loop stood still (iOS background): the next dt is short */
 void timer_resume(void);
-

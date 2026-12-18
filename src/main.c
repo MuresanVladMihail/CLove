@@ -21,12 +21,12 @@
  * keeps UIKit alive by spinning the run loop in SDL_PollEvent(). Desktop
  * builds keep a plain main() and never include it. */
 #if defined(__APPLE__)
-# include <TargetConditionals.h>
-# if TARGET_OS_IPHONE
-#  include <stdlib.h>
-#  include <SDL3/SDL_main.h>
-#  define CLOVE_MAIN_EXITS 1
-# endif
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#include <stdlib.h>
+#include <SDL3/SDL_main.h>
+#define CLOVE_MAIN_EXITS 1
+#endif
 #endif
 
 #ifdef USE_LUA

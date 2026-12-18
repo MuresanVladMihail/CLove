@@ -139,7 +139,7 @@ int fh_config(struct fh_program *prog) {
         /* Each name is copied (setSaveIdentity) as soon as it is read: the
          * next fh_new_string() may collect garbage. */
         bool named = false;
-        static const char *const names[2] = { "organization", "identity" };
+        static const char *const names[2] = {"organization", "identity"};
         for (int i = 0; i < 2; i++) {
             key = fh_new_string(prog, names[i]);
             if (fh_get_map_object_value(map, &key, &ret) != 0)
@@ -148,8 +148,10 @@ int fh_config(struct fh_program *prog) {
                 return fh_set_error(prog, "love_config: c.%s must be a string", names[i]);
             const char *value = GET_VAL_STRING_DATA(&ret);
             if (!filesystem_setSaveIdentity(i == 0 ? value : NULL, i == 1 ? value : NULL))
-                return fh_set_error(prog, "love_config: c.%s must be one plain folder name "
-                                          "(no '/', not '.' or '..'), got '%s'", names[i], value);
+                return fh_set_error(prog,
+                                    "love_config: c.%s must be one plain folder name "
+                                    "(no '/', not '.' or '..'), got '%s'",
+                                    names[i], value);
             named = true;
         }
         if (named) {

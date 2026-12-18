@@ -84,8 +84,10 @@ int image_ImageData_setPixel(image_ImageData *dst, int x, int y, pixel p);
  * for an absolute path, `path` itself. Loading an image by a relative name
  * looks in Documents too when the game has no such file. */
 const char *image_writePath(const char *path, char *buffer, size_t size);
+/* Room enough for any path image_writePath() makes. */
+enum { IMAGE_PATH_SIZE = 4096 };
 
-//named encode in Love. A relative filename goes through image_writePath().
+// named encode in Love. A relative filename goes through image_writePath().
 int image_ImageData_save(image_ImageData *dst, const char *format, const char *filename);
 
 const char *image_ImageData_getPath(image_ImageData *dst);

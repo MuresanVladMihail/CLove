@@ -62,7 +62,7 @@ bool graphics_Shader_compileAndAttachShaderRaw(graphics_Shader *program, GLenum 
 #ifdef CLOVE_ES
         /* What most often breaks a shader that compiles on desktop. */
         clove_error("%s\n", "(GLSL ES 3.00 has no implicit int -> float conversion: "
-                    "write 1.0, not 1, where a float is meant)");
+                            "write 1.0, not 1, where a float is meant)");
 #endif
         glDeleteShader(shader);
         return false;

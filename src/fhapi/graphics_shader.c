@@ -476,12 +476,12 @@ static int fn_love_shader_send(struct fh_program *prog,
             graphics_Shader_getUniform(&shader->shader, fh_get_string(&args[1]));
         if (info) {
             switch (info->type) {
-                case GL_FLOAT_MAT2:
-                case GL_FLOAT_MAT3:
-                case GL_FLOAT_MAT4:
-                    return fn_love_shader_sendMatrice(prog, ret, args, n_args);
-                default:
-                    return fn_love_shader_sendVector(prog, ret, args, n_args);
+            case GL_FLOAT_MAT2:
+            case GL_FLOAT_MAT3:
+            case GL_FLOAT_MAT4:
+                return fn_love_shader_sendMatrice(prog, ret, args, n_args);
+            default:
+                return fn_love_shader_sendVector(prog, ret, args, n_args);
             }
         }
         struct fh_array *arr = GET_VAL_ARRAY(&args[2]);

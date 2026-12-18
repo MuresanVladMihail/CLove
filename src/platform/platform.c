@@ -21,17 +21,9 @@
 #define CLOVE_IOS_GAME_FOLDER "game"
 #endif
 
-void platform_init(int argc, char **argv) {
-    (void) argc;
-    (void) argv;
 #ifdef CLOVE_IOS
-    /* The console is how a test on the Simulator learns anything (the exit
-     * code is not visible), and `simctl launch --stdout=<file>` makes stdout
-     * a file, which C buffers in blocks: println() output would sit in the
-     * buffer until exit, and be lost if the app is killed. Line by line, as
-     * on a terminal. */
-    setvbuf(stdout, NULL, _IOLBF, 0);
-
+/* Before SDL makes the window and opens the audio device. */
+static void ios_setHints(void) {
     /* Must be set before the window exists. Info.plist says the same; the
      * hint is what SDL's view controller actually asks. */
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
@@ -45,26 +37,44 @@ void platform_init(int argc, char **argv) {
      * Interruptions (a call, an alarm) are handled by SDL's CoreAudio
      * backend: it pauses the device and restarts it afterwards. */
     SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "ambient");
+}
 
-    /* The app bundle is read-only and the process starts in "/". A game is
-     * written to be run from its own directory, so go there. */
-    const char *base = SDL_GetBasePath();   /* "<...>/Name.app/", owned by SDL */
-    if (base) {
-        /* CLOVE_IOS_GAME=<subdir> runs game/<subdir>/main.fh instead, so one
-         * app can carry many small games -- the engine's tests, say -- and a
-         * launch picks one (SIMCTL_CHILD_CLOVE_IOS_GAME=test_window). */
-        const char *sub = SDL_getenv("CLOVE_IOS_GAME");
-        char path[4096];
-        if (sub && *sub) {
-            snprintf(path, sizeof(path), "%s%s/%s", base, CLOVE_IOS_GAME_FOLDER, sub);
-        } else {
-            snprintf(path, sizeof(path), "%s%s", base, CLOVE_IOS_GAME_FOLDER);
-        }
-        if (chdir(path) != 0) {
-            clove_error("Error: no game in the app bundle (%s)\n", path);
-        }
-    } else {
+/* The app bundle is read-only and the process starts in "/". A game is
+ * written to be run from its own directory, so go there. */
+static void ios_enterGame(void) {
+    enum { PATH_SIZE = 4096 };
+    const char *base = SDL_GetBasePath(); /* "<...>/Name.app/", owned by SDL */
+    if (!base) {
         clove_error("Error: SDL_GetBasePath(): %s\n", SDL_GetError());
+        return;
     }
+    /* CLOVE_IOS_GAME=<subdir> runs game/<subdir>/main.fh instead, so one app
+     * can carry many small games -- the engine's tests, say -- and a launch
+     * picks one (SIMCTL_CHILD_CLOVE_IOS_GAME=test_window). */
+    const char *sub = SDL_getenv("CLOVE_IOS_GAME");
+    char path[PATH_SIZE];
+    if (sub && *sub) {
+        snprintf(path, sizeof(path), "%s%s/%s", base, CLOVE_IOS_GAME_FOLDER, sub);
+    } else {
+        snprintf(path, sizeof(path), "%s%s", base, CLOVE_IOS_GAME_FOLDER);
+    }
+    if (chdir(path) != 0) {
+        clove_error("Error: no game in the app bundle (%s)\n", path);
+    }
+}
+#endif
+
+void platform_init(int argc, char **argv) {
+    (void)argc;
+    (void)argv;
+#ifdef CLOVE_IOS
+    /* The console is how a test on the Simulator learns anything (the exit
+     * code is not visible), and `simctl launch --stdout=<file>` makes stdout
+     * a file, which C buffers in blocks: println() output would sit in the
+     * buffer until exit, and be lost if the app is killed. Line by line, as
+     * on a terminal. */
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    ios_setHints();
+    ios_enterGame();
 #endif
 }

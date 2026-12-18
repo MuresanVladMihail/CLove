@@ -106,22 +106,24 @@ void graphics_bindDefaultVao(void) {
     glBindVertexArray(moduleData.defaultVao);
 }
 
-GLuint graphics_getDefaultFramebuffer(void) {
-    return (GLuint) moduleData.defaultFramebuffer;
-}
+GLuint graphics_getDefaultFramebuffer(void) { return (GLuint)moduleData.defaultFramebuffer; }
 
-bool graphics_isGLDebug(void) {
-    return moduleData.glDebug;
-}
+bool graphics_isGLDebug(void) { return moduleData.glDebug; }
 
 static const char *glErrorName(GLenum err) {
     switch (err) {
-        case GL_INVALID_ENUM: return "GL_INVALID_ENUM";
-        case GL_INVALID_VALUE: return "GL_INVALID_VALUE";
-        case GL_INVALID_OPERATION: return "GL_INVALID_OPERATION";
-        case GL_INVALID_FRAMEBUFFER_OPERATION: return "GL_INVALID_FRAMEBUFFER_OPERATION";
-        case GL_OUT_OF_MEMORY: return "GL_OUT_OF_MEMORY";
-        default: return "unknown";
+    case GL_INVALID_ENUM:
+        return "GL_INVALID_ENUM";
+    case GL_INVALID_VALUE:
+        return "GL_INVALID_VALUE";
+    case GL_INVALID_OPERATION:
+        return "GL_INVALID_OPERATION";
+    case GL_INVALID_FRAMEBUFFER_OPERATION:
+        return "GL_INVALID_FRAMEBUFFER_OPERATION";
+    case GL_OUT_OF_MEMORY:
+        return "GL_OUT_OF_MEMORY";
+    default:
+        return "unknown";
     }
 }
 
@@ -129,11 +131,12 @@ int graphics_checkGLError(const char *where) {
     if (!moduleData.glDebug || !moduleData.isCreated) {
         return 0;
     }
+    /* glGetError hands back one flag per call; a few at most are set. */
+    enum { MOST_FLAGS = 8 };
     int count = 0;
     GLenum err;
-    /* glGetError hands back one flag per call; a few at most are set. */
-    while ((err = glGetError()) != GL_NO_ERROR && count < 8) {
-        printf("CLove GL error: %s (0x%04X) at %s\n", glErrorName(err), (unsigned) err, where);
+    while ((err = glGetError()) != GL_NO_ERROR && count < MOST_FLAGS) {
+        printf("CLove GL error: %s (0x%04X) at %s\n", glErrorName(err), (unsigned)err, where);
         count++;
     }
     return count;
@@ -152,8 +155,8 @@ static void printGLLimits(void) {
     glGetIntegerv(GL_SAMPLES, &samples);
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &drawFbo);
     printf("CLove GL: line width %g..%g, max texture %d, max samples %d, window samples %d, "
-           "window framebuffer %d\n", lineRange[0], lineRange[1], maxTexture, maxSamples, samples,
-           (int) drawFbo);
+           "window framebuffer %d\n",
+           lineRange[0], lineRange[1], maxTexture, maxSamples, samples, (int)drawFbo);
 #ifdef CLOVE_IOS
     {
         SDL_DisplayID display = SDL_GetDisplayForWindow(moduleData.window);
@@ -186,11 +189,11 @@ static void graphics_init_window(int width, int height) {
 #ifdef CLOVE_IOS
     {
         SDL_PropertiesID props = SDL_GetWindowProperties(moduleData.window);
-        moduleData.defaultFramebuffer = (GLint) SDL_GetNumberProperty(
+        moduleData.defaultFramebuffer = (GLint)SDL_GetNumberProperty(
             props, SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER, moduleData.defaultFramebuffer);
-        moduleData.resolveFramebuffer = (GLint) SDL_GetNumberProperty(
+        moduleData.resolveFramebuffer = (GLint)SDL_GetNumberProperty(
             props, SDL_PROP_WINDOW_UIKIT_OPENGL_RESOLVE_FRAMEBUFFER_NUMBER, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint) moduleData.defaultFramebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)moduleData.defaultFramebuffer);
     }
 #endif
 
@@ -207,7 +210,8 @@ static void graphics_init_window(int width, int height) {
     matrixstack_init();
 
     m4x4_newIdentity(&moduleData.projectionMatrix);
-    m4x4_newOrtho(&moduleData.projectionMatrix, 0, width, height, 0, 0.1f, 100.0f);
+    m4x4_newOrtho(&moduleData.projectionMatrix, 0, width, height, 0, GRAPHICS_2D_Z_NEAR,
+                  GRAPHICS_2D_Z_FAR);
 
     moduleData.isCreated = true;
 
@@ -311,10 +315,10 @@ void graphics_init(int width, int height, bool resizable, bool stats, bool show)
      * Simulator's OpenGL ES is a software rasterizer, and at 3x it is
      * fill-bound (a full game ran at ~12 fps at 3x, ~90 fps at 1x); a device
      * GPU is not. Pass it as SIMCTL_CHILD_CLOVE_IOS_LOW_DPI=1. */
-    moduleData.w_flags = (SDL_WindowFlags) (moduleData.w_flags | SDL_WINDOW_FULLSCREEN |
-                                            SDL_WINDOW_BORDERLESS);
+    moduleData.w_flags =
+        (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS);
     if (!SDL_getenv("CLOVE_IOS_LOW_DPI")) {
-        moduleData.w_flags = (SDL_WindowFlags) (moduleData.w_flags | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        moduleData.w_flags = (SDL_WindowFlags)(moduleData.w_flags | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     }
     /* CLOVE_IOS_MSAA=<samples> (e.g. 4) turns multisampling on, to judge
      * the look and the cost on a device. */
@@ -432,7 +436,7 @@ static bool ios_highRefreshAllowed(void) {
             CFTypeRef value = CFBundleGetValueForInfoDictionaryKey(
                 bundle, CFSTR("CADisableMinimumFrameDurationOnPhone"));
             if (value && CFGetTypeID(value) == CFBooleanGetTypeID() &&
-                CFBooleanGetValue((CFBooleanRef) value)) {
+                CFBooleanGetValue((CFBooleanRef)value)) {
                 cached = 1;
             }
         }
@@ -465,7 +469,7 @@ static void ios_pace(void) {
         moduleData.nextSwapNS = 0;
         return;
     }
-    const Uint64 period = (Uint64) (1000000000.0 / ios_refreshRate());
+    const Uint64 period = (Uint64)(1000000000.0 / ios_refreshRate());
     const Uint64 now = SDL_GetTicksNS();
     Uint64 next = moduleData.nextSwapNS;
     if (next != 0 && now < next) {
@@ -490,7 +494,6 @@ void graphics_swap(void) {
     }
 }
 
-
 /* Desktop core profile has no vertex array object 0, so a draw that finds
  * none bound falls back to the default one. Every caller binds its own VAO
  * (image, canvas, geometry, mesh, batch), and OpenGL ES 3.0 does have VAO 0,
@@ -512,8 +515,8 @@ static void ensureVertexArray(void) {
     }
 }
 
-void graphics_drawArray(graphics_Quad const *quad, mat4x4 const *tr2d, GLuint ibo, GLuint count, GLenum type,
-                        GLenum indexType, float const *useColor, float ws, float hs) {
+void graphics_drawArray(graphics_Quad const *quad, mat4x4 const *tr2d, GLuint ibo, GLuint count,
+                        GLenum type, GLenum indexType, float const *useColor, float ws, float hs) {
     ensureVertexArray();
 
     // tr = proj * view * model * vpos;
@@ -584,10 +587,10 @@ int *graphics_getDesktopDimension() {
      * landscape this is the same as the full-screen window. */
     float density = dm->pixel_density > 0.0f ? dm->pixel_density : 1.0f;
     if (!(moduleData.w_flags & SDL_WINDOW_HIGH_PIXEL_DENSITY)) {
-        density = 1.0f;   /* CLOVE_IOS_LOW_DPI: one pixel per point */
+        density = 1.0f; /* CLOVE_IOS_LOW_DPI: one pixel per point */
     }
-    ret[0] = (int) SDL_lroundf(dm->w * density);
-    ret[1] = (int) SDL_lroundf(dm->h * density);
+    ret[0] = (int)SDL_lroundf(dm->w * density);
+    ret[1] = (int)SDL_lroundf(dm->h * density);
 #else
     ret[0] = dm->w;
     ret[1] = dm->h;
@@ -726,7 +729,7 @@ void graphics_loadAndSetIcon(const char *iconPath) {
     /* A phone app's icon is in its bundle (the asset catalog), not on a
      * window; there is nothing to set and no reason to warn about a game
      * without an icon.png. */
-    (void) iconPath;
+    (void)iconPath;
     return;
 #endif
     FILE *icon = fopen(iconPath, "r");
@@ -753,7 +756,8 @@ image_ImageData *graphics_getIcon() {
  * tell SDL, while the user dragging the window edge has already told it and must
  * not be told again. */
 void graphics_updateViewport(int width, int height) {
-    m4x4_newOrtho(&moduleData.projectionMatrix, 0, width, height, 0, 0.1f, 100.0f);
+    m4x4_newOrtho(&moduleData.projectionMatrix, 0, width, height, 0, GRAPHICS_2D_Z_NEAR,
+                  GRAPHICS_2D_Z_FAR);
     glViewport(0, 0, width, height);
 }
 
@@ -761,8 +765,8 @@ void graphics_setWindowSize(int width, int height) {
 #ifdef CLOVE_IOS
     /* The screen is the window: nothing to resize, only re-sync the
      * viewport with it. */
-    (void) width;
-    (void) height;
+    (void)width;
+    (void)height;
     graphics_updateViewport(graphics_getWidth(), graphics_getHeight());
 #else
     SDL_SetWindowSize(moduleData.window, width, height);
@@ -782,9 +786,17 @@ int graphics_setMode(int width, int height,
 #ifdef CLOVE_IOS
     /* One full-screen window that the OS sizes: a mode change only re-syncs
      * the viewport (the size can still change, e.g. on rotation). */
-    (void) width; (void) height; (void) fullscreen; (void) vsync;
-    (void) min_size_x; (void) min_size_y; (void) max_size_x; (void) max_size_y;
-    (void) border; (void) x; (void) y;
+    (void)width;
+    (void)height;
+    (void)fullscreen;
+    (void)vsync;
+    (void)min_size_x;
+    (void)min_size_y;
+    (void)max_size_x;
+    (void)max_size_y;
+    (void)border;
+    (void)x;
+    (void)y;
     graphics_updateViewport(graphics_getWidth(), graphics_getHeight());
     return 1;
 #endif
@@ -811,7 +823,8 @@ int graphics_setMode(int width, int height,
 
     SDL_SetWindowSize(moduleData.window, width, height);
 
-    m4x4_newOrtho(&moduleData.projectionMatrix, 0, width, height, 0, 0.1f, 100.0f);
+    m4x4_newOrtho(&moduleData.projectionMatrix, 0, width, height, 0, GRAPHICS_2D_Z_NEAR,
+                  GRAPHICS_2D_Z_FAR);
     glViewport(0, 0, width, height);
 
     if (fullscreen)
@@ -868,8 +881,8 @@ const char *graphics_getTitle() {
 int graphics_setFullscreen(bool fullscreen, const char *mode) {
 #ifdef CLOVE_IOS
     /* Always full screen. */
-    (void) fullscreen;
-    (void) mode;
+    (void)fullscreen;
+    (void)mode;
     return 0;
 #endif
 #ifndef CLOVE_WEB
@@ -1048,38 +1061,12 @@ double graphics_getDPIScale() {
     /* graphics_getHeight() is already in pixels here, so the ratio below
      * would always be 1. Pixels per point is what a game needs to size
      * touch targets (44 points is Apple's minimum). */
-    return (double) SDL_GetWindowPixelDensity(moduleData.window);
+    return (double)SDL_GetWindowPixelDensity(moduleData.window);
 #else
     int pixelWidth, pixelHeight;
     SDL_GetWindowSizeInPixels(moduleData.window, &pixelWidth, &pixelHeight);
     return (double) pixelHeight / (double) graphics_getHeight();
 #endif
-}
-
-bool graphics_getSafeArea(int *x, int *y, int *w, int *h) {
-    *x = 0;
-    *y = 0;
-    *w = graphics_getWidth();
-    *h = graphics_getHeight();
-    if (!moduleData.hasWindow) {
-        return false;
-    }
-#ifdef CLOVE_IOS
-    /* SDL answers in points; the window is reported in pixels here. */
-    SDL_Rect r;
-    if (!SDL_GetWindowSafeArea(moduleData.window, &r)) {
-        return false;
-    }
-    float d = SDL_GetWindowPixelDensity(moduleData.window);
-    if (d <= 0.0f) {
-        d = 1.0f;
-    }
-    *x = (int) SDL_ceilf(r.x * d);
-    *y = (int) SDL_ceilf(r.y * d);
-    *w = (int) SDL_floorf((r.x + r.w) * d) - *x;
-    *h = (int) SDL_floorf((r.y + r.h) * d) - *y;
-#endif
-    return true;
 }
 
 bool graphics_getSafeArea(int *x, int *y, int *w, int *h) {
@@ -1125,7 +1112,7 @@ int graphics_captureScreenshot(const char *path) {
     /* iOS: a relative path goes to the app's Documents folder -- the bundle
      * the game runs from is read-only on a device -- where `xcrun simctl
      * get_app_container <udid> <bundle id> data` finds it. */
-    char where[4096];
+    char where[IMAGE_PATH_SIZE];
     path = image_writePath(path, where, sizeof(where));
 
     pixels = malloc((size_t) w * (size_t) h * 4);
@@ -1148,15 +1135,15 @@ int graphics_captureScreenshot(const char *path) {
     if (resolve) {
         int fw = w, fh = h;
         SDL_GetWindowSizeInPixels(moduleData.window, &fw, &fh);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint) moduleData.resolveFramebuffer);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)moduleData.resolveFramebuffer);
         glBlitFramebuffer(0, 0, fw, fh, 0, 0, fw, fh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint) moduleData.resolveFramebuffer);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)moduleData.resolveFramebuffer);
     }
 #endif
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
 #ifdef CLOVE_ES
     if (resolve) {
-        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint) moduleData.defaultFramebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)moduleData.defaultFramebuffer);
     }
 #endif
     graphics_checkGLError("captureScreenshot");

@@ -67,14 +67,17 @@ void timer_step(void) {
  * (backgrounded before the first frame, or after a long load). Not 0 -- a
  * game may divide by dt. The FPS count starts a fresh second. */
 void timer_resume(void) {
-  float now = timer_getTime();
-  float frame = moduleData.deltaTime;
-  if (!(frame > 0.0f && frame <= 0.25f)) {
-    frame = 1.0f / 60.0f;
-  }
-  moduleData.currentTime = now - frame;
-  moduleData.lastFpsUpdate = now;
-  moduleData.frames = 0;
+    /* A dt longer than this was not an ordinary frame. */
+    static const float longest_frame = 0.25f;
+    static const float default_frame = 1.0f / 60.0f;
+    float now = timer_getTime();
+    float frame = moduleData.deltaTime;
+    if (!(frame > 0.0f && frame <= longest_frame)) {
+        frame = default_frame;
+    }
+    moduleData.currentTime = now - frame;
+    moduleData.lastFpsUpdate = now;
+    moduleData.frames = 0;
 }
 
 void timer_sleep(uint32_t ms) {

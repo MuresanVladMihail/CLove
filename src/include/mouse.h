@@ -8,6 +8,8 @@
 */
 #pragma once
 
+#include <stdbool.h>
+
 void mouse_mousemoved(int x, int y);
 int mouse_getwheel();
 void mouse_mousewheel(int y);

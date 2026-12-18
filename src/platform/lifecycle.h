@@ -39,10 +39,10 @@
  * anything unless a test pushes them (tests/input/events.c). */
 
 typedef enum {
-    LIFECYCLE_WILL_ENTER_BACKGROUND,   /* iOS: the scene resigns active   */
-    LIFECYCLE_DID_ENTER_BACKGROUND,    /* off screen: no more GL          */
-    LIFECYCLE_WILL_ENTER_FOREGROUND,   /* about to be on screen again     */
-    LIFECYCLE_DID_ENTER_FOREGROUND,    /* iOS: the scene is active again  */
+    LIFECYCLE_WILL_ENTER_BACKGROUND, /* iOS: the scene resigns active   */
+    LIFECYCLE_DID_ENTER_BACKGROUND,  /* off screen: no more GL          */
+    LIFECYCLE_WILL_ENTER_FOREGROUND, /* about to be on screen again     */
+    LIFECYCLE_DID_ENTER_FOREGROUND,  /* iOS: the scene is active again  */
     LIFECYCLE_LOW_MEMORY,
     LIFECYCLE_TERMINATING
 } lifecycle_Event;

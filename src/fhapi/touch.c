@@ -33,26 +33,31 @@ static struct {
     struct fh_program *prog;
 } moduleData;
 
+/* The callbacks' t = [id, x, y, dx, dy, pressure]. */
+enum { TOUCH_ID, TOUCH_X, TOUCH_Y, TOUCH_DX, TOUCH_DY, TOUCH_PRESSURE, TOUCH_ARG_COUNT };
+/* One entry of getTouches(): [id, x, y, pressure]. */
+enum { POLL_ID, POLL_X, POLL_Y, POLL_PRESSURE, POLL_ARG_COUNT };
+
 /* id is an integer (it is a key, and "${id}" should print 1, not 1.0); the
  * rest are numbers in pixels, like the mouse. */
-static void call_touch(const char *name, int id, double x, double y,
-                       double dx, double dy, float pressure) {
+static void call_touch(const char *name, int id, double x, double y, double dx, double dy,
+                       float pressure) {
     struct fh_program *prog = moduleData.prog;
     if (!prog || !fh_function_exists(prog, name)) {
         return;
     }
 
     struct fh_value t = fh_new_array(prog);
-    struct fh_value *items = fh_grow_array(prog, &t, 6);
+    struct fh_value *items = fh_grow_array(prog, &t, TOUCH_ARG_COUNT);
     if (!items) {
         return;
     }
-    items[0] = fh_new_integer(id);
-    items[1] = fh_new_number(x);
-    items[2] = fh_new_number(y);
-    items[3] = fh_new_number(dx);
-    items[4] = fh_new_number(dy);
-    items[5] = fh_new_number(pressure);
+    items[TOUCH_ID] = fh_new_integer(id);
+    items[TOUCH_X] = fh_new_number(x);
+    items[TOUCH_Y] = fh_new_number(y);
+    items[TOUCH_DX] = fh_new_number(dx);
+    items[TOUCH_DY] = fh_new_number(dy);
+    items[TOUCH_PRESSURE] = fh_new_number(pressure);
 
     /* Like the mouse callbacks: an error in the callback stops the game with
      * its message, through the main loop. */
@@ -75,8 +80,8 @@ void fh_touch_released(int id, double x, double y, double dx, double dy, float p
 
 /* love.touch.getTouches() -> [[id, x, y, pressure], ...], lowest id first;
  * [] when no finger is down (always, on a machine with no touch screen). */
-static int fn_love_touch_getTouches(struct fh_program *prog,
-                                    struct fh_value *ret, struct fh_value *args, int n_args) {
+static int fn_love_touch_getTouches(struct fh_program *prog, struct fh_value *ret,
+                                    struct fh_value *args, int n_args) {
     UNUSED(args);
     if (n_args != 0)
         return fh_set_error(prog, "love.touch.getTouches(): expected no arguments, got %d", n_args);
@@ -87,18 +92,18 @@ static int fn_love_touch_getTouches(struct fh_program *prog,
     /* Every array made here stays reachable until this binding returns, and
      * the inner ones are reachable through the outer one after that. */
     struct fh_value list = fh_new_array(prog);
-    if (n > 0 && !fh_grow_array(prog, &list, (uint32_t) n))
+    if (n > 0 && !fh_grow_array(prog, &list, (uint32_t)n))
         return fh_set_error(prog, "love.touch.getTouches(): out of memory");
 
     for (int i = 0; i < n; i++) {
         struct fh_value t = fh_new_array(prog);
-        struct fh_value *items = fh_grow_array(prog, &t, 4);
+        struct fh_value *items = fh_grow_array(prog, &t, POLL_ARG_COUNT);
         if (!items)
             return fh_set_error(prog, "love.touch.getTouches(): out of memory");
-        items[0] = fh_new_integer(touches[i].id);
-        items[1] = fh_new_number(touches[i].x);
-        items[2] = fh_new_number(touches[i].y);
-        items[3] = fh_new_number(touches[i].pressure);
+        items[POLL_ID] = fh_new_integer(touches[i].id);
+        items[POLL_X] = fh_new_number(touches[i].x);
+        items[POLL_Y] = fh_new_number(touches[i].y);
+        items[POLL_PRESSURE] = fh_new_number(touches[i].pressure);
         GET_VAL_ARRAY(&list)->items[i] = t;
     }
 
@@ -109,16 +114,17 @@ static int fn_love_touch_getTouches(struct fh_program *prog,
 /* love.touch.getPosition(id) -> [x, y], or null if no finger with that id is
  * down -- which is the normal answer the frame after it lifts, so it is not
  * an error. A non-number id is. */
-static int fn_love_touch_getPosition(struct fh_program *prog,
-                                     struct fh_value *ret, struct fh_value *args, int n_args) {
+static int fn_love_touch_getPosition(struct fh_program *prog, struct fh_value *ret,
+                                     struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.touch.getPosition(): expected 1 argument (the touch id), got %d", n_args);
+        return fh_set_error(
+            prog, "love.touch.getPosition(): expected 1 argument (the touch id), got %d", n_args);
     if (!fh_is_number(&args[0]))
         return fh_set_error(prog, "love.touch.getPosition(): the touch id must be a number, got %s",
                             fh_type_to_str(prog, args[0].type));
 
     double x, y;
-    if (!touch_getPosition((int) fh_get_number(&args[0]), &x, &y)) {
+    if (!touch_getPosition((int)fh_get_number(&args[0]), &x, &y)) {
         *ret = fh_new_null();
         return 0;
     }
@@ -134,7 +140,7 @@ static int fn_love_touch_getPosition(struct fh_program *prog,
     return 0;
 }
 
-#define DEF_FN(name) { #name, fn_##name }
+#define DEF_FN(name) {#name, fn_##name}
 static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_touch_getTouches),
     DEF_FN(love_touch_getPosition),

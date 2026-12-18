@@ -20,15 +20,15 @@
  * move the app from one of these to another is dropped, and a game hears
  * each change once. */
 typedef enum {
-    PHASE_ACTIVE,       /* on screen, in front (the start) */
-    PHASE_INACTIVE,     /* on screen or about to be, not in front */
-    PHASE_BACKGROUND    /* off screen */
+    PHASE_ACTIVE,    /* on screen, in front (the start) */
+    PHASE_INACTIVE,  /* on screen or about to be, not in front */
+    PHASE_BACKGROUND /* off screen */
 } Phase;
 
 static struct {
     lifecycle_Handler handler;
     bool installed;
-    Phase phase;        /* guarded by lock */
+    Phase phase; /* guarded by lock */
 
     /* 1 while off screen. Written by the watch (any thread), read by the
      * main loop. */
@@ -39,7 +39,7 @@ static struct {
     bool pumping;
     bool dispatching;
 
-    SDL_SpinLock lock;            /* guards the ring below */
+    SDL_SpinLock lock; /* guards the ring below */
     lifecycle_Event pending[PENDING_MAX];
     int head;
     int count;
@@ -47,27 +47,40 @@ static struct {
 
 bool lifecycle_isLifecycleEvent(Uint32 type) {
     switch (type) {
-        case SDL_EVENT_WILL_ENTER_BACKGROUND:
-        case SDL_EVENT_DID_ENTER_BACKGROUND:
-        case SDL_EVENT_WILL_ENTER_FOREGROUND:
-        case SDL_EVENT_DID_ENTER_FOREGROUND:
-        case SDL_EVENT_LOW_MEMORY:
-        case SDL_EVENT_TERMINATING:
-            return true;
-        default:
-            return false;
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+    case SDL_EVENT_DID_ENTER_BACKGROUND:
+    case SDL_EVENT_WILL_ENTER_FOREGROUND:
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+    case SDL_EVENT_LOW_MEMORY:
+    case SDL_EVENT_TERMINATING:
+        return true;
+    default:
+        return false;
     }
 }
 
 static bool to_lifecycle(Uint32 type, lifecycle_Event *out) {
     switch (type) {
-        case SDL_EVENT_WILL_ENTER_BACKGROUND: *out = LIFECYCLE_WILL_ENTER_BACKGROUND; return true;
-        case SDL_EVENT_DID_ENTER_BACKGROUND:  *out = LIFECYCLE_DID_ENTER_BACKGROUND;  return true;
-        case SDL_EVENT_WILL_ENTER_FOREGROUND: *out = LIFECYCLE_WILL_ENTER_FOREGROUND; return true;
-        case SDL_EVENT_DID_ENTER_FOREGROUND:  *out = LIFECYCLE_DID_ENTER_FOREGROUND;  return true;
-        case SDL_EVENT_LOW_MEMORY:            *out = LIFECYCLE_LOW_MEMORY;            return true;
-        case SDL_EVENT_TERMINATING:           *out = LIFECYCLE_TERMINATING;           return true;
-        default:                              return false;
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        *out = LIFECYCLE_WILL_ENTER_BACKGROUND;
+        return true;
+    case SDL_EVENT_DID_ENTER_BACKGROUND:
+        *out = LIFECYCLE_DID_ENTER_BACKGROUND;
+        return true;
+    case SDL_EVENT_WILL_ENTER_FOREGROUND:
+        *out = LIFECYCLE_WILL_ENTER_FOREGROUND;
+        return true;
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        *out = LIFECYCLE_DID_ENTER_FOREGROUND;
+        return true;
+    case SDL_EVENT_LOW_MEMORY:
+        *out = LIFECYCLE_LOW_MEMORY;
+        return true;
+    case SDL_EVENT_TERMINATING:
+        *out = LIFECYCLE_TERMINATING;
+        return true;
+    default:
+        return false;
     }
 }
 
@@ -79,6 +92,54 @@ static void push_locked(lifecycle_Event event) {
     }
 }
 
+/* Leaving: WILL_ENTER_BACKGROUND (the app is inactive) and then
+ * DID_ENTER_BACKGROUND. Lock held; false for a repeat. */
+static bool leave_locked(lifecycle_Event event) {
+    if (event == LIFECYCLE_WILL_ENTER_BACKGROUND) {
+        if (moduleData.phase != PHASE_ACTIVE) {
+            return false;
+        }
+        moduleData.phase = PHASE_INACTIVE;
+        push_locked(event);
+        return true;
+    }
+    if (moduleData.phase == PHASE_ACTIVE) {
+        push_locked(LIFECYCLE_WILL_ENTER_BACKGROUND);
+    }
+    if (moduleData.phase == PHASE_BACKGROUND) {
+        return false;
+    }
+    moduleData.phase = PHASE_BACKGROUND;
+    SDL_SetAtomicInt(&moduleData.background, 1);
+    push_locked(event);
+    return true;
+}
+
+/* Coming back: WILL_ENTER_FOREGROUND (inactive again) and then
+ * DID_ENTER_FOREGROUND. Lock held; false for a repeat, which includes the
+ * DID_ENTER_FOREGROUND at launch: the app is already active. */
+static bool come_back_locked(lifecycle_Event event) {
+    if (event == LIFECYCLE_WILL_ENTER_FOREGROUND) {
+        if (moduleData.phase != PHASE_BACKGROUND) {
+            return false;
+        }
+        moduleData.phase = PHASE_INACTIVE;
+        SDL_SetAtomicInt(&moduleData.background, 0);
+        push_locked(event);
+        return true;
+    }
+    if (moduleData.phase == PHASE_BACKGROUND) {
+        SDL_SetAtomicInt(&moduleData.background, 0);
+        push_locked(LIFECYCLE_WILL_ENTER_FOREGROUND);
+    }
+    if (moduleData.phase == PHASE_ACTIVE) {
+        return false;
+    }
+    moduleData.phase = PHASE_ACTIVE;
+    push_locked(event);
+    return true;
+}
+
 /* Queues the event if it changes the phase, with the step before it if that
  * one never came (a DID without its WILL), so the handler always sees whole
  * transitions. Returns false for a repeat. */
@@ -86,51 +147,18 @@ static bool push_transition(lifecycle_Event event) {
     bool queued = true;
     SDL_LockSpinlock(&moduleData.lock);
     switch (event) {
-        case LIFECYCLE_WILL_ENTER_BACKGROUND:
-            if (moduleData.phase == PHASE_ACTIVE) {
-                moduleData.phase = PHASE_INACTIVE;
-                push_locked(event);
-            } else {
-                queued = false;
-            }
-            break;
-        case LIFECYCLE_DID_ENTER_BACKGROUND:
-            if (moduleData.phase == PHASE_ACTIVE) {
-                push_locked(LIFECYCLE_WILL_ENTER_BACKGROUND);
-            }
-            if (moduleData.phase != PHASE_BACKGROUND) {
-                moduleData.phase = PHASE_BACKGROUND;
-                SDL_SetAtomicInt(&moduleData.background, 1);
-                push_locked(event);
-            } else {
-                queued = false;
-            }
-            break;
-        case LIFECYCLE_WILL_ENTER_FOREGROUND:
-            if (moduleData.phase == PHASE_BACKGROUND) {
-                moduleData.phase = PHASE_INACTIVE;
-                SDL_SetAtomicInt(&moduleData.background, 0);
-                push_locked(event);
-            } else {
-                queued = false;
-            }
-            break;
-        case LIFECYCLE_DID_ENTER_FOREGROUND:
-            if (moduleData.phase == PHASE_BACKGROUND) {
-                SDL_SetAtomicInt(&moduleData.background, 0);
-                push_locked(LIFECYCLE_WILL_ENTER_FOREGROUND);
-            }
-            if (moduleData.phase != PHASE_ACTIVE) {
-                moduleData.phase = PHASE_ACTIVE;
-                push_locked(event);
-            } else {
-                queued = false;   /* also the one at launch: already active */
-            }
-            break;
-        case LIFECYCLE_LOW_MEMORY:
-        case LIFECYCLE_TERMINATING:
-            push_locked(event);   /* not transitions: every one counts */
-            break;
+    case LIFECYCLE_WILL_ENTER_BACKGROUND:
+    case LIFECYCLE_DID_ENTER_BACKGROUND:
+        queued = leave_locked(event);
+        break;
+    case LIFECYCLE_WILL_ENTER_FOREGROUND:
+    case LIFECYCLE_DID_ENTER_FOREGROUND:
+        queued = come_back_locked(event);
+        break;
+    case LIFECYCLE_LOW_MEMORY:
+    case LIFECYCLE_TERMINATING:
+        push_locked(event); /* not transitions: every one counts */
+        break;
     }
     SDL_UnlockSpinlock(&moduleData.lock);
     return queued;
@@ -165,7 +193,7 @@ void lifecycle_dispatchPending(void) {
  * that is not ours returns at once. The return value is ignored for
  * watches. */
 static bool SDLCALL lifecycle_watch(void *userdata, SDL_Event *sdl_event) {
-    (void) userdata;
+    (void)userdata;
     lifecycle_Event event;
     if (!to_lifecycle(sdl_event->type, &event)) {
         return true;
@@ -211,15 +239,11 @@ void lifecycle_quit(void) {
     SDL_UnlockSpinlock(&moduleData.lock);
 }
 
-bool lifecycle_inBackground(void) {
-    return SDL_GetAtomicInt(&moduleData.background) != 0;
-}
+bool lifecycle_inBackground(void) { return SDL_GetAtomicInt(&moduleData.background) != 0; }
 
 void lifecycle_beginPump(void) {
     lifecycle_dispatchPending();
     moduleData.pumping = true;
 }
 
-void lifecycle_endPump(void) {
-    moduleData.pumping = false;
-}
+void lifecycle_endPump(void) { moduleData.pumping = false; }

@@ -52,8 +52,7 @@ static bool is_screen_touch(SDL_TouchID device) {
         return true;
     }
     SDL_TouchDeviceType type = SDL_GetTouchDeviceType(device);
-    return type != SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE &&
-           type != SDL_TOUCH_DEVICE_INDIRECT_RELATIVE;
+    return type != SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE && type != SDL_TOUCH_DEVICE_INDIRECT_RELATIVE;
 }
 
 /* 0..1 of the window to pixels, rounded to a hundredth of a pixel and kept
@@ -62,14 +61,14 @@ static bool is_screen_touch(SDL_TouchID device) {
  * rounded in double but stored back in a float as 278.67001342773438),
  * which is no use to anyone and spoils logs. */
 static double to_pixels(float normalized, double size) {
-    double v = (double) normalized * size;
-    return SDL_floor(v * 100.0 + 0.5) / 100.0;
+    static const double steps_per_pixel = 100.0;
+    double v = (double)normalized * size;
+    return SDL_round(v * steps_per_pixel) / steps_per_pixel;
 }
 
 static int find_slot(SDL_TouchID device, SDL_FingerID finger) {
     for (int i = 0; i < TOUCH_MAX_FINGERS; i++) {
-        if (moduleData.slots[i].down &&
-            moduleData.slots[i].device == device &&
+        if (moduleData.slots[i].down && moduleData.slots[i].device == device &&
             moduleData.slots[i].finger == finger) {
             return i;
         }
@@ -89,78 +88,89 @@ static int take_slot(SDL_TouchID device, SDL_FingerID finger) {
     return -1;
 }
 
+/* One finger event in the script's units. */
+typedef struct {
+    double x, y, dx, dy;
+    float pressure;
+} Finger;
+
+/* SDL gives 0..1 of the window; the script draws in the pixels
+ * love.graphics.getWidth()/getHeight() report. */
+static Finger to_script(const SDL_TouchFingerEvent *f) {
+    double w = (double)graphics_getWidth();
+    double h = (double)graphics_getHeight();
+    Finger p = {to_pixels(f->x, w), to_pixels(f->y, h), to_pixels(f->dx, w), to_pixels(f->dy, h),
+                /* Most touch screens (and the Simulator) cannot measure
+                 * pressure and report 0 for a finger that is plainly down;
+                 * LOVE's rule is 1 then. */
+                f->pressure > 0.0f ? f->pressure : 1.0f};
+    return p;
+}
+
+/* A finger went down -- or moved without our having seen it go down (it was
+ * down before the window had focus, say), which starts it, so it is not lost.
+ * slot: the finger's, or -1 if it has none yet. */
+static void finger_down(const SDL_TouchFingerEvent *f, int slot, const Finger *p) {
+    if (slot < 0) {
+        slot = take_slot(f->touchID, f->fingerID);
+    }
+    if (slot < 0) {
+        return; /* more fingers than TOUCH_MAX_FINGERS */
+    }
+    Slot *s = &moduleData.slots[slot];
+    s->x = p->x;
+    s->y = p->y;
+    s->pressure = p->pressure;
+#ifdef USE_FH
+    fh_touch_pressed(slot + 1, p->x, p->y, p->dx, p->dy, p->pressure);
+#endif
+}
+
+/* Moved, lifted or cancelled: the finger in `slot` is down. A lifting finger
+ * reads 0 on every screen, so it is reported with the pressure it last had.
+ * The id is free again only after the callback, so the script can still ask
+ * love.touch.getPosition() about it in there. */
+static void finger_update(Uint32 type, int slot, const Finger *p) {
+    Slot *s = &moduleData.slots[slot];
+    s->x = p->x;
+    s->y = p->y;
+    if (type == SDL_EVENT_FINGER_MOTION) {
+        s->pressure = p->pressure;
+#ifdef USE_FH
+        fh_touch_moved(slot + 1, p->x, p->y, p->dx, p->dy, p->pressure);
+#endif
+        return;
+    }
+#ifdef USE_FH
+    fh_touch_released(slot + 1, p->x, p->y, p->dx, p->dy, s->pressure);
+#endif
+    s->down = false;
+}
+
 void touch_handleEvent(const SDL_Event *event) {
     const SDL_TouchFingerEvent *f = &event->tfinger;
     switch (event->type) {
-        case SDL_EVENT_FINGER_DOWN:
-        case SDL_EVENT_FINGER_MOTION:
-        case SDL_EVENT_FINGER_UP:
-        case SDL_EVENT_FINGER_CANCELED:
-            break;
-        default:
-            return;
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_FINGER_MOTION:
+    case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_CANCELED:
+        break;
+    default:
+        return;
     }
     if (!is_screen_touch(f->touchID)) {
         return;
     }
 
-    /* SDL gives 0..1 of the window; the script draws in the pixels
-     * love.graphics.getWidth()/getHeight() report. */
-    double w = (double) graphics_getWidth();
-    double h = (double) graphics_getHeight();
-    double x = to_pixels(f->x, w);
-    double y = to_pixels(f->y, h);
-    double dx = to_pixels(f->dx, w);
-    double dy = to_pixels(f->dy, h);
-    /* Most touch screens (and the Simulator) cannot measure pressure and
-     * report 0 for a finger that is plainly down; LOVE's rule is 1 then. */
-    float pressure = f->pressure > 0.0f ? f->pressure : 1.0f;
-
+    Finger p = to_script(f);
     int slot = find_slot(f->touchID, f->fingerID);
-
-    if (event->type == SDL_EVENT_FINGER_DOWN || (slot < 0 && event->type == SDL_EVENT_FINGER_MOTION)) {
-        /* A motion for a finger we never saw go down (it was down before the
-         * window had focus, say) starts it, so it is not lost. */
-        if (slot < 0) {
-            slot = take_slot(f->touchID, f->fingerID);
-        }
-        if (slot < 0) {
-            return;   /* more fingers than TOUCH_MAX_FINGERS */
-        }
-        Slot *s = &moduleData.slots[slot];
-        s->x = x;
-        s->y = y;
-        s->pressure = pressure;
-#ifdef USE_FH
-        fh_touch_pressed(slot + 1, x, y, dx, dy, pressure);
-#endif
-        return;
+    if (event->type == SDL_EVENT_FINGER_DOWN ||
+        (slot < 0 && event->type == SDL_EVENT_FINGER_MOTION)) {
+        finger_down(f, slot, &p);
+    } else if (slot >= 0) {
+        finger_update(event->type, slot, &p);
     }
-
-    if (slot < 0) {
-        return;   /* up / moved / cancelled for a finger that is not down */
-    }
-
-    Slot *s = &moduleData.slots[slot];
-    s->x = x;
-    s->y = y;
-
-    if (event->type == SDL_EVENT_FINGER_MOTION) {
-        s->pressure = pressure;
-#ifdef USE_FH
-        fh_touch_moved(slot + 1, x, y, dx, dy, pressure);
-#endif
-        return;
-    }
-
-    /* Up or cancelled: a lifting finger reads 0 on every screen, so it is
-     * reported with the pressure it last had. The id is free again only
-     * after the callback, so the script can still ask
-     * love.touch.getPosition() about it in there. */
-#ifdef USE_FH
-    fh_touch_released(slot + 1, x, y, dx, dy, s->pressure);
-#endif
-    s->down = false;
+    /* else up / moved / cancelled for a finger that is not down */
 }
 
 void touch_releaseAll(void) {

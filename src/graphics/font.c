@@ -29,6 +29,8 @@
 #include FT_GLYPH_H
 
 static const int GlyphTexturePadding = 1;
+/* FreeType's 26.6 fixed point to whole pixels. */
+static const int FixedPointBits = 6;
 
 /* One draw batch per glyph texture page, shared by every TTF font.
  * batchcapacity is how many batches have been created so far, batchcount how
@@ -224,8 +226,12 @@ int graphics_Font_new(graphics_Font *dst, char const *filename, int ptsize) {
      * two from 128, so smaller fonts keep the size they always had. */
     {
         FT_Size_Metrics const *m = &dst->face->size->metrics;
-        long w = (FT_MulFix(dst->face->bbox.xMax - dst->face->bbox.xMin, m->x_scale) >> 6) + 2;
-        long h = (FT_MulFix(dst->face->bbox.yMax - dst->face->bbox.yMin, m->y_scale) >> 6) + 2;
+        long w =
+            (FT_MulFix(dst->face->bbox.xMax - dst->face->bbox.xMin, m->x_scale) >> FixedPointBits) +
+            2;
+        long h =
+            (FT_MulFix(dst->face->bbox.yMax - dst->face->bbox.yMin, m->y_scale) >> FixedPointBits) +
+            2;
         long need = (w > h ? w : h) + 2 * GlyphTexturePadding;
         GLint maxSize = 0;
         glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
@@ -457,8 +463,8 @@ int graphics_Font_getWidth(graphics_Font *font, char const *line) {
 
 void graphics_Font_setFilter(graphics_Font *font, graphics_Filter const *filter) {
     for (int i = 0; i < font->glyphs.numTextures; i++) {
-        graphics_Texture_setFilter(font->glyphs.textures[i], filter,
-                                   font->glyphs.textureWidth, font->glyphs.textureHeight);
+        graphics_Texture_setFilter(font->glyphs.textures[i], filter, font->glyphs.textureWidth,
+                                   font->glyphs.textureHeight);
     }
 }
 

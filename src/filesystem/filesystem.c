@@ -49,11 +49,11 @@ static struct {
      * c.organization and c.identity (and, on iOS, setIdentity()). NULL means
      * the default, which is what love.filesystem.getSaveDirectory() with no
      * arguments has always used. */
-    char* saveOrganization;
-    char* saveIdentity;
+    char *saveOrganization;
+    char *saveIdentity;
     /* the directory filesystem_useSaveDirectory() mounted, to unmount it if
      * the identity changes */
-    char* mountedSaveDir;
+    char *mountedSaveDir;
 } moduleData;
 
 #define SAVE_ORGANIZATION_DEFAULT "CLove"
@@ -111,34 +111,33 @@ const char* filesystem_getSaveDirectory(const char* company, const char* projNam
     return SDL_GetPrefPath(company, projName);
 }
 
-static char* copy_string(const char* s) {
+static char *copy_string(const char *s) {
     if (s == NULL) {
         return NULL;
     }
-    char* copy = malloc(strlen(s) + 1);
+    char *copy = malloc(strlen(s) + 1);
     if (copy) {
         strcpy(copy, s);
     }
     return copy;
 }
 
-const char* filesystem_getSaveOrganization(void) {
+const char *filesystem_getSaveOrganization(void) {
     return moduleData.saveOrganization ? moduleData.saveOrganization : SAVE_ORGANIZATION_DEFAULT;
 }
 
-const char* filesystem_getSaveIdentity(void) {
+const char *filesystem_getSaveIdentity(void) {
     return moduleData.saveIdentity ? moduleData.saveIdentity : SAVE_IDENTITY_DEFAULT;
 }
 
 /* The same rule setIdentity() has always applied to its folder name: one
  * plain path component, which is all SDL_GetPrefPath() takes too. */
-static bool is_plain_name(const char* name) {
-    return name != NULL && name[0] != '\0'
-        && strcmp(name, ".") != 0 && strcmp(name, "..") != 0
-        && strchr(name, '/') == NULL && strchr(name, '\\') == NULL;
+static bool is_plain_name(const char *name) {
+    return name != NULL && name[0] != '\0' && strcmp(name, ".") != 0 && strcmp(name, "..") != 0 &&
+           strchr(name, '/') == NULL && strchr(name, '\\') == NULL;
 }
 
-bool filesystem_setSaveIdentity(const char* organization, const char* identity) {
+bool filesystem_setSaveIdentity(const char *organization, const char *identity) {
     if (organization != NULL && !is_plain_name(organization)) {
         clove_error("Error: the save organization '%s' is not a plain folder name\n", organization);
         return false;
@@ -148,19 +147,45 @@ bool filesystem_setSaveIdentity(const char* organization, const char* identity) 
         return false;
     }
     if (organization != NULL) {
-        char* copy = copy_string(organization);
-        if (!copy) { return false; }
+        char *copy = copy_string(organization);
+        if (!copy) {
+            return false;
+        }
         free(moduleData.saveOrganization);
         moduleData.saveOrganization = copy;
     }
     if (identity != NULL) {
-        char* copy = copy_string(identity);
-        if (!copy) { return false; }
+        char *copy = copy_string(identity);
+        if (!copy) {
+            return false;
+        }
         free(moduleData.saveIdentity);
         moduleData.saveIdentity = copy;
     }
     return true;
 }
+
+#ifdef USE_PHYSFS
+/* Readable too, and ahead of the game's own files, so a saved file shadows a
+ * shipped default of the same name (setIdentity() mounts the same way). An
+ * earlier save directory goes away first. */
+static bool mountSaveDirectory(const char *dir) {
+    if (moduleData.mountedSaveDir && strcmp(moduleData.mountedSaveDir, dir) != 0) {
+        PHYSFS_unmount(moduleData.mountedSaveDir);
+        free(moduleData.mountedSaveDir);
+        moduleData.mountedSaveDir = NULL;
+    }
+    if (moduleData.mountedSaveDir == NULL) {
+        if (!PHYSFS_mount(dir, NULL, 0)) {
+            clove_error("Error: cannot read the save directory %s: %s\n", dir,
+                        PHYSFS_getLastError());
+            return false;
+        }
+        moduleData.mountedSaveDir = copy_string(dir);
+    }
+    return true;
+}
+#endif
 
 bool filesystem_useSaveDirectory(void) {
 #ifdef USE_PHYSFS
@@ -169,39 +194,25 @@ bool filesystem_useSaveDirectory(void) {
      * is <app container>/Library/Application Support/<org>/<identity>/,
      * which is writable, backed up, and survives app updates -- unlike the
      * app bundle, which a device does not let the app write at all. */
-    char* dir = SDL_GetPrefPath(filesystem_getSaveOrganization(), filesystem_getSaveIdentity());
+    char *dir = SDL_GetPrefPath(filesystem_getSaveOrganization(), filesystem_getSaveIdentity());
     if (dir == NULL) {
         clove_error("Error: no save directory: %s\n", SDL_GetError());
         return false;
     }
 
-    if (! PHYSFS_setWriteDir(dir)) {
-        clove_error("Error: cannot write to the save directory %s: %s\n", dir, PHYSFS_getLastError());
-        SDL_free(dir);
-        return false;
+    bool ok = PHYSFS_setWriteDir(dir) != 0;
+    if (!ok) {
+        clove_error("Error: cannot write to the save directory %s: %s\n", dir,
+                    PHYSFS_getLastError());
+    } else if (!mountSaveDirectory(dir)) {
+        PHYSFS_setWriteDir(NULL);
+        ok = false;
     }
-
-    /* Readable too, and ahead of the game's own files, so a saved file
-     * shadows a shipped default of the same name (setIdentity() mounts the
-     * same way). An earlier save directory goes away first. */
-    if (moduleData.mountedSaveDir && strcmp(moduleData.mountedSaveDir, dir) != 0) {
-        PHYSFS_unmount(moduleData.mountedSaveDir);
-        free(moduleData.mountedSaveDir);
-        moduleData.mountedSaveDir = NULL;
-    }
-    if (moduleData.mountedSaveDir == NULL) {
-        if (! PHYSFS_mount(dir, NULL, 0)) {
-            clove_error("Error: cannot read the save directory %s: %s\n", dir, PHYSFS_getLastError());
-            PHYSFS_setWriteDir(NULL);
-            SDL_free(dir);
-            return false;
-        }
-        moduleData.mountedSaveDir = copy_string(dir);
-    }
-
     SDL_free(dir);
-    moduleData.hasIdentitySet = true;
-    return true;
+    if (ok) {
+        moduleData.hasIdentitySet = true;
+    }
+    return ok;
 #else
     clove_error("the save directory needs PhysFS.");
     return false;
