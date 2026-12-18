@@ -1,5 +1,13 @@
 version 0.8.0 not yet released
 ========================
+* fixed: tests/audio_device failed now and then on a slow CI runner
+	(macOS Intel) with nothing wrong: SDL's dummy device keeps an uneven
+	pace, and the speed after the format change came out 1.42 times the
+	speed before, past the 1.4 the test allowed, when the bug it guards
+	against gave 2. The test-only hook now goes from stereo float to 8
+	channels of 8-bit samples (the same bytes per frame), which makes that
+	bug play the sound 4 times too fast, and the test allows anything under
+	2 times.
 * fixed: a crash at startup on Linux under Wayland (the default desktop
 	session on most distributions now), after "Error: Could not init
 	glew!". SDL's OpenGL context there is an EGL one, with no GLX display,
