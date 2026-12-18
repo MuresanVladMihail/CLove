@@ -140,7 +140,11 @@ static int fn_love_touch_getPosition(struct fh_program *prog, struct fh_value *r
     return 0;
 }
 
-#define DEF_FN(name) {#name, fn_##name}
+/* clang-format versions disagree on the spaces in this one (18.1.8 and the
+ * 18.1.3 CI has), so it is left as the other bindings write it. */
+// clang-format off
+#define DEF_FN(name) { #name, fn_##name }
+// clang-format on
 static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_touch_getTouches),
     DEF_FN(love_touch_getPosition),
