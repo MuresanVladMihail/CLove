@@ -475,9 +475,15 @@ static void gl_log(const char *fmt, ...) {
     va_end(args);
 }
 
+/* Read once per process: gl_check() runs at every draw, and an environment
+ * lookup there would cost more than the check it guards. */
 static bool gl_debug(void) {
-    const char *debug = SDL_getenv("CLOVE_GL_DEBUG");
-    return debug && debug[0] && strcmp(debug, "0") != 0;
+    static int on = -1;
+    if (on < 0) {
+        const char *debug = SDL_getenv("CLOVE_GL_DEBUG");
+        on = debug && debug[0] && strcmp(debug, "0") != 0;
+    }
+    return on == 1;
 }
 
 static void gl_check(const char *where) {
@@ -913,7 +919,10 @@ static void gl_api_set_vsync(int interval) {
  * Why the offscreen one is not the window's (offscreen.c:24-31): a driver
  * may draw a window upside down underneath, so a pixel exactly on an edge
  * can fall to the other triangle and smoothed edges' samples lie mirrored.
- * Every pixel a shape covers whole comes out the same. */
+ * Every pixel a shape covers whole comes out the same. A texture coordinate
+ * exactly on a texel edge rounds apart too: under Xvfb's llvmpipe the spike
+ * scene's NEAREST checker (v * 64 = 16.0 and 48.0 at the centres of screen
+ * rows 197 and 272) gives 300 pixels that differ between the two screens. */
 
 /* WGL reports the samples of a hidden window's framebuffer but does not
  * resolve them (Mesa llvmpipe on Windows CI): there the offscreen
