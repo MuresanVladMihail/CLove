@@ -6,6 +6,9 @@
 # ============================================================================
 
 
+# The grid Snap rounds to: the grid step, or the tile map's cell when Snap to
+# tile cells is on -- so the lines are where a placed thing would land, and,
+# with cells, where the painted tiles' edges are.
 fn view_draw_grid(app) {
 	love.graphics.setColor(46, 50, 60, 255);
 
@@ -13,19 +16,25 @@ fn view_draw_grid(app) {
 	let tl = cam_to_world(app, app.vp_x, app.vp_y);
 	let br = cam_to_world(app, app.vp_x + app.vp_w, app.vp_y + app.vp_h);
 
-	let step = app.grid;
-	while ((br[0] - tl[0]) / step > 120) { step = step * 2; }
+	# Zoomed far out, every other line goes, and again: by the same factor on
+	# both axes, so a cell that is not square keeps its shape.
+	let sx = math_max(snap_step_x(app), 1);
+	let sy = math_max(snap_step_y(app), 1);
+	while ((br[0] - tl[0]) / sx > 120) {
+		sx = sx * 2;
+		sy = sy * 2;
+	}
 
 	# one step past the edge, so the last line is not clipped away
-	let x = math_floor(tl[0] / step) * step;
-	while (x <= br[0] + step) {
+	let x = math_floor(tl[0] / sx) * sx;
+	while (x <= br[0] + sx) {
 		love.geometry.line([x, tl[1], x, br[1]]);
-		x = x + step;
+		x = x + sx;
 	}
-	let y = math_floor(tl[1] / step) * step;
-	while (y <= br[1] + step) {
+	let y = math_floor(tl[1] / sy) * sy;
+	while (y <= br[1] + sy) {
 		love.geometry.line([tl[0], y, br[0], y]);
-		y = y + step;
+		y = y + sy;
 	}
 	return 0;
 }
@@ -83,9 +92,9 @@ fn view_draw_traced_outline(app, e, cx, cy, angle) {
 	return 0;
 }
 
-fn view_draw_entity(app, e) {
+# A body: its artwork or its filled shape, and the fixture overlay.
+fn view_draw_body(app, e, pose) {
 	let f = doc_shape(app, e);
-	let pose = sim_pose(app, e);
 	let cx = pose[0];
 	let cy = pose[1];
 	let angle = pose[2];
@@ -148,10 +157,21 @@ fn view_draw_entity(app, e) {
 		}
 	}
 
+	return 0;
+}
+
+# Every entity is drawn by its kind (kinds.fh): a body as above, a marker as a
+# pin, a region as a translucent area. The primary selection's outline is the
+# same for all of them.
+fn view_draw_entity(app, e) {
+	let pose = sim_pose(app, e);
+	doc_kind(app, e).draw(app, e, pose);
+
 	if (e.id == app.selected_id) {
+		let f = doc_shape(app, e);
 		love.graphics.setColor(255, 214, 90, 255);
-		love.geometry.rectangle("line", cx, cy, f.w + 6, f.h + 6,
-			angle, 1, 1, f.w * 0.5 + 3, f.h * 0.5 + 3);
+		love.geometry.rectangle("line", pose[0], pose[1], f.w + 6, f.h + 6,
+			pose[2], 1, 1, f.w * 0.5 + 3, f.h * 0.5 + 3);
 	}
 	return 0;
 }
@@ -162,7 +182,7 @@ fn view_draw_entity(app, e) {
 fn view_draw_contacts(app) {
 	for (let i = 0; i < len(app.contacts); i++) {
 		let c = app.contacts[i];
-		let fade = c.life / CONTACT_LIFE;
+		let fade = c.life / sim_contact_life();
 
 		# The ring is an annotation, not part of the scene, so it keeps a
 		# constant size on screen: divided by the zoom, since this is drawn
@@ -206,6 +226,7 @@ fn view_draw_draft(app) {
 # A handle at every vertex of the selected polygon, screen sized so it stays
 # grabbable at any zoom -- the same reason the gizmo's grips are.
 fn view_draw_vertices(app, e) {
+	let ui = EDITOR_UI;
 	let poly = doc_polygon(app, e);
 	if (poly == null || doc_shape(app, e).shape != "polygon") { return 0; }
 
@@ -223,11 +244,11 @@ fn view_draw_vertices(app, e) {
 		} else {
 			love.graphics.setColor(235, 238, 245, 255);
 		}
-		love.geometry.rectangle("fill", p[0] - HANDLE_HALF, p[1] - HANDLE_HALF,
-			HANDLE_HALF * 2, HANDLE_HALF * 2);
+		love.geometry.rectangle("fill", p[0] - ui.handle_half, p[1] - ui.handle_half,
+			ui.handle_half * 2, ui.handle_half * 2);
 		love.graphics.setColor(30, 34, 42, 255);
-		love.geometry.rectangle("line", p[0] - HANDLE_HALF, p[1] - HANDLE_HALF,
-			HANDLE_HALF * 2, HANDLE_HALF * 2);
+		love.geometry.rectangle("line", p[0] - ui.handle_half, p[1] - ui.handle_half,
+			ui.handle_half * 2, ui.handle_half * 2);
 	}
 	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
@@ -326,9 +347,9 @@ fn view_draw(app) {
 	# the map's collision, on the same switch the entities' fixtures are on
 	tiles_draw_solid(app);
 
-	# and the brush over both, since it is about the click that has not
-	# happened yet
-	if (app.mode == "edit") { tiles_draw_brush(app); }
+	# and what the current tool shows over both -- the Tiles tool's brush --
+	# since it is about the click that has not happened yet
+	if (app.mode == "edit") { editor_tool(app).draw(app); }
 
 	view_draw_joints(app);
 	if (len(app.draft) > 0) { view_draw_draft(app); }
@@ -352,14 +373,9 @@ fn view_draw(app) {
 		if (app.marquee != null) { view_draw_marquee(app); }
 	}
 
-	# the gizmo is screen space, but still clipped to the viewport
-	if (app.mode == "edit" && app.tool == "select" && len(app.selection) == 1) {
-		let sel = doc_selected(app);
-		if (sel != null) {
-			gizmo_draw(app, sel);
-			view_draw_vertices(app, sel);
-		}
-	}
+	# what the tool draws in screen space -- the Select tool's gizmo -- still
+	# clipped to the viewport
+	if (app.mode == "edit") { editor_tool(app).draw_screen(app); }
 
 	# The palette is inside the viewport and over everything in it, and it
 	# borrows the viewport's scissor for the sheet -- so it has to be drawn

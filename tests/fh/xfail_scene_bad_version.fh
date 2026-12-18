@@ -1,5 +1,6 @@
 # A document written by a newer editor must be refused rather than partly
-# understood. Runner expects a non-zero exit.
+# understood: this package reads up to version 3, so 999 is refused.
+# Runner expects a non-zero exit.
 
 include "packages/scene/scene.fh"
 

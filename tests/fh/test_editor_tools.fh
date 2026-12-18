@@ -1,0 +1,216 @@
+# The viewport tools as a family: each is its own constructor on EditorTool,
+# found through a registry, and viewport_input() hands the current one the
+# press, the drag and the release without asking which it is. Here each tool
+# gets a gesture in world coordinates -- what viewport_input() passes on --
+# and the result is checked in the document: Rect drops a snapped box, Select
+# moves a two-entity selection keeping its spacing, the Tiles tool's three
+# modes paint the cells they should, Nav blocks the cells a stroke crosses.
+# Then the keys: V T N pick a tool, and with Tiles up B R G pick a mode, E
+# flips erase and [ ] step through the layers. Last, a few real frames with
+# every tool current, so each one's cursor and drawing run.
+
+include "packages/editor/editor.fh"
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+# A press at one point, the button held over the other, and the release
+# there: what viewport_input() does across the frames of a drag.
+fn gesture(ed, x0, y0, x1, y1, shift) {
+    let tool = editor_tool(ed);
+    let s = cam_to_screen(ed, x0, y0);
+    ed.wx = x0;
+    ed.wy = y0;
+    tool.press(ed, { "wx": x0, "wy": y0, "sx": s[0], "sy": s[1], "shift": shift });
+    ed.wx = x1;
+    ed.wy = y1;
+    tool.drag(ed, x1, y1, true);
+    tool.release(ed, x1, y1);
+    editor_gesture_reset(ed);
+    doc_end_edit(ed);
+    return 0;
+}
+
+fn click(ed, x, y) { return gesture(ed, x, y, x, y, false); }
+
+fn cell_at(ed, cx, cy) { return tiles_get(tiles_current_layer(ed), cx, cy); }
+
+fn run(ed) {
+    # --- the family ---
+    let ids = ed.tool_kinds.ids();
+    check(len(ids) == 8, "eight tools registered: " + json_stringify(ids));
+    check(ed.tool == "select", "Select is the tool to start with");
+    check(len(editor_tools_in(ed, "toolbar")) == 3, "three on the toolbar");
+    check(len(editor_tools_in(ed, "primitives")) == 5, "five in Primitives");
+    for (let i = 0; i < len(ids); i++) {
+        let t = ed.tools[ids[i]];
+        check(t.id == ids[i] && len(t.label) > 0, ids[i] + " has an id and a label");
+    }
+
+    ed.snap = true;
+    ed.grid = 20;
+
+    # --- Rect: a box on the snapped point ---
+    check(editor_select_tool(ed, "rect"), "Rect can be picked");
+    click(ed, 213, 107);
+    let box = doc_selected(ed);
+    check(box != null && doc_shape(ed, box).shape == "rect", "a click drops a rect");
+    check(box.transform.x == 180 && box.transform.y == 60,
+          "centred on the click, snapped: " + box.transform.x + ", " + box.transform.y);
+    check(doc_shape(ed, box).w == 80, "80 across");
+
+    editor_select_tool(ed, "circle");
+    click(ed, 500, 100);
+    check(doc_shape(ed, doc_selected(ed)).shape == "circle", "Circle drops a circle");
+    check(doc_count(ed) == 2, "two entities now");
+
+    # --- Select: a two-entity selection moves together ---
+    editor_select_tool(ed, "select");
+    let a = doc_find(ed, box.id);
+    let b = doc_selected(ed);
+    let ax = a.transform.x;
+    let gap_x = b.transform.x - a.transform.x;
+    let gap_y = b.transform.y - a.transform.y;
+    click(ed, a.transform.x + 10, a.transform.y + 10);
+    check(len(ed.selection) == 1 && ed.selected_id == a.id, "a click picks the box");
+    let bc = doc_center(ed, b);
+    gesture(ed, bc[0], bc[1], bc[0], bc[1], true);
+    check(len(ed.selection) == 2, "Shift+click adds the circle");
+
+    let ac = doc_center(ed, a);
+    gesture(ed, ac[0], ac[1], ac[0] + 63, ac[1] + 41, false);
+    check(a.transform.x == ax + 60, "the box moved, snapped: " + a.transform.x);
+    check(b.transform.x - a.transform.x == gap_x && b.transform.y - a.transform.y == gap_y,
+          "and the circle kept its offset from it");
+    check(!ed.dragging && ed.gizmo == null, "the gesture is over");
+
+    # a marquee from empty space
+    gesture(ed, -400, -400, -300, -300, false);
+    check(len(ed.selection) == 0, "a band over nothing selects nothing");
+
+    # --- Tiles: brush, rect and fill ---
+    let ts = tiles_add_set(ed, "assets/sheet.png");
+    ts.tile_w = 16;
+    ts.tile_h = 16;
+    let m = tiles_map(ed);
+    m.tile_w = 16;
+    m.tile_h = 16;
+    ed.brush = [ts.id, 1, 0];
+    doc_end_edit(ed);
+
+    editor_select_tool(ed, "tile");
+    check(ed.pal_open, "the palette opens with the tool");
+    check(ed.tile_mode == "brush", "in Brush");
+    gesture(ed, 8, 8, 8 + 16 * 3, 8, false);
+    check(cell_at(ed, 0, 0) != null && cell_at(ed, 3, 0) != null && cell_at(ed, 1, 0) != null,
+          "a brush stroke paints every cell it crosses");
+    check(cell_at(ed, 4, 0) == null, "and no further");
+
+    ed.tile_mode = "rect";
+    gesture(ed, 8, 8 + 16 * 5, 8 + 16 * 2, 8 + 16 * 6, false);
+    let filled = 0;
+    for (let cy = 5; cy <= 6; cy++) {
+        for (let cx = 0; cx <= 2; cx++) { if (cell_at(ed, cx, cy) != null) { filled++; } }
+    }
+    check(filled == 6, "Rect fills the 3x2 rectangle on release: " + filled);
+
+    ed.tile_mode = "fill";
+    ed.brush = [ts.id, 2, 0];
+    click(ed, 8 + 16, 8 + 16 * 5);
+    check(cell_at(ed, 2, 6)[1] == 2, "Fill replaces the whole run");
+    check(cell_at(ed, 0, 0)[1] == 1, "and leaves the stroke above alone");
+
+    # Shift at the press erases, whatever the mode
+    ed.tile_mode = "brush";
+    gesture(ed, 8, 8, 8, 8, true);
+    check(cell_at(ed, 0, 0) == null, "Shift+click rubs a cell out");
+
+    # --- Nav: Block marks what a stroke crosses ---
+    editor_select_tool(ed, "nav");
+    check(ed.nav_mode == "block", "the Nav tool starts in Block");
+    gesture(ed, 8 + 16 * 10, 8, 8 + 16 * 14, 8, false);
+    let marked = 0;
+    for (let cx = 10; cx <= 14; cx++) { if (nav_is_marked(ed, cx, 0)) { marked++; } }
+    check(marked == 5, "five cells blocked: " + marked);
+    check(!ed.nav_gesture, "and the stroke is over");
+
+    # --- Polygon: points, Return closes ---
+    editor_select_tool(ed, "polygon");
+    click(ed, 600, 600);
+    click(ed, 700, 600);
+    click(ed, 650, 700);
+    check(len(ed.draft) == 6, "three points laid down");
+    shortcut(ed, "return", false);
+    check(doc_shape(ed, doc_selected(ed)).shape == "polygon", "Return makes the polygon");
+
+    # --- the keys ---
+    shortcut(ed, "v", false);
+    check(ed.tool == "select", "V picks Select");
+    shortcut(ed, "t", false);
+    check(ed.tool == "tile" && ed.pal_open, "T picks Tiles, palette open");
+    shortcut(ed, "t", false);
+    check(ed.tool == "tile" && !ed.pal_open, "T again puts the palette away");
+    shortcut(ed, "t", false);
+    check(ed.pal_open, "and a third time brings it back");
+
+    shortcut(ed, "r", false);
+    check(ed.tile_mode == "rect", "R switches Tiles to Rect");
+    shortcut(ed, "g", false);
+    check(ed.tile_mode == "fill", "G to Fill");
+    shortcut(ed, "b", false);
+    check(ed.tile_mode == "brush", "B back to Brush");
+    let was = ed.tile_erase;
+    shortcut(ed, "e", false);
+    check(ed.tile_erase != was, "E flips erase");
+    shortcut(ed, "e", false);
+
+    let back = tiles_current_layer(ed);
+    let front = tiles_add_layer(ed);
+    doc_end_edit(ed);
+    ed.tile_layer = back.id;
+    shortcut(ed, "]", false);
+    check(ed.tile_layer == front.id, "] moves to the layer in front");
+    shortcut(ed, "]", false);
+    check(ed.tile_layer == front.id, "and stops at the front one");
+    shortcut(ed, "[", false);
+    check(ed.tile_layer == back.id, "[ moves back");
+
+    # the tile keys belong to the Tiles tool: in Select, R is nothing
+    shortcut(ed, "v", false);
+    shortcut(ed, "r", false);
+    check(ed.tool == "select" && ed.tile_mode == "brush", "R does nothing outside Tiles");
+    shortcut(ed, "n", false);
+    check(ed.tool == "nav", "N picks Navigation");
+    shortcut(ed, "n", true);
+    check(ed.tool == "nav", "Ctrl+N is New level, not a tool");
+    ed.name_dialog = null;
+
+    check(!editor_select_tool(ed, "lasso"), "a tool nobody registered is refused");
+    return 0;
+}
+
+fn love_load() {
+    let ed = editor_new({ "scene": "no_such_level.json", "standalone": false, "active": true });
+    run(ed);
+    let order = ed.tool_kinds.ids();
+    return { "ed": ed, "frames": 0, "order": order };
+}
+
+# a couple of frames with each tool current, so every tool's cursor, preview
+# and screen drawing runs for real
+fn love_update(dt, g) {
+    let i = tointeger(math_floor(g.frames / 2));
+    if (i < len(g.order)) {
+        if (g.ed.tool != g.order[i]) { editor_select_tool(g.ed, g.order[i]); }
+        if (g.order[i] == "select") { doc_select_only(g.ed, 1); }
+    }
+    editor_update(g.ed, dt);
+    g.frames = g.frames + 1;
+    if (g.frames == len(g.order) * 2 + 2) {
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn love_draw(g) { editor_draw(g.ed); }
+
+fn main() {}

@@ -1,0 +1,115 @@
+# ============================================================================
+#  tools.fh -- the viewport tools, as a family
+# ----------------------------------------------------------------------------
+#  What a press on the scene does depends on the current tool, and every tool
+#  is its own constructor built on EditorTool (tools/tool.fh). This file says
+#  which tools exist, in toolbar order, and is the only place that looks one
+#  up by id: viewport_input() hands the gesture to editor_tool(app), the
+#  toolbar and the Primitives menu draw a button per registered tool, and a
+#  key picks the tool that claims it. A new tool is a new file and one add().
+#
+#      tools/tool.fh        EditorTool, the parent
+#      tools/select.fh        Select (V)
+#      tools/tiles.fh         Tiles (T), with its TileMode family:
+#      tools/tile_mode.fh       TileMode, the parent
+#      tools/tile_mode_*.fh     Brush (B), Rect (R), Fill (G)
+#      tools/nav.fh           Nav (N)
+#      tools/place.fh         PlaceTool, the parent of the shape droppers
+#      tools/rect.fh            Rect
+#      tools/circle.fh          Circle
+#      tools/polygon.fh       Polygon
+#      tools/marker.fh          Marker  (PlaceTool, kind "marker")
+#      tools/region.fh          Region  (PlaceTool, kind "region"; a drag
+#                                        lays out its area)
+#
+#  app.tool stays the current tool's id, a string, so a host or a test can
+#  still say ed.tool = "rect".
+# ============================================================================
+
+include "tools/tool.fh"
+include "tools/select.fh"
+include "tools/tile_mode.fh"
+include "tools/tile_mode_brush.fh"
+include "tools/tile_mode_rect.fh"
+include "tools/tile_mode_fill.fh"
+include "tools/tiles.fh"
+include "tools/nav.fh"
+include "tools/place.fh"
+include "tools/rect.fh"
+include "tools/circle.fh"
+include "tools/polygon.fh"
+include "tools/marker.fh"
+include "tools/region.fh"
+
+fn editor_tool_kinds() {
+	return EditorRegistry()
+		.add("select", SelectTool)
+		.add("tile", TilesTool)
+		.add("nav", NavTool)
+		.add("rect", RectTool)
+		.add("circle", CircleTool)
+		.add("polygon", PolygonTool)
+		.add("marker", MarkerTool)
+		.add("region", RegionTool);
+}
+
+# One of each, kept on the editor state; app.tool names the current one.
+fn editor_tools_init(app) {
+	app.tool_kinds = editor_tool_kinds();
+	app.tools = app.tool_kinds.make_all();
+	app.tool = app.tool_kinds.ids()[0];
+	tiles_tool_init(app);
+	return 0;
+}
+
+fn editor_tool(app) { return app.tools[app.tool]; }
+
+# The ids of the tools in one group ("toolbar" or "primitives"), in order.
+fn editor_tools_in(app, group) {
+	let out = [];
+	let ids = app.tool_kinds.ids();
+	for (let i = 0; i < len(ids); i++) {
+		if (app.tools[ids[i]].group == group) { append(out, ids[i]); }
+	}
+	return out;
+}
+
+# Makes `id` the current tool. Picking the one that already is asks it what
+# that means (the Tiles tool puts its palette away). A gesture the old tool
+# had open is dropped rather than finished: it belongs to that tool.
+fn editor_select_tool(app, id) {
+	if (!app.tool_kinds.has(id)) { return false; }
+	if (app.tool == id) {
+		app.tools[id].again(app);
+		return true;
+	}
+	editor_gesture_reset(app);
+	app.tool = id;
+	app.tools[id].enter(app);
+	return true;
+}
+
+# The tool a bare key picks, or null.
+fn editor_tool_for_key(app, name) {
+	let ids = app.tool_kinds.ids();
+	for (let i = 0; i < len(ids); i++) {
+		if (app.tools[ids[i]].key == name) { return ids[i]; }
+	}
+	return null;
+}
+
+# Whatever any tool had going: the drag, the gizmo, a vertex, a marquee, a
+# paint stroke, a tile rectangle, a navigation stroke. Called when the button
+# comes up, and when something takes the scene away mid-gesture.
+fn editor_gesture_reset(app) {
+	app.vertex = -1;
+	app.dragging = false;
+	app.gizmo = null;
+	app.marquee = null;
+	app.paint = null;
+	app.tile_rect = null;
+	app.tile_pick = null;
+	app.place_from = null;
+	nav_release(app);
+	return 0;
+}

@@ -4,10 +4,16 @@
 # level that pulls in twenty of them stalls for a third of a second. The decode
 # goes to a worker; the GL upload stays on this thread, in take(), because a GL
 # context belongs to one thread.
+#
+# The two decodes race, and nothing says which ends first: async_b (263 bytes)
+# can be ready a frame before async_a (4.9 KB). So each image goes into the
+# slot of the request that made it, imgs[i] for jobs[i], never into the order
+# it finished in. Matching by finishing order failed once under Wine, when
+# async_b came back first and async_a's pixels were checked as async_b's.
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
-let T = {"n": 0, "jobs": [], "imgs": [], "queuedAt": 0.0};
+let T = {"n": 0, "jobs": [], "imgs": [null, null], "taken": 0, "queuedAt": 0.0};
 
 fn love_load() {
     # Queueing must not block: that is the whole point.
@@ -24,6 +30,14 @@ fn love_load() {
     check(love.asset.status(99999) == "unknown", "an unknown handle says so");
 
     return T;
+}
+
+# The pixel at (x, y) of img is [r, g, b], each channel 0-255.
+fn checkPixel(img, x, y, r, g, b, name) {
+    let p = love.image.getPixel(img, x, y);
+    check(p[0] == r && p[1] == g && p[2] == b,
+          name + " at (" + x + "," + y + ") should be " + r + "," + g + "," + b +
+          ", got " + p[0] + "," + p[1] + "," + p[2]);
 }
 
 fn love_update(dt, self) {
@@ -44,20 +58,23 @@ fn love_update(dt, self) {
             # Taking it again is an error, not a second image.
             check(love.asset.status(T.jobs[i]) == "unknown", "a taken job is gone");
 
-            append(T.imgs, img);
+            T.imgs[i] = img;
+            T.taken++;
             T.jobs[i] = 0;
         }
     }
 
-    if (len(T.imgs) == 2) {
+    if (T.taken == 2) {
         check(love.asset.pending() == 0, "nothing is left pending");
 
-        # The pixels really came through, not just the dimensions: async_b is a
-        # red and black checker with an 8px cell, so (0,0) is black and (8,0) red.
-        let b = T.imgs[1];
-        let p1 = love.image.getPixel(b, 2, 2);
-        let p2 = love.image.getPixel(b, 10, 2);
-        check(p1[0] < 60 && p2[0] > 200, "the decoded pixels are the ones in the file");
+        # The pixels really came through, not just the dimensions, and each
+        # handle gave back its own file. async_a is a gradient: red is 4*x,
+        # green 4*y, blue 128. async_b is a red and black checker with an 8px
+        # cell, so (2,2) is black and (10,2) red. At (10,2) the two differ.
+        checkPixel(T.imgs[0], 2, 2, 8, 8, 128, "async_a");
+        checkPixel(T.imgs[0], 10, 2, 40, 8, 128, "async_a");
+        checkPixel(T.imgs[1], 2, 2, 0, 0, 0, "async_b");
+        checkPixel(T.imgs[1], 10, 2, 255, 0, 0, "async_b");
 
         println("CLOVE_TEST_OK");
         love.event.quit();
