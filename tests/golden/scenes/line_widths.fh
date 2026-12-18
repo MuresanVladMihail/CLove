@@ -1,0 +1,30 @@
+# Line widths 1, 2, 3, 5 and 8 on every kind of outline. Desktop core GL
+# draws only 1-pixel lines (a forward-compatible context refuses
+# glLineWidth above 1; macOS reports a range of 1..1), so today every row is
+# 1 pixel wide on desktop, and that is what this scene records. The ios-port
+# branch builds wide lines from triangles on OpenGL ES; whether every backend
+# should is a decision for after the refactor (docs/GRAPHICS_BACKEND.md), and
+# it will change this picture.
+include "golden.fh"
+
+let widths = [1, 2, 3, 5, 8];
+
+fn love_load() { return {}; }
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(250, 250, 250);
+    love.graphics.clear();
+    love.graphics.setColor(20, 30, 60);
+    for (let i = 0; i < len(widths); i++) {
+        let y = 20 + i * 56;
+        love.geometry.setLineWidth(widths[i]);
+        love.geometry.line([10, y, 60, y + 30, 110, y, 130, y + 40]);
+        love.geometry.rectangle("line", 150, y, 50, 36);
+        love.geometry.circle("line", 250, y + 18, 18, 24);
+        love.geometry.polygon("line", [300, y, 380, y + 10, 340, y + 40]);
+    }
+    golden_reset();
+}
+
+fn main() {}

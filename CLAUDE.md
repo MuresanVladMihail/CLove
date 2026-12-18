@@ -563,6 +563,21 @@ What every change has to respect:
 - FH compiles for iOS as vendored (FH PR #28: no `system()` there); there is
   no shim any more.
 
+## Graphics backends (in progress)
+
+The OpenGL code is moving behind a C backend interface so that a Metal
+backend can sit next to it. `docs/GRAPHICS_BACKEND.md` is the binding spec;
+read it before changing graphics code, the graphics headers in `src/include/`,
+`src/scene3d/render.c` or the shader bindings. Done so far (phase 0a): the
+spec, a draft `src/graphics/backend/backend.h` that the engine does not build
+yet (`tests/gfx_backend/check.sh` keeps it valid C99, C++11 and Objective-C),
+and golden images. The shader translator it uses on Metal,
+`src/graphics/shaderxc/`, is already on master.
+`tests/golden/run_golden.sh [--3d]` draws every scene in `tests/golden/scenes`
+and compares it bit for bit with `tests/golden/expected`; the refactor must
+keep them identical. It runs clove only on Linux, and through Docker on a
+Mac, so it opens no window there.
+
 ## Platform gotchas
 
 - **Wayland and EGL on Linux**: under Wayland (and X11 with

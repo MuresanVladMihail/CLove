@@ -1,0 +1,9 @@
+# The window every golden scene draws into (tests/golden/run_golden.sh copies
+# this next to the scene). Changing the size changes every expected picture.
+fn love_config(c) {
+    c.window_title = "CLove golden";
+    c.window_width = 400;
+    c.window_height = 300;
+    c.window_resizable = false;
+    c.window_vsync = false;
+}

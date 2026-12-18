@@ -1,0 +1,57 @@
+# Sprite batches. One batch is emptied, refilled and drawn three times in
+# the same frame, as Idolbreakers' OrbitLayer does every frame: each draw must
+# show what the batch held when it was drawn, which GL gets from orphaning
+# the buffer (glBufferData) and Metal only if a write to a buffer already used
+# this frame goes somewhere new. A second batch, filled once, has one sprite
+# moved with set() between two draws of it and moved back afterwards (set()
+# takes no quad, so from the second frame on that sprite shows the whole
+# atlas; every frame after the first is the same).
+include "golden.fh"
+
+fn love_load() {
+    let atlas = golden_image(16, 16, golden_quadrants);
+    let s = {"atlas": atlas};
+    s.q = [love.graphics.newQuad(0, 0, 8, 8, 16, 16), love.graphics.newQuad(8, 0, 8, 8, 16, 16),
+           love.graphics.newQuad(0, 8, 8, 8, 16, 16), love.graphics.newQuad(8, 8, 8, 8, 16, 16)];
+    s.layer = love.graphics.newSpriteBatch(atlas, 64);
+    s.still = love.graphics.newSpriteBatch(atlas, 16);
+    for (let i = 0; i < 16; i++) {
+        let col = i % 4;
+        let row = math_floor(i / 4);
+        love.graphics.batch.add(s.still, s.q[col], col * 22, row * 22, 0, 2.5, 2.5);
+    }
+    love.graphics.batch.flush(s.still);
+    return s;
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(30, 34, 44);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+
+    let layer = self.layer;
+    love.graphics.batch.clear(layer);
+    for (let i = 0; i < 12; i++) { love.graphics.batch.add(layer, self.q[0], i * 30, 0, 0, 3, 3); }
+    love.graphics.draw(layer, 10, 10);
+
+    love.graphics.batch.clear(layer);
+    for (let i = 0; i < 10; i++) { love.graphics.batch.add(layer, self.q[2], i * 34, 0, 0.3, 3, 3, 4, 4); }
+    love.graphics.draw(layer, 20, 50);
+
+    love.graphics.batch.clear(layer);
+    love.graphics.batch.setColor(layer, 0.5, 1.0, 0.5, 0.8);
+    for (let i = 0; i < 8; i++) { love.graphics.batch.add(layer, self.q[3], i * 44, 0, 0, 4, 2); }
+    love.graphics.batch.setColor(layer, null);
+    love.graphics.draw(layer, 10, 90, 0, 1, 1);
+
+    love.graphics.draw(self.still, 10, 140);
+    love.graphics.batch.set(self.still, 5, 22, 22, 0.4, 1.2, 1.2);
+    love.graphics.draw(self.still, 120, 140);
+    love.graphics.draw(self.still, 230, 140, 0.2, 1.2, 1.2);
+    love.graphics.batch.set(self.still, 5, 22, 22, 0, 2.5, 2.5);
+
+    golden_reset();
+}
+
+fn main() {}

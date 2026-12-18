@@ -1,0 +1,63 @@
+# Render to texture. Canvas A holds a picture that is not symmetric in any
+# axis (a triangle in its top-left corner, the four-colour image to its
+# right), so a canvas drawn upside down or mirrored shows. A is drawn into
+# canvas B, which was cleared to a translucent colour; both are drawn on the
+# screen, plain, scaled, through a quad and, for B, premultiplied, the way a
+# game composites its layers.
+include "golden.fh"
+
+fn love_load() {
+    let s = {};
+    s.quads = golden_image(16, 16, golden_quadrants);
+    s.a = love.graphics.newCanvas(128, 96);
+    s.b = love.graphics.newCanvas(160, 120);
+    s.part = love.graphics.newQuad(0, 0, 64, 48, 128, 96);
+    return s;
+}
+
+fn paintA(self) {
+    love.graphics.setCanvas(self.a);
+    love.graphics.setBackgroundColor(250, 230, 120);
+    love.graphics.clear();
+    love.graphics.setColor(200, 40, 40);
+    love.geometry.polygon("fill", [0, 0, 60, 0, 0, 40]);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.quads, 70, 8, 0, 2, 2);
+    love.graphics.setColor(40, 40, 200, 128);
+    love.geometry.rectangle("fill", 10, 60, 100, 30);
+    love.graphics.setColor(0, 0, 0);
+    love.geometry.rectangle("line", 0.5, 0.5, 127, 95);
+}
+
+fn paintB(self) {
+    love.graphics.setCanvas(self.b);
+    love.graphics.setBackgroundColor(60, 120, 90, 128);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.a, 80, 60, 0.3, 0.8, 0.8, 64, 48);
+    love.graphics.setColor(255, 255, 255, 96);
+    love.geometry.circle("fill", 140, 20, 16, 20);
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(20, 24, 32);
+    love.graphics.clear();
+    paintA(self);
+    paintB(self);
+
+    love.graphics.setCanvas();
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.a, 10, 10);
+    love.graphics.draw(self.a, 150, 10, 0, 1.5, 1.0);
+    love.graphics.draw(self.a, self.part, 10, 120, 0, 2, 2);
+    love.graphics.draw(self.b, 230, 170);
+    love.graphics.setBlendMode("premultiplied");
+    love.graphics.draw(self.b, 150, 120, 0, 0.5, 0.5);
+    love.graphics.setBlendMode("alpha");
+    love.graphics.setColor(255, 255, 255, 160);
+    love.graphics.draw(self.a, 330, 120, 0.5, 0.5, 0.5);
+    golden_reset();
+}
+
+fn main() {}

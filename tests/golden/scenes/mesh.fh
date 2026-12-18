@@ -1,0 +1,80 @@
+# Meshes in every draw mode: "fan" (the default; Metal has no fans, so the
+# interface takes triangle lists and shared code converts), "strip",
+# "triangles" and "points" (Metal draws a point only if the vertex function
+# writes its size). Vertex colours, with and without a texture. One mesh gets
+# new vertices between two draws of it in the same frame, and its old ones
+# back afterwards.
+include "golden.fh"
+
+fn hexagon(cx, cy, r) {
+    let v = [[cx, cy, 0.5, 0.5, 255, 255, 255, 255]];
+    let colours = [[255, 60, 60], [255, 200, 40], [60, 220, 60], [40, 200, 255], [80, 80, 255], [230, 60, 230]];
+    for (let i = 0; i <= 6; i++) {
+        let a = i * math_pi() / 3;
+        let c = colours[i % 6];
+        append(v, [cx + r * math_cos(a), cy + r * math_sin(a), 0.5 + 0.5 * math_cos(a), 0.5 + 0.5 * math_sin(a), c[0], c[1], c[2], 255]);
+    }
+    return v;
+}
+
+fn ribbon(x, y, colour) {
+    let v = [];
+    for (let i = 0; i < 8; i++) {
+        let top = y + 12 * math_sin(i * 0.9);
+        append(v, [x + i * 20, top, i / 7.0, 0, colour[0], colour[1], colour[2], 255]);
+        append(v, [x + i * 20, top + 30, i / 7.0, 1, 255, 255, 255, 200]);
+    }
+    return v;
+}
+
+fn indices(n) {
+    let out = [];
+    for (let i = 0; i < n; i++) { append(out, i); }
+    return out;
+}
+
+fn love_load() {
+    let s = {"quads": golden_image(16, 16, golden_quadrants)};
+    s.fan = love.graphics.newMesh(hexagon(60, 60, 45), indices(8));
+    s.fanTextured = love.graphics.newMesh(hexagon(170, 60, 45), indices(8), "fan");
+    love.mesh.setTexture(s.fanTextured, s.quads);
+    s.stripA = ribbon(0, 0, [255, 120, 40]);
+    s.stripB = ribbon(0, 0, [40, 140, 255]);
+    s.strip = love.graphics.newMesh(s.stripA, indices(16), "strip");
+    love.mesh.setTexture(s.strip, s.quads);
+    s.tris = love.graphics.newMesh([[0, 0, 0, 0, 255, 0, 0, 255], [60, 10, 1, 0, 0, 255, 0, 255],
+                                    [20, 50, 0, 1, 0, 0, 255, 255], [70, 30, 0, 0, 255, 255, 0, 160],
+                                    [110, 70, 1, 1, 0, 255, 255, 160], [50, 80, 0, 1, 255, 0, 255, 160]],
+                                   [0, 1, 2, 3, 4, 5], "triangles");
+    let points = [];
+    for (let i = 0; i < 100; i++) {
+        append(points, [(i % 10) * 6, math_floor(i / 10) * 6, 0, 0, 255 - i * 2, 100 + i, 50 + i * 2, 255]);
+    }
+    s.points = love.graphics.newMesh(points, indices(100), "points");
+    return s;
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(20, 20, 28);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.fan, 0, 0);
+    love.graphics.draw(self.fanTextured, 0, 0);
+    love.graphics.draw(self.fan, 300, 60, 0.4, 0.6, 0.6, 60, 60);
+
+    love.graphics.draw(self.strip, 20, 130);
+    love.mesh.setVertices(self.strip, self.stripB);
+    love.graphics.draw(self.strip, 200, 130);
+    love.mesh.setVertices(self.strip, self.stripA);
+
+    love.graphics.setColor(255, 255, 255, 200);
+    love.graphics.draw(self.tris, 20, 200);
+    love.graphics.draw(self.tris, 150, 200, 0, 1.5, 1);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.points, 320, 200);
+    love.graphics.draw(self.points, 330.5, 140.5, 0, 0.5, 0.5);
+    golden_reset();
+}
+
+fn main() {}

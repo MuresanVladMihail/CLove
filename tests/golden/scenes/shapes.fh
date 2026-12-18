@@ -1,0 +1,58 @@
+# Every shape: rectangles and circles filled (triangle fans today) and
+# outlined (line loops), polygons filled (triangulated, including a concave
+# one and a self-intersecting one that falls back to a fan) and outlined, a
+# polyline and points; under translate, rotate, scale and shear, at whole and
+# half-pixel positions.
+include "golden.fh"
+
+fn love_load() { return {}; }
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(236, 236, 230);
+    love.graphics.clear();
+
+    love.graphics.setColor(200, 50, 50);
+    love.geometry.rectangle("fill", 10, 10, 60, 40);
+    love.geometry.rectangle("line", 80, 10, 60, 40);
+    love.geometry.rectangle("line", 150.5, 10.5, 60, 40);
+    love.graphics.setColor(40, 120, 200, 180);
+    love.geometry.rectangle("fill", 250, 30, 60, 40, 0.5, 1, 1, 30, 20);
+    love.geometry.rectangle("line", 340, 30, 40, 40, 0.8, 1, 0.5, 20, 20);
+
+    love.graphics.setColor(30, 140, 70);
+    love.geometry.circle("fill", 40, 100, 28);
+    love.geometry.circle("fill", 110, 100, 28, 5);
+    love.geometry.circle("line", 180, 100, 28);
+    love.geometry.circle("line", 250, 100, 28, 64);
+    love.geometry.circle("fill", 330, 100, 20, 40, 0.3, 2, 1);
+
+    love.graphics.setColor(120, 60, 160);
+    love.geometry.polygon("fill", [10, 150, 70, 140, 80, 190, 30, 200]);
+    love.geometry.polygon("fill", [100, 140, 160, 140, 160, 200, 130, 160, 100, 200]);
+    love.geometry.polygon("fill", [180, 140, 240, 200, 240, 140, 180, 200]);
+    love.geometry.polygon("line", [260, 140, 320, 150, 300, 200, 270, 190]);
+    love.geometry.line([330, 140, 350, 200, 370, 140, 390, 200]);
+
+    love.graphics.setColor(0, 0, 0);
+    let pts = [];
+    for (let i = 0; i < 40; i++) {
+        append(pts, 10 + i * 4);
+        append(pts, 220 + 10 * math_sin(i * 0.5));
+    }
+    love.geometry.points(pts);
+
+    love.graphics.push();
+    love.graphics.translate(260, 250);
+    love.graphics.rotate(-0.3);
+    love.graphics.scale(1.5, 0.8);
+    love.graphics.shear(0.4, 0);
+    love.graphics.setColor(230, 140, 30, 200);
+    love.geometry.rectangle("fill", -30, -20, 60, 40);
+    love.graphics.setColor(20, 20, 20);
+    love.geometry.circle("line", 0, 0, 25, 16);
+    love.graphics.pop();
+    golden_reset();
+}
+
+fn main() {}
