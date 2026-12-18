@@ -80,6 +80,18 @@ static int graphics_Image_rasterizeVector(graphics_Image *img, float scale) {
 #endif
     free(pixels);
 
+    /* A new level 0 of another size strands a mip chain built for the old
+     * one (the texture is incomplete and draws black): rebuild it, keeping
+     * the wrap mode, which graphics_Texture_setFilter() resets. */
+    graphics_Filter filter;
+    graphics_Texture_getFilter(img->texID, &filter);
+    if (filter.mipmapMode != graphics_FilterMode_none) {
+        graphics_Wrap wrap;
+        graphics_Image_getWrap(img, &wrap);
+        graphics_Texture_setFilter(img->texID, &filter);
+        graphics_Image_setWrap(img, &wrap);
+    }
+
     img->texWidth = w;
     img->texHeight = h;
     img->vectorScale = scale;

@@ -19,9 +19,10 @@
 void fh_image_freeCallback(void *ptr) {
     fh_image_t *data = ptr;
     graphics_Image_free(data->img);
-    // data->data is NULL after newImage() adopts an existing ImageData
-    // c_obj (ownership moves here - see below); nothing left to free then.
-    if (data->data) {
+    // Borrowed pixels belong to the ImageData handle the image was made
+    // from (see newImage() below), which frees them itself. Either may be
+    // collected first, so this must not touch them.
+    if (data->ownsData) {
         image_ImageData_free(data->data);
         free(data->data);
     }
@@ -31,12 +32,8 @@ void fh_image_freeCallback(void *ptr) {
 
 static void imageDataFreeCallback(void *ptr) {
     image_ImageData *data = ptr;
-    // NULL after newImage() adopts this handle (see below) and transfers
-    // ownership to the new Image's own free callback.
-    if (data) {
-        image_ImageData_free(data);
-        free(data);
-    }
+    image_ImageData_free(data);
+    free(data);
 }
 
 static int fn_love_graphics_newImageData(struct fh_program *prog,
@@ -54,6 +51,55 @@ static int fn_love_graphics_newImageData(struct fh_program *prog,
     image_ImageData_new_with_size(data, (int) fh_get_number(&args[0]),
             (int) fh_get_number(&args[1]), 4);
     *ret = fh_new_c_obj(prog, data, imageDataFreeCallback, FH_IMAGE_DATA_TYPE);
+    return 0;
+}
+
+/* The c_obj of an image made from `data`. ownsData says whether the image
+ * frees the pixels itself (see fh_image_t). */
+static struct fh_value newImageObject(struct fh_program *prog, image_ImageData *data,
+                                      bool ownsData) {
+    fh_image_t *img = malloc(sizeof(fh_image_t));
+    img->img = malloc(sizeof(graphics_Image));
+    img->data = data;
+    img->ownsData = ownsData;
+    graphics_Image_new_with_ImageData(img->img, data);
+    return fh_new_c_obj(prog, img, fh_image_freeCallback, FH_IMAGE_TYPE);
+}
+
+static int newImageFromPath(struct fh_program *prog, struct fh_value *ret, const char *path,
+                            double scale) {
+    image_ImageData *data = malloc(sizeof(image_ImageData));
+    if (svg_isVectorPath(path) && scale > 0.0)
+        image_ImageData_new_with_svg(data, path, (float)scale);
+    else
+        image_ImageData_new_with_filename(data, path);
+    if (!data->surface) {
+        // Load failed (missing/corrupt file) - data->pixels is NULL at this
+        // point; proceeding into graphics_Image_new_with_ImageData() would
+        // dereference it.
+        free(data);
+        return fh_set_error(prog, "Could not load image: %s", path);
+    }
+    *ret = newImageObject(prog, data, true);
+
+    // Pins the scale so the image keeps the resolution that was asked for
+    // instead of following what it is drawn at.
+    fh_image_t *img = fh_get_c_obj_value(ret);
+    if (scale > 0.0 && graphics_Image_isVector(img->img))
+        graphics_Image_setVectorScale(img->img, (float)scale);
+    return 0;
+}
+
+/* The image shares the ImageData's pixels instead of taking them over: the
+ * handle stays usable, so a game edits it and hands it to
+ * love.image.refresh() to update the texture (LÖVE's replacePixels). The
+ * image's c_obj retains the handle, which frees the pixels once neither is
+ * reachable. Taking them over used to empty the handle, and every binding
+ * given it afterwards -- love.image.refresh() first -- dereferenced NULL. */
+static int newImageFromData(struct fh_program *prog, struct fh_value *ret,
+                            struct fh_value *handle) {
+    *ret = newImageObject(prog, fh_get_c_obj_value(handle), false);
+    fh_get_c_obj(ret)->retained = *handle;
     return 0;
 }
 
@@ -75,51 +121,11 @@ static int fn_love_graphics_newImage(struct fh_program *prog,
         scale = fh_get_number(&args[1]);
     }
 
-    fh_image_t *img = malloc(sizeof(fh_image_t));
-    img->img = malloc(sizeof(graphics_Image));
-
-    if (fh_is_string(&args[0])) {
-        const char *path = fh_get_string(&args[0]);
-
-        img->data = malloc(sizeof(image_ImageData));
-        if (svg_isVectorPath(path) && scale > 0.0)
-            image_ImageData_new_with_svg(img->data, path, (float) scale);
-        else
-            image_ImageData_new_with_filename(img->data, path);
-        if (!img->data->surface) {
-            // Load failed (missing/corrupt file) - img->data->pixels is
-            // NULL at this point; proceeding into
-            // graphics_Image_new_with_ImageData() would dereference it.
-            free(img->data);
-            free(img->img);
-            free(img);
-            return fh_set_error(prog, "Could not load image: %s", path);
-        }
-        graphics_Image_new_with_ImageData(img->img, img->data);
-
-        // Pins the scale so the image keeps the resolution that was asked for
-        // instead of following what it is drawn at.
-        if (scale > 0.0 && graphics_Image_isVector(img->img))
-            graphics_Image_setVectorScale(img->img, (float) scale);
-    } else if(fh_is_c_obj_of_type(&args[0], FH_IMAGE_DATA_TYPE)) {
-        image_ImageData *data = fh_get_c_obj_value(&args[0]);
-        img->data = data;
-        graphics_Image_new_with_ImageData(img->img, data);
-        // Ownership of `data` moves to the new Image (fh_image_freeCallback above
-        // frees img->data). Null out the source c_obj's pointer so its own
-        // free callback (imageDataFreeCallback) becomes a no-op instead of
-        // double-freeing the same image_ImageData when it's GC'd too.
-        fh_get_c_obj(&args[0])->ptr = NULL;
-    } else {
-        // img->data was never set on this path - nothing to free but the
-        // two allocations made above.
-        free(img->img);
-        free(img);
-        return fh_set_error(prog, "Expected image data or path to image");
-    }
-
-    *ret = fh_new_c_obj(prog, img, fh_image_freeCallback, FH_IMAGE_TYPE);
-    return 0;
+    if (fh_is_string(&args[0]))
+        return newImageFromPath(prog, ret, fh_get_string(&args[0]), scale);
+    if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_DATA_TYPE))
+        return newImageFromData(prog, ret, &args[0]);
+    return fh_set_error(prog, "Expected image data or path to image");
 }
 
 static int fn_love_image_getWidth(struct fh_program *prog,

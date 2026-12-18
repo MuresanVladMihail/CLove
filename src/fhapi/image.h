@@ -19,6 +19,10 @@
 typedef struct {
     image_ImageData *data;
     graphics_Image *img;
+    /* False when `data` is the pixels of the ImageData handle the image was
+     * made from (love.graphics.newImage(imageData)): that handle frees them,
+     * and the image's c_obj retains the handle, so they outlive the image. */
+    bool ownsData;
 } fh_image_t;
 
 void fh_image_freeCallback(void *ptr);
