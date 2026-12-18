@@ -40,11 +40,9 @@ fn BodyProto() {
 				return 0;
 			}
 
-			# Rotation goes to the shape, not through the matrix stack:
-			# love.graphics.rotate() is an absolute setter that rebuilds the
-			# current matrix, so a translate() before it is thrown away (see
-			# "Two transform gotchas" in SKILLS.md). The rectangle takes an
-			# angle and an origin of its own, which is what you want here.
+			# The rectangle takes an angle and an origin of its own, so the
+			# rotation needs no push, translate and rotate on the matrix
+			# stack.
 			love.geometry.rectangle("fill", x, y, self.w, self.h, angle,
 				1, 1, self.w * 0.5, self.h * 0.5);
 			return 0;
