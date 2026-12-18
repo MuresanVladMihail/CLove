@@ -9,6 +9,9 @@
 
 #include "shaderxc.h"
 
+/* CLOVE_GFX_2D_Z, nothing else: a plain C header, no GPU in it. */
+#include "../backend/backend.h"
+
 #include <glslang/Include/glslang_c_interface.h>
 #include <glslang/Public/resource_limits_c.h>
 #include <spirv_cross_c.h>
@@ -34,9 +37,14 @@
     "    vec4 color;\n"                                                                            \
     "};\n"
 
-/* The 2D z, CLOVE_GFX_2D_Z: the middle of the projection's depth range (near
- * 0.1, far 100), not its near plane (docs/GRAPHICS_BACKEND.md 5.3). */
-#define LOVE_2D_Z "50.05"
+/* The 2D z: CLOVE_GFX_2D_Z (0.1f, GL's wrapper writes 0.1), as GLSL text.
+ * Every 2D vertex stays at eye z 0.1; the 2D projection's near plane moved
+ * to CLOVE_GFX_2D_Z_NEAR (-100) instead, so a script's z translation or scale
+ * keeps its drawing between -100 and 100, as on GL
+ * (docs/GRAPHICS_BACKEND.md 5.3). */
+#define SHADERXC_TEXT(x) #x
+#define SHADERXC_EXPAND(x) SHADERXC_TEXT(x)
+#define LOVE_2D_Z SHADERXC_EXPAND(CLOVE_GFX_2D_Z)
 
 static char const LOVE_VERTEX_HEADER[] =
     "#version 330 core\n"
@@ -94,9 +102,6 @@ enum { DEFAULT_MSL_MAJOR = 2, DEFAULT_MSL_MINOR = 1 };
 
 /* The GLSL version a source without a #version line is read as. */
 enum { DEFAULT_GLSL_VERSION = 330 };
-
-/* ": " and the terminating zero around a stage's log in the warnings. */
-enum { WARNING_GLUE = 3 };
 
 /* glslang drops `uniform float k = 1.0;`'s initializer under the Vulkan rules
  * and only warns. On OpenGL k starts at 1.0, so a shader would behave
@@ -167,19 +172,11 @@ static glslang_input_t shaderxc_input(glslang_stage_t stage, char const *code) {
     return in;
 }
 
-/* Appends a stage's warnings to out->warnings. */
+/* Keeps a stage's warnings, its log of a successful compile. */
 static void shaderxc_keepWarnings(shaderxc_Result *out, shaderxc_Stage stage, char const *log) {
-    if (!log || !*log) {
-        return;
+    if (log && *log && !out->warnings[stage]) {
+        out->warnings[stage] = strdup(log);
     }
-    size_t old = out->warnings ? strlen(out->warnings) : 0;
-    size_t add = strlen(stageName(stage)) + strlen(log) + WARNING_GLUE;
-    char *joined = realloc(out->warnings, old + add);
-    if (!joined) {
-        return;
-    }
-    snprintf(joined + old, add, "%s: %s", stageName(stage), log);
-    out->warnings = joined;
 }
 
 /* Checks a parsed stage's log: an error, a dropped initializer, or warnings. */
@@ -323,30 +320,46 @@ static shaderxc_BaseType shaderxc_baseType(spvc_basetype type) {
     }
 }
 
-static void shaderxc_strides(spvc_compiler c, spvc_type block, unsigned i, shaderxc_Uniform *u) {
+static void shaderxc_strides(spvc_compiler c, spvc_type parent, unsigned i, shaderxc_Uniform *u) {
     unsigned stride = 0;
     if (u->arraySize > 0 &&
-        spvc_compiler_type_struct_member_array_stride(c, block, i, &stride) == SPVC_SUCCESS) {
+        spvc_compiler_type_struct_member_array_stride(c, parent, i, &stride) == SPVC_SUCCESS) {
         u->arrayStride = (int)stride;
     }
     if (u->columns > 1 &&
-        spvc_compiler_type_struct_member_matrix_stride(c, block, i, &stride) == SPVC_SUCCESS) {
+        spvc_compiler_type_struct_member_matrix_stride(c, parent, i, &stride) == SPVC_SUCCESS) {
         u->matrixStride = (int)stride;
     }
 }
 
-static void shaderxc_member(spvc_compiler c, spvc_type_id blockType, unsigned i, bool builtin,
-                            shaderxc_Uniform *u) {
-    spvc_type block = spvc_compiler_get_type_handle(c, blockType);
-    spvc_type member = spvc_compiler_get_type_handle(c, spvc_type_get_member_type(block, i));
-    unsigned offset = 0;
+/* Where a member lands: the name GL's reflection gives it, and its offset in
+ * the block. For a struct, `name` is the prefix of its members ("light.",
+ * "lights[1]."). */
+typedef struct {
+    char name[SHADERXC_NAME_LEN];
+    int offset;
+} shaderxc_Place;
+
+/* What the members of one block share while they are added. */
+typedef struct {
+    shaderxc_Job *job;
+    spvc_compiler compiler;
+    bool builtin; /* CloveBuiltins */
+} shaderxc_Block;
+
+/* Member i of struct `parentId` (the block, or a struct in it) as a uniform
+ * at `at`. */
+static void shaderxc_member(shaderxc_Block const *b, spvc_type_id parentId, unsigned i,
+                            shaderxc_Place const *at, shaderxc_Uniform *u) {
+    spvc_compiler c = b->compiler;
+    spvc_type parent = spvc_compiler_get_type_handle(c, parentId);
+    spvc_type member = spvc_compiler_get_type_handle(c, spvc_type_get_member_type(parent, i));
     size_t size = 0;
     memset(u, 0, sizeof *u);
-    snprintf(u->name, sizeof u->name, "%s", spvc_compiler_get_member_name(c, blockType, i));
-    u->builtin = builtin;
-    spvc_compiler_type_struct_member_offset(c, block, i, &offset);
-    spvc_compiler_get_declared_struct_member_size(c, block, i, &size);
-    u->offset = (int)offset;
+    memcpy(u->name, at->name, sizeof u->name);
+    u->builtin = b->builtin;
+    spvc_compiler_get_declared_struct_member_size(c, parent, i, &size);
+    u->offset = at->offset;
     u->size = (int)size;
     u->baseType = shaderxc_baseType(spvc_type_get_basetype(member));
     u->components = (int)spvc_type_get_vector_size(member);
@@ -354,34 +367,102 @@ static void shaderxc_member(spvc_compiler c, spvc_type_id blockType, unsigned i,
     if (spvc_type_get_num_array_dimensions(member) > 0) {
         u->arraySize = (int)spvc_type_get_array_dimension(member, 0);
     }
-    shaderxc_strides(c, block, i, u);
+    shaderxc_strides(c, parent, i, u);
 }
 
-/* Adds a block's members once. Both stages see the same merged block, so a
- * member the other stage added must sit at the same offset. */
+/* Adds a uniform once. Both stages see the same merged block, so a member
+ * the other stage added must sit at the same offset. */
+static bool shaderxc_addUniform(shaderxc_Job *job, shaderxc_Uniform const *u) {
+    char message[SHADERXC_NAME_LEN * 2];
+    shaderxc_Result *out = job->out;
+    shaderxc_Uniform const *seen = shaderxc_findUniform(out, u->name);
+    if (seen && (seen->offset != u->offset || seen->builtin != u->builtin)) {
+        snprintf(message, sizeof message, "the two stages disagree on uniform %s", u->name);
+        return shaderxc_fail(job, SHADERXC_LINK_ERROR, message);
+    }
+    if (seen) {
+        return true;
+    }
+    if (out->uniformCount == SHADERXC_MAX_UNIFORMS) {
+        return shaderxc_fail(job, SHADERXC_UNSUPPORTED, "more than 64 uniforms");
+    }
+    out->uniforms[out->uniformCount++] = *u;
+    return true;
+}
+
+/* prefix + name + suffix into place->name; refused when it does not fit. */
+static bool shaderxc_name(shaderxc_Job *job, shaderxc_Place *place, char const *prefix,
+                          char const *name, char const *suffix) {
+    char message[SHADERXC_NAME_LEN * 2];
+    int n = snprintf(place->name, sizeof place->name, "%s%s%s", prefix, name, suffix);
+    if (n >= 0 && (size_t)n < sizeof place->name) {
+        return true;
+    }
+    snprintf(message, sizeof message, "a uniform's name is too long here: %s%s%s", prefix, name,
+             suffix);
+    return shaderxc_fail(job, SHADERXC_UNSUPPORTED, message);
+}
+
+static bool shaderxc_addStruct(shaderxc_Block const *b, spvc_type_id structId,
+                               shaderxc_Place const *base);
+
+/* A struct member (an array of them: each element) as its members, under
+ * GL's names: "light.c", "lights[0].c", "lights[1].c". */
+static bool shaderxc_addStructMember(shaderxc_Block const *b, spvc_type parent, unsigned i,
+                                     shaderxc_Place const *at) {
+    char element[SHADERXC_NAME_LEN] = ".";
+    spvc_type member =
+        spvc_compiler_get_type_handle(b->compiler, spvc_type_get_member_type(parent, i));
+    bool array = spvc_type_get_num_array_dimensions(member) > 0;
+    unsigned count = array ? spvc_type_get_array_dimension(member, 0) : 1;
+    unsigned stride = 0;
+    if (array) {
+        spvc_compiler_type_struct_member_array_stride(b->compiler, parent, i, &stride);
+    }
+    bool ok = true;
+    for (unsigned e = 0; e < count && ok; e++) {
+        shaderxc_Place place = {"", at->offset + (int)(e * stride)};
+        if (array) {
+            snprintf(element, sizeof element, "[%u].", e);
+        }
+        ok = shaderxc_name(b->job, &place, at->name, element, "") &&
+             shaderxc_addStruct(b, spvc_type_get_base_type_id(member), &place);
+    }
+    return ok;
+}
+
+/* The members of struct `structId` (the block, or a struct in it) at `base`:
+ * each is one uniform, or a struct's members in turn. */
+static bool shaderxc_addStruct(shaderxc_Block const *b, spvc_type_id structId,
+                               shaderxc_Place const *base) {
+    spvc_compiler c = b->compiler;
+    spvc_type type = spvc_compiler_get_type_handle(c, structId);
+    unsigned count = spvc_type_get_num_member_types(type);
+    bool ok = true;
+    for (unsigned i = 0; i < count && ok; i++) {
+        spvc_type member = spvc_compiler_get_type_handle(c, spvc_type_get_member_type(type, i));
+        unsigned offset = 0;
+        spvc_compiler_type_struct_member_offset(c, type, i, &offset);
+        shaderxc_Place at = {"", base->offset + (int)offset};
+        shaderxc_Uniform u;
+        ok = shaderxc_name(b->job, &at, base->name, spvc_compiler_get_member_name(c, structId, i),
+                           "");
+        if (ok && spvc_type_get_basetype(member) == SPVC_BASETYPE_STRUCT) {
+            ok = shaderxc_addStructMember(b, type, i, &at);
+        } else if (ok) {
+            shaderxc_member(b, structId, i, &at, &u);
+            ok = shaderxc_addUniform(b->job, &u);
+        }
+    }
+    return ok;
+}
+
+/* Adds a block's members once, structs flattened. */
 static bool shaderxc_addMembers(shaderxc_Job *job, spvc_compiler c,
                                 spvc_reflected_resource const *r, bool builtin) {
-    char message[SHADERXC_NAME_LEN * 2];
-    spvc_type block = spvc_compiler_get_type_handle(c, r->base_type_id);
-    unsigned count = spvc_type_get_num_member_types(block);
-    shaderxc_Result *out = job->out;
-    for (unsigned i = 0; i < count; i++) {
-        shaderxc_Uniform u;
-        shaderxc_member(c, r->base_type_id, i, builtin, &u);
-        shaderxc_Uniform const *seen = shaderxc_findUniform(out, u.name);
-        if (seen && (seen->offset != u.offset || seen->builtin != u.builtin)) {
-            snprintf(message, sizeof message, "the two stages disagree on uniform %s", u.name);
-            return shaderxc_fail(job, SHADERXC_LINK_ERROR, message);
-        }
-        if (seen) {
-            continue;
-        }
-        if (out->uniformCount == SHADERXC_MAX_UNIFORMS) {
-            return shaderxc_fail(job, SHADERXC_UNSUPPORTED, "more than 64 uniforms");
-        }
-        out->uniforms[out->uniformCount++] = u;
-    }
-    return true;
+    shaderxc_Block block = {job, c, builtin};
+    shaderxc_Place top = {"", 0};
+    return shaderxc_addStruct(&block, r->base_type_id, &top);
 }
 
 static void shaderxc_bindBuffer(spvc_compiler c, shaderxc_Stage stage,
@@ -414,6 +495,12 @@ static bool shaderxc_reflectBlock(shaderxc_Job *job, spvc_compiler c, shaderxc_S
     if (*blockSize != 0 && *blockSize != (int)size) {
         return shaderxc_fail(job, SHADERXC_LINK_ERROR, "the two stages disagree on a block");
     }
+    int most = job->options->maxUserBlockSize;
+    if (!builtin && most > 0 && size > (size_t)most) {
+        snprintf(message, sizeof message,
+                 "the uniforms take %zu bytes; at most %d are supported here", size, most);
+        return shaderxc_fail(job, SHADERXC_UNSUPPORTED, message);
+    }
     *blockSize = (int)size;
     shaderxc_bindBuffer(c, stage, r,
                         builtin ? job->options->builtinBuffer : job->options->userBuffer);
@@ -439,29 +526,81 @@ static int shaderxc_compareTextures(void const *a, void const *b) {
     return strcmp(((shaderxc_Texture const *)a)->name, ((shaderxc_Texture const *)b)->name);
 }
 
-static void shaderxc_addTextures(shaderxc_Result *out, shaderxc_Cross *x) {
-    spvc_reflected_resource const *list = NULL;
-    size_t count = 0;
-    spvc_resources_get_resource_list_for_type(x->resources, SPVC_RESOURCE_TYPE_SAMPLED_IMAGE, &list,
-                                              &count);
-    for (size_t i = 0; i < count && out->textureCount < SHADERXC_MAX_TEXTURES; i++) {
-        if (shaderxc_findTexture(out, list[i].name)) {
-            continue;
-        }
-        shaderxc_Texture *t = &out->textures[out->textureCount++];
-        memset(t, 0, sizeof *t);
-        snprintf(t->name, sizeof t->name, "%s", list[i].name);
-        t->set = spvc_compiler_get_decoration(x->compiler, list[i].id, SpvDecorationDescriptorSet);
-        t->binding = spvc_compiler_get_decoration(x->compiler, list[i].id, SpvDecorationBinding);
+static shaderxc_Dimension shaderxc_dimension(SpvDim dim) {
+    switch (dim) {
+    case SpvDim1D:
+        return SHADERXC_DIM_1D;
+    case SpvDim3D:
+        return SHADERXC_DIM_3D;
+    case SpvDimCube:
+        return SHADERXC_DIM_CUBE;
+    case SpvDimRect:
+        return SHADERXC_DIM_RECT;
+    case SpvDimBuffer:
+        return SHADERXC_DIM_BUFFER;
+    default:
+        return SHADERXC_DIM_2D;
     }
 }
 
-/* The main sampler is slot 0, the others follow by name. */
+/* A sampler2D that gets a slot (see shaderxc_Texture). */
+static bool shaderxc_isPlain2D(shaderxc_Texture const *t) {
+    return t->dimension == SHADERXC_DIM_2D && t->sampledType == SHADERXC_FLOAT && !t->arrayed &&
+           !t->depth;
+}
+
+/* Records a sampler's kind; refuses the ones Metal cannot be given. */
+static bool shaderxc_addTexture(shaderxc_Job *job, shaderxc_Cross *x,
+                                spvc_reflected_resource const *r) {
+    char message[SHADERXC_NAME_LEN * 2];
+    spvc_compiler c = x->compiler;
+    spvc_type type = spvc_compiler_get_type_handle(c, r->base_type_id);
+    spvc_type sampled = spvc_compiler_get_type_handle(c, spvc_type_get_image_sampled_type(type));
+    shaderxc_Texture *t = &job->out->textures[job->out->textureCount++];
+    memset(t, 0, sizeof *t);
+    snprintf(t->name, sizeof t->name, "%s", r->name);
+    t->set = spvc_compiler_get_decoration(c, r->id, SpvDecorationDescriptorSet);
+    t->binding = spvc_compiler_get_decoration(c, r->id, SpvDecorationBinding);
+    t->dimension = shaderxc_dimension(spvc_type_get_image_dimension(type));
+    t->sampledType = shaderxc_baseType(spvc_type_get_basetype(sampled));
+    t->arrayed = spvc_type_get_image_arrayed(type);
+    t->depth = spvc_type_get_image_is_depth(type);
+    if (spvc_type_get_image_multisampled(type) || (t->depth && t->dimension == SHADERXC_DIM_1D)) {
+        snprintf(message, sizeof message, "sampler %s: a %s sampler is not supported here", t->name,
+                 t->depth ? "1D shadow" : "multisampled");
+        return shaderxc_fail(job, SHADERXC_UNSUPPORTED, message);
+    }
+    return true;
+}
+
+static bool shaderxc_addTextures(shaderxc_Job *job, shaderxc_Cross *x) {
+    spvc_reflected_resource const *list = NULL;
+    size_t count = 0;
+    shaderxc_Result const *out = job->out;
+    bool ok = true;
+    spvc_resources_get_resource_list_for_type(x->resources, SPVC_RESOURCE_TYPE_SAMPLED_IMAGE, &list,
+                                              &count);
+    for (size_t i = 0; i < count && ok && out->textureCount < SHADERXC_MAX_TEXTURES; i++) {
+        ok = shaderxc_findTexture(out, list[i].name) || shaderxc_addTexture(job, x, &list[i]);
+    }
+    return ok;
+}
+
+/* Plain sampler2Ds first, then the others; each group by name. */
+static int shaderxc_compareSlotted(void const *a, void const *b) {
+    bool plainA = shaderxc_isPlain2D(a);
+    bool plainB = shaderxc_isPlain2D(b);
+    return plainA != plainB ? (plainA ? -1 : 1) : shaderxc_compareTextures(a, b);
+}
+
+/* The main sampler (a plain sampler2D) is slot 0, the other plain ones
+ * follow by name, as GL's texture units; every other sampler gets no slot
+ * and the MSL indices after theirs. */
 static void shaderxc_assignSlots(shaderxc_Result *out, shaderxc_Options const *options) {
     char const *mainName = options->mainSampler ? options->mainSampler : DEFAULT_SAMPLER;
     int first = 0;
     for (int i = 0; i < out->textureCount; i++) {
-        if (strcmp(out->textures[i].name, mainName) == 0) {
+        if (shaderxc_isPlain2D(&out->textures[i]) && strcmp(out->textures[i].name, mainName) == 0) {
             shaderxc_Texture t = out->textures[0];
             out->textures[0] = out->textures[i];
             out->textures[i] = t;
@@ -470,11 +609,13 @@ static void shaderxc_assignSlots(shaderxc_Result *out, shaderxc_Options const *o
         }
     }
     qsort(out->textures + first, (size_t)(out->textureCount - first), sizeof(shaderxc_Texture),
-          shaderxc_compareTextures);
+          shaderxc_compareSlotted);
     for (int i = 0; i < out->textureCount; i++) {
-        out->textures[i].slot = first ? i : i + 1; /* no main sampler: slot 0 stays free */
-        out->textures[i].mslTexture = options->textureBase + out->textures[i].slot;
-        out->textures[i].mslSampler = out->textures[i].mslTexture;
+        shaderxc_Texture *t = &out->textures[i];
+        int index = first ? i : i + 1; /* no main sampler: slot 0 stays free */
+        t->slot = shaderxc_isPlain2D(t) ? index : -1;
+        t->mslTexture = options->textureBase + index;
+        t->mslSampler = t->mslTexture;
     }
 }
 
@@ -565,7 +706,7 @@ static bool shaderxc_cross(shaderxc_Job *job, shaderxc_Cross x[SHADERXC_STAGES])
              shaderxc_reflectBlocks(job, &x[s], (shaderxc_Stage)s);
     }
     for (int s = 0; s < SHADERXC_STAGES && ok; s++) {
-        shaderxc_addTextures(job->out, &x[s]);
+        ok = shaderxc_addTextures(job, &x[s]);
     }
     if (ok) {
         shaderxc_assignSlots(job->out, job->options);
@@ -626,8 +767,8 @@ void shaderxc_free(shaderxc_Result *result) {
     for (int s = 0; s < SHADERXC_STAGES; s++) {
         free(result->msl[s]);
         free(result->spirv[s]);
+        free(result->warnings[s]);
     }
-    free(result->warnings);
     memset(result, 0, sizeof *result);
 }
 

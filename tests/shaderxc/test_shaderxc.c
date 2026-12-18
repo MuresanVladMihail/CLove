@@ -37,7 +37,10 @@ enum {
     SKY_SIZE = 4,
     TEXTURE_RECT_AT = 192,
     SIZE_AT = 208,
-    COLOR_AT = 224
+    COLOR_AT = 224,
+    /* The Metal backend's user-block limit, and a vec4[4097] just past it. */
+    BLOCK_LIMIT = 65536,
+    BLOCK_PAST = 65552
 };
 
 static int failures;
@@ -266,6 +269,185 @@ static void testRawPair(void) {
     shaderxc_free(&r);
 }
 
+/* The 2D vertex z is CLOVE_GFX_2D_Z (backend.h: 0.1), not 50.05: a script's
+ * translate(0, 0, 60) or scale(1, 1, 2) must stay inside the 2D projection's
+ * -100..100 (docs/GRAPHICS_BACKEND.md 5.3). */
+static void testLoveZ(void) {
+    static char const needle[] = "vec4(vPos * size, ";
+    static float const loveZ = 0.1f;
+    char *vertex = shaderxc_wrapLove(SHADERXC_VERTEX, NULL);
+    char const *at = vertex ? strstr(vertex, needle) : NULL;
+    float z = at ? strtof(at + strlen(needle), NULL) : 0.0f;
+    check(at && z == loveZ, "LOVE_2D vertex z is CLOVE_GFX_2D_Z (0.1)");
+    free(vertex);
+}
+
+static shaderxc_Texture const *expectSampler(shaderxc_Result const *r, char const *name, int slot,
+                                             shaderxc_Dimension dimension, bool arrayed,
+                                             bool depth) {
+    char label[LABEL_LEN];
+    shaderxc_Texture const *t = shaderxc_findTexture(r, name);
+    snprintf(label, sizeof label, "sampler kinds: %s has slot %d, dimension %d%s%s", name, slot,
+             (int)dimension, arrayed ? ", arrayed" : "", depth ? ", depth" : "");
+    check(t && t->slot == slot && t->dimension == dimension && t->arrayed == arrayed &&
+              t->depth == depth && t->sampledType == SHADERXC_FLOAT,
+          label);
+    return t;
+}
+
+/* Only plain sampler2Ds get slots (GL gives only them texture units); the
+ * others get slot -1, their kind, and the MSL indices after the slots, by
+ * name. */
+static void testSamplerKinds(void) {
+    static char const effect[] =
+        "uniform highp samplerCube cube;"
+        "uniform highp sampler2DShadow shadow;"
+        "uniform highp sampler2DArray layers;"
+        "uniform highp sampler3D volume;"
+        "uniform sampler2D zeta;"
+        "uniform highp isampler2D ints;"
+        "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen) {"
+        "  float s = texture(shadow, vec3(uv, 0.5)) + float(texture(ints, uv).x);"
+        "  return Texel(tex, uv) * texture(cube, vec3(uv, 1.0)) * s *"
+        "         texture(layers, vec3(uv, 0.0)) * texture(volume, vec3(uv, 0.5)) *"
+        "         texture(zeta, uv) * color;"
+        "}";
+    enum { FIRST_OTHER = 2 };
+    shaderxc_Result r;
+    if (!translate(NULL, effect, &r, "sampler kinds")) {
+        return;
+    }
+    expectSampler(&r, "tex", 0, SHADERXC_DIM_2D, false, false);
+    expectSampler(&r, "zeta", 1, SHADERXC_DIM_2D, false, false);
+    shaderxc_Texture const *cube = expectSampler(&r, "cube", -1, SHADERXC_DIM_CUBE, false, false);
+    expectSampler(&r, "layers", -1, SHADERXC_DIM_2D, true, false);
+    expectSampler(&r, "shadow", -1, SHADERXC_DIM_2D, false, true);
+    shaderxc_Texture const *volume = expectSampler(&r, "volume", -1, SHADERXC_DIM_3D, false, false);
+    shaderxc_Texture const *ints = shaderxc_findTexture(&r, "ints");
+    check(ints && ints->slot == -1 && ints->dimension == SHADERXC_DIM_2D &&
+              ints->sampledType == SHADERXC_INT,
+          "sampler kinds: an isampler2D has no slot either");
+    check(cube && cube->mslTexture == FIRST_OTHER && cube->mslSampler == FIRST_OTHER && volume &&
+              volume->mslTexture == r.textureCount - 1,
+          "sampler kinds: the others follow the slots in MSL, by name");
+    compileBoth(&r, "sampler kinds");
+    shaderxc_free(&r);
+}
+
+static shaderxc_Uniform const *expectMember(shaderxc_Result const *r, char const *name, int offset,
+                                            int components) {
+    char label[LABEL_LEN];
+    shaderxc_Uniform const *u = shaderxc_findUniform(r, name);
+    snprintf(label, sizeof label, "struct members: %s at %d, %d components (got %d, %d)", name,
+             offset, components, u ? u->offset : -1, u ? u->components : -1);
+    check(u && u->offset == offset && u->components == components && !u->builtin, label);
+    return u;
+}
+
+/* A value packed into member u lands at byte `at` of the block. */
+static void checkPackAt(shaderxc_Result const *r, shaderxc_Uniform const *u, int at) {
+    static float const value = 0.75f;
+    float got = 0.0f;
+    uint8_t *block = u ? calloc(1, (size_t)r->userBlockSize) : NULL;
+    if (block) {
+        shaderxc_pack(u, block, &value, 1);
+        memcpy(&got, block + at, sizeof got);
+    }
+    check(got == value, "struct members: a send lands at the member's offset");
+    free(block);
+}
+
+/* Structs are flattened under GL's names, with std140 offsets. */
+static void testStructs(void) {
+    static char const effect[] =
+        "struct L { vec3 c; float k; };"
+        "struct M { mat3 m; float a[2]; };"
+        "struct N { L l; vec2 v; };"
+        "extern L lights[2];"
+        "extern M one;"
+        "extern N nest[2];"
+        "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen) {"
+        "  vec3 c = lights[0].c * lights[1].k + one.m * lights[1].c * one.a[1];"
+        "  return vec4(c + nest[1].l.c * nest[0].l.k, nest[1].v.y) * color;"
+        "}";
+    /* std140: L is 16 bytes; M is mat3 (3 x 16) then float[2] (2 x 16);
+     * N is L then vec2 (32 bytes). Members are laid out in declaration
+     * order: lights @0, one @32, nest @112. */
+    enum { L_SIZE = 16, ONE_AT = 32, ONE_A_AT = 80, NEST_AT = 112, N_SIZE = 32, K_AT = 12 };
+    enum { V_AT = 16, VEC2 = 2, ONE_A_STRIDE = 16 };
+    shaderxc_Result r;
+    if (!translate(NULL, effect, &r, "struct members")) {
+        return;
+    }
+    expectMember(&r, "lights[0].c", 0, VEC3);
+    shaderxc_Uniform const *k = expectMember(&r, "lights[1].k", L_SIZE + K_AT, 1);
+    shaderxc_Uniform const *m = expectMember(&r, "one.m", ONE_AT, VEC3);
+    shaderxc_Uniform const *a = expectMember(&r, "one.a", ONE_A_AT, 1);
+    expectMember(&r, "nest[1].l.k", NEST_AT + N_SIZE + K_AT, 1);
+    expectMember(&r, "nest[1].v", NEST_AT + N_SIZE + V_AT, VEC2);
+    check(!shaderxc_findUniform(&r, "lights") && !shaderxc_findUniform(&r, "nest[0].l"),
+          "struct members: no entry for a struct itself");
+    check(m && m->columns == VEC3 && m->matrixStride == VEC4_BYTES && a && a->arraySize == 2 &&
+              a->arrayStride == ONE_A_STRIDE,
+          "struct members: a matrix and an array keep their strides");
+    checkPackAt(&r, k, L_SIZE + K_AT);
+    compileBoth(&r, "struct members");
+    shaderxc_free(&r);
+}
+
+/* glslang's warnings stay with the stage that said them. */
+static void testWarnings(void) {
+    static char const warn[] = "#extension GL_EXT_clove_does_not_exist : warn\n";
+    static char const effect[] = "vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) { return c; }\n";
+    char fragment[ERR_LEN];
+    shaderxc_Result r;
+    snprintf(fragment, sizeof fragment, "%s%s", warn, effect);
+    if (translate(NULL, fragment, &r, "a fragment warning")) {
+        check(!r.warnings[SHADERXC_VERTEX] && r.warnings[SHADERXC_FRAGMENT] &&
+                  strstr(r.warnings[SHADERXC_FRAGMENT], "GL_EXT_clove_does_not_exist"),
+              "a fragment warning: in the fragment stage's warnings only");
+        shaderxc_free(&r);
+    }
+    if (translate(NULL, NULL, &r, "no warning")) {
+        check(!r.warnings[SHADERXC_VERTEX] && !r.warnings[SHADERXC_FRAGMENT],
+              "no warning: none kept");
+        shaderxc_free(&r);
+    }
+}
+
+/* maxUserBlockSize: a larger user block is refused, its size named. */
+static void testBlockLimit(void) {
+    static char const big[] = "extern vec4 big[4097];"
+                              "vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) {"
+                              "  return c * big[4096]; }";
+    static char const fits[] = "extern vec4 big[4096];"
+                               "vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) {"
+                               "  return c * big[4095]; }";
+    shaderxc_Options o = options();
+    shaderxc_Result r;
+    char err[ERR_LEN] = "";
+    char size[LABEL_LEN];
+    o.maxUserBlockSize = BLOCK_LIMIT;
+    snprintf(size, sizeof size, "%d", BLOCK_PAST);
+    shaderxc_Status status = shaderxc_translateLove(NULL, big, &o, &r, err, sizeof err);
+    check(status == SHADERXC_UNSUPPORTED && strstr(err, size) != NULL,
+          "a 65552-byte user block over a 64 KB limit: refused, its size named");
+    if (status == SHADERXC_OK) {
+        shaderxc_free(&r);
+    }
+    status = shaderxc_translateLove(NULL, fits, &o, &r, err, sizeof err);
+    check(status == SHADERXC_OK && r.userBlockSize == BLOCK_LIMIT, "a 64 KB user block: accepted");
+    if (status == SHADERXC_OK) {
+        shaderxc_free(&r);
+    }
+    o.maxUserBlockSize = 0;
+    status = shaderxc_translateLove(NULL, big, &o, &r, err, sizeof err);
+    check(status == SHADERXC_OK, "no limit: the 65552-byte block is accepted");
+    if (status == SHADERXC_OK) {
+        shaderxc_free(&r);
+    }
+}
+
 static void testIos(void) {
     shaderxc_Options o = options();
     shaderxc_Result r;
@@ -322,6 +504,16 @@ static void testFailures(void) {
                   "in vec3 extra;"
                   "vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) { return vec4(extra, 1.0); }",
                   SHADERXC_LINK_ERROR, "extra");
+    expectFailure("a multisampled sampler", NULL,
+                  "uniform sampler2DMS ms;"
+                  "vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) {"
+                  "  return c * texelFetch(ms, ivec2(0), 0); }",
+                  SHADERXC_UNSUPPORTED, "sampler ms: a multisampled");
+    expectFailure("a 1D shadow sampler", NULL,
+                  "uniform sampler1DShadow edge;"
+                  "vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) {"
+                  "  return c * texture(edge, vec3(uv, 0.5)); }",
+                  SHADERXC_UNSUPPORTED, "sampler edge: a 1D shadow");
     expectFailure("named uniform block", NULL,
                   "uniform Light { vec4 tone; };"
                   "vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) { return c * tone; }",
@@ -337,6 +529,11 @@ int main(void) {
     testRawPair();
     testIos();
     testFailures();
+    testLoveZ();
+    testSamplerKinds();
+    testStructs();
+    testWarnings();
+    testBlockLimit();
     shaderxc_shutdown();
     printf("Metal compiles checked: %d%s\n", metalChecked, metalChecked ? "" : " (no Metal here)");
     if (failures == 0) {

@@ -633,6 +633,10 @@ static clove_gfx_shader *metal_shader_current(void);
  * to an earlier frame, and says where it is (section 8). False when the
  * shader has no user block, or the ring is out of memory (logged). */
 static bool metal_shader_user_binding(clove_gfx_shader *shader, metal_binding *out);
+/* What a draw binds for a sampler without a slot (section 8): a 1x1 black
+ * texture of the type the MSL declares, and its sampler. nil on failure. */
+static id<MTLTexture> metal_shader_dummy(const shaderxc_Texture *texture,
+                                         __strong id<MTLSamplerState> *sampler);
 
 /* ---- state, pipelines, depth states (section 7) ------------------------ */
 
@@ -3244,9 +3248,11 @@ static void metal_api_target_free(clove_gfx_target *target) {
  * State is CPU state (docs 5.9), resolved at the next draw: viewport and
  * scissor when they differ from what the encoder has, pipeline key, depth
  * state. Initial state (docs 5.14): blend METAL_BLEND_INITIAL, full mask, no
- * scissor, depth test and writes off with LESS, the viewport the whole target
- * until viewport() is called. Scissor boxes come top-left (docs 5.1) and are
- * clipped to the target; an empty box or viewport skips draws.
+ * scissor, depth test and writes off with LESS, the viewport the screen at
+ * init (GL's). Viewport and scissor boxes come top-left (docs 5.1) and are
+ * kept in GL space as GL keeps them (metal_state_flip); scissor boxes are
+ * clipped to the target; an empty box or viewport skips draws. Unknown
+ * enums: as GL's backend.
  *
  * Pipelines: per shader, a list of (packed key, state), searched linearly.
  * The input topology stays unspecified: every vertex function writes
@@ -3290,8 +3296,7 @@ enum {
 enum { METAL_CLEAR_VERTICES = 4, M_ZW = 14 };
 
 typedef struct {
-    clove_gfx_rect viewport;
-    bool viewport_set; /* false: the whole bound target */
+    clove_gfx_rect viewport; /* GL space, as the scissor box */
     clove_gfx_rect scissor;
     bool scissor_on;
     uint8_t blend; /* clove_gfx_blend, or METAL_BLEND_INITIAL */
@@ -3378,9 +3383,10 @@ static bool metal_state_init(void) {
     metal_st.blend = METAL_BLEND_INITIAL;
     metal_st.mask = METAL_CH_ALL;
     metal_st.compare = CLOVE_GFX_COMPARE_LESS;
-    /* GL's scissor box starts as the window, at the context's creation: the
-     * box a scissor of negative size keeps when none was set before. */
-    metal_st.scissor = (clove_gfx_rect){0, 0, metal_g.screen.width, metal_g.screen.height};
+    /* GL's viewport and scissor box start as the window, at the context's
+     * creation: also the box a negative scissor keeps when none was set. */
+    metal_st.viewport = (clove_gfx_rect){0, 0, metal_g.screen.width, metal_g.screen.height};
+    metal_st.scissor = metal_st.viewport;
     metal_st.layouts[CLOVE_GFX_LAYOUT_2D] =
         metal_state_layout(MTLVertexFormatFloat2, offsetof(clove_gfx_vertex_2d, uv),
                            offsetof(clove_gfx_vertex_2d, color), sizeof(clove_gfx_vertex_2d));
@@ -3569,15 +3575,22 @@ static id<MTLDepthStencilState> metal_state_depth_state(const metal_target_desc 
 
 /* ---- viewport and scissor ---------------------------------------------------- */
 
+/* A box between top-left and GL space (docs 5.1, gl_flip_rect): its own inverse,
+ * flipped with the screen's height on the screen, as it is on a canvas. */
+static clove_gfx_rect metal_state_flip(clove_gfx_rect r, bool screen) {
+    r.y = screen ? metal_g.screen.height - r.y - r.h : r.y;
+    return r;
+}
+
 /* The scissor box clipped to the target (the whole target when the scissor
  * is off). False when it is empty. */
 static bool metal_state_scissor_box(const metal_target_desc *t, MTLScissorRect *out) {
-    const clove_gfx_rect *s = &metal_st.scissor;
+    const clove_gfx_rect s = metal_state_flip(metal_st.scissor, t->handle == CLOVE_GFX_SCREEN);
     bool on = metal_st.scissor_on;
-    long long x0 = on && s->x > 0 ? s->x : 0;
-    long long y0 = on && s->y > 0 ? s->y : 0;
-    long long x1 = on && (long long)s->x + s->w < t->width ? (long long)s->x + s->w : t->width;
-    long long y1 = on && (long long)s->y + s->h < t->height ? (long long)s->y + s->h : t->height;
+    long long x0 = on && s.x > 0 ? s.x : 0;
+    long long y0 = on && s.y > 0 ? s.y : 0;
+    long long x1 = on && (long long)s.x + s.w < t->width ? (long long)s.x + s.w : t->width;
+    long long y1 = on && (long long)s.y + s.h < t->height ? (long long)s.y + s.h : t->height;
     if (x1 <= x0 || y1 <= y0) {
         return false;
     }
@@ -3592,10 +3605,9 @@ static bool metal_state_apply(id<MTLRenderCommandEncoder> encoder) {
     if (!encoder || !t || !metal_state_scissor_box(t, &box)) {
         return false;
     }
-    clove_gfx_rect v = {0, 0, t->width, t->height};
-    if (metal_st.viewport_set && !metal_st.clearing) {
-        v = metal_st.viewport;
-    }
+    clove_gfx_rect v = metal_st.clearing
+                           ? (clove_gfx_rect){0, 0, t->width, t->height}
+                           : metal_state_flip(metal_st.viewport, t->handle == CLOVE_GFX_SCREEN);
     MTLViewport viewport = {v.x, v.y, v.w, v.h, 0.0, 1.0};
     if (v.w <= 0 || v.h <= 0) {
         return false;
@@ -3616,13 +3628,14 @@ static void metal_state_encoder_reset(void) { metal_st.applied = false; }
 
 /* ---- clears ------------------------------------------------------------------ */
 
-/* What of flags glClear would actually change on target t. */
-static uint32_t metal_clear_effective(uint32_t flags, const metal_target_desc *t) {
+/* What of flags glClear would change on target t; no colour without rgba, as on GL. */
+static uint32_t metal_clear_effective(uint32_t flags, const float rgba[4],
+                                      const metal_target_desc *t) {
     flags &= CLOVE_GFX_CLEAR_COLOR | CLOVE_GFX_CLEAR_DEPTH;
     if (t->depth_format == METAL_DEPTH_NONE || !metal_st.depth_write) {
         flags &= ~(uint32_t)CLOVE_GFX_CLEAR_DEPTH;
     }
-    if (metal_st.mask == 0) {
+    if (metal_st.mask == 0 || !rgba) {
         flags &= ~(uint32_t)CLOVE_GFX_CLEAR_COLOR;
     }
     return flags;
@@ -3691,10 +3704,10 @@ static void metal_clear_quad(uint32_t flags, const float rgba[4], float depth,
 
 static void metal_api_clear(uint32_t flags, const float rgba[4], float depth) {
     @autoreleasepool {
-        static const float NONE[4] = {0, 0, 0, 0};
+        static const float NONE[4] = {0, 0, 0, 0}; /* the colour of a depth-only quad */
         MTLScissorRect box;
         const metal_target_desc *t = metal_frame_active() ? metal_current_target() : NULL;
-        flags = t ? metal_clear_effective(flags, t) : 0;
+        flags = t ? metal_clear_effective(flags, rgba, t) : 0;
         if (!flags || !metal_state_scissor_box(t, &box)) {
             return;
         }
@@ -3713,13 +3726,11 @@ static void metal_api_clear(uint32_t flags, const float rgba[4], float depth) {
 }
 
 /* A negative width or height keeps the viewport set before, as GL refuses
- * it (backend.h). */
+ * it (backend.h); NULL too, as GL's backend ignores it. */
 static void metal_api_viewport(const clove_gfx_rect *rect) {
-    if (rect && (rect->w < 0 || rect->h < 0)) {
-        return;
+    if (rect && rect->w >= 0 && rect->h >= 0) {
+        metal_st.viewport = metal_state_flip(*rect, metal_g.frame.target == CLOVE_GFX_SCREEN);
     }
-    metal_st.viewport_set = rect != NULL;
-    metal_st.viewport = rect ? *rect : metal_st.viewport;
 }
 
 /* A negative width or height keeps the box set before and still turns the
@@ -3728,13 +3739,13 @@ static void metal_api_viewport(const clove_gfx_rect *rect) {
 static void metal_api_scissor(const clove_gfx_rect *rect) {
     metal_st.scissor_on = rect != NULL;
     if (rect && rect->w >= 0 && rect->h >= 0) {
-        metal_st.scissor = *rect;
+        metal_st.scissor = metal_state_flip(*rect, metal_g.frame.target == CLOVE_GFX_SCREEN);
     }
 }
 
 static void metal_api_blend(clove_gfx_blend mode) {
     bool known = mode >= CLOVE_GFX_BLEND_ADDITIVE && mode <= CLOVE_GFX_BLEND_SCREEN;
-    metal_st.blend = known ? (uint8_t)mode : metal_st.blend;
+    metal_st.blend = known ? (uint8_t)mode : CLOVE_GFX_BLEND_REPLACE;
 }
 
 static void metal_api_color_mask(bool r, bool g, bool b, bool a) {
@@ -3743,10 +3754,12 @@ static void metal_api_color_mask(bool r, bool g, bool b, bool a) {
 }
 
 static void metal_api_depth(bool test, bool write, clove_gfx_compare compare) {
+    if (compare < CLOVE_GFX_COMPARE_NEVER || compare > CLOVE_GFX_COMPARE_ALWAYS) {
+        return;
+    }
     metal_st.depth_test = test;
     metal_st.depth_write = write;
-    bool known = compare >= CLOVE_GFX_COMPARE_NEVER && compare <= CLOVE_GFX_COMPARE_ALWAYS;
-    metal_st.compare = known ? compare : metal_st.compare;
+    metal_st.compare = compare;
 }
 
 /* ==== END SECTION 7 =========================================================================== */
@@ -3760,12 +3773,14 @@ static void metal_api_depth(bool test, bool write, clove_gfx_compare compare) {
  * shader_new: shaderxc with section 1's argument table, MSL 2.1,
  * fixupClipSpace (the one depth conversion, docs 5.3) and pointSize (5.5);
  * then the first pipeline is built at once, so a shader GL would not link is
- * refused (LINK_ERROR, Metal's reason in result->program_log). Caches, round-robin:
+ * refused (LINK_ERROR), and a user block over 64 KB (UNSUPPORTED); the logs
+ * are metal_shader_logs'. Caches, round-robin:
  * translations by an FNV-1a hash of (kind, platform, sources, main sampler),
  * keeping their MSL; MTLLibrary objects by a hash of the MSL (~150 ms each
  * when cold). Reflection, sorted by strcmp: uniforms (elements = arraySize or
- * 1, user-block offset, slot -1; CloveBuiltins members BUILTIN, offset -1)
- * and samplers (offset -1, their slot; BUILTIN only LOVE_2D's `tex`). A bool
+ * 1, user-block offset, slot -1; CloveBuiltins members BUILTIN, offset -1;
+ * structs flattened) and samplers (offset -1, their slot; BUILTIN only
+ * LOVE_2D's `tex`; OTHER and slot -1 unless a plain sampler2D). A bool
  * in a block is a uint in SPIR-V, so UINT reports as BOOL (GL's reflection
  * has no uint either). gl_FragCoord is not emulated (docs 5.10).
  *
@@ -3785,12 +3800,16 @@ static void metal_api_depth(bool test, bool write, clove_gfx_compare compare) {
  * rows or columns of a uniform, and the room for a translation's message. */
 enum { METAL_XC_CACHE = 64, METAL_LIBRARY_CACHE = 128 };
 enum { METAL_WORD = 4, METAL_VECTOR_MAX = 4, METAL_SHADER_ERROR = 4096 };
+/* The largest user block (docs 5.10: the Simulator's constant buffers); a
+ * cube's faces; the stand-ins' formats: depth, then by shaderxc_BaseType. */
+enum { METAL_USER_BLOCK_MAX = 65536, METAL_CUBE_FACES = 6 };
+enum { METAL_DUMMY_DEPTH, METAL_DUMMY_FORMATS = SHADERXC_UINT + 1 };
 
 /* FNV-1a, 64 bits. */
 #define METAL_FNV_BASIS 0xcbf29ce484222325ull
 #define METAL_FNV_PRIME 0x100000001b3ull
 
-/* A cached translation (malloc'd, without SPIR-V and warnings) or library. */
+/* A cached translation (malloc'd, without SPIR-V) or library. */
 typedef struct {
     uint64_t hash;
     shaderxc_Result *xc;
@@ -3806,6 +3825,8 @@ typedef struct {
     int xc_next;
     metal_cache_entry libraries[METAL_LIBRARY_CACHE];
     int library_next;
+    __strong id<MTLTexture> dummies[(MTLTextureType3D + 1) * METAL_DUMMY_FORMATS];
+    __strong id<MTLSamplerState> dummy_sampler; /* nearest, clamped, compares with NEVER */
 } metal_shader_state;
 
 static metal_shader_state metal_sh;
@@ -3858,7 +3879,8 @@ static shaderxc_Status metal_xc_run(const clove_gfx_shader_desc *desc, shaderxc_
                           .textureBase = METAL_TEXTURE_BASE,
                           .mainSampler = desc->main_sampler,
                           .fixupClipSpace = true,
-                          .pointSize = true};
+                          .pointSize = true,
+                          .maxUserBlockSize = METAL_USER_BLOCK_MAX};
     if (desc->kind == CLOVE_GFX_SHADER_LOVE_2D) {
         return shaderxc_translateLove(desc->vertex, desc->fragment, &o, out, err, errlen);
     }
@@ -3890,8 +3912,6 @@ static const shaderxc_Result *metal_xc_get(const clove_gfx_shader_desc *desc,
         free(xc->spirv[s]);
         xc->spirv[s] = NULL;
     }
-    free(xc->warnings);
-    xc->warnings = NULL;
     metal_cache_entry *e = &metal_sh.xc[metal_sh.xc_next];
     metal_sh.xc_next = (metal_sh.xc_next + 1) % METAL_XC_CACHE;
     metal_xc_drop(e);
@@ -3998,8 +4018,10 @@ static bool metal_shader_reflect(clove_gfx_shader *shader) {
         const shaderxc_Texture *t = &xc->textures[i];
         bool builtin = shader->kind == CLOVE_GFX_SHADER_LOVE_2D && t->slot == 0;
         uint32_t flags = builtin ? CLOVE_GFX_UNIFORM_BUILTIN : 0;
+        clove_gfx_uniform_type type =
+            t->slot >= 0 ? CLOVE_GFX_UNIFORM_SAMPLER_2D : CLOVE_GFX_UNIFORM_OTHER; /* no slot */
         shader->uniforms[xc->uniformCount + i] =
-            (clove_gfx_uniform){t->name, CLOVE_GFX_UNIFORM_SAMPLER_2D, 1, -1, 0, 0, t->slot, flags};
+            (clove_gfx_uniform){t->name, type, 1, -1, 0, 0, t->slot, flags};
     }
     qsort(shader->uniforms, (size_t)count, sizeof *shader->uniforms, metal_uniform_compare);
     shader->uniform_count = count;
@@ -4009,12 +4031,13 @@ static bool metal_shader_reflect(clove_gfx_shader *shader) {
 /* The user block's CPU copy and the sampler slots. */
 static bool metal_shader_storage(clove_gfx_shader *shader, char *err, size_t errlen) {
     for (int i = 0; i < shader->xc.textureCount; i++) {
-        int slot = shader->xc.textures[i].slot;
-        if (slot < 0 || slot >= CLOVE_GFX_MAX_TEXTURE_SLOTS) {
-            snprintf(err, errlen, "too many samplers (%s)", shader->xc.textures[i].name);
+        const shaderxc_Texture *t = &shader->xc.textures[i];
+        int at = t->mslTexture - METAL_TEXTURE_BASE; /* the slot of a sampler2D, past them else */
+        if (at < 0 || at >= CLOVE_GFX_MAX_TEXTURE_SLOTS) {
+            snprintf(err, errlen, "too many samplers (%s)", t->name);
             return false;
         }
-        shader->slot_count = slot + 1 > shader->slot_count ? slot + 1 : shader->slot_count;
+        shader->slot_count = t->slot + 1 > shader->slot_count ? t->slot + 1 : shader->slot_count;
     }
     if (shader->xc.userBlockSize <= 0) {
         return true;
@@ -4062,6 +4085,7 @@ static clove_gfx_shader *metal_shader_make(const clove_gfx_shader_desc *desc,
     shader->kind = desc->kind;
     shader->xc = *xc;
     memset(shader->xc.msl, 0, sizeof shader->xc.msl); /* the cache owns the strings */
+    memset(shader->xc.warnings, 0, sizeof shader->xc.warnings);
     bool ok = metal_shader_functions(shader, xc, err, errlen) && metal_shader_reflect(shader) &&
               metal_shader_storage(shader, err, errlen);
     if (!ok) {
@@ -4132,6 +4156,8 @@ static bool metal_shaders_init(void) {
     shaderxc_Status status;
     metal_sh = (metal_shader_state){0};
     metal_sh.up = shaderxc_init();
+    metal_sh.dummy_sampler =
+        [metal_g.device newSamplerStateWithDescriptor:[MTLSamplerDescriptor new]];
     const shaderxc_Result *xc = metal_sh.up && metal_shaders_make_internal(err, sizeof err)
                                     ? metal_xc_get(&fallback, &status, err, sizeof err)
                                     : NULL; /* the default shader, warmed into both caches */
@@ -4165,6 +4191,46 @@ static clove_gfx_shader *metal_shader_internal(metal_internal_shader which) {
 }
 
 static clove_gfx_shader *metal_shader_current(void) { return metal_sh.current; }
+
+/* Black (0, 0, 0, 1) as GL's incomplete texture, in the format the MSL
+ * samples (an integer sampler's alpha is 1). A shadow sampler's is a depth
+ * texture never written: the sampler compares with NEVER, so it reads 0, as
+ * GL's incomplete one. Made on first use, kept until shutdown. */
+static id<MTLTexture> metal_shader_dummy(const shaderxc_Texture *t,
+                                         __strong id<MTLSamplerState> *sampler) {
+    static const MTLTextureType TYPES[SHADERXC_DIMS][2] = {
+        [SHADERXC_DIM_1D] = {MTLTextureType1D, MTLTextureType1DArray},
+        [SHADERXC_DIM_2D] = {MTLTextureType2D, MTLTextureType2DArray},
+        [SHADERXC_DIM_3D] = {MTLTextureType3D, MTLTextureType3D},
+        [SHADERXC_DIM_CUBE] = {MTLTextureTypeCube, MTLTextureTypeCubeArray},
+        [SHADERXC_DIM_RECT] = {MTLTextureType2D, MTLTextureType2DArray},
+        [SHADERXC_DIM_BUFFER] = {MTLTextureType2D, MTLTextureType2D}}; /* MSL 2.1: a texture2d */
+    static const MTLPixelFormat FORMATS[METAL_DUMMY_FORMATS] = {
+        MTLPixelFormatDepth32Float, [SHADERXC_FLOAT] = MTLPixelFormatRGBA8Unorm,
+        [SHADERXC_INT] = MTLPixelFormatRGBA8Sint, [SHADERXC_UINT] = MTLPixelFormatRGBA8Uint};
+    int format = t->depth ? METAL_DUMMY_DEPTH : (int)t->sampledType % METAL_DUMMY_FORMATS;
+    MTLTextureType type = TYPES[t->dimension % SHADERXC_DIMS][t->arrayed];
+    __strong id<MTLTexture> *out = &metal_sh.dummies[type * METAL_DUMMY_FORMATS + format];
+    if (!*out && metal_g.device) {
+        MTLTextureDescriptor *d = [MTLTextureDescriptor new];
+        const uint8_t px[] = {0, 0, 0, format == SHADERXC_FLOAT ? UINT8_MAX : 1}; /* black */
+        const MTLRegion r = MTLRegionMake3D(0, 0, 0, 1, 1, 1);
+        const NSUInteger n = sizeof px;
+        bool cube = type == MTLTextureTypeCube || type == MTLTextureTypeCubeArray;
+        d.textureType = type;
+        d.pixelFormat = FORMATS[format];
+        d.storageMode = format == METAL_DUMMY_DEPTH ? MTLStorageModePrivate : d.storageMode;
+        *out = [metal_g.device newTextureWithDescriptor:d];
+        for (NSUInteger s = 0; format && s < (cube ? METAL_CUBE_FACES : 1); s++) {
+            [*out replaceRegion:r mipmapLevel:0 slice:s withBytes:px bytesPerRow:n bytesPerImage:n];
+        }
+        if (!*out) {
+            metal_log("sampler %s: no stand-in texture; its draws are skipped", t->name);
+        }
+    }
+    *sampler = metal_sh.dummy_sampler;
+    return *out;
+}
 
 static bool metal_shader_user_binding(clove_gfx_shader *shader, metal_binding *out) {
     *out = (metal_binding){nil, 0};
@@ -4200,6 +4266,27 @@ static void metal_shader_forget_texture(const clove_gfx_texture *texture) {
 
 /* ---- table: shaders ---------------------------------------------------------- */
 
+/* The three logs (docs 5.10): on success (xc: the cached translation) each
+ * stage's warnings and an empty program log, as GL's; on failure err in the
+ * log of the step that failed: a stage's compile error in its own, the rest
+ * (linking, refusals, Metal's compiler, the pipeline) in the program log. */
+static void metal_shader_logs(clove_gfx_shader_result *result, const shaderxc_Result *xc,
+                              clove_gfx_shader_status status, const char *err) {
+    const char *logs[SHADERXC_STAGES + 1] = {NULL, NULL, err[0] ? err : NULL}; /* + program */
+    if (status == CLOVE_GFX_SHADER_VERTEX_ERROR || status == CLOVE_GFX_SHADER_FRAGMENT_ERROR) {
+        logs[status == CLOVE_GFX_SHADER_VERTEX_ERROR ? SHADERXC_VERTEX : SHADERXC_FRAGMENT] =
+            logs[SHADERXC_STAGES];
+        logs[SHADERXC_STAGES] = NULL;
+    }
+    for (int s = 0; xc && s <= SHADERXC_STAGES; s++) {
+        logs[s] = s < SHADERXC_STAGES && xc->warnings[s] ? xc->warnings[s] : "";
+    }
+    result->status = xc ? CLOVE_GFX_SHADER_OK : status;
+    result->vertex_log = logs[SHADERXC_VERTEX] ? strdup(logs[SHADERXC_VERTEX]) : NULL;
+    result->fragment_log = logs[SHADERXC_FRAGMENT] ? strdup(logs[SHADERXC_FRAGMENT]) : NULL;
+    result->program_log = logs[SHADERXC_STAGES] ? strdup(logs[SHADERXC_STAGES]) : NULL;
+}
+
 static clove_gfx_shader *metal_api_shader_new(const clove_gfx_shader_desc *desc,
                                               clove_gfx_reflection *reflection,
                                               clove_gfx_shader_result *result) {
@@ -4216,17 +4303,13 @@ static clove_gfx_shader *metal_api_shader_new(const clove_gfx_shader_desc *desc,
         metal_pipeline_prebuild(shader);
         if (reflection) {
             *reflection = shader ? (clove_gfx_reflection){shader->uniform_count, shader->uniforms,
-                                                          shader->xc.userBlockSize}
+                                                          shader->user_block_size}
                                  : (clove_gfx_reflection){0, NULL, 0};
         }
-        if (result) {
-            /* The translator keeps one log, not one a stage: what translation,
-             * linking and Metal's compiler said goes into the program log
-             * (backend.h's translating backend). */
-            result->status = shader ? CLOVE_GFX_SHADER_OK : status;
-            result->vertex_log = NULL;
-            result->fragment_log = NULL;
-            result->program_log = !shader && err[0] ? strdup(err) : NULL;
+        if (result) { /* a hit in the translation cache, which keeps the warnings */
+            shaderxc_Status xs;
+            metal_shader_logs(result, shader ? metal_xc_get(desc, &xs, err, sizeof err) : NULL,
+                              status, err);
         }
         return shader;
     }
@@ -4344,7 +4427,8 @@ static void metal_api_shader_texture(clove_gfx_shader *shader, int slot,
  *      (unset or cleared: white too, docs 5.14); the bound canvas's
  *      own texture: white, logged once
  *      (Metal forbids sampling an attachment; GL leaves it undefined).
- *      metal_texture_binding() per slot (it marks the texture used).
+ *      metal_texture_binding() per slot (it marks the texture used); a
+ *      sampler without one gets metal_shader_dummy()'s stand-in of its type.
  *  10. Primitive: POINTS, LINES, LINE_STRIP, TRIANGLES, TRIANGLE_STRIP map
  *      one to one; line_width is ignored (macOS draws 1 pixel, iOS gets wide
  *      lines as triangles from shared code, docs 5.12).
@@ -4500,6 +4584,19 @@ static bool metal_draw_uniforms(id<MTLRenderCommandEncoder> enc, const clove_gfx
     return true;
 }
 
+/* [[texture(at)]] and [[sampler(at)]], unless the encoder has them. */
+static void metal_draw_bind(id<MTLRenderCommandEncoder> enc, int at, id<MTLTexture> mtl,
+                            id<MTLSamplerState> sampler) {
+    if (mtl != metal_dr.textures[at]) {
+        [enc setFragmentTexture:mtl atIndex:(NSUInteger)(METAL_TEXTURE_BASE + at)];
+        metal_dr.textures[at] = mtl;
+    }
+    if (sampler != metal_dr.samplers[at]) {
+        [enc setFragmentSamplerState:sampler atIndex:(NSUInteger)(METAL_TEXTURE_BASE + at)];
+        metal_dr.samplers[at] = sampler;
+    }
+}
+
 static bool metal_draw_textures(id<MTLRenderCommandEncoder> enc, const clove_gfx_draw *draw,
                                 clove_gfx_shader *shader, const metal_target_desc *target) {
     static bool feedback;
@@ -4516,13 +4613,16 @@ static bool metal_draw_textures(id<MTLRenderCommandEncoder> enc, const clove_gfx
         if (!mtl || !sampler) {
             return false;
         }
-        if (mtl != metal_dr.textures[slot]) {
-            [enc setFragmentTexture:mtl atIndex:(NSUInteger)(METAL_TEXTURE_BASE + slot)];
-            metal_dr.textures[slot] = mtl;
-        }
-        if (sampler != metal_dr.samplers[slot]) {
-            [enc setFragmentSamplerState:sampler atIndex:(NSUInteger)(METAL_TEXTURE_BASE + slot)];
-            metal_dr.samplers[slot] = sampler;
+        metal_draw_bind(enc, slot, mtl, sampler);
+    }
+    for (int i = 0; i < shader->xc.textureCount; i++) { /* no slot: a stand-in of its type */
+        const shaderxc_Texture *t = &shader->xc.textures[i];
+        id<MTLSamplerState> sampler = nil;
+        id<MTLTexture> mtl = t->slot < 0 ? metal_shader_dummy(t, &sampler) : nil;
+        if (mtl && sampler) {
+            metal_draw_bind(enc, t->mslTexture - METAL_TEXTURE_BASE, mtl, sampler);
+        } else if (t->slot < 0) {
+            return false;
         }
     }
     return true;
