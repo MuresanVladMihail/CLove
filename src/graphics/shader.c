@@ -83,9 +83,48 @@ static bool graphics_Shader_allocateUnits(graphics_Shader *shader) {
     return true;
 }
 
+/* CLOVE_SHADER_DUMP=<dir>: each shader's bodies go to <dir>/<hash>.vert and
+ * .frag (none for a default body), for tests/gfx_backend/reflection.sh,
+ * which compares what every backend reflects of them. */
+static void graphics_Shader_dumpBody(const char *dir, unsigned long hash, const char *suffix,
+                                     const char *body) {
+    enum { PATH_BYTES = 1024 };
+    char path[PATH_BYTES];
+    if (!body || snprintf(path, sizeof(path), "%s/%08lx.%s", dir, hash, suffix) >= PATH_BYTES) {
+        return;
+    }
+    FILE *file = fopen(path, "wb");
+    if (file) {
+        fputs(body, file);
+        fclose(file);
+    }
+}
+
+static void graphics_Shader_dump(const char *vertex, const char *fragment) {
+    enum { FNV_OFFSET = 2166136261u, FNV_PRIME = 16777619u, SEPARATOR = 1 };
+    const char *dir = getenv("CLOVE_SHADER_DUMP");
+    if (!dir || !*dir) {
+        return;
+    }
+    unsigned long hash = FNV_OFFSET;
+    const char *parts[2] = {vertex ? vertex : "", fragment ? fragment : ""};
+    for (int i = 0; i < 2; i++) {
+        for (const char *c = parts[i]; *c; c++) {
+            hash = ((hash ^ (unsigned char)*c) * FNV_PRIME) & 0xffffffffUL;
+        }
+        hash = ((hash ^ SEPARATOR) * FNV_PRIME) & 0xffffffffUL;
+    }
+    graphics_Shader_dumpBody(dir, hash, "vert", vertex);
+    graphics_Shader_dumpBody(dir, hash, "frag", fragment);
+    if (!vertex && !fragment) {
+        graphics_Shader_dumpBody(dir, hash, "default", "");
+    }
+}
+
 graphics_ShaderCompileStatus graphics_Shader_new(graphics_Shader *shader, char const *vertexCode,
                                                  char const *fragmentCode) {
     memset(shader, 0, sizeof(*shader));
+    graphics_Shader_dump(vertexCode, fragmentCode);
     const clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_LOVE_2D, vertexCode, fragmentCode, NULL};
     clove_gfx_shader_result result = {CLOVE_GFX_SHADER_LINK_ERROR, NULL, NULL, NULL};
     shader->shader = clove_gfx ? clove_gfx->shader_new(&desc, &shader->reflection, &result) : NULL;

@@ -52,6 +52,14 @@ if(CLOVE_GFX_METAL)
         ${CLOVE_GFX_METAL_TEST_SOURCES})
     target_include_directories(gfx_metal_test PRIVATE tests/gfx_cases)
     target_link_libraries(gfx_metal_test clove_gfx_metal ${OS_SPECIFIC_LIBRARIES})
+
+    # What the GL and the Metal backends reflect of the same shaders (docs
+    # 11): tests/gfx_backend/reflection.sh builds and runs it, macOS only.
+    if(CLOVE_GFX_GL)
+        add_executable(gfx_reflection_test EXCLUDE_FROM_ALL tests/gfx_backend/reflection.c)
+        target_link_libraries(gfx_reflection_test clove_gfx_gl clove_gfx_metal
+            ${OS_SPECIFIC_LIBRARIES})
+    endif()
 else()
     # Off Apple the driver cannot run, but its own C sources are still
     # compiled (never linked), so that compile_commands.json has them and
