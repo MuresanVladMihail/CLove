@@ -164,6 +164,9 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
 
 ## The Lua backend
 
+**Deprecated.** It keeps building, and the CI job below checks that it does, but it gets no new
+features or fixes. FH is CLove's scripting language.
+
 `-DUSE_LUA=ON` builds the Lua backend (`src/lua_mainactivity.c`, `src/luaapi/`)
 on Lua 5.5. `src/3rdparty/lua` is Lua's `src/` from the release tarball,
 unmodified, plus its `doc/` and `README`. To upgrade, copy those over it again.

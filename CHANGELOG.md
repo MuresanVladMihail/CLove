@@ -1,5 +1,8 @@
 version 0.8.0 not yet released
 ========================
+* deprecated: the Lua backend (-DUSE_LUA=ON). It still builds, and CI checks
+	that, but it gets no new work; CMake warns when it is enabled. FH is CLove's
+	scripting language.
 * changed: the Lua backend (-DUSE_LUA=ON) embeds Lua 5.5.1 (August 2026); it
 	was Lua 5.1.5, from 2012. src/3rdparty/lua is Lua's src/ unmodified,
 	plus its doc/ and README. The 5.1 copy had one real local change: main()

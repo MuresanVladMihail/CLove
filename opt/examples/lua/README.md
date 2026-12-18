@@ -1,6 +1,9 @@
 # CLove examples (Lua)
 
-The Lua backend (Lua 5.5) is **off by default**. Build with it enabled first:
+The Lua backend (Lua 5.5) is **deprecated** and **off by default**: it still
+builds, but gets no new work. Use FH (`opt/examples/fh`) for new games.
+
+To build it anyway:
 
 ```sh
 mkdir -p build-lua && cd build-lua
