@@ -315,11 +315,12 @@ that code and bite any large FH package, not just this one:
   within a few entries of it. Adding globals to the editor fails with "too
   many constants in function" at whatever global comes last; keep new
   settings in functions or on the app map.
-- FH's compiler merges inner functions with identical code and constants
-  without comparing their upvalues (`get_func_inner_func_reg` in
-  `src/3rdparty/FH/src/compiler.c`), so `t.a = fn() { return a; };
-  t.b = fn() { return b; };` makes `t.b()` return `a`. Until FH fixes it
-  upstream, keep such state in one private map (`my.a`, `my.b`).
+- FH's compiler used to merge inner functions with identical code and
+  constants without comparing their upvalues, so `t.a = fn() { return a; };
+  t.b = fn() { return b; };` made `t.b()` return `a`. Fixed upstream (FH
+  PR #29), and closures made in loops now keep their own round's variables
+  too, but existing code may still keep such state in one private map
+  (`my.a`, `my.b`); that remains correct.
 
 ## The error screen and screenshots
 
