@@ -67,6 +67,10 @@ On Linux and OS X:
   sudo apt-get install xorg-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev
   ```
 - On Redhat: mesa-libGL mesa-libGL-devel and stable/devel versions of mesa glu
+- To run, the built `clove` needs OpenGL from `libGL.so.1` alone (Debian and
+  Ubuntu: `libgl1`), which every desktop Linux with OpenGL has, and the C
+  library: not GLVND's `libOpenGL.so.0`, nor X11's libraries, which SDL opens
+  itself. `sh tests/linux_libs/check.sh build/clove` checks it.
 
 On Windows:
 - Download and install mingw and let the setup configure the path for you.

@@ -1,0 +1,11 @@
+# config.fh of tests/fh/test_window_visible.fh: the test runners copy it next
+# to the test as config.fh. A size set here does not show the window either.
+fn love_config(c) {
+    c.window_width = 700;
+    c.window_height = 500;
+    c.window_title = "test_window_visible config";
+    let os = love.system.getOS();
+    if (os != "iOS" && os != "Android" && love.window.isVisible()) {
+        error("the window is on screen while config.fh runs");
+    }
+}

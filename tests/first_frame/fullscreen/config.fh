@@ -1,0 +1,11 @@
+# A game whose settings ask for full screen, as Stuck in the Box's config.fh
+# does from settings.json. With FULLSCREEN_FROM=load the request is left to
+# love_load (main.fh) instead.
+fn love_config(c) {
+    c.window_width = 640;
+    c.window_height = 400;
+    c.window_title = "first_frame fullscreen";
+    if (os_getenv("FULLSCREEN_FROM") != "load") {
+        c.window_fullscreentype = "desktop";
+    }
+}
