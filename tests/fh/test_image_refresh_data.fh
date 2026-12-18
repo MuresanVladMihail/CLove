@@ -1,0 +1,71 @@
+# love.image.refresh(image, imageData) with the ImageData the image was made
+# from: LÖVE's newImage + replacePixels pattern. newImage() used to take the
+# ImageData over and empty its handle, so this refresh (or any other binding
+# given that handle) dereferenced NULL and the engine died with a segfault.
+# The image shares the pixels now, and its c_obj retains the handle.
+let scene = {"frame": 0};
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn fill(data, red, green, blue) {
+    let w = love.image.getWidth(data);
+    let h = love.image.getHeight(data);
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) { love.image.setPixel(data, x, y, red, green, blue, 255); }
+    }
+    return data;
+}
+
+fn love_load() {
+    let size = 8;
+    scene.data = fill(love.graphics.newImageData(size, size), 220, 40, 40);
+    scene.live = love.graphics.newImage(scene.data);
+    check(love.image.getWidth(scene.data) == size, "the handle still answers after newImage()");
+    check(love.image.getPixel(scene.data, 0, 0)[0] == 220, "and still holds its pixels");
+
+    fill(scene.data, 40, 200, 80);
+    love.image.refresh(scene.live, scene.data);
+    check(love.image.getPixel(scene.live, 3, 3)[1] == 200, "the image and the handle share pixels");
+
+    # Either side keeps the pixels alive alone: an image whose handle was
+    # dropped, and a handle whose image was dropped and collected.
+    scene.kept = love.graphics.newImage(fill(love.graphics.newImageData(size, size), 40, 80, 220));
+    scene.orphan = fill(love.graphics.newImageData(size, size), 200, 200, 40);
+    let dropped = love.graphics.newImage(scene.orphan);
+    dropped = null;
+    for (let i = 0; i < 3000; i++) { let junk = [i, "churn" + i, [i]]; }
+    gc();
+    check(love.image.getPixel(scene.kept, 1, 1)[2] == 220, "an image keeps its ImageData alive");
+    check(love.image.getPixel(scene.orphan, 1, 1)[0] == 200, "a handle outlives its image");
+
+    # The other ImageData handle with nothing behind it: a window without an
+    # icon has no icon data.
+    check(love.window.getIcon() == null, "getIcon() is null without an icon");
+    return scene;
+}
+
+fn love_draw(self) {
+    love.graphics.setBackgroundColor(0, 0, 0);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(scene.live, 10, 10, 0, 4, 4);
+    love.graphics.draw(scene.kept, 60, 10, 0, 4, 4);
+}
+
+fn expect(shot, x, y, rgb, label) {
+    let p = love.image.getPixel(shot, x, y);
+    check(p[0] == rgb[0] && p[1] == rgb[1] && p[2] == rgb[2], label);
+}
+
+fn love_update(dt, self) {
+    scene.frame++;
+    if (scene.frame == 3) { love.graphics.captureScreenshot("refresh_data.png"); }
+    if (scene.frame == 5) {
+        let shot = love.graphics.newImage("refresh_data.png");
+        expect(shot, 26, 26, [40, 200, 80], "the refreshed pixels are on the GPU");
+        expect(shot, 76, 26, [40, 80, 220], "the image whose handle was dropped draws");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}
