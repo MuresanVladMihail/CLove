@@ -450,8 +450,8 @@ static void backend_stop(gfx_test *t) {
 /* Stops the backend and starts it again, hidden, with the test-only layer
  * switch on or off (section 3: CLOVE_METAL_TEST_LAYER). */
 static bool restart(gfx_test *t, bool layer) {
-    clove_gfx_init_desc desc = {"gfx_test",    GT_WIDTH, GT_HEIGHT, CLOVE_GFX_WINDOW_HIDDEN,
-                                t->test->msaa, 0};
+    clove_gfx_init_desc desc = {"gfx_test",        GT_WIDTH,      GT_HEIGHT,
+                                gt_hidden_flags(), t->test->msaa, 0};
     struct SDL_Window *window = NULL;
     backend_stop(t);
     t->width = GT_WIDTH;

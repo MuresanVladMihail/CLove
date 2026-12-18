@@ -21,7 +21,7 @@ root=$(cd "$here/../.." && pwd)
 #    when it is the container's PID 1.
 if [ -z "${GFX_GL_IN_DOCKER:-}" ] && { [ "$(uname -s)" != Linux ] || [ "${GFX_GL_DOCKER:-0}" = 1 ]; }; then
     command -v docker > /dev/null || { echo "gfx_gl: needs Docker off Linux; it never runs GL here" >&2; exit 2; }
-    exec docker run --rm --init -v "$root:/w" -w /w -e GFX_GL_IN_DOCKER=1 -e GFX_TEST_VERBOSE \
+    exec docker run --rm --init -v "$root:/w" -w /w -e GFX_GL_IN_DOCKER=1 -e GFX_TEST_VERBOSE -e GFX_TEST_OFFSCREEN \
         -e JOBS "${GFX_GL_IMAGE:-clove-ci-u24:latest}" sh /w/tests/gfx_gl/run.sh "$@"
 fi
 [ "$(uname -s)" = Linux ] || { echo "gfx_gl: Linux only" >&2; exit 2; }
@@ -43,5 +43,16 @@ mkdir -p "$build"
 cmake --build "$build" --target gfx_gl_test -j "$jobs"
 out="$build/out"
 mkdir -p "$out"
-SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
-    "$build/gfx_gl_test" --out "$out" "$@"
+# Twice: the window's own framebuffer (what Xvfb gives a hidden run), then
+# offscreen.c's framebuffer (CLOVE_HIDDEN=offscreen), unless GFX_TEST_OFFSCREEN
+# picks one of them.
+status=0
+for mode in ${GFX_TEST_OFFSCREEN:-0 1}; do
+    name=window
+    [ "$mode" = 1 ] && name=offscreen
+    mkdir -p "$out/$name"
+    echo "== gfx_gl_test, $name screen"
+    SDL_AUDIO_DRIVER=dummy SDL_VIDEO_DRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
+        GFX_TEST_OFFSCREEN=$mode "$build/gfx_gl_test" --out "$out/$name" "$@" || status=1
+done
+exit $status

@@ -56,7 +56,11 @@ enum {
     GT_TRAIT_PIPELINE_CACHE = 1u << 5,
     /* gl_FragCoord.y counts from the top of the screen (Metal); without it,
      * from the bottom (GL). Canvases count from their top on both. */
-    GT_TRAIT_FRAGCOORD_TOP = 1u << 6
+    GT_TRAIT_FRAGCOORD_TOP = 1u << 6,
+    /* A fragment input no vertex output feeds is refused at shader_new
+     * (Metal, through glslang's cross-stage checks). Without it either
+     * outcome is right: Mesa's GL links such a pair, as master hands it out. */
+    GT_TRAIT_STRICT_LINK = 1u << 7
 };
 
 /* A backend under test, as its driver describes it. */
@@ -91,6 +95,11 @@ bool gt_has(uint32_t trait);
 
 /* GT_TRAIT_WINDOWLESS. */
 bool gt_windowless(void);
+/* The init flags of a hidden test run: CLOVE_GFX_WINDOW_HIDDEN, plus
+ * CLOVE_GFX_WINDOW_OFFSCREEN when GFX_TEST_OFFSCREEN=1, so a second run
+ * covers a backend's offscreen screen (GL: offscreen.c's framebuffer, which
+ * Xvfb's own framebuffer otherwise makes unnecessary). */
+uint32_t gt_hidden_flags(void);
 
 /* A counter of the backend under test, -1 for an unknown name, while the
  * backend is down, or when it has no counters. */

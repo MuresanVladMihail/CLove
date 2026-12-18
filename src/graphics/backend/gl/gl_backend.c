@@ -461,6 +461,11 @@ static void gl_shader_forget_texture(const clove_gfx_texture *texture);
 /* ==== SECTION 2: logging, errors, extensions, lifetimes (worker A) ==============================
  */
 
+/* At most this many GL error flags are read in one go: an implementation
+ * keeps a few at most (ios-port's graphics_checkGLError() stops at 8), and a
+ * lost context could otherwise keep the loop going for ever. */
+enum { GLB_MAX_ERROR_FLAGS = 16 };
+
 static void gl_log(const char *fmt, ...) {
     va_list args;
     va_start(args, fmt);
@@ -479,13 +484,19 @@ static void gl_check(const char *where) {
     if (!gl_debug()) {
         return;
     }
-    for (GLenum err = glGetError(); err != GL_NO_ERROR; err = glGetError()) {
-        gl_log("GL error 0x%X in %s", (unsigned)err, where);
+    for (int i = 0; i < GLB_MAX_ERROR_FLAGS; i++) {
+        GLenum err = glGetError();
+        if (err == GL_NO_ERROR) {
+            return;
+        }
+        gl_log("GL error 0x%04X in %s", (unsigned)err, where);
     }
 }
 
+/* Master loops until GL_NO_ERROR (graphics.c:293-294); the bound only
+ * matters for a context that never stops reporting one. */
 static void gl_clear_errors(void) {
-    while (glGetError() != GL_NO_ERROR) {
+    for (int i = 0; i < GLB_MAX_ERROR_FLAGS && glGetError() != GL_NO_ERROR; i++) {
     }
 }
 
@@ -509,99 +520,723 @@ static void gl_not_implemented(const char *what) { gl_log("not implemented: %s",
 
 /* ==== SECTION 3: device (worker A) ============================================================ */
 
-/* Skeleton: every function fails safely. Reproduces graphics.c:244-437
- * (and ios-port's graphics.c:172-264 under CLOVE_ES); see gl-plan.md. */
+/* Master's window and context code (graphics.c:244-437; ios-port's
+ * :172-264 under CLOVE_ES), in master's order. Shared code keeps SDL_Init
+ * and SDL_Quit, the window's position, the "OpenGL version:" lines (from
+ * caps), the .app warning and a hidden run's pacing. The helpers without a
+ * prototype in section 1 are this section's own. */
 
-static void gl_set_attributes(int samples) { (void)samples; }
+/* The context version and profile (graphics.c:321-324; ios-port :255-258). */
+#ifdef CLOVE_ES
+#define GLB_WANT_MINOR GLB_WANT_MINOR_ES
+#define GLB_PROFILE SDL_GL_CONTEXT_PROFILE_ES
+#define GLB_CONTEXT_FLAGS 0
+#else
+#define GLB_WANT_MINOR GLB_WANT_MINOR_CORE
+#define GLB_PROFILE SDL_GL_CONTEXT_PROFILE_CORE
+#define GLB_CONTEXT_FLAGS SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG
+#endif
 
-static bool gl_create_window(const clove_gfx_init_desc *desc, int samples) {
-    (void)desc;
-    (void)samples;
-    return false;
+/* The extension behind CLOVE_GFX_CAP_ANISOTROPY and the sampler's
+ * GL_TEXTURE_MAX_ANISOTROPY (#67 gltools.c:56-65, ios-port :21-45). */
+static const char GLB_ANISOTROPY_EXTENSION[] = "GL_EXT_texture_filter_anisotropic";
+
+/* A window's title when the desc has none (master's default, graphics.c:372). */
+static const char GLB_DEFAULT_TITLE[] = "CLove: Untitled window";
+
+typedef struct {
+    SDL_GLAttr attr;
+    int value;
+} gl_attribute;
+
+/* Every attribute before SDL_CreateWindow, in master's order. SDL fails one
+ * only without video, which init() has checked; master ignores the result,
+ * this logs it. */
+static void gl_set_attributes(int samples) {
+    const gl_attribute list[] = {
+        {SDL_GL_CONTEXT_MAJOR_VERSION, GLB_WANT_MAJOR},
+        {SDL_GL_CONTEXT_MINOR_VERSION, GLB_WANT_MINOR},
+        {SDL_GL_CONTEXT_PROFILE_MASK, GLB_PROFILE},
+        {SDL_GL_CONTEXT_FLAGS, GLB_CONTEXT_FLAGS},
+        {SDL_GL_MULTISAMPLEBUFFERS, samples > 0 ? 1 : 0},
+        {SDL_GL_MULTISAMPLESAMPLES, samples},
+        {SDL_GL_DOUBLEBUFFER, 1},
+        {SDL_GL_RED_SIZE, GLB_COLOR_BITS},
+        {SDL_GL_GREEN_SIZE, GLB_COLOR_BITS},
+        {SDL_GL_BLUE_SIZE, GLB_COLOR_BITS},
+        {SDL_GL_ALPHA_SIZE, GLB_COLOR_BITS},
+        {SDL_GL_BUFFER_SIZE, GLB_PIXEL_BITS},
+        {SDL_GL_STENCIL_SIZE, GLB_STENCIL_BITS},
+        {SDL_GL_DEPTH_SIZE, GLB_DEPTH_BITS},
+    };
+    for (size_t i = 0; i < sizeof list / sizeof list[0]; i++) {
+        if (!SDL_GL_SetAttribute(list[i].attr, list[i].value)) {
+            gl_log("SDL_GL_SetAttribute(%d, %d): %s", (int)list[i].attr, list[i].value,
+                   SDL_GetError());
+        }
+    }
 }
 
-static bool gl_load(void) { return false; }
+/* SDL_WINDOW_OPENGL and the desc's flags (master's graphics_setWindowFlags(),
+ * graphics.c:344-352; ios-port's fullscreen, borderless and high density,
+ * :318-322, now chosen by shared code). */
+static SDL_WindowFlags gl_window_flags(uint32_t flags) {
+    static const struct {
+        uint32_t ours;
+        SDL_WindowFlags sdl;
+    } MAP[] = {
+        {CLOVE_GFX_WINDOW_HIDDEN, SDL_WINDOW_HIDDEN},
+        {CLOVE_GFX_WINDOW_RESIZABLE, SDL_WINDOW_RESIZABLE},
+        {CLOVE_GFX_WINDOW_FULLSCREEN, SDL_WINDOW_FULLSCREEN},
+        {CLOVE_GFX_WINDOW_BORDERLESS, SDL_WINDOW_BORDERLESS},
+        {CLOVE_GFX_WINDOW_HIGH_DENSITY, SDL_WINDOW_HIGH_PIXEL_DENSITY},
+    };
+    SDL_WindowFlags out = SDL_WINDOW_OPENGL;
+    for (size_t i = 0; i < sizeof MAP / sizeof MAP[0]; i++) {
+        if (flags & MAP[i].ours) {
+            out |= MAP[i].sdl;
+        }
+    }
+    return out;
+}
 
-static void gl_default_state(void) {}
+/* SDL_CreateWindow then SDL_GL_CreateContext, which makes it current
+ * (graphics.c:374-380, without the position: shared code's). */
+static bool gl_create_window(const clove_gfx_init_desc *desc, int samples) {
+    const char *title = desc->title ? desc->title : GLB_DEFAULT_TITLE;
+    gl_set_attributes(samples);
+    gl.window = SDL_CreateWindow(title, desc->width, desc->height, gl_window_flags(desc->flags));
+    if (!gl.window) {
+        gl_log("could not create the window (%d samples): %s", samples, SDL_GetError());
+        return false;
+    }
+    gl.context = SDL_GL_CreateContext(gl.window);
+    if (!gl.context) {
+        gl_log("could not create the GL context (%d samples): %s", samples, SDL_GetError());
+        SDL_DestroyWindow(gl.window);
+        gl.window = NULL;
+        return false;
+    }
+    return true;
+}
 
-static void gl_query_caps(void) { memset(&gl.caps, 0, sizeof gl.caps); }
+/* Multisampling is not available everywhere (software renderers, remote
+ * desktops, old drivers): master drops it and tries once more
+ * (graphics.c:382-405). Without samples asked there is nothing to drop. */
+static bool gl_open_window(const clove_gfx_init_desc *desc) {
+    int samples = desc->msaa_samples > 0 ? desc->msaa_samples : 0;
+    if (gl_create_window(desc, samples)) {
+        return true;
+    }
+    return samples > 0 && gl_create_window(desc, 0);
+}
 
-/* Must not leave a window behind on failure (backend.h). */
+static bool gl_load(void) {
+#ifdef CLOVE_ES
+    /* ES: the platform's library is linked directly; no GLEW (ios-port
+     * graphics.c:172-180). */
+    return true;
+#else
+    /* glewContextInit, not glewInit: the window-system part is SDL's, and
+     * under Wayland or EGL glewInit fails with every GL function loaded
+     * (master's comment, graphics.c:231-243). */
+    glewExperimental = GL_TRUE;
+    GLenum res = glewContextInit();
+    if (res != GLEW_OK) {
+        gl_log("could not load OpenGL: %s", (const char *)glewGetErrorString(res));
+        return false;
+    }
+    if (!GLEW_VERSION_3_3) {
+        const char *version = (const char *)glGetString(GL_VERSION);
+        gl_log("OpenGL 3.3 is needed, the driver offers %s", version ? version : "none");
+        return false;
+    }
+    return true;
+#endif
+}
+
+/* The window's framebuffer: 0 on desktop (master never asks). On iOS SDL
+ * renders into an FBO of its own, published as a window property, with what
+ * is bound right after the context was made current as the fallback; with
+ * MSAA SDL resolves into a second one before it presents (ios-port
+ * graphics.c:186-198). */
+static void gl_window_framebuffer(void) {
+    gl.window_fbo = 0;
+    gl.window_resolve_fbo = 0;
+#ifdef CLOVE_IOS
+    GLint bound = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
+    SDL_PropertiesID props = SDL_GetWindowProperties(gl.window);
+    gl.window_fbo = (GLuint)SDL_GetNumberProperty(
+        props, SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER, (Sint64)bound);
+    gl.window_resolve_fbo = (GLuint)SDL_GetNumberProperty(
+        props, SDL_PROP_WINDOW_UIKIT_OPENGL_RESOLVE_FRAMEBUFFER_NUMBER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, gl.window_fbo);
+#endif
+}
+
+/* graphics_init_window() up to its error sweep (graphics.c:282-294). The
+ * screen's size is the window's in pixels (ios-port :384-387): on desktop
+ * without HIGH_DENSITY the size asked for, master's glViewport size. */
+static void gl_screen_setup(const clove_gfx_init_desc *desc) {
+    gl_window_framebuffer();
+    if (!SDL_GetWindowSizeInPixels(gl.window, &gl.screen_width, &gl.screen_height) ||
+        gl.screen_width <= 0 || gl.screen_height <= 0) {
+        gl_log("the window's size in pixels: %s; using %dx%d", SDL_GetError(), desc->width,
+               desc->height);
+        gl.screen_width = desc->width;
+        gl.screen_height = desc->height;
+    }
+    glViewport(0, 0, gl.screen_width, gl.screen_height);
+    glGenVertexArrays(1, &gl.vao);
+    glBindVertexArray(gl.vao);
+    if ((gl.flags & CLOVE_GFX_WINDOW_HIDDEN) && !gl_screen_init_hidden()) {
+        /* Master logs it and goes on (graphics.c:217-219). */
+        gl_log("could not create the screen of a hidden window");
+    }
+    gl_clear_errors();
+}
+
+/* graphics_setDefaultState() (graphics.c:261-274), call for call, with
+ * setColorMask's and setBlendMode(ALPHA)'s GL calls (:893, :953-954).
+ * QUIRK kept for parity (spec 5.14, golden initial_state): the glBlendFunc
+ * after ALPHA's glBlendFuncSeparate blends alpha with SRC_ALPHA /
+ * ONE_MINUS_SRC_ALPHA too, until the first blend(). The scissor test goes
+ * on and off again (clearScissor), as in master. */
+static void gl_default_state(void) {
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glBlendEquation(GL_FUNC_ADD);
+    glEnable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_SCISSOR_TEST);
+    glDepthMask(GL_FALSE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDisable(GL_SCISSOR_TEST);
+    /* The screen bound, as a hidden run's graphics_bindScreen() leaves it
+     * (graphics.c:220); elsewhere it is bound already. */
+    glBindFramebuffer(GL_FRAMEBUFFER, gl_screen_draw_fbo());
+    gl.bound = NULL;
+}
+
+static const char *gl_string(GLenum name) {
+    const char *s = (const char *)glGetString(name);
+    return s ? s : "";
+}
+
+/* 5.13's table: LOD bias on desktop (#67 gltools.c:100-104 skips it under
+ * EMSCRIPTEN, ios-port :140 on ES); wide lines as triangles on ES; the
+ * present paces on desktop except in a hidden run, whose swap interval is 0
+ * (spec 5.7, 5.13); anisotropy with the extension and more than 1x. */
+static uint32_t gl_cap_flags(void) {
+    uint32_t flags = 0;
+#ifdef CLOVE_ES
+    flags |= CLOVE_GFX_CAP_WIDE_LINES_AS_TRIANGLES;
+#else
+    flags |= CLOVE_GFX_CAP_LOD_BIAS;
+    if (!(gl.flags & CLOVE_GFX_WINDOW_HIDDEN)) {
+        flags |= CLOVE_GFX_CAP_PRESENT_PACES;
+    }
+#endif
+    if (gl.anisotropy && gl.caps.max_anisotropy > 1.0f) {
+        flags |= CLOVE_GFX_CAP_ANISOTROPY;
+    }
+    return flags;
+}
+
+/* After the hidden screen is bound, so GL_SAMPLES is the screen's. */
+static void gl_query_caps(void) {
+    GLint value = 0;
+    clove_gfx_caps *c = &gl.caps;
+    memset(c, 0, sizeof *c);
+    c->name = "gl";
+    c->api_version = gl_string(GL_VERSION);
+    c->shading_version = gl_string(GL_SHADING_LANGUAGE_VERSION);
+    c->vendor = gl_string(GL_VENDOR);
+    c->renderer = gl_string(GL_RENDERER);
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &value); /* image.c:43 */
+    c->max_texture_size = value;
+    value = 0;
+    glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &value); /* shader.c:361 */
+    c->max_texture_slots =
+        value < CLOVE_GFX_MAX_TEXTURE_SLOTS ? value : CLOVE_GFX_MAX_TEXTURE_SLOTS;
+    gl.anisotropy = gl_has_extension(GLB_ANISOTROPY_EXTENSION);
+    c->max_anisotropy = 1.0f;
+    if (gl.anisotropy) {
+        GLfloat most = 1.0f;
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &most);
+        c->max_anisotropy = most > 1.0f ? most : 1.0f;
+    }
+    value = 0;
+    glGetIntegerv(GL_SAMPLES, &value);
+    c->screen_samples = value > 1 ? value : 1; /* a sample count: never 0 (5.13) */
+    c->flags = gl_cap_flags();
+}
+
+/* Refuses a second init, a missing desc and a run without SDL's video:
+ * shared code starts it, as graphics.c:365 does; the backend never inits or
+ * quits SDL (backend.h init). */
+static bool gl_init_allowed(const clove_gfx_init_desc *desc) {
+    const char *why = gl.up   ? "the backend is up already"
+                      : !desc ? "no description"
+                      : !(SDL_WasInit(SDL_INIT_VIDEO) & SDL_INIT_VIDEO)
+                          ? "SDL's video is not initialised"
+                          : NULL;
+    if (why) {
+        gl_log("init: %s", why);
+    }
+    return why == NULL;
+}
+
+/* Must not leave a window behind on failure (backend.h). gl.up is set once
+ * GL is loaded, so the white texture (section 7) is made as a handle of
+ * this init. */
 static bool gl_api_init(const clove_gfx_init_desc *desc, struct SDL_Window **window) {
-    (void)desc;
     if (window) {
         *window = NULL;
     }
-    gl_not_implemented("init");
-    return false;
+    if (!gl_init_allowed(desc)) {
+        return false;
+    }
+    gl.flags = desc->flags;
+    gl.in_frame = false;
+    if (!gl_open_window(desc)) {
+        gl_api_shutdown();
+        return false;
+    }
+    gl_api_set_vsync(desc->swap_interval); /* graphics.c:409, before GL loads */
+    if (!gl_load()) {
+        gl_api_shutdown();
+        return false;
+    }
+    gl.epoch++; /* a new epoch, never 0: handles of an earlier init() stop calling GL */
+    gl.epoch += gl.epoch == 0;
+    gl.up = true;
+    gl_screen_setup(desc);
+    gl_query_caps();
+    if (!gl_white_init()) {
+        gl_log("init: no white texture; a draw without a texture samples none");
+    }
+    gl_default_state();
+    if (window) {
+        *window = gl.window;
+    }
+    return true;
 }
 
-static void gl_api_shutdown(void) { memset(&gl, 0, sizeof gl); }
+/* Master's order (graphics.c:426-433): the vertex array, the backend's own
+ * objects, the context, the window. The game's objects stay (backend.h):
+ * their GL names die with the context, and a later free only releases the
+ * struct (gl_owned()). Safe after a failed init: nothing calls GL unless it
+ * was made, and nothing is made before GL is loaded. Waiting for the GPU is
+ * the context's destruction. */
+static void gl_api_shutdown(void) {
+    uint32_t epoch = gl.epoch;
+    if (gl.context) {
+        if (gl.vao) {
+            glDeleteVertexArrays(1, &gl.vao);
+        }
+        gl_white_free();
+        gl_stream_free_all();
+        gl_offscreen_free();
+        SDL_GL_DestroyContext(gl.context);
+    }
+    if (gl.window) {
+        SDL_DestroyWindow(gl.window);
+    }
+    memset(&gl, 0, sizeof gl); /* up, in_frame and every handle: false, 0, NULL */
+    gl.epoch = epoch;
+}
 
-/* name "gl"; GL_VERSION, GL_SHADING_LANGUAGE_VERSION, GL_VENDOR,
- * GL_RENDERER; GL_MAX_TEXTURE_SIZE; max_texture_slots =
- * min(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, 16); max_anisotropy; screen
- * samples; flags (gl-plan.md: caps). Zeros while the backend is down. */
+/* Computed once in init (gl_query_caps); zeros but the name while down. */
 static void gl_api_caps(clove_gfx_caps *out) {
-    memset(out, 0, sizeof *out);
-    out->name = "gl";
+    if (out && gl.up) {
+        *out = gl.caps;
+    } else if (out) {
+        memset(out, 0, sizeof *out);
+        out->name = "gl";
+    }
 }
 
+/* graphics_updateViewport()'s offscreen part (graphics.c:735-744): the
+ * screen follows the window's pixels; shared code re-sends the viewport and
+ * the scissor. Master sized it in points, which are pixels without
+ * SDL_WINDOW_HIGH_PIXEL_DENSITY. A size of 0 (a minimised window) keeps the
+ * last one, as offscreen_resize() does. */
 static void gl_api_resize(int width, int height, int pixel_width, int pixel_height) {
     (void)width;
     (void)height;
-    (void)pixel_width;
-    (void)pixel_height;
-    gl_not_implemented("resize");
+    if (!gl.up || pixel_width <= 0 || pixel_height <= 0) {
+        return;
+    }
+    gl.screen_width = pixel_width;
+    gl.screen_height = pixel_height;
+    gl_offscreen_resize(pixel_width, pixel_height);
 }
 
+/* graphics_setVsync() (graphics.c:654-659): a hidden run keeps SDL's
+ * interval at 0 and remembers the one asked for. Master ignores a refusal
+ * (Xvfb's GLX has no swap control); this says it once. */
 static void gl_api_set_vsync(int interval) {
-    (void)interval;
-    gl_not_implemented("set_vsync");
+    static bool warned;
+    gl.swap_interval = interval;
+    if (!gl.context) {
+        return;
+    }
+    int sdl = (gl.flags & CLOVE_GFX_WINDOW_HIDDEN) ? 0 : interval;
+    if (!SDL_GL_SetSwapInterval(sdl) && !warned) {
+        warned = true;
+        gl_log("swap interval %d: %s (said once)", sdl, SDL_GetError());
+    }
 }
 
 /* ==== END SECTION 3 =========================================================================== */
 
 /* ==== SECTION 4: the screen (worker A) ======================================================== */
 
-/* Skeleton. Reproduces graphics.c:98-229 and offscreen.c whole. */
+/* What "the screen" is on GL: the window's framebuffer (0 on desktop, SDL's
+ * UIKit FBO on iOS), or in a hidden run whose window's own framebuffer does
+ * not keep what is drawn, an offscreen framebuffer built like it. Master's
+ * graphics.c:98-229 and offscreen.c, moved here whole; the helpers below the
+ * prototyped functions are this section's own.
+ *
+ * Why the hidden probe (master's comment, graphics.c:158-165): OpenGL leaves
+ * the pixels of a window that is not on screen undefined. macOS and Mesa
+ * keep them all the same, and then a frame drawn there is the frame the
+ * window would show, to the last bit. So the window's framebuffer is cleared
+ * to two colours in turn and each is read back; an incomplete framebuffer, a
+ * GL error or another colour, and the offscreen framebuffer stands in.
+ *
+ * Why the offscreen one is not the window's (offscreen.c:24-31): a driver
+ * may draw a window upside down underneath, so a pixel exactly on an edge
+ * can fall to the other triangle and smoothed edges' samples lie mirrored.
+ * Every pixel a shape covers whole comes out the same. */
 
-static bool gl_screen_init_hidden(void) { return false; }
+/* WGL reports the samples of a hidden window's framebuffer but does not
+ * resolve them (Mesa llvmpipe on Windows CI): there the offscreen
+ * framebuffer, with its explicit resolve, is always a hidden window's screen
+ * (graphics.c:197-205). */
+#ifdef SDL_PLATFORM_WINDOWS
+static const bool GLB_OWN_SCREEN_ALLOWED = false;
+#else
+static const bool GLB_OWN_SCREEN_ALLOWED = true;
+#endif
+
+/* The two colours of the probe (graphics.c:134). One that keeps nothing
+ * cannot give back both. */
+static const GLubyte GLB_PROBE_COLORS[][GLB_RGBA_BYTES] = {{UCHAR_MAX, 0, UCHAR_MAX, UCHAR_MAX},
+                                                           {0, UCHAR_MAX, 0, UCHAR_MAX}};
+
+/* graphics_clearTo() (graphics.c:136-143). */
+static void gl_probe_clear_to(const GLubyte *color) {
+    GLfloat c[GLB_RGBA_BYTES];
+    for (int k = 0; k < GLB_RGBA_BYTES; k++) {
+        c[k] = (GLfloat)color[k] / UCHAR_MAX;
+    }
+    glClearColor(c[0], c[1], c[2], c[GLB_RGBA_BYTES - 1]);
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+/* graphics_readsBack() (graphics.c:146-156): two corners and the middle. */
+static bool gl_probe_reads_back(const GLubyte *color, int width, int height) {
+    const int points[][2] = {{0, 0}, {width - 1, height - 1}, {width / 2, height / 2}};
+    for (size_t i = 0; i < sizeof points / sizeof points[0]; i++) {
+        GLubyte got[GLB_RGBA_BYTES] = {0};
+        glReadPixels(points[i][0], points[i][1], 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, got);
+        if (memcmp(got, color, GLB_RGBA_BYTES) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* graphics_ownScreenKeeps() (graphics.c:166-183), call for call. It ends
+ * clearing to master's background colour, which is still (0, 0, 0, 0) at
+ * that point of master's start-up; an incomplete framebuffer returns before
+ * that clear, as master's does. */
+static bool gl_own_screen_keeps(int width, int height) {
+    gl_clear_errors();
+    glBindFramebuffer(GL_FRAMEBUFFER, gl.window_fbo);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        return false;
+    }
+    glDisable(GL_SCISSOR_TEST);
+    bool kept = true;
+    for (size_t i = 0; i < sizeof GLB_PROBE_COLORS / sizeof GLB_PROBE_COLORS[0] && kept; i++) {
+        gl_probe_clear_to(GLB_PROBE_COLORS[i]);
+        kept = gl_probe_reads_back(GLB_PROBE_COLORS[i], width, height);
+    }
+    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    return kept && glGetError() == GL_NO_ERROR;
+}
+
+/* offscreen.c's allocate() (:52-55). */
+static void gl_offscreen_allocate(GLuint renderbuffer, int samples, GLenum format) {
+    glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, format, gl.offscreen.width,
+                                     gl.offscreen.height);
+}
+
+/* allocateAll() (:59-66): storage at the current size. A framebuffer keeps
+ * its attachments through this; only their contents go. */
+static void gl_offscreen_allocate_all(void) {
+    gl_offscreen_allocate(gl.offscreen.color, gl.offscreen.samples, GL_RGBA8);
+    gl_offscreen_allocate(gl.offscreen.depth_stencil, gl.offscreen.samples, GL_DEPTH24_STENCIL8);
+    if (gl.offscreen.resolve_color) {
+        gl_offscreen_allocate(gl.offscreen.resolve_color, 0, GL_RGBA8);
+    }
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+}
+
+/* attach() (:69-81): attaches and checks through the draw binding, which
+ * it puts back. */
+static bool gl_offscreen_attach(GLuint fbo, GLuint color, GLuint depth_stencil) {
+    GLint previous = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &previous);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+    glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+    if (depth_stencil) {
+        glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                                  depth_stencil);
+    }
+    GLenum status = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)previous);
+    return status == GL_FRAMEBUFFER_COMPLETE;
+}
+
+/* build() (:97-117): RGBA8 and DEPTH24_STENCIL8 at `samples` (at least
+ * the 16 and 8 bits the window asks for), and a single-sampled resolve copy
+ * when samples > 0. */
+static bool gl_offscreen_build(int width, int height, int samples) {
+    gl.offscreen.width = width;
+    gl.offscreen.height = height;
+    gl.offscreen.samples = samples;
+    glGenFramebuffers(1, &gl.offscreen.fbo);
+    glGenRenderbuffers(1, &gl.offscreen.color);
+    glGenRenderbuffers(1, &gl.offscreen.depth_stencil);
+    if (samples > 0) {
+        glGenFramebuffers(1, &gl.offscreen.resolve_fbo);
+        glGenRenderbuffers(1, &gl.offscreen.resolve_color);
+    }
+    gl_offscreen_allocate_all();
+    bool ok = gl_offscreen_attach(gl.offscreen.fbo, gl.offscreen.color, gl.offscreen.depth_stencil);
+    if (ok && samples > 0) {
+        ok = gl_offscreen_attach(gl.offscreen.resolve_fbo, gl.offscreen.resolve_color, 0);
+    }
+    if (!ok) {
+        gl_offscreen_free();
+    }
+    return ok;
+}
+
+/* offscreen_create() (:119-127): samples clamped to GL_MAX_SAMPLES. False,
+ * with nothing left behind, when the driver cannot. */
+static bool gl_offscreen_create(int width, int height, int samples) {
+    GLint most = 0;
+    glGetIntegerv(GL_MAX_SAMPLES, &most);
+    if (samples > most) {
+        samples = most;
+    }
+    gl_offscreen_free();
+    return gl_offscreen_build(width, height, samples > 0 ? samples : 0);
+}
+
+/* graphics_initHiddenScreen() (graphics.c:212-229) without what stays in
+ * shared code (the .app warning, the refresh rate for pacing). GL_SAMPLES
+ * is asked of the window's framebuffer while it is still the one bound. */
+static bool gl_screen_init_hidden(void) {
+    const int w = gl.screen_width;
+    const int h = gl.screen_height;
+    GLint samples = 0;
+    glGetIntegerv(GL_SAMPLES, &samples);
+    bool own = GLB_OWN_SCREEN_ALLOWED && !(gl.flags & CLOVE_GFX_WINDOW_OFFSCREEN) &&
+               gl_own_screen_keeps(w, h);
+    bool made = own || gl_offscreen_create(w, h, samples) || gl_offscreen_create(w, h, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, gl_screen_draw_fbo());
+    /* Master's line, on stdout: whoever reads the log learns that the run
+     * was hidden and on which screen (tests/run_3d.sh greps it). */
+    printf("Hidden window (CLOVE_HIDDEN): frames drawn %s, %d samples\n",
+           own ? "in the window's own framebuffer" : "offscreen", (int)samples);
+    return made;
+}
 
 static GLuint gl_screen_draw_fbo(void) {
     return gl.offscreen.fbo ? gl.offscreen.fbo : gl.window_fbo;
 }
 
-static GLuint gl_screen_read_fbo(void) { return gl_screen_draw_fbo(); }
+/* What the resolve changes and puts back (offscreen.c:145-153). A blit is
+ * clipped by the scissor test, and drivers differ on whether the colour mask
+ * applies to it, so both are off for it. */
+typedef struct {
+    GLint draw;
+    GLint read;
+    GLboolean scissor;
+    GLboolean mask[GLB_RGBA_BYTES];
+} gl_resolve_state;
 
-static void gl_offscreen_resize(int width, int height) {
-    (void)width;
-    (void)height;
+/* save(), the blit of resolve() and restore() (offscreen.c:155-182), from
+ * `from` into the single-sampled `into`, both w x h. */
+static void gl_resolve_into(GLuint from, GLuint into, int w, int h) {
+    gl_resolve_state s;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &s.draw);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &s.read);
+    s.scissor = glIsEnabled(GL_SCISSOR_TEST);
+    glGetBooleanv(GL_COLOR_WRITEMASK, s.mask);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, from);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, into);
+    glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (s.scissor) {
+        glEnable(GL_SCISSOR_TEST);
+    }
+    glColorMask(s.mask[0], s.mask[1], s.mask[2], s.mask[GLB_RGBA_BYTES - 1]);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)s.read);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)s.draw);
 }
 
-static void gl_offscreen_free(void) {}
+/* offscreen_readFramebuffer() (offscreen.c:184-190) for the offscreen
+ * screen. On ES with SDL's MSAA FBO, the resolve ios-port's screenshot did
+ * (graphics.c:1128-1142: ES cannot read a multisampled framebuffer) into
+ * SDL's own resolve FBO, which the swap is about to overwrite with the same
+ * resolve; through the same save and restore as the offscreen one, since a
+ * blit is scissored there too. Elsewhere glReadPixels resolves the window's
+ * samples by itself. */
+static GLuint gl_screen_read_fbo(void) {
+    if (gl.offscreen.fbo) {
+        if (!gl.offscreen.resolve_fbo) {
+            return gl.offscreen.fbo;
+        }
+        gl_resolve_into(gl.offscreen.fbo, gl.offscreen.resolve_fbo, gl.offscreen.width,
+                        gl.offscreen.height);
+        return gl.offscreen.resolve_fbo;
+    }
+#ifdef CLOVE_ES
+    if (gl.window_resolve_fbo) {
+        gl_resolve_into(gl.window_fbo, gl.window_resolve_fbo, gl.screen_width, gl.screen_height);
+        return gl.window_resolve_fbo;
+    }
+#endif
+    return gl.window_fbo;
+}
+
+/* offscreen_resize() (offscreen.c:129-139). */
+static void gl_offscreen_resize(int width, int height) {
+    if (!gl.offscreen.fbo || width <= 0 || height <= 0) {
+        return;
+    }
+    if (width != gl.offscreen.width || height != gl.offscreen.height) {
+        gl.offscreen.width = width;
+        gl.offscreen.height = height;
+        gl_offscreen_allocate_all();
+    }
+}
+
+/* offscreen_free() (offscreen.c:85-95): calls into GL only when there is
+ * something to free, so a start whose GL never loaded shuts down through
+ * here too. */
+static void gl_offscreen_free(void) {
+    if (!gl.offscreen.fbo && !gl.offscreen.color && !gl.offscreen.depth_stencil) {
+        return;
+    }
+    glDeleteFramebuffers(1, &gl.offscreen.fbo);
+    glDeleteFramebuffers(1, &gl.offscreen.resolve_fbo);
+    glDeleteRenderbuffers(1, &gl.offscreen.color);
+    glDeleteRenderbuffers(1, &gl.offscreen.depth_stencil);
+    glDeleteRenderbuffers(1, &gl.offscreen.resolve_color);
+    memset(&gl.offscreen, 0, sizeof gl.offscreen);
+}
 
 /* ==== END SECTION 4 =========================================================================== */
 
 /* ==== SECTION 5: frame and readback (worker A) ================================================ */
 
-/* Skeleton. Reproduces graphics.c:458-488 (the swap) and 1031-1057 (the
- * readback, flipped rows), and backend.h's device_projection. */
+/* Master's swap (graphics.c:458-488) and screen readback (:1031-1057), and
+ * backend.h's device_projection. The helpers below the prototyped functions
+ * are this section's own. */
 
-static void gl_api_begin_frame(void) {}
+/* GL has no frame to open: the bound target persists (spec 5.7), so
+ * nothing is rebound. Only stream_alloc() (section 6) asks whether a frame
+ * is open. */
+static void gl_api_begin_frame(void) { gl.in_frame = true; }
 
+/* PRESENT and OFFSCREEN both swap, as graphics_swap() and
+ * graphics_presentHidden() do: a hidden run's interval is already 0
+ * (set_vsync), and the swap is where macOS and Mesa make a hidden window's
+ * own framebuffer follow a new size. Its CPU wait stays in shared code. */
 static void gl_api_end_frame(clove_gfx_frame_end how) {
+    static bool warned;
     (void)how;
-    gl_not_implemented("end_frame");
+    gl.in_frame = false;
+    if (!gl.up) {
+        return;
+    }
+    gl_check("the end of a frame");
+    if (!SDL_GL_SwapWindow(gl.window) && !warned) {
+        warned = true;
+        gl_log("SDL_GL_SwapWindow: %s (said once)", SDL_GetError());
+    }
+    gl_stream_rewind();
 }
 
+/* rect inside the target, of at least one pixel. */
+static bool gl_read_rect_ok(const clove_gfx_target *target, const clove_gfx_rect *r) {
+    int w = 0;
+    int h = 0;
+    gl_target_size(target, &w, &h);
+    return r->x >= 0 && r->y >= 0 && r->w > 0 && r->h > 0 && r->x <= w - r->w && r->y <= h - r->h;
+}
+
+/* GL hands rows back bottom-up; the screen's are flipped in place, top row
+ * first (graphics.c:1052-1054), through `swap`, one row. */
+static void gl_flip_rows(unsigned char *rgba, int w, int h, unsigned char *swap) {
+    size_t row = (size_t)w * GLB_RGBA_BYTES;
+    for (int y = 0; y < h / 2; y++) {
+        unsigned char *top = rgba + (size_t)y * row;
+        unsigned char *bottom = rgba + (size_t)(h - 1 - y) * row;
+        memcpy(swap, top, row);
+        memcpy(top, bottom, row);
+        memcpy(bottom, swap, row);
+    }
+}
+
+/* graphics_readScreen()'s GL calls (graphics.c:1045-1050), for any target
+ * and rect: the READ binding saved, the target bound for reading (the
+ * screen resolved first where it has to be, section 4), the pack alignment
+ * 1, the read, the binding put back. The screen's rect is flipped to GL's
+ * bottom-up rows (y = H - y - h, H the screen's height: the same H as the
+ * scissor's and viewport's, section 8) and its rows are flipped after; a
+ * canvas's FBO row 0 is its row 0, so neither. Mid-frame GL finishes what
+ * was drawn before it reads, and drawing goes on after. */
 static bool gl_api_read_pixels(clove_gfx_target *target, const clove_gfx_rect *rect,
                                unsigned char *rgba) {
-    (void)target;
-    (void)rect;
-    (void)rgba;
-    gl_not_implemented("read_pixels");
-    return false;
+    if (!gl.up || !rect || !rgba || (target && !gl_owned(target->epoch)) ||
+        !gl_read_rect_ok(target, rect)) {
+        return false;
+    }
+    const bool screen = target == CLOVE_GFX_SCREEN;
+    const int y = screen ? gl.screen_height - rect->y - rect->h : rect->y;
+    unsigned char *swap = screen ? malloc((size_t)rect->w * GLB_RGBA_BYTES) : NULL;
+    if (screen && !swap) {
+        gl_log("read_pixels: no memory for a row of %d pixels", rect->w);
+        return false;
+    }
+    GLint previous = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previous);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, screen ? gl_screen_read_fbo() : gl_target_fbo(target));
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(rect->x, y, rect->w, rect->h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)previous);
+    gl_check("read_pixels");
+    if (screen) {
+        gl_flip_rows(rgba, rect->w, rect->h, swap);
+    }
+    free(swap);
+    return true;
 }
 
 /* GL: a canvas gets row 1 negated (elements 1, 5, 9 and 13), exactly
@@ -620,7 +1255,13 @@ static void gl_api_device_projection(const float projection[CLOVE_GFX_MAT4_FLOAT
     }
 }
 
-static void gl_api_finish(void) { gl_not_implemented("finish"); }
+/* Submits everything and waits for it (spec 5.7: ios-port's glFinish when
+ * the app goes to the background). */
+static void gl_api_finish(void) {
+    if (gl.up) {
+        glFinish();
+    }
+}
 
 /* ==== END SECTION 5 =========================================================================== */
 

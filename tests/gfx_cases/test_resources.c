@@ -986,7 +986,7 @@ static void owned_draw(gfx_test *t, const owned *o) {
  * a free after it destroys at once, never twice; a colour freed while its
  * canvas lived goes with the shutdown. */
 static bool test_free_after_shutdown(gfx_test *t) {
-    clove_gfx_init_desc desc = {"gfx_test", GT_WIDTH, GT_HEIGHT, CLOVE_GFX_WINDOW_HIDDEN, 0, 0};
+    clove_gfx_init_desc desc = {"gfx_test", GT_WIDTH, GT_HEIGHT, gt_hidden_flags(), 0, 0};
     struct SDL_Window *window = NULL;
     owned o;
     if (!owned_make(t, &o)) {
