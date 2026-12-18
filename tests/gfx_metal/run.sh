@@ -20,7 +20,7 @@ if [ "$(uname)" != Darwin ]; then
     exit 1
 fi
 
-[ -f "$build/CMakeCache.txt" ] || cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Release
+[ -f "$build/CMakeCache.txt" ] || cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCLOVE_GFX_METAL=ON
 cmake --build "$build" --target gfx_metal_test -j "$(sysctl -n hw.ncpu)"
 
 out="$build/gfx_metal_out"

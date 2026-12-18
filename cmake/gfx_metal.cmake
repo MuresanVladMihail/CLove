@@ -16,12 +16,9 @@
 # tests/gfx_metal. It is not linked into clove yet: shared code goes behind the
 # interface in phase 0b-c, and backend.c's registry names clove_gfx_metal then.
 
-if(APPLE)
-    set(CLOVE_GFX_METAL_DEFAULT ON)
-else()
-    set(CLOVE_GFX_METAL_DEFAULT OFF)
-endif()
-option(CLOVE_GFX_METAL "Metal graphics backend (Apple only)" ${CLOVE_GFX_METAL_DEFAULT})
+# Off by default until phase 2 makes Metal the default on Apple (spec 4);
+# -DCLOVE_GFX_METAL=ON builds it (tests/gfx_metal/run.sh and CI do).
+option(CLOVE_GFX_METAL "Metal graphics backend (Apple only)" OFF)
 
 if(CLOVE_GFX_METAL AND NOT APPLE)
     message(FATAL_ERROR "CLOVE_GFX_METAL is for macOS and iOS only; turn it off here")

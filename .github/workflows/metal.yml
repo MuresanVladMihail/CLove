@@ -26,7 +26,7 @@ jobs:
       SDL_AUDIO_DRIVER: dummy
     steps:
       - uses: actions/checkout@v6
-      - run: cmake -S . -B build/metal -DCMAKE_BUILD_TYPE=Release
+      - run: cmake -S . -B build/metal -DCMAKE_BUILD_TYPE=Release -DCLOVE_GFX_METAL=ON
       - run: cmake --build build/metal --target gfx_metal_test -j 4
       - name: The backend's cases, under the debug layer
         run: |

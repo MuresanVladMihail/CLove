@@ -2477,9 +2477,14 @@ typedef struct {
     bool free_color;
 } metal_target_entry;
 
-/* MIP_NONE, CLAMP and a bias of 0 are the zero values. */
-static const clove_gfx_sampler METAL_SAMPLER_DEFAULT = {
-    .min = CLOVE_GFX_FILTER_LINEAR, .mag = CLOVE_GFX_FILTER_LINEAR, .max_anisotropy = 1.0f};
+/* What GL leaves when CLove sets nothing (backend.h, spec 5.11): canvases and
+ * a font's first glyph page set only their filters and sample with GL's
+ * default REPEAT. */
+static const clove_gfx_sampler METAL_SAMPLER_DEFAULT = {.min = CLOVE_GFX_FILTER_LINEAR,
+                                                        .mag = CLOVE_GFX_FILTER_LINEAR,
+                                                        .wrap_u = CLOVE_GFX_WRAP_REPEAT,
+                                                        .wrap_v = CLOVE_GFX_WRAP_REPEAT,
+                                                        .max_anisotropy = 1.0f};
 
 static metal_sampler_entry metal_samplers[METAL_SAMPLER_CACHE];
 static int metal_sampler_count;
