@@ -108,6 +108,27 @@ jobs:
       - run: $CC --version
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check.sh --2d
 
+  # The Lua backend (-DUSE_LUA=ON; FH is the default). No other job builds it,
+  # and it stopped compiling when SDL went to 3 without anyone noticing. This
+  # builds it on its own and runs tests/lua, a smoke test, under Xvfb.
+  lua:
+    name: lua backend (linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SDL_AUDIODRIVER: dummy
+      SDL_VIDEODRIVER: x11
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install desktop and software OpenGL dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
+      - run: cmake -S . -B build/lua -DUSE_LUA=ON -DUSE_FH=OFF -DCLOVE_3D=OFF -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/lua --target clove -j 4
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tests/lua/run.sh build/lua/clove
+
   # macOS on Apple Silicon and on Intel: Apple clang, Cocoa and the system
   # OpenGL framework, the whole suite in a real window.
   macos:

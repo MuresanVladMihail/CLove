@@ -11,6 +11,32 @@ version 0.8.0 not yet released
 	message box and exit code 1 instead of a segmentation fault.
 	tools/check.sh draws tests/fh/test_graphics_2d_render.fh on EGL and
 	checks the pixels, and checks the message under Mesa limited to GL 3.2.
+* removed: src/3rdparty/Chipmunk2D (6.0.0) and src/3rdparty/zlib (1.2.10),
+	and their files in licenses/. Neither was built: CMakeLists.txt only
+	had them in a comment, "kept for reference", since Box2D replaced
+	Chipmunk2D. Both had newer major versions upstream (Chipmunk2D 7.0.3,
+	zlib 1.4), and updating code that nothing compiles would only have made
+	it look maintained. FreeType, PhysFS and stb_image keep their own
+	inflate code and are unaffected. Git history keeps both folders.
+* deprecated: the Lua backend (-DUSE_LUA=ON). It still builds, and CI checks
+	that, but it gets no new work; CMake warns when it is enabled. FH is CLove's
+	scripting language.
+* changed: the Lua backend (-DUSE_LUA=ON) embeds Lua 5.5.1 (August 2026); it
+	was Lua 5.1.5, from 2012. src/3rdparty/lua is Lua's src/ unmodified,
+	plus its doc/ and README. The 5.1 copy had one real local change: main()
+	commented out in lua.c and luac.c. CMake now leaves those two files out
+	of the library instead. Scripts get what Lua 5.2 to 5.5 brought
+	(integers, utf8, goto, integer division, the "global" declaration) and
+	lose what they removed: setfenv, module, unpack (now table.unpack),
+	loadstring (now load). Numbers keep working as they did: a binding
+	that takes an integer truncates 127.5 to 127, as on 5.1, instead of
+	reading 0 or raising "number has no integer representation".
+* fixed: the Lua backend did not build. lua_mainactivity.c still used SDL 2's
+	window and key events, GCC 10 and later refused event.h's two variables
+	(each file got its own definition), and at exit SDL_Quit() closed the
+	audio devices before audio_close(), which then crashed. tests/lua is a
+	smoke test for it, and the CI job "lua backend (linux)" builds the
+	backend and runs it.
 * fixed: keys and clicks a game received while its 2D editor was switched
 	off were parked anyway and replayed on the first frame after F1, so a
 	player's E flipped the Tiles tool's erase switch, T / N / V changed the
