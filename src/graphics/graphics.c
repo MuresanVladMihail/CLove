@@ -505,6 +505,7 @@ void graphics_shutdown() {
     svg_shutdown();
 
     if (moduleData.hasWindow) {
+        graphics_image_shutdown(); /* the images' quad, while the backend is up */
         clove_gfx_stop(); /* its vertex array, screen, context and the window */
         moduleData.window = NULL;
     }

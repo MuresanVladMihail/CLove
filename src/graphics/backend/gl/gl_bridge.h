@@ -20,6 +20,10 @@
  * init()), for image.c's and font.c's raw draws of canvases. */
 unsigned int clove_gfx_gl_texture_name(const clove_gfx_texture *texture);
 
+/* The GL buffer name of a backend buffer (0 for NULL or one of an earlier
+ * init()), for batch.c's, mesh.c's and image.c's raw draws. */
+unsigned int clove_gfx_gl_buffer_name(const clove_gfx_buffer *buffer);
+
 /* The one vertex array the backend binds for its draws (master's default
  * VAO), for mesh.c's and batch.c's raw draws. */
 unsigned int clove_gfx_gl_vertex_array(void);

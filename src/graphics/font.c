@@ -24,6 +24,8 @@
 #include "../include/graphics.h"
 #include "../include/shader.h"
 #include "../include/batch.h"
+#include "backend/backend.h"
+#include "backend/gl/gl_bridge.h" /* bridge: until 0c step 8 (a page's GL name) */
 #include "vera_ttf.c"
 
 #include FT_GLYPH_H
@@ -55,34 +57,46 @@ void graphics_font_init() {
     moduleData.batches = NULL;
 }
 
+/* A new page: zeros (transparent black: the padding around each glyph is
+ * never written and is sampled at the glyph's edges), linear, GL's REPEAT
+ * wrap. A page after the first takes its predecessor's filter without mips
+ * and with anisotropy 1, through setFilter(), as master made it. */
 static void graphics_GlyphMap_newTexture(graphics_GlyphMap *map) {
-    GLuint *newTextures = realloc(map->textures, sizeof(GLuint) * (map->numTextures + 1));
-    if (!newTextures) {
+    int n = map->numTextures;
+    struct clove_gfx_texture **textures = realloc(map->textures, sizeof(*textures) * (n + 1));
+    if (textures) {
+        map->textures = textures;
+    }
+    graphics_Filter *filters = textures ? realloc(map->filters, sizeof(*filters) * (n + 1)) : NULL;
+    if (filters) {
+        map->filters = filters;
+    }
+    unsigned char *stale = filters ? realloc(map->mipmapsStale, (size_t)n + 1) : NULL;
+    if (stale) {
+        map->mipmapsStale = stale;
+    }
+    if (!stale) {
         clove_error("Error, could not allocate memory for new glyph texture!\n");
         return;
     }
-    map->textures = newTextures;
-
-    GLuint tex = 0;
-    glGenTextures(1, &tex);
-    map->textures[map->numTextures] = tex;
-
-    glBindTexture(GL_TEXTURE_2D, tex);
-
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, map->textureWidth, map->textureHeight, 0,
-                 GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-    if (map->numTextures > 0) {
-        GLuint prevTex = map->textures[map->numTextures - 1];
-        GLuint newTex = map->textures[map->numTextures];
-        graphics_Filter filter;
-        graphics_Texture_getFilter(prevTex, &filter);
+    const clove_gfx_texture_desc desc = {
+        map->textureWidth, map->textureHeight, CLOVE_GFX_FORMAT_RGBA8, false, false, NULL};
+    struct clove_gfx_texture *page = clove_gfx ? clove_gfx->texture_new(&desc) : NULL;
+    if (!page) {
+        clove_error("Error, could not make a %dx%d glyph page!\n", map->textureWidth,
+                    map->textureHeight);
+        return;
+    }
+    map->gfx = clove_gfx;
+    map->textures[n] = page;
+    map->filters[n] = graphics_Texture_newFilter;
+    map->mipmapsStale[n] = 0;
+    if (n > 0) {
+        graphics_Filter filter = map->filters[n - 1];
         filter.mipmapMode = graphics_FilterMode_none;
         filter.maxAnisotropy = 1.0f;
-        graphics_Texture_setFilter(newTex, &filter, map->textureWidth, map->textureHeight);
+        graphics_Wrap wrap;
+        graphics_Texture_setFilter(page, &filter, &map->filters[n], &wrap);
     }
     ++map->numTextures;
     graphics_checkGLError("glyph page");
@@ -153,38 +167,51 @@ static graphics_Glyph const *graphics_Font_findGlyph(graphics_Font *font, unsign
         font->glyphs.currentRowHeight = GlyphTexturePadding;
     }
 
+    // A full page: a new one, and the cursor at its start. When no page could
+    // be made the glyph gets none and the cursor stays: it must not overwrite
+    // the glyphs of the last page.
+    bool noPage = font->glyphs.numTextures == 0;
     if (font->glyphs.currentY + GlyphTexturePadding + b.rows > font->glyphs.textureHeight) {
-        font->glyphs.currentX = GlyphTexturePadding;
-        font->glyphs.currentY = GlyphTexturePadding;
-        font->glyphs.currentRowHeight = GlyphTexturePadding;
+        int pages = font->glyphs.numTextures;
         graphics_GlyphMap_newTexture(&font->glyphs);
+        noPage = font->glyphs.numTextures == pages;
+        if (!noPage) {
+            font->glyphs.currentX = GlyphTexturePadding;
+            font->glyphs.currentY = GlyphTexturePadding;
+            font->glyphs.currentRowHeight = GlyphTexturePadding;
+        }
     }
 
-    // TODO: create new texture if current texture is full
-
-    // Bind current texture and upload data to the appropriate position.
-    // This assumes pixel unpack alignment is set to 1 (glPixelStorei)
-    glBindTexture(GL_TEXTURE_2D, font->glyphs.textures[font->glyphs.numTextures - 1]);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexSubImage2D(GL_TEXTURE_2D, 0,
-                    font->glyphs.currentX, font->glyphs.currentY,
-                    b.width, b.rows,
-                    GL_RGBA, GL_UNSIGNED_BYTE, buf);
+    // Upload the glyph into the current page. An empty glyph (a space) has
+    // no pixels; a page with a mip filter builds its chain again before the
+    // next draw (loadGlyphs()).
+    int page = noPage ? -1 : font->glyphs.numTextures - 1;
+    if (page >= 0 && b.width > 0 && b.rows > 0 && buf && clove_gfx &&
+        font->glyphs.gfx == clove_gfx) {
+        const clove_gfx_rect rect = {font->glyphs.currentX, font->glyphs.currentY, (int)b.width,
+                                     (int)b.rows};
+        clove_gfx->texture_write(font->glyphs.textures[page], &rect, buf);
+        font->glyphs.mipmapsStale[page] =
+            font->glyphs.filters[page].mipmapMode != graphics_FilterMode_none;
+    }
 
     // Store geometric information for the glyph
     newGlyph->code = unicode;
     newGlyph->bearingX = font->face->glyph->metrics.horiBearingX >> 6;
     newGlyph->bearingY = font->face->glyph->metrics.horiBearingY >> 6;
     newGlyph->advance = font->face->glyph->metrics.horiAdvance >> 6;
-    newGlyph->textureIdx = font->glyphs.numTextures - 1;
+    newGlyph->textureIdx = page;
     newGlyph->textureCoords.x = (float) font->glyphs.currentX / (float) font->glyphs.textureWidth;
     newGlyph->textureCoords.y = (float) font->glyphs.currentY / (float) font->glyphs.textureHeight;
     newGlyph->textureCoords.w = (float) b.width / (float) font->glyphs.textureWidth;
     newGlyph->textureCoords.h = (float) b.rows / (float) font->glyphs.textureHeight;
 
     // Advance to render position for next glyph
-    font->glyphs.currentX += b.width + GlyphTexturePadding;
-    font->glyphs.currentRowHeight = max(font->glyphs.currentRowHeight, b.rows + GlyphTexturePadding);
+    if (!noPage) {
+        font->glyphs.currentX += b.width + GlyphTexturePadding;
+        font->glyphs.currentRowHeight =
+            max(font->glyphs.currentRowHeight, b.rows + GlyphTexturePadding);
+    }
 
     CLOVE_SAFE_FREE(buf);
     FT_Done_Glyph(g);
@@ -233,8 +260,12 @@ int graphics_Font_new(graphics_Font *dst, char const *filename, int ptsize) {
             (FT_MulFix(dst->face->bbox.yMax - dst->face->bbox.yMin, m->y_scale) >> FixedPointBits) +
             2;
         long need = (w > h ? w : h) + 2 * GlyphTexturePadding;
-        GLint maxSize = 0;
-        glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
+        int maxSize = 0;
+        if (clove_gfx) {
+            clove_gfx_caps caps;
+            clove_gfx->caps(&caps);
+            maxSize = caps.max_texture_size;
+        }
         while (dst->glyphs.textureWidth < need && dst->glyphs.textureWidth * 2 <= maxSize) {
             dst->glyphs.textureWidth *= 2;
             dst->glyphs.textureHeight *= 2;
@@ -271,6 +302,16 @@ static void loadGlyphs(graphics_Font *font, char const *text) {
     uint32_t cp;
     while ((cp = utf8_scan(&text))) {
         graphics_Font_findGlyph(font, cp);
+    }
+    /* A page that got glyphs since its mip chain was built builds it again
+     * (master left the chain as it was: the new glyphs sampled stale levels;
+     * docs 5.14). */
+    graphics_GlyphMap *map = &font->glyphs;
+    for (int i = 0; i < map->numTextures; i++) {
+        if (map->mipmapsStale[i] && map->gfx == clove_gfx) {
+            graphics_Texture_refreshMipmaps(map->textures[i], &map->filters[i]);
+        }
+        map->mipmapsStale[i] = 0;
     }
 }
 
@@ -311,7 +352,8 @@ static bool prepareBatches(graphics_Font *font, size_t chars) {
             graphics_Batch_clear(batch);
         }
         graphics_Image *img = (graphics_Image *) batch->texture;
-        img->texID = font->glyphs.textures[i];
+        img->texture = font->glyphs.textures[i];
+        img->texID = clove_gfx_gl_texture_name(font->glyphs.textures[i]); /* bridge: until 0c */
         img->width = font->glyphs.textureWidth;
         img->height = font->glyphs.textureHeight;
     }
@@ -339,8 +381,11 @@ void graphics_Font_render(graphics_Font *font, char const *text, int px, int py,
             continue;
         }
 
-        graphics_Batch_add(&moduleData.batches[glyph->textureIdx], &glyph->textureCoords, x + glyph->bearingX,
-                           y - glyph->bearingY, 0, 1, 1, 0, 0, 0, 0);
+        /* A glyph without a page draws nothing. */
+        if (glyph->textureIdx >= 0) {
+            graphics_Batch_add(&moduleData.batches[glyph->textureIdx], &glyph->textureCoords,
+                               x + glyph->bearingX, y - glyph->bearingY, 0, 1, 1, 0, 0, 0, 0);
+        }
 
         x += glyph->advance;
     }
@@ -416,8 +461,11 @@ void graphics_Font_printf(graphics_Font *font, char const *text, int px, int py,
         uint32_t cp;
         while ((cp = utf8_scan(&p))) {
             graphics_Glyph const *glyph = graphics_Font_findGlyph(font, cp);
-            graphics_Batch_add(&moduleData.batches[glyph->textureIdx], &glyph->textureCoords,
-                               x + glyph->bearingX, y - glyph->bearingY, 0, 1, 1, 0, 0, 0, 0);
+            /* A glyph without a page draws nothing. */
+            if (glyph->textureIdx >= 0) {
+                graphics_Batch_add(&moduleData.batches[glyph->textureIdx], &glyph->textureCoords,
+                                   x + glyph->bearingX, y - glyph->bearingY, 0, 1, 1, 0, 0, 0, 0);
+            }
             x += glyph->advance;
         }
 
@@ -462,19 +510,31 @@ int graphics_Font_getWidth(graphics_Font *font, char const *line) {
 }
 
 void graphics_Font_setFilter(graphics_Font *font, graphics_Filter const *filter) {
-    for (int i = 0; i < font->glyphs.numTextures; i++) {
-        graphics_Texture_setFilter(font->glyphs.textures[i], filter, font->glyphs.textureWidth,
-                                   font->glyphs.textureHeight);
+    graphics_GlyphMap *map = &font->glyphs;
+    for (int i = 0; i < map->numTextures; i++) {
+        graphics_Wrap wrap;
+        graphics_Texture_setFilter(map->gfx == clove_gfx ? map->textures[i] : NULL, filter,
+                                   &map->filters[i], &wrap);
+        map->mipmapsStale[i] = 0;
     }
 }
 
+/* Page 0's, as master read it back. */
 void graphics_Font_getFilter(graphics_Font *font, graphics_Filter *filter) {
-    graphics_Texture_getFilter(font->glyphs.textures[0], filter);
+    *filter = font->glyphs.numTextures > 0 ? font->glyphs.filters[0] : graphics_Texture_newFilter;
 }
 
+/* The pages go back to the backend that made them, which frees them without
+ * GL after a shutdown (backend.h). */
 void graphics_GlyphMap_free(graphics_GlyphMap *map) {
-    glDeleteTextures(map->numTextures, map->textures);
+    for (int i = 0; i < map->numTextures && map->gfx; i++) {
+        map->gfx->texture_free(map->textures[i]);
+    }
+    map->numTextures = 0;
+    map->gfx = NULL;
     CLOVE_SAFE_FREE(map->textures);
+    CLOVE_SAFE_FREE(map->filters);
+    CLOVE_SAFE_FREE(map->mipmapsStale);
 }
 
 void graphics_Font_free(graphics_Font *obj) {

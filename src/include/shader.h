@@ -30,10 +30,19 @@ typedef struct {
     void *extra;
 } graphics_ShaderUniformInfo;
 
+struct graphics_TextureRef;
+
+/* An extra sampler's unit and the image texture it samples: the image's
+ * shared name (image.h graphics_TextureRef), which follows the image to a
+ * new texture and goes to 0 when the image is freed. */
 typedef struct {
     int unit;
-    GLuint boundTexture;
+    struct graphics_TextureRef *texture;
 } graphics_ShaderTextureUnitInfo;
+
+/* Points a unit at an image's texture (NULL: none), holding its name. */
+void graphics_ShaderTextureUnit_set(graphics_ShaderTextureUnitInfo *unit,
+                                    struct graphics_TextureRef *texture);
 
 typedef struct {
     // These are regularly needed on a per-drawcall basis.
@@ -127,5 +136,5 @@ void graphics_Shader_sendBooleanVectors(graphics_Shader *shader, graphics_Shader
 void graphics_Shader_sendFloatMatrices(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, int count,
                                        float const *numbers);
 
-void graphics_Shader_sendTexture(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, GLuint texture);
-
+void graphics_Shader_sendTexture(graphics_Shader *shader, graphics_ShaderUniformInfo const *info,
+                                 struct graphics_TextureRef *texture);

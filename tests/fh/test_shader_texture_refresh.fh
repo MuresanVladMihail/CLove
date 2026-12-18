@@ -1,0 +1,57 @@
+# A shader sent an image samples the image's texture as it is when the shader
+# draws, not as it was when it was sent. A refresh with data of another size
+# makes the image a new texture (the graphics backend cannot resize one in
+# place, as GL re-specified the old one); the shader's texture unit follows
+# it. The image is drawn red, then refreshed green at another size: the
+# shader must sample green.
+
+let T = {"frame": 0, "shader": null, "img": null, "white": null};
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn is(p, r, g, b) {
+    return math_abs(p[0] - r) <= 3 && math_abs(p[1] - g) <= 3 && math_abs(p[2] - b) <= 3;
+}
+
+fn filled(w, h, r, g, b) {
+    let d = love.graphics.newImageData(w, h);
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            love.image.setPixel(d, x, y, r, g, b, 255);
+        }
+    }
+    return d;
+}
+
+fn love_load() {
+    T.shader = love.graphics.newShader(
+        "extern Image other;" +
+        "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen) {" +
+        "  return vec4(Texel(other, vec2(0.5, 0.5)).rgb, 1.0);" +
+        "}");
+    check(T.shader != null, "the shader compiles");
+    T.img = love.graphics.newImage(filled(4, 4, 255, 0, 0));
+    love.shader.sendTexture(T.shader, "other", T.img);
+    love.image.refresh(T.img, filled(8, 2, 0, 255, 0));
+    T.white = love.graphics.newImage(filled(1, 1, 255, 255, 255));
+    return T;
+}
+
+fn love_draw(s) {
+    T.frame++;
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.setShader(T.shader);
+    love.graphics.draw(T.white, 20, 20, 0, 40, 40);
+    love.graphics.setShader(null);
+
+    if (T.frame == 2) {
+        love.graphics.captureScreenshot("shader_texture_refresh.png");
+        let shot = love.graphics.newImage("shader_texture_refresh.png");
+        check(is(love.image.getPixel(shot, 40, 40), 0, 255, 0),
+              "the shader samples the refreshed image");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

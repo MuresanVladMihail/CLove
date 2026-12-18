@@ -412,18 +412,19 @@ static int fn_love_image_setWrap(struct fh_program *prog,
     const char *horMode = fh_get_string(&args[1]);
     const char *verMode = fh_get_string(&args[2]);
 
+    // An unknown mode used to leave the field uninitialised and send it to GL.
     graphics_Wrap wrap;
-
-    if (strcmp(horMode, "clamp") == 0) {
-        wrap.horMode = graphics_WrapMode_clamp;
-    } else if (strcmp(horMode, "repeat") == 0) {
-        wrap.horMode = graphics_WrapMode_repeat;
-    }
-
-    if (strcmp(verMode, "clamp") == 0) {
-        wrap.verMode = graphics_WrapMode_clamp;
-    } else if (strcmp(verMode, "repeat") == 0) {
-        wrap.verMode = graphics_WrapMode_repeat;
+    const char *modes[2] = {horMode, verMode};
+    graphics_WrapMode *fields[2] = {&wrap.horMode, &wrap.verMode};
+    for (int i = 0; i < 2; i++) {
+        if (strcmp(modes[i], "clamp") == 0) {
+            *fields[i] = graphics_WrapMode_clamp;
+        } else if (strcmp(modes[i], "repeat") == 0) {
+            *fields[i] = graphics_WrapMode_repeat;
+        } else {
+            return fh_set_error(
+                prog, "love.image.setWrap(): unknown wrap mode '%s' (clamp or repeat)", modes[i]);
+        }
     }
 
     graphics_Image_setWrap(img->img, &wrap);
@@ -447,7 +448,10 @@ static int fn_love_image_getFilter(struct fh_program *prog,
 
     int pin_state = fh_get_pin_state(prog);
     struct fh_array *arr = fh_make_array(prog, true);
-    if (!fh_grow_array_object(prog, arr, 2))
+    // Three items: min, mag and the anisotropy. Grown to 2, the anisotropy
+    // was written past the array's length and a script read null there.
+    enum { FILTER_ITEMS = 3 };
+    if (!fh_grow_array_object(prog, arr, FILTER_ITEMS))
         return fh_set_error(prog, "out of memory");
 
     struct fh_value new_val = fh_new_array(prog);

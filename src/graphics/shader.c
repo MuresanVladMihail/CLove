@@ -230,7 +230,7 @@ static void allocateTextureUnits(graphics_Shader *shader) {
 
             shader->uniforms[i].extra = shader->textureUnits + currentUnit;
             shader->textureUnits[currentUnit].unit = currentUnit + 1;
-            shader->textureUnits[currentUnit].boundTexture = 0;
+            shader->textureUnits[currentUnit].texture = NULL;
 
             ++currentUnit;
         }
@@ -295,6 +295,9 @@ void graphics_Shader_free(graphics_Shader *shader) {
     free(shader->warnings.vertex);
     free(shader->warnings.fragment);
     free(shader->warnings.program);
+    for (int i = 0; i < shader->textureUnitCount && shader->textureUnits; ++i) {
+        graphics_ShaderTextureUnit_set(&shader->textureUnits[i], NULL);
+    }
     free(shader->textureUnits);
     free(shader->uniforms);
     glDeleteProgram(shader->program);
@@ -335,7 +338,8 @@ void graphics_Shader_activate(mat4x4 const *projection, mat4x4 const *view, mat4
 
     for (int i = 0; i < moduleData.activeShader->textureUnitCount; ++i) {
         int unit = moduleData.activeShader->textureUnits[i].unit;
-        GLuint tex = moduleData.activeShader->textureUnits[i].boundTexture;
+        graphics_TextureRef const *ref = moduleData.activeShader->textureUnits[i].texture;
+        GLuint tex = ref ? ref->texID : 0;
 
         // Unit 0 is owned by the draw call (Batch/Image). Don't override it here.
         if (unit == 0) continue;
@@ -429,12 +433,18 @@ void graphics_Shader_sendFloatMatrices(graphics_Shader *shader, graphics_ShaderU
     }
 }
 
-
-void graphics_Shader_sendTexture(graphics_Shader *shader, graphics_ShaderUniformInfo const *info, GLuint texture) {
-    graphics_ShaderTextureUnitInfo *unit = (graphics_ShaderTextureUnitInfo *) info->extra;
-    unit->boundTexture = texture;
+void graphics_ShaderTextureUnit_set(graphics_ShaderTextureUnitInfo *unit,
+                                    struct graphics_TextureRef *texture) {
+    graphics_TextureRef *old = unit->texture;
+    unit->texture = graphics_TextureRef_retain(texture);
+    graphics_TextureRef_release(old);
 }
 
+void graphics_Shader_sendTexture(graphics_Shader *shader, graphics_ShaderUniformInfo const *info,
+                                 struct graphics_TextureRef *texture) {
+    (void)shader;
+    graphics_ShaderTextureUnit_set((graphics_ShaderTextureUnitInfo *)info->extra, texture);
+}
 
 graphics_ShaderUniformInfo const *graphics_Shader_getUniform(graphics_Shader const *shader, char const *name) {
     // Dirty trick to avoid duplicate code: Name will be treated as graphics_ShaderUniformInfo.

@@ -855,9 +855,10 @@ on-disk cache (§5.9). The 3D world shader's GLSL in
   - `love.image.refresh()` resets filter and wrap to the defaults
     (LINEAR/LINEAR, no mips, anisotropy 1; CLAMP).
 - **What `getFilter` returns** is what GL reports today, derived on the CPU
-  (`gltools.c:135-190`): min and mag as set; mip as set (the "no level 0 yet"
-  fallback of `gltools.c:44-47` cannot happen, since `texture_new` always
-  defines level 0); LOD bias 0 when mip is NONE or `CAP_LOD_BIAS` is unset
+  (`gltools.c:135-190`): min and mag as set; mip as set, except on an image
+  the backend could not make a texture for (0 x 0, past the largest texture),
+  which has no level 0 and reads back mip NONE, as master's "no level 0 yet"
+  fallback (`gltools.c:44-47`) made it; LOD bias 0 when mip is NONE or `CAP_LOD_BIAS` is unset
   (ES reports 0 today), else the bias last set; anisotropy clamped to
   [1, `caps.max_anisotropy`], 1 without `CAP_ANISOTROPY`.
 - **Mipmaps, GL's rule**: any texture can get a mip chain at any time.
@@ -975,7 +976,7 @@ GL calls that change in phase 0b and draw no pixel differently
   or the window's where SDL kept the window smaller; master read the window's
   size, or an offscreen screen's. They differ only for an offscreen screen
   in a window SDL kept smaller than asked.
-- `CLOVE_GL_DEBUG`: `texture_new` takes the GL errors pending before it,
+- `CLOVE_GL_DEBUG`: `texture_new` and `buffer_new` take the GL errors pending before them,
   so one left by raw GL is reported there, and the GL limits line comes
   before the modules start.
 - The default state (the initial blend quirk, the enables, the pixel
@@ -1001,6 +1002,39 @@ GL calls that change in phase 0b and draw no pixel differently
   `glScissor` again). A box with a negative size is not sent: GL refused
   it with `GL_INVALID_VALUE` and kept the old one, which is what happens.
 
+And in phase 0c-1 (textures and buffers), with the goldens still bit-exact:
+
+- No texture state is read back from GL: filters, wraps, level 0's size,
+  the largest anisotropy and texture size are kept on the CPU or taken
+  from `caps()`. What `getFilter()`/`getWrap()` return is what master's
+  `glGetTexParameter` calls returned (`tests/fh/test_image_filter_wrap`).
+- A new texture sets only the swizzle its format needs (none for RGBA8);
+  an image of three channels is uploaded as RGBA8 with an opaque alpha,
+  which samples as RGB8 did. One `texture_sampler()` sends a filter or a
+  wrap; with a mip filter `texture_mipmaps()` follows it (master built the
+  chain before setting the filters: the same texels).
+- An image refreshed with data of its size and channels is written in
+  place (`glTexSubImage2D`); data of another size or channels, and a vector
+  image re-rasterized at a new scale, makes a new texture with a new GL name
+  (master re-specified the same texture), made before the old one is freed,
+  so a failure keeps the old one. A shader sent the image follows it: its
+  texture unit holds the image's shared name record
+  (`graphics_TextureRef`), which a new texture updates and a freed image
+  zeroes (`tests/fh/test_shader_texture_refresh`).
+- `getFilter()`/`getWrap()` bind nothing: master's readback bound the
+  texture on unit 0, so a textureless mesh drawn with a custom shader right
+  after one sampled that texture (the white texture of the deliberate
+  changes below ends that in phase 0c-2).
+- A NaN anisotropy leaves the anisotropy as it was: master passed it to GL,
+  where it depended on the driver (Mesa stored its largest).
+- A glyph page starts from zeros, an empty glyph uploads nothing, and a
+  page with a mip filter builds its chain again before the next draw after
+  new glyphs (below).
+- Images and canvases draw one shared quad (one vertex array, two static
+  buffers) instead of a vertex array and two buffers each. A batch or mesh
+  buffer of another size is a new buffer (master re-specified the same
+  one), and the batch's vertex array is pointed at it again.
+
 Changed deliberately in phase 0c (each in the CHANGELOG; none is in a golden,
 because each depends on what GL happens to have bound or on undefined
 behaviour):
@@ -1024,6 +1058,11 @@ behaviour):
   (`lights[0].c`, `lights[0].k`): only a trailing `[0]` is cut. Today
   `shader.c:199` cuts the first `[0]` wherever it is, so both members are
   listed as `lights`.
+- **`love.image.getFilter()` returns the anisotropy** as its third item:
+  master grew the array to two items and wrote the third past its end, so
+  a script read `null` there.
+- **`love.image.setWrap()` with an unknown mode is a script error**: master
+  sent an uninitialised value to GL.
 - **A glyph page's mipmaps are rebuilt after new glyphs** (§5.11). Today they
   stay as they were when the page was made, so a font drawn with a mip filter
   samples stale levels for the new glyphs.
