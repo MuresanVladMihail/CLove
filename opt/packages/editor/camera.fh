@@ -115,11 +115,9 @@ fn cam_input(app, dt, inside) {
 	return app.panning;
 }
 
-# Applies the camera to the matrix stack. Order matters:
-# matrixstack_scale() rebuilds the head matrix from scratch (see
-# src/graphics/matrixstack.c), so a translate done before it is thrown
-# away. Scaling first and translating after composes correctly, which is
-# why the offsets are divided by the zoom.
+# Applies the camera to the matrix stack. Transforms compose, so scaling
+# first and then translating by the offsets divided by the zoom is the
+# same as translating by the offsets and then scaling.
 fn cam_push(app) {
 	love.graphics.push();
 	love.graphics.scale(app.cam.zoom, app.cam.zoom);
