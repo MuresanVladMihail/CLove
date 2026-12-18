@@ -10,19 +10,18 @@ static const char clove_vertex_body[] =
     "  return transform_projection * vertex_position;\n"
     "}\n";
 
-static const char clove_vertex_header[] =
-    "#version 330 core\n"
-    "#define extern uniform\n"
-    "uniform mat4 projection;\n"
-    "uniform mat4 view;\n"
-    "uniform mat4 model;\n"
-    "uniform mat2 textureRect;\n"
-    "uniform vec2 size;\n"
-    "layout(location = 0) in vec2 vPos;\n"
-    "layout(location = 1) in vec2 vUV;\n"
-    "layout(location = 2) in vec4 vColor;\n"
-    "out vec2 fUV;\n"
-    "out vec4 fColor;\n";
+static const char clove_vertex_header[] = "#version 330 core\n"
+                                          "#define extern uniform\n"
+                                          "uniform mat4 projection;\n"
+                                          "uniform mat4 view;\n"
+                                          "uniform mat4 model;\n"
+                                          "uniform mat2 textureRect;\n"
+                                          "uniform vec2 size;\n"
+                                          "layout(location = 0) in vec2 vPos;\n"
+                                          "layout(location = 1) in vec2 vUV;\n"
+                                          "layout(location = 2) in vec4 vColor;\n"
+                                          "out vec2 fUV;\n"
+                                          "out vec4 fColor;\n";
 
 static const char clove_vertex_footer[] =
     "void main() {\n"
@@ -31,16 +30,15 @@ static const char clove_vertex_footer[] =
     "  fColor = vColor;\n"
     "}\n";
 
-static const char clove_fragment_header[] =
-    "#version 330 core\n"
-    "#define extern uniform\n"
-    "#define Image sampler2D\n"
-    "#define Texel(s, c) texture((s), (c))\n"
-    "in vec2 fUV;\n"
-    "in vec4 fColor;\n"
-    "uniform Image " CLOVE_DEFAULT_SAMPLER ";\n"
-    "uniform vec4 color;\n"
-    "out vec4 FragColor;\n";
+static const char clove_fragment_header[] = "#version 330 core\n"
+                                            "#define extern uniform\n"
+                                            "#define Image sampler2D\n"
+                                            "#define Texel(s, c) texture((s), (c))\n"
+                                            "in vec2 fUV;\n"
+                                            "in vec4 fColor;\n"
+                                            "uniform Image " CLOVE_DEFAULT_SAMPLER ";\n"
+                                            "uniform vec4 color;\n"
+                                            "out vec4 FragColor;\n";
 
 static const char clove_fragment_footer[] =
     "void main() {\n"
