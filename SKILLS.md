@@ -936,6 +936,67 @@ Things worth knowing:
 - Shutting the game down with jobs in flight is fine: the workers are joined
   and anything nobody collected is freed.
 
+## Networking — FH's `net_*` (`src/3rdparty/FH/src/net`)
+
+Games for a few friends: one player **hosts**, the others **join**. The
+functions belong to the FH language, not to `love.*`, and are documented in
+full in section 2.10 of `src/3rdparty/FH/docs/doc.mkd`. The short version:
+
+```php
+let host = net_host({"port": 45200, "players": 4, "protocol": 1});
+let me = net_client({"address": "192.168.1.20", "port": 45200, "protocol": 1});
+
+fn love_update(dt, self) {
+    let e = self.session:poll();          # until it says null, every frame
+    while (e != null) {
+        if (e.type == "connect") { ... }          # e.peer
+        elif (e.type == "disconnect") { ... }     # e.peer, e.reason, e.code
+        elif (e.type == "data") { ... }           # e.peer, e.channel, e.packet
+        e = self.session:poll();
+    }
+}
+```
+
+- **Sessions:** `net_host(options)`, `net_client(options)`, then
+  `session:poll()`, `:send(peer, channel, packet [, reliable])`,
+  `:broadcast(channel, packet [, reliable])`, `:disconnect(peer [, code])`,
+  `:close()`, `:state()`, `:id()`, `:port()`, `:peers()`, `:stats(peer)`
+  (ping, loss, address) and `:simulate({delay, jitter, loss})` for a bad
+  network on purpose. On a host the friends are peers 1, 2, 3; for a client the
+  host is peer 0.
+- **Packets:** `net_packet_new()`, `:write_bits(value, bits)`,
+  `:write_number(value, bits, steps, min)`, `:write_bool`, `:write_float`,
+  `:write_string`, the matching `:read_*`, `:is_bad()`, `:size()`, `:reset()`.
+- **Snapshots:** `net_schema_new(fields)` describes a kind of thing,
+  `net_history_new(schema)` remembers what was sent, and
+  `history:write(packet, list, tick, confirmed)` /
+  `history:read(packet, items)` send a list as the changes since the snapshot
+  the other side has. 200 creatures of which 60 move cost about 280 bytes.
+
+Things to know:
+
+- A **reliable** packet arrives, in order, however long it takes; use it for
+  what must not be lost. An unreliable one is sent once; use it for what the
+  next packet replaces anyway (positions). Keep unreliable packets under 1204
+  bytes.
+- **A wrong argument is an error; wrong data from the network never is.** Reads
+  past the end give 0 and `packet:is_bad()`, an unusable snapshot gives `null`.
+  Check numbers that came over the network before using them as an index.
+- **The engine serves the connections once per frame**, after `love_update`. A
+  script that is busy (loading a level) and does not poll for a while stays
+  connected. If the whole frame stops (a dragged window on Windows), nothing
+  is served, and after `timeout` seconds (10 by default) the others give up.
+- Count game time in **ticks** of your own, not in `dt` or
+  `love.timer.getTime()` (a 32-bit float of whole milliseconds).
+- Nothing is encrypted, and it does not get through home routers by itself:
+  over the internet the host forwards the UDP port, or everybody uses a private
+  network. `net_local_addresses()` gives the address to tell a friend at home.
+- `net_is_supported()` is false in a build without it (the web).
+
+`opt/examples/fh/net` is a complete small program: `Host(world)` and
+`Client(world)` with the same four methods, fixed ticks, snapshots and drawing
+the others a tenth of a second in the past.
+
 ## System — `src/fhapi/system.c`
 
 `love.system.getOS()`, `love.system.getProcessorCount()`,

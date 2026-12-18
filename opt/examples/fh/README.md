@@ -46,6 +46,7 @@ Roughly in the order they are worth reading.
 | [`physics`](physics) | Box2D through `love.physics`: a world, bodies, fixtures, and a mouse joint to drag them |
 | [`bounce`](bounce) | a hundred balls poured onto two ramps: `love.physics` in about 50 lines, with bodies, fixtures and the world called as methods |
 | [`joints`](joints) | every joint kind CLove has — revolute, prismatic, wheel, distance, rope, weld, friction, motor — each doing the thing it is for |
+| [`net`](net) | two windows, two squares: one hosts, the other joins, each moves its own and sees the other's. 60 ticks, 20 snapshots per second, a key for a bad network |
 | [`ui`](ui) | the microui widget set: windows, buttons, sliders, tree nodes, popups |
 | [`editor`](editor) | the 2D level editor built on `opt/packages/editor` — a real application, not a demo |
 | [`game`](game) | a game that embeds that editor behind F1 and reloads the level live |

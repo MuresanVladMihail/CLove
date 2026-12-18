@@ -1,0 +1,161 @@
+# Two windows, two squares: the smallest game with a friend.
+#
+# Start it twice. The first window hosts, the second finds the port taken and
+# joins it. Each one moves its own square and sees the other's.
+#
+#   cd opt/examples/fh/net && ../../../../build/clove      # twice
+#   NET_JOIN=192.168.1.20 ../../../../build/clove          # another machine
+#
+#   arrows / WASD  move     B  a bad network, on and off     escape  quit
+#
+# How it works, which is how a real game would too:
+#
+#   - Time is counted in ticks, 60 per second, whatever the frame rate.
+#   - Your own square moves at once, in your window. Nobody waits for the
+#     network to see their own key presses.
+#   - The host knows where every square is and sends that to everybody 20
+#     times per second, as changes since the snapshot each one confirmed.
+#   - The squares of others are drawn a tenth of a second in the past, gliding
+#     between two positions that are known. That hides the gaps.
+#
+#   fields.fh  what a square is on the wire, shared by both sides
+#   host.fh    Host(world):   knows all squares, sends snapshots
+#   client.fh  Client(world): sends its own square, reads snapshots
+#
+# The networking itself is FH's (net_host, net_client, ...): see section 2.10
+# of src/3rdparty/FH/docs/doc.mkd. The engine's part is to serve the
+# connections once per frame, so a game that is busy loading stays connected.
+
+include "fields.fh"
+include "host.fh"
+include "client.fh"
+
+let TICK = 1.0 / 60.0;
+let DELAY = 0.1;          # how far in the past the others are drawn
+let SPEED = 2.5;          # pixels per tick
+let SIZE = 28;
+let COLORS = [[255, 200, 110], [110, 200, 255], [170, 240, 140], [240, 140, 200]];
+
+let current = null;       # the game, for love_keypressed, which is not handed it
+
+# What both sides share: my own square, and what is known of the others.
+fn World() {
+	let world = {"mine": {"id": 0, "x": 100.0, "y": 160.0}, "others": {}, "now": 0.0};
+
+	# A position of somebody else arrived: remember it with its time.
+	world.seen = fn(id, x, y) {
+		if (!contains_key(world.others, id)) { world.others[id] = []; }
+		let trail = world.others[id];
+		append(trail, [world.now, x, y]);
+		if (len(trail) > 8) { delete(trail, 0); }
+	};
+	world.gone = fn(id) { delete(world.others, id); };
+
+	# Where to draw somebody at the time `when`: between the two positions
+	# around it, or at the newest one when the line has been silent too long.
+	world.place = fn(trail, when) {
+		let last = trail[len(trail) - 1];
+		for (let i = len(trail) - 2; i >= 0; i = i - 1) {
+			let a = trail[i];
+			let b = trail[i + 1];
+			if (a[0] <= when) {
+				let t = math_clamp((when - a[0]) / math_max(b[0] - a[0], 0.001), 0.0, 1.0);
+				return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+			}
+		}
+		return [trail[0][1], trail[0][2]];
+	};
+	return world;
+}
+
+fn love_load() {
+	let world = World();
+	let game = {"world": world, "net": null, "clock": 0.0, "tick": 0, "bad": false, "role": ""};
+
+	let address = os_getenv("NET_JOIN");
+	if (address == null) {
+		# The port is free: we are the host. It is taken: somebody on this
+		# machine is, so join them.
+		let r = pcall(Host, world);
+		if (r.ok) {
+			game.net = r.value;
+			game.role = "host";
+		} else {
+			address = "127.0.0.1";
+		}
+	}
+	if (game.net == null) {
+		game.net = Client(world, address);
+		game.role = "joined " + address;
+		world.mine.x = 340.0;
+	}
+	love.graphics.setBackgroundColor(24, 26, 34);
+	current = game;
+	return game;
+}
+
+fn move_mine(mine) {
+	let dx = 0.0;
+	let dy = 0.0;
+	if (love.keyboard.isDown("left") || love.keyboard.isDown("a")) { dx = dx - 1.0; }
+	if (love.keyboard.isDown("right") || love.keyboard.isDown("d")) { dx = dx + 1.0; }
+	if (love.keyboard.isDown("up") || love.keyboard.isDown("w")) { dy = dy - 1.0; }
+	if (love.keyboard.isDown("down") || love.keyboard.isDown("s")) { dy = dy + 1.0; }
+	# For screenshots and tests: NET_DEMO=1 moves the square by itself.
+	if (os_getenv("NET_DEMO") != null) {
+		dx = math_cos(mine.id * 2.0 + current.world.now * 2.0);
+		dy = math_sin(mine.id * 2.0 + current.world.now * 3.0);
+	}
+	mine.x = math_clamp(mine.x + dx * SPEED, 0.0, 480.0 - SIZE);
+	mine.y = math_clamp(mine.y + dy * SPEED, 40.0, 360.0 - SIZE);
+}
+
+fn love_update(dt, game) {
+	let world = game.world;
+	world.now = world.now + dt;
+	game.net.receive();
+
+	# Fixed ticks: the same game at 30, 60 or 144 frames per second.
+	game.clock = math_min(game.clock + dt, 0.25);
+	while (game.clock >= TICK) {
+		game.clock = game.clock - TICK;
+		game.tick = game.tick + 1;
+		move_mine(world.mine);
+		game.net.send(game.tick);
+	}
+}
+
+fn love_keypressed(key) {
+	let k = key[0];
+	if (k == "escape") { love.event.quit(); }
+	elif (k == "b") {
+		current.bad = !current.bad;
+		current.net.bad_network(current.bad);
+	}
+	return 0;
+}
+
+fn square(id, x, y) {
+	let c = COLORS[id % len(COLORS)];
+	love.graphics.setColor(c[0], c[1], c[2]);
+	love.geometry.rectangle("fill", x, y, SIZE, SIZE);
+}
+
+fn love_draw(game) {
+	let world = game.world;
+	let id = next_key(world.others, null);
+	while (id != null) {
+		let p = world.place(world.others[id], world.now - DELAY);
+		square(id, p[0], p[1]);
+		id = next_key(world.others, id);
+	}
+	square(world.mine.id, world.mine.x, world.mine.y);
+
+	love.graphics.setColor(200, 205, 220);
+	love.graphics.print(game.role + "   " + game.net.status(), 8, 6);
+	let line = "arrows move, B: bad network (off)";
+	if (game.bad) { line = "arrows move, B: bad network (ON: 80 ms, 10% lost)"; }
+	love.graphics.print(line, 8, 22);
+}
+
+fn main() {}
