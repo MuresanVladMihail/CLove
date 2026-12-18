@@ -126,6 +126,18 @@ function called back into the script, scribbling over the outermost
 function's registers; and the optional-include warning had no trailing
 newline, so a missing `config.fh` ran into the next line of output.
 
+**Networking lives in FH** (`src/3rdparty/FH/src/net`, on ENet in
+`src/3rdparty/FH/src/enet`), not in `src/net/` -- that is the older blocking
+TCP for the Lua backend, and its header defines the macros `UNIX` and
+`WINDOWS`, so never include it next to FH's. CLove's part is small:
+`CMakeLists.txt` globs the two FH directories and links `winmm` on Windows;
+`fh_main_loop()` calls `fh_net_service()` right after `love_update`, which
+sends what the script queued and keeps connections alive while a script does
+not poll (`tests/fh/test_net.fh` fails without it); sessions are closed by
+`fh_deinit()` in `clove_finish()`, before SDL goes down. There is no
+`love.net.*`: scripts use FH's `net_*` / `net.*` directly. ENet's licence is
+`licenses/enet`.
+
 FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
 - Values carry separate integer and float types. `fh_get_number(v)` reads
   **either** (int or float) as a double; `fh_new_number(n)` makes a float.
@@ -133,7 +145,7 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
 - `fh_optnumber` / `fh_optinteger` also convert across int/float.
 - `fh_function_exists(prog, name)` — use before calling optional script
   callbacks so a missing function isn't a per-frame error.
-- CMake globs `FH/src/*.c` + map/vec/regex/crypto subdirs but **not**
+- CMake globs `FH/src/*.c` + map/vec/regex/crypto/net/enet subdirs but **not**
   `FH/src/tar`; FH's `mtar_*` calls link against CLove's own
   `src/3rdparty/microtar` (the two microtar headers must stay identical —
   check that after every re-sync).
@@ -185,6 +197,33 @@ LÖVE's API needs on top of Box2D:
 
 The API's differences from LÖVE 11 (no gear/pulley joints, callbacks by name,
 number/string user data) are listed in SKILLS.md.
+
+## The vendored SDL3
+
+`src/3rdparty/SDL3` is an SDL 3 release tarball (`SDL3-x.y.z.tar.gz` from
+https://github.com/libsdl-org/SDL/releases), **unpatched**. Leave out every
+directory named `test` or `examples` (`test/`, `src/test/`, `cmake/test/`,
+`src/hidapi/windows/test/`, `VisualC/examples/`), along with SDL's own `CLAUDE.md`
+and `AGENTS.md`, which would otherwise be read as instructions for this
+repository:
+
+```sh
+rsync -a --delete --exclude=/CLAUDE.md --exclude=/AGENTS.md --exclude=test/ \
+      --exclude=examples/ --exclude='*.hlsl' .../SDL3-x.y.z/ src/3rdparty/SDL3/
+```
+
+SDL's own `src/render/gpu/shaders/.gitignore` ignores the `*.hlsl` files.
+About three dozen files ship with CRLF line endings, most of them Visual
+Studio projects and `.bat` files. They are committed with LF, which is what
+`core.autocrlf=input` does; with CRLF they would show up as changed. After the copy,
+`diff -rq --strip-trailing-cr -x test -x examples -x CLAUDE.md -x AGENTS.md
+-x '*.hlsl' .../SDL3-x.y.z src/3rdparty/SDL3` should list only
+`VisualC/VisualC`, which holds nothing but an `examples` directory.
+`REVISION.txt` names the tag's commit. CLove calls two SDL internals,
+`SDL_AudioDeviceFormatChanged()` and `SDL_FindPhysicalAudioDeviceByHandle()`,
+from `tests/input/events.c`. Those only link from the static build, so check
+`src/audio/SDL_sysaudio.h` after an upgrade. Also check the SDL functions CMake
+renames in `mojoal.c` (see below).
 
 ## Audio: mojoAL and what CLove adds
 
