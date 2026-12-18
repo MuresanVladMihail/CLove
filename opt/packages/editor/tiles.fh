@@ -356,7 +356,7 @@ fn tileset_image(app, ts) {
 fn tileset_columns(app, ts) {
 	let img = tileset_image(app, ts);
 	if (img == null) { return 0; }
-	let usable = love_image_getWidth(img) - ts.margin * 2 + ts.spacing;
+	let usable = love.image.getWidth(img) - ts.margin * 2 + ts.spacing;
 	let step = ts.tile_w + ts.spacing;
 	if (step <= 0 || usable <= 0) { return 0; }
 	return math_floor(usable / step);
@@ -365,7 +365,7 @@ fn tileset_columns(app, ts) {
 fn tileset_rows(app, ts) {
 	let img = tileset_image(app, ts);
 	if (img == null) { return 0; }
-	let usable = love_image_getHeight(img) - ts.margin * 2 + ts.spacing;
+	let usable = love.image.getHeight(img) - ts.margin * 2 + ts.spacing;
 	let step = ts.tile_h + ts.spacing;
 	if (step <= 0 || usable <= 0) { return 0; }
 	return math_floor(usable / step);
@@ -460,15 +460,15 @@ fn tiles_cell_physics(app, layer, cell) {
 
 
 # Quads are cached because a screenful of tiles asks for the same few hundred
-# of them every frame, and love_graphics_newQuad() allocates. The key carries
+# of them every frame, and love.graphics.newQuad() allocates. The key carries
 # everything the quad is made of, so changing a sheet's tile size or margin
 # simply stops hitting the old entries instead of needing them invalidated.
 fn tile_quad(app, img, path, rect) {
 	let key = path + "|" + rect[0] + "," + rect[1] + "," + rect[2] + "," + rect[3];
 	if (contains_key(app.quad_cache, key)) { return app.quad_cache[key]; }
 
-	let q = love_graphics_newQuad(rect[0], rect[1], rect[2], rect[3],
-		love_image_getWidth(img), love_image_getHeight(img));
+	let q = love.graphics.newQuad(rect[0], rect[1], rect[2], rect[3],
+		love.image.getWidth(img), love.image.getHeight(img));
 	app.quad_cache[key] = q;
 	return q;
 }
@@ -811,7 +811,7 @@ fn tiles_draw_cell(app, m, cx, cy, cell) {
 
 	# the sheet's tile size need not be the map's: scale onto the cell rather
 	# than leaving a gap or an overlap
-	love_graphics_draw(img, tileset_quad(app, ts, cell[1], cell[2]),
+	love.graphics.draw(img, tileset_quad(app, ts, cell[1], cell[2]),
 		cx * m.tile_w, cy * m.tile_h, 0,
 		m.tile_w * 1.0 / ts.tile_w, m.tile_h * 1.0 / ts.tile_h);
 	return 0;
@@ -839,7 +839,7 @@ fn tiles_batch_for(app, layer, ts) {
 	if (img == null) { return null; }
 
 	# how many cells this pair actually holds -- a batch cannot grow past the
-	# size it was made with, and love_graphics_batch_add() refuses past it
+	# size it was made with, and love.graphics.batch.add() refuses past it
 	let cells = [];
 	let k = next_key(layer.cells, null);
 	while (k != null) {
@@ -855,10 +855,10 @@ fn tiles_batch_for(app, layer, ts) {
 	}
 
 	let m = tiles_map(app);
-	let batch = love_graphics_newSpriteBatch(img, len(cells));
+	let batch = love.graphics.newSpriteBatch(img, len(cells));
 	for (let i = 0; i < len(cells); i++) {
 		let cell = cells[i][2];
-		love_graphics_batch_add(batch, tileset_quad(app, ts, cell[1], cell[2]),
+		love.graphics.batch.add(batch, tileset_quad(app, ts, cell[1], cell[2]),
 			cells[i][0] * m.tile_w, cells[i][1] * m.tile_h, 0,
 			m.tile_w * 1.0 / ts.tile_w, m.tile_h * 1.0 / ts.tile_h);
 	}
@@ -872,7 +872,7 @@ fn tiles_draw_layer_batched(app, layer) {
 	for (let i = 0; i < len(sets); i++) {
 		let batch = tiles_batch_for(app, layer, sets[i]);
 		if (batch != null && batch != false) {
-			love_graphics_draw(batch, 0, 0);
+			love.graphics.draw(batch, 0, 0);
 		}
 	}
 	return 0;
@@ -931,7 +931,7 @@ fn tiles_draw_layers(app) {
 	let cx1 = math_floor(br[0] / m.tile_w);
 	let cy1 = math_floor(br[1] / m.tile_h);
 
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(255, 255, 255, 255);
 
 	for (let i = 0; i < len(layers); i++) {
 		let layer = layers[i];
@@ -971,13 +971,13 @@ fn tiles_draw_solid(app) {
 		# a sensor reports the touch and lets it through, so it is not the
 		# same thing as a wall and does not look like one
 		if (r.sensor) {
-			love_graphics_setColor(120, 210, 190, 150);
+			love.graphics.setColor(120, 210, 190, 150);
 		} else {
-			love_graphics_setColor(150, 155, 165, 130);
+			love.graphics.setColor(150, 155, 165, 130);
 		}
-		love_geometry_rectangle("line", r.x, r.y, r.w, r.h);
+		love.geometry.rectangle("line", r.x, r.y, r.w, r.h);
 	}
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
 
@@ -991,7 +991,7 @@ fn tiles_draw_brush(app) {
 	let m = tiles_map(app);
 	let c = tiles_cell_of(app, app.wx, app.wy);
 	let erase = tiles_erasing(app,
-		love_keyboard_isDown("lshift") || love_keyboard_isDown("rshift"));
+		love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift"));
 
 	# A rectangle being dragged out is what the release will fill, so it is
 	# the preview: the cell under the cursor says nothing about it.
@@ -1003,18 +1003,18 @@ fn tiles_draw_brush(app) {
 		let h = (math_abs(c[1] - from[1]) + 1) * m.tile_h;
 
 		if (erase) {
-			love_graphics_setColor(255, 120, 120, 60);
+			love.graphics.setColor(255, 120, 120, 60);
 		} else {
-			love_graphics_setColor(120, 220, 255, 60);
+			love.graphics.setColor(120, 220, 255, 60);
 		}
-		love_geometry_rectangle("fill", x0 * m.tile_w, y0 * m.tile_h, w, h);
+		love.geometry.rectangle("fill", x0 * m.tile_w, y0 * m.tile_h, w, h);
 		if (erase) {
-			love_graphics_setColor(255, 120, 120, 230);
+			love.graphics.setColor(255, 120, 120, 230);
 		} else {
-			love_graphics_setColor(120, 220, 255, 230);
+			love.graphics.setColor(120, 220, 255, 230);
 		}
-		love_geometry_rectangle("line", x0 * m.tile_w, y0 * m.tile_h, w, h);
-		love_graphics_setColor(255, 255, 255, 255);
+		love.geometry.rectangle("line", x0 * m.tile_w, y0 * m.tile_h, w, h);
+		love.graphics.setColor(255, 255, 255, 255);
 		return 0;
 	}
 
@@ -1035,11 +1035,11 @@ fn tiles_draw_brush(app) {
 		if (img != null) {
 			# a ghost of what a click would leave, so the choice is visible
 			# where it lands rather than only on the sheet
-			love_graphics_setColor(255, 255, 255, 130);
+			love.graphics.setColor(255, 255, 255, 130);
 			for (let dy = 0; dy < rows; dy++) {
 				for (let dx = 0; dx < cols; dx++) {
 					if (!brush_tile_exists(app, app.brush, dx, dy)) { continue; }
-					love_graphics_draw(img,
+					love.graphics.draw(img,
 						tileset_quad(app, ts, app.brush[1] + dx, app.brush[2] + dy),
 						r[0] + dx * m.tile_w, r[1] + dy * m.tile_h, 0,
 						m.tile_w * 1.0 / ts.tile_w, m.tile_h * 1.0 / ts.tile_h);
@@ -1049,12 +1049,12 @@ fn tiles_draw_brush(app) {
 	}
 
 	if (erase) {
-		love_graphics_setColor(255, 120, 120, 230);
+		love.graphics.setColor(255, 120, 120, 230);
 	} else {
-		love_graphics_setColor(120, 220, 255, 230);
+		love.graphics.setColor(120, 220, 255, 230);
 	}
-	love_geometry_rectangle("line", r[0], r[1], r[2], r[3]);
-	love_graphics_setColor(255, 255, 255, 255);
+	love.geometry.rectangle("line", r[0], r[1], r[2], r[3]);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
 
@@ -1104,7 +1104,7 @@ fn tiles_palette_scale(app, ts) {
 	let img = tileset_image(app, ts);
 	let area = tiles_palette_sheet_rect(app);
 	if (img == null || area == null) { return 1; }
-	let w = love_image_getWidth(img);
+	let w = love.image.getWidth(img);
 	if (w <= 0) { return 1; }
 	return area[2] * 1.0 / w;
 }
@@ -1150,7 +1150,7 @@ fn tiles_palette_max_scroll(app, ts) {
 	let img = tileset_image(app, ts);
 	let area = tiles_palette_sheet_rect(app);
 	if (img == null || area == null) { return 0; }
-	let drawn = love_image_getHeight(img) * tiles_palette_scale(app, ts);
+	let drawn = love.image.getHeight(img) * tiles_palette_scale(app, ts);
 	return math_max(0, drawn - area[3]);
 }
 
@@ -1270,29 +1270,29 @@ fn tiles_palette_draw(app) {
 	let r = tiles_palette_rect(app);
 	if (r == null) { return 0; }
 
-	love_graphics_setColor(18, 20, 26, 235);
-	love_geometry_rectangle("fill", r[0], r[1], r[2], r[3]);
-	love_graphics_setColor(70, 76, 90, 255);
-	love_geometry_rectangle("line", r[0], r[1], r[2], r[3]);
+	love.graphics.setColor(18, 20, 26, 235);
+	love.geometry.rectangle("fill", r[0], r[1], r[2], r[3]);
+	love.graphics.setColor(70, 76, 90, 255);
+	love.geometry.rectangle("line", r[0], r[1], r[2], r[3]);
 
 	let ts = tiles_current_set(app);
 	if (ts == null) {
-		love_graphics_setColor(190, 195, 205, 255);
-		love_graphics_print("No spritesheet yet.", r[0] + PAL_PAD, r[1] + 6);
-		love_graphics_print("Inspector > Tilemap > Add sheet",
-			r[0] + PAL_PAD, r[1] + 6 + love_font_getHeight() + 4);
-		love_graphics_setColor(255, 255, 255, 255);
+		love.graphics.setColor(190, 195, 205, 255);
+		love.graphics.print("No spritesheet yet.", r[0] + PAL_PAD, r[1] + 6);
+		love.graphics.print("Inspector > Tilemap > Add sheet",
+			r[0] + PAL_PAD, r[1] + 6 + love.font.getHeight() + 4);
+		love.graphics.setColor(255, 255, 255, 255);
 		return 0;
 	}
 
 	# --- header ---
-	love_graphics_setColor(230, 232, 240, 255);
+	love.graphics.setColor(230, 232, 240, 255);
 	let title = ts.name;
 	if (len(tiles_sets(app)) > 1) {
 		title = title + "  (" + (tiles_set_index(app, ts.id) + 1) + "/" +
 			len(tiles_sets(app)) + ")";
 	}
-	love_graphics_print(title, r[0] + PAL_PAD, r[1] + 5);
+	love.graphics.print(title, r[0] + PAL_PAD, r[1] + 5);
 
 	let arrows = tiles_palette_arrows(app);
 	if (arrows != null) {
@@ -1300,15 +1300,15 @@ fn tiles_palette_draw(app) {
 			let a = arrows[i];
 			let hot = point_in(app.mx, app.my, a[0], a[1], a[2], a[3]);
 			if (hot) {
-				love_graphics_setColor(120, 170, 255, 255);
+				love.graphics.setColor(120, 170, 255, 255);
 			} else {
-				love_graphics_setColor(90, 96, 112, 255);
+				love.graphics.setColor(90, 96, 112, 255);
 			}
-			love_geometry_rectangle("fill", a[0], a[1], a[2], a[3]);
-			love_graphics_setColor(235, 238, 245, 255);
+			love.geometry.rectangle("fill", a[0], a[1], a[2], a[3]);
+			love.graphics.setColor(235, 238, 245, 255);
 			let glyph = "<";
 			if (i == 1) { glyph = ">"; }
-			love_graphics_print(glyph, a[0] + 5, a[1] + 1);
+			love.graphics.print(glyph, a[0] + 5, a[1] + 1);
 		}
 	}
 
@@ -1316,36 +1316,36 @@ fn tiles_palette_draw(app) {
 	let area = tiles_palette_sheet_rect(app);
 	let img = tileset_image(app, ts);
 	if (img == null) {
-		love_graphics_setColor(230, 140, 140, 255);
-		love_graphics_print("cannot load " + ts.path, area[0], area[1]);
-		love_graphics_setColor(255, 255, 255, 255);
+		love.graphics.setColor(230, 140, 140, 255);
+		love.graphics.print("cannot load " + ts.path, area[0], area[1]);
+		love.graphics.setColor(255, 255, 255, 255);
 		return 0;
 	}
 
 	# glScissor's origin is the bottom left, unlike every other call here --
 	# the same note as in view_draw()
-	love_graphics_setScissor(area[0], app.screen_h - area[1] - area[3], area[2], area[3]);
+	love.graphics.setScissor(area[0], app.screen_h - area[1] - area[3], area[2], area[3]);
 
 	let scale = tiles_palette_scale(app, ts);
 	let ox = area[0];
 	let oy = area[1] - app.pal_scroll;
 
-	love_graphics_setColor(255, 255, 255, 255);
-	love_graphics_draw(img, ox, oy, 0, scale, scale);
+	love.graphics.setColor(255, 255, 255, 255);
+	love.graphics.draw(img, ox, oy, 0, scale, scale);
 
 	# the grid the sheet is cut on, so a wrong tile size is visible rather
 	# than merely wrong
 	let cols = tileset_columns(app, ts);
 	let rows = tileset_rows(app, ts);
-	love_graphics_setColor(120, 130, 150, 120);
+	love.graphics.setColor(120, 130, 150, 120);
 	for (let tx = 0; tx <= cols; tx++) {
 		let x = ox + (ts.margin + tx * (ts.tile_w + ts.spacing)) * scale;
-		love_geometry_line([x, oy + ts.margin * scale,
+		love.geometry.line([x, oy + ts.margin * scale,
 			x, oy + (ts.margin + rows * (ts.tile_h + ts.spacing)) * scale]);
 	}
 	for (let ty = 0; ty <= rows; ty++) {
 		let y = oy + (ts.margin + ty * (ts.tile_h + ts.spacing)) * scale;
-		love_geometry_line([ox + ts.margin * scale, y,
+		love.geometry.line([ox + ts.margin * scale, y,
 			ox + (ts.margin + cols * (ts.tile_w + ts.spacing)) * scale, y]);
 	}
 
@@ -1357,8 +1357,8 @@ fn tiles_palette_draw(app) {
 		for (let tx = 0; tx < cols; tx++) {
 			if (!tileset_is_solid(ts, tx, ty)) { continue; }
 			let mark = tileset_src(ts, tx, ty);
-			love_graphics_setColor(120, 190, 255, 230);
-			love_geometry_rectangle("fill", ox + mark[0] * scale, oy + mark[1] * scale,
+			love.graphics.setColor(120, 190, 255, 230);
+			love.geometry.rectangle("fill", ox + mark[0] * scale, oy + mark[1] * scale,
 				solid_size, solid_size);
 		}
 	}
@@ -1367,16 +1367,16 @@ fn tiles_palette_draw(app) {
 	let hover = tiles_palette_cell_at(app, ts, app.mx, app.my);
 	if (hover != null) {
 		let src = tileset_src(ts, hover[0], hover[1]);
-		love_graphics_setColor(255, 255, 255, 160);
-		love_geometry_rectangle("line", ox + src[0] * scale, oy + src[1] * scale,
+		love.graphics.setColor(255, 255, 255, 160);
+		love.geometry.rectangle("line", ox + src[0] * scale, oy + src[1] * scale,
 			src[2] * scale, src[3] * scale);
 	}
 	if (app.brush != null && app.brush[0] == ts.id) {
 		let src = tileset_src(ts, app.brush[1], app.brush[2]);
 		let bw = (brush_cols(app.brush) * (ts.tile_w + ts.spacing) - ts.spacing) * scale;
 		let bh = (brush_rows(app.brush) * (ts.tile_h + ts.spacing) - ts.spacing) * scale;
-		love_graphics_setColor(255, 214, 90, 255);
-		love_geometry_rectangle("line", ox + src[0] * scale, oy + src[1] * scale,
+		love.graphics.setColor(255, 214, 90, 255);
+		love.geometry.rectangle("line", ox + src[0] * scale, oy + src[1] * scale,
 			bw, bh);
 	}
 
@@ -1387,19 +1387,19 @@ fn tiles_palette_draw(app) {
 		let cols_d = math_abs(app.pal_drag_to[0] - app.pal_drag[0]) + 1;
 		let rows_d = math_abs(app.pal_drag_to[1] - app.pal_drag[1]) + 1;
 		let corner = tileset_src(ts, x0, y0);
-		love_graphics_setColor(120, 220, 255, 255);
-		love_geometry_rectangle("line", ox + corner[0] * scale, oy + corner[1] * scale,
+		love.graphics.setColor(120, 220, 255, 255);
+		love.geometry.rectangle("line", ox + corner[0] * scale, oy + corner[1] * scale,
 			(cols_d * (ts.tile_w + ts.spacing) - ts.spacing) * scale,
 			(rows_d * (ts.tile_h + ts.spacing) - ts.spacing) * scale);
 	}
 
-	love_graphics_setScissor();
+	love.graphics.setScissor();
 	# the viewport's own clip, which this borrowed for a moment
-	love_graphics_setScissor(app.vp_x, app.screen_h - app.vp_y - app.vp_h,
+	love.graphics.setScissor(app.vp_x, app.screen_h - app.vp_y - app.vp_h,
 		app.vp_w, app.vp_h);
 
 	# --- footer ---
-	love_graphics_setColor(150, 158, 175, 255);
+	love.graphics.setColor(150, 158, 175, 255);
 	let footer = cols + "x" + rows + " tiles";
 	if (app.brush != null && app.brush[0] == ts.id) {
 		footer = footer + "   brush " + app.brush[1] + "," + app.brush[2];
@@ -1412,8 +1412,8 @@ fn tiles_palette_draw(app) {
 	} else {
 		footer = footer + "   click or drag a block, Shift for solid";
 	}
-	love_graphics_print(footer, r[0] + PAL_PAD, r[1] + r[3] - PAL_FOOTER + 2);
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.print(footer, r[0] + PAL_PAD, r[1] + r[3] - PAL_FOOTER + 2);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
 
@@ -1450,7 +1450,7 @@ fn tiles_apply_to_selection(app) {
 	for (let i = 0; i < len(sel); i++) {
 		sel[i].sprite = { "path": ts.path, "quad": [src[0], src[1], src[2], src[3]] };
 	}
-	love_ui_clear_textbox(SPRITE_BOX);
+	love.ui.clear_textbox(SPRITE_BOX);
 	log_line(app, "sprite: " + ts.name + " " + app.brush[1] + "," + app.brush[2] +
 		" on " + len(sel));
 	return 0;
@@ -1491,26 +1491,26 @@ fn tiles_entity_from_brush(app) {
 fn tiles_sheet_section(app) {
 	let sets = tiles_sets(app);
 
-	love_ui_layout_row(1, [-1], 0);
+	love.ui.layout_row(1, [-1], 0);
 	if (len(sets) == 0) {
-		love_ui_label("no sheet yet");
+		love.ui.label("no sheet yet");
 	}
 	for (let i = 0; i < len(sets); i++) {
 		let ts = sets[i];
 		# two sheets can have the same file name, and microui hashes a
 		# button's label into its id
-		love_ui_pushId(ts.id);
+		love.ui.pushId(ts.id);
 		let mark = "  ";
 		if (app.tile_set == ts.id) { mark = "> "; }
-		if (love_ui_button(mark + ts.name, ALIGN_LEFT)) {
+		if (love.ui.button(mark + ts.name, ALIGN_LEFT)) {
 			app.tile_set = ts.id;
 			app.pal_scroll = 0;
 		}
-		love_ui_popId();
+		love.ui.popId();
 	}
 
-	love_ui_layout_row(2, [-90, -1], 0);
-	if (love_ui_button("Add sheet...", ALIGN_CENTER)) { browser_open_tileset(app); }
+	love.ui.layout_row(2, [-90, -1], 0);
+	if (love.ui.button("Add sheet...", ALIGN_CENTER)) { browser_open_tileset(app); }
 	tip(app, "Pick a spritesheet. Only its path is stored -- relative when " +
 		"the file is inside the game folder, absolute otherwise.");
 	if (ui_button_enabled("Remove", len(sets) > 0, ALIGN_CENTER)) {
@@ -1522,10 +1522,10 @@ fn tiles_sheet_section(app) {
 	let ts = tiles_current_set(app);
 	if (ts == null) { return 0; }
 
-	love_ui_layout_row(3, [46, 74, -1], 0);
-	love_ui_label("Tile:");
-	let tw = tiles_clamp_tile(love_ui_number(ts.tile_w, 1, ID_NUM_TILE_W, ALIGN_CENTER, 0));
-	let th = tiles_clamp_tile(love_ui_number(ts.tile_h, 1, ID_NUM_TILE_H, ALIGN_CENTER, 0));
+	love.ui.layout_row(3, [46, 74, -1], 0);
+	love.ui.label("Tile:");
+	let tw = tiles_clamp_tile(love.ui.number(ts.tile_w, 1, ID_NUM_TILE_W, ALIGN_CENTER, 0));
+	let th = tiles_clamp_tile(love.ui.number(ts.tile_h, 1, ID_NUM_TILE_H, ALIGN_CENTER, 0));
 	if (tw != ts.tile_w || th != ts.tile_h) {
 		doc_begin_edit(app);
 		ts.tile_w = tw;
@@ -1536,9 +1536,9 @@ fn tiles_sheet_section(app) {
 		"over the palette is this, so a wrong size is visible rather than " +
 		"merely wrong.");
 
-	love_ui_label("Gaps:");
-	let margin = math_max(0, math_floor(love_ui_number(ts.margin, 1, ID_NUM_MARGIN, ALIGN_CENTER, 0) + 0.5));
-	let spacing = math_max(0, math_floor(love_ui_number(ts.spacing, 1, ID_NUM_SPACING, ALIGN_CENTER, 0) + 0.5));
+	love.ui.label("Gaps:");
+	let margin = math_max(0, math_floor(love.ui.number(ts.margin, 1, ID_NUM_MARGIN, ALIGN_CENTER, 0) + 0.5));
+	let spacing = math_max(0, math_floor(love.ui.number(ts.spacing, 1, ID_NUM_SPACING, ALIGN_CENTER, 0) + 0.5));
 	if (margin != ts.margin || spacing != ts.spacing) {
 		doc_begin_edit(app);
 		ts.margin = margin;
@@ -1548,17 +1548,17 @@ fn tiles_sheet_section(app) {
 	tip(app, "Margin around the sheet, then spacing between two tiles. Both " +
 		"are what a packer leaves behind; both are zero in a plain grid.");
 
-	love_ui_layout_row(1, [-1], 0);
+	love.ui.layout_row(1, [-1], 0);
 	let img = tileset_image(app, ts);
 	if (img == null) {
-		love_ui_label("cannot load " + ts.path);
+		love.ui.label("cannot load " + ts.path);
 	} else {
-		love_ui_label(tileset_columns(app, ts) + "x" + tileset_rows(app, ts) +
-			" tiles of " + love_image_getWidth(img) + "x" + love_image_getHeight(img));
+		love.ui.label(tileset_columns(app, ts) + "x" + tileset_rows(app, ts) +
+			" tiles of " + love.image.getWidth(img) + "x" + love.image.getHeight(img));
 	}
 
 	if (app.brush == null || app.brush[0] != ts.id) {
-		love_ui_label("pick a tile to say whether it is solid");
+		love.ui.label("pick a tile to say whether it is solid");
 		return 0;
 	}
 	return tiles_tile_section(app, ts, app.brush[1], app.brush[2]);
@@ -1573,7 +1573,7 @@ fn tiles_tile_section(app, ts, tx, ty) {
 	# layer. Off by default, and off again on a second click -- a level full of
 	# solid grass is a level nobody can walk through.
 	let solid = tileset_is_solid(ts, tx, ty);
-	if (love_ui_checkbox("tile " + tx + "," + ty + " is solid", solid,
+	if (love.ui.checkbox("tile " + tx + "," + ty + " is solid", solid,
 	                     TILE_CHECK_BASE + 2)) {
 		tiles_toggle_tile_solid(app, ts, tx, ty);
 		return 0;                # the settings below belong to the old answer
@@ -1586,15 +1586,15 @@ fn tiles_tile_section(app, ts, tx, ty) {
 	let t = tile_settings(ts, tx, ty);
 	if (t == null) { return 0; }
 
-	love_ui_layout_row(3, [64, 56, -1], 0);
-	love_ui_label("Friction:");
-	let friction = round_to(math_max(0, love_ui_number(t.friction, 0.01,
+	love.ui.layout_row(3, [64, 56, -1], 0);
+	love.ui.label("Friction:");
+	let friction = round_to(math_max(0, love.ui.number(t.friction, 0.01,
 		ID_NUM_TILE_FRICTION)), 3);
-	love_ui_label("");
-	love_ui_label("Bounce:");
-	let bounce = round_to(math_max(0, love_ui_number(t.restitution, 0.01,
+	love.ui.label("");
+	love.ui.label("Bounce:");
+	let bounce = round_to(math_max(0, love.ui.number(t.restitution, 0.01,
 		ID_NUM_TILE_BOUNCE)), 3);
-	love_ui_label("");
+	love.ui.label("");
 	if (friction != t.friction || bounce != t.restitution) {
 		doc_begin_edit(app);
 		t.friction = friction;
@@ -1604,17 +1604,17 @@ fn tiles_tile_section(app, ts, tx, ty) {
 		"merge into one shape when they collide alike, so a patch of ice keeps " +
 		"its own friction rather than taking the floor's.");
 
-	love_ui_layout_row(1, [-1], 0);
-	if (love_ui_checkbox("sensor", t.sensor, TILE_CHECK_BASE + 3)) {
+	love.ui.layout_row(1, [-1], 0);
+	if (love.ui.checkbox("sensor", t.sensor, TILE_CHECK_BASE + 3)) {
 		doc_begin_edit(app);
 		t.sensor = !t.sensor;
 	}
 	tip(app, "Reports the touch and lets it through -- water, a trigger, the " +
 		"bottom of a pit. Outlined in green rather than grey by Show fixtures.");
 
-	love_ui_layout_row(2, [64, -1], 0);
-	love_ui_label("Name:");
-	let box = love_ui_textbox(TILE_NAME_BOX, t.name);
+	love.ui.layout_row(2, [64, -1], 0);
+	love.ui.label("Name:");
+	let box = love.ui.textbox(TILE_NAME_BOX, t.name);
 	if (box[0] != 0 && box[1] != t.name) {
 		doc_begin_edit(app);
 		t.name = box[1];
@@ -1644,18 +1644,18 @@ fn tiles_layer_section(app) {
 
 	for (let i = 0; i < len(layers); i++) {
 		let layer = layers[i];
-		love_ui_pushId(layer.id);
+		love.ui.pushId(layer.id);
 
-		love_ui_layout_row(3, [78, 46, -1], 0);
+		love.ui.layout_row(3, [78, 46, -1], 0);
 		let mark = "  ";
 		if (current != null && current.id == layer.id) { mark = "> "; }
-		if (love_ui_button(mark + layer.name, ALIGN_LEFT)) { app.tile_layer = layer.id; }
+		if (love.ui.button(mark + layer.name, ALIGN_LEFT)) { app.tile_layer = layer.id; }
 
-		if (love_ui_checkbox("vis", layer.visible, TILE_CHECK_BASE)) {
+		if (love.ui.checkbox("vis", layer.visible, TILE_CHECK_BASE)) {
 			doc_begin_edit(app);
 			layer.visible = !layer.visible;
 		}
-		if (love_ui_checkbox("solid", layer.solid, TILE_CHECK_BASE + 1)) {
+		if (love.ui.checkbox("solid", layer.solid, TILE_CHECK_BASE + 1)) {
 			doc_begin_edit(app);
 			layer.solid = !layer.solid;
 		}
@@ -1663,16 +1663,16 @@ fn tiles_layer_section(app) {
 			"row of touching cells as one rectangle, so nothing catches on " +
 			"the seam between two tiles.");
 
-		love_ui_popId();
+		love.ui.popId();
 	}
 
-	love_ui_layout_row(4, [58, 58, 58, -1], 0);
-	if (love_ui_button("Add", ALIGN_CENTER)) { tiles_add_layer(app); }
+	love.ui.layout_row(4, [58, 58, 58, -1], 0);
+	if (love.ui.button("Add", ALIGN_CENTER)) { tiles_add_layer(app); }
 	if (ui_button_enabled("Delete", len(layers) > 1, ALIGN_CENTER)) {
 		tiles_delete_layer(app, app.tile_layer);
 	}
-	if (love_ui_button("Down", ALIGN_CENTER)) { tiles_move_layer(app, app.tile_layer, -1); }
-	if (love_ui_button("Up", ALIGN_CENTER)) { tiles_move_layer(app, app.tile_layer, 1); }
+	if (love.ui.button("Down", ALIGN_CENTER)) { tiles_move_layer(app, app.tile_layer, -1); }
+	if (love.ui.button("Up", ALIGN_CENTER)) { tiles_move_layer(app, app.tile_layer, 1); }
 	tip(app, "This list is the draw order, front last -- the same rule the " +
 		"hierarchy follows for entities.");
 
@@ -1680,19 +1680,19 @@ fn tiles_layer_section(app) {
 	# be handed back to microui when the current layer changes -- editor_update
 	# does that, the same way it does for the entity fields.
 	if (current != null) {
-		love_ui_layout_row(2, [64, -1], 0);
-		love_ui_label("Name:");
-		let box = love_ui_textbox(LAYER_NAME_BOX, current.name);
+		love.ui.layout_row(2, [64, -1], 0);
+		love.ui.label("Name:");
+		let box = love.ui.textbox(LAYER_NAME_BOX, current.name);
 		if (box[0] != 0 && len(box[1]) > 0 && box[1] != current.name) {
 			doc_begin_edit(app);
 			current.name = box[1];
 		}
 	}
 
-	love_ui_layout_row(2, [-90, -1], 0);
+	love.ui.layout_row(2, [-90, -1], 0);
 	let cells = 0;
 	if (current != null) { cells = len(current.cells); }
-	love_ui_label(cells + " cells here");
+	love.ui.label(cells + " cells here");
 	if (ui_button_enabled("Clear", cells > 0, ALIGN_CENTER)) {
 		tiles_clear_layer(app, current);
 	}
@@ -1709,20 +1709,20 @@ fn tiles_layer_section(app) {
 fn tiles_mode_button(app, mode, label) {
 	let caption = "  " + label;
 	if (app.tile_mode == mode) { caption = "> " + label; }
-	if (love_ui_button(caption, ALIGN_CENTER)) { app.tile_mode = mode; }
+	if (love.ui.button(caption, ALIGN_CENTER)) { app.tile_mode = mode; }
 	return 0;
 }
 
 fn tiles_mode_section(app) {
-	love_ui_layout_row(3, [72, 72, -1], 0);
+	love.ui.layout_row(3, [72, 72, -1], 0);
 	tiles_mode_button(app, "brush", "Brush");
 	tiles_mode_button(app, "rect", "Rect");
 	tiles_mode_button(app, "fill", "Fill");
 
 	# its own row: a checkbox is a box and a word, and the three buttons above
 	# had already taken the width
-	love_ui_layout_row(1, [-1], 0);
-	if (love_ui_checkbox("erase (or hold Shift)", app.tile_erase,
+	love.ui.layout_row(1, [-1], 0);
+	if (love.ui.checkbox("erase (or hold Shift)", app.tile_erase,
 	                     TILE_CHECK_BASE + 4)) {
 		app.tile_erase = !app.tile_erase;
 	}
@@ -1737,14 +1737,14 @@ fn tiles_mode_section(app) {
 fn tiles_panel(app) {
 	let opt = 0;
 	if (app.tool == "tile") { opt = OPT_EXPANDED; }
-	if (!love_ui_header("Tilemap", opt)) { return 0; }
+	if (!love.ui.header("Tilemap", opt)) { return 0; }
 
 	let m = tiles_map(app);
 
-	love_ui_layout_row(3, [46, 74, -1], 0);
-	love_ui_label("Cell:");
-	let cw = tiles_clamp_tile(love_ui_number(m.tile_w, 1, ID_NUM_CELL_W, ALIGN_CENTER, 0));
-	let ch = tiles_clamp_tile(love_ui_number(m.tile_h, 1, ID_NUM_CELL_H, ALIGN_CENTER, 0));
+	love.ui.layout_row(3, [46, 74, -1], 0);
+	love.ui.label("Cell:");
+	let cw = tiles_clamp_tile(love.ui.number(m.tile_w, 1, ID_NUM_CELL_W, ALIGN_CENTER, 0));
+	let ch = tiles_clamp_tile(love.ui.number(m.tile_h, 1, ID_NUM_CELL_H, ALIGN_CENTER, 0));
 	if (cw != m.tile_w || ch != m.tile_h) {
 		doc_begin_edit(app);
 		m.tile_w = cw;
@@ -1754,8 +1754,8 @@ fn tiles_panel(app) {
 		"tiles are a different size is scaled onto it rather than leaving a " +
 		"gap, so this is the map's grid, not the artwork's.");
 
-	love_ui_layout_row(1, [-1], 0);
-	if (love_ui_button("Paint tiles", ALIGN_CENTER)) {
+	love.ui.layout_row(1, [-1], 0);
+	if (love.ui.button("Paint tiles", ALIGN_CENTER)) {
 		app.tool = "tile";
 		app.pal_open = true;
 		log_line(app, "tool: tile -- click paints, Shift erases");
@@ -1764,10 +1764,10 @@ fn tiles_panel(app) {
 	tip(app, "The Tiles tool: the palette opens over the viewport, a click " +
 		"paints the cell under the cursor and Shift+click rubs it out.");
 
-	if (love_ui_header("Sheets", OPT_EXPANDED)) { tiles_sheet_section(app); }
-	if (love_ui_header("Layers", OPT_EXPANDED)) { tiles_layer_section(app); }
+	if (love.ui.header("Sheets", OPT_EXPANDED)) { tiles_sheet_section(app); }
+	if (love.ui.header("Layers", OPT_EXPANDED)) { tiles_layer_section(app); }
 
-	love_ui_layout_row(1, [-1], 0);
+	love.ui.layout_row(1, [-1], 0);
 	if (ui_button_enabled("Brush -> selected sprite",
 	                      app.brush != null && doc_selected(app) != null,
 	                      ALIGN_CENTER)) {

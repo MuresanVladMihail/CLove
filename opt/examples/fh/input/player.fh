@@ -1,6 +1,6 @@
 # The dot you move about, and the trail it leaves.
 #
-# Movement is *polled*: love_keyboard_isDown() answers "is it held right now",
+# Movement is *polled*: love.keyboard.isDown() answers "is it held right now",
 # which is what a direction wants. Anything that must happen once per press
 # lives in main.fh's love_keypressed instead.
 
@@ -15,16 +15,16 @@ fn Player(x, y, bounds) {
 		let dx = 0.0;
 		let dy = 0.0;
 
-		if (love_keyboard_isDown("left") || love_keyboard_isDown("a")) { dx = dx - 1.0; }
-		if (love_keyboard_isDown("right") || love_keyboard_isDown("d")) { dx = dx + 1.0; }
-		if (love_keyboard_isDown("up") || love_keyboard_isDown("w")) { dy = dy - 1.0; }
-		if (love_keyboard_isDown("down") || love_keyboard_isDown("s")) { dy = dy + 1.0; }
+		if (love.keyboard.isDown("left") || love.keyboard.isDown("a")) { dx = dx - 1.0; }
+		if (love.keyboard.isDown("right") || love.keyboard.isDown("d")) { dx = dx + 1.0; }
+		if (love.keyboard.isDown("up") || love.keyboard.isDown("w")) { dy = dy - 1.0; }
+		if (love.keyboard.isDown("down") || love.keyboard.isDown("s")) { dy = dy + 1.0; }
 
 		# A gamepad stick, if one is plugged in. The small values around
 		# centre are dead zone, not intent.
-		if (stick && love_joystick_isConnected(0)) {
-			let ax = love_joystick_getAxis(0, 0);
-			let ay = love_joystick_getAxis(0, 1);
+		if (stick && love.joystick.isConnected(0)) {
+			let ax = love.joystick.getAxis(0, 0);
+			let ay = love.joystick.getAxis(0, 1);
 			if (ax * ax + ay * ay > DEAD_ZONE2) {
 				dx = dx + ax;
 				dy = dy + ay;
@@ -73,12 +73,12 @@ fn Player(x, y, bounds) {
 
 	self.draw = fn() {
 		if (self.trail && len(self.path) >= 4) {
-			love_graphics_setColor(70, 110, 160);
-			love_geometry_polygon("line", self.path);
+			love.graphics.setColor(70, 110, 160);
+			love.geometry.polygon("line", self.path);
 		}
 
-		love_graphics_setColor(120, 210, 255);
-		love_geometry_circle("fill", self.x, self.y, 12);
+		love.graphics.setColor(120, 210, 255);
+		love.geometry.circle("fill", self.x, self.y, 12);
 		return 0;
 	};
 

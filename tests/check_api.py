@@ -24,7 +24,6 @@ def exercise(names, binary):
         for name in names[start : start + 25]:
             alias = api.dotted(name)
             helpers.append(f'    assert(type({alias}) == "cfunc", "{alias}");')
-            helpers.append(f'    assert({name} == {alias}, "{name}");')
         helpers.append("}")
     code.extend(['    print("CLOVE_TEST_OK\\n");', "    love.event.quit();", "}", "fn main() {}"])
     with tempfile.TemporaryDirectory() as tmp:
@@ -73,17 +72,20 @@ def check_editors(names):
     vim = (ROOT / "tools/vim/after/syntax/fh.vim").read_text()
     sublime = json.loads(Path(api.COMPLETIONS).read_text())
     triggers = {item["trigger"] for item in sublime["completions"]}
-    expected = names + [api.dotted(name) for name in names] + list(api.orbit_names())
+    expected = [api.dotted(name) for name in names] + list(api.orbit_names())
     for name in expected:
         assert name in triggers and regex.fullmatch(name), name
         assert re.escape(name) in vim, name
+    # The internal love_area_name spelling is not something a script can call,
+    # so no editor offers or highlights it.
+    for name in names:
+        assert name not in triggers and not regex.fullmatch(name), name
+        assert not re.search(r"\b" + name + r"\b", vim), name
     # A catalogue generated without either set of bindings can agree with itself.
     syntax = Path(api.SYNTAX).read_text()
     for name in ("love_nav_newGrid", "love_nav_newGraph", "love_model_new",
                  "love_scene_drawBody", "love_arena_step"):
         assert name in names, name
-        area = "clove_" + api.area_of(name)
-        assert "{{" + area + "}}" in syntax, area
         assert re.escape(api.dotted(name)) in syntax, name
     assert not regex.fullmatch("love.scene.bogus")
 
@@ -92,4 +94,4 @@ if __name__ == "__main__":
     names = sorted({n for group in api.read_api().values() for n in group})
     check_editors(names)
     exercise(names, Path(sys.argv[1]).resolve())
-    print(f"Matched {len(names)} CLove functions and aliases")
+    print(f"Matched {len(names)} CLove functions")

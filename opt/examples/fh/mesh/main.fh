@@ -33,12 +33,12 @@ let APP = { "state": null };
 
 fn love_load() {
 	let app = {};
-	app.image = love_graphics_newImage("../assets/sprite.png");
-	app.w = love_image_getWidth(app.image) * 6;
-	app.h = love_image_getHeight(app.image) * 6;
+	app.image = love.graphics.newImage("../assets/sprite.png");
+	app.w = love.image.getWidth(app.image) * 6;
+	app.h = love.image.getHeight(app.image) * 6;
 
-	app.mesh = love_graphics_newMesh(quad_vertices(app.w, app.h, false), [0, 1, 2, 3]);
-	love_mesh_setTexture(app.mesh, app.image);
+	app.mesh = love.graphics.newMesh(quad_vertices(app.w, app.h, false), [0, 1, 2, 3]);
+	love.mesh.setTexture(app.mesh, app.image);
 	app.textured = true;
 
 	APP.state = app;
@@ -51,33 +51,33 @@ fn love_keypressed(key) {
 	let app = APP.state;
 	let k = key[0];
 
-	if (k == "escape") { love_event_quit(); }
+	if (k == "escape") { love.event.quit(); }
 	elif (k == "t") {
-		love_mesh_setTexture(app.mesh, app.image);
+		love.mesh.setTexture(app.mesh, app.image);
 		app.textured = true;
 	} elif (k == "y") {
-		love_mesh_setTexture(app.mesh, null);
+		love.mesh.setTexture(app.mesh, null);
 		app.textured = false;
 	} elif (k == "v") {
-		love_mesh_setVertices(app.mesh, quad_vertices(app.w, app.h, true));
+		love.mesh.setVertices(app.mesh, quad_vertices(app.w, app.h, true));
 	}
 	return 0;
 }
 
 fn love_draw(app) {
-	love_graphics_setBackgroundColor(24, 26, 34);
-	love_graphics_setColor(255, 255, 255);
-	love_graphics_draw(app.mesh, 180, 120);
+	love.graphics.setBackgroundColor(24, 26, 34);
+	love.graphics.setColor(255, 255, 255);
+	love.graphics.draw(app.mesh, 180, 120);
 
 	let state = "textured";
 	if (!app.textured) { state = "vertex colours only"; }
 
-	let fps = love_timer_getFPS();
+	let fps = love.timer.getFPS();
 
-	love_graphics_setColor(200, 205, 215);
-	love_graphics_print("mesh: ${state}", 10, 10);
-	love_graphics_print("T texture   Y untexture   V new vertices   escape quit", 10, 30);
-	love_graphics_print("${fps} fps", 10, 50);
+	love.graphics.setColor(200, 205, 215);
+	love.graphics.print("mesh: ${state}", 10, 10);
+	love.graphics.print("T texture   Y untexture   V new vertices   escape quit", 10, 30);
+	love.graphics.print("${fps} fps", 10, 50);
 	return 0;
 }
 

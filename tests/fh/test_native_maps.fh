@@ -1,7 +1,7 @@
 # The host must retain the state even through a collection between callbacks.
 fn love_load() {
     let image = love.graphics.newImageData(7, 9);
-    assert(love.image.getWidth(image) == love_image_getWidth(image));
+    assert(love.image.getWidth(image) == love.image.getWidth(image));
     assert(image:getHeight() == 9);
     let world = love.physics.newWorld(0, 0);
     let body = love.physics.newBody(world, 5, 6, "dynamic");

@@ -64,7 +64,7 @@ fn love_load() {
 	if (doc_count(g.ed) == 0) { seed_level(g.ed, LEVEL); }
 
 	rebuild(g);
-	love_graphics_setBackgroundColor(24, 26, 32, 255);
+	love.graphics.setBackgroundColor(24, 26, 32, 255);
 
 	HOST.game = g;
 	return g;
@@ -89,9 +89,9 @@ fn love_update(dt, g) {
 fn love_draw(g) {
 	g.renderer.draw(g.scene, g.world);
 
-	love_graphics_setColor(150, 155, 170, 255);
-	love_graphics_print("F1: editor", 12, 12);
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(150, 155, 170, 255);
+	love.graphics.print("F1: editor", 12, 12);
+	love.graphics.setColor(255, 255, 255, 255);
 
 	# Last, so the panels sit over the game rather than under it.
 	editor_draw(g.ed);

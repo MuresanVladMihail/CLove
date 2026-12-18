@@ -49,8 +49,8 @@
 #
 #  Only authored data goes in the file. A sprite is stored as a path and, when
 #  it is one tile of a sheet, the rectangle it was cut from -- nothing else:
-#  love_graphics_newImage() loads .svg and .png through the same call and
-#  love_image_isVector() tells them apart at runtime. Anything derived from an
+#  love.graphics.newImage() loads .svg and .png through the same call and
+#  love.image.isVector() tells them apart at runtime. Anything derived from an
 #  asset (a collision outline traced from an SVG, a sheet's column count, the
 #  quads that cut it up) is recomputed on load rather than saved.
 #

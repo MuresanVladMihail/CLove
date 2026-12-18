@@ -19,12 +19,12 @@ fn NavAreaOverlay() {
 		if (level == null || level.area() == null) { return 0; }
 		let a = level.area();
 		let m = tiles_map(app);
-		love_graphics_setColor(110, 150, 210, 160);
+		love.graphics.setColor(110, 150, 210, 160);
 		overlay.with_width(app, 1, fn() {
-			love_geometry_rectangle("line", a[0] * m.tile_w, a[1] * m.tile_h,
+			love.geometry.rectangle("line", a[0] * m.tile_w, a[1] * m.tile_h,
 				(a[2] - a[0] + 1) * m.tile_w, (a[3] - a[1] + 1) * m.tile_h);
 		});
-		love_graphics_setColor(255, 255, 255, 255);
+		love.graphics.setColor(255, 255, 255, 255);
 		return 0;
 	};
 

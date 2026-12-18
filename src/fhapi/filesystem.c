@@ -15,7 +15,7 @@
 static int fn_love_filesystem_read(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_filesystem_read(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.read(): expected 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Illegal parameter, expected filename:string");
 
@@ -34,7 +34,7 @@ static int fn_love_filesystem_read(struct fh_program *prog,
 static int fn_love_filesystem_write(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_filesystem_write(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.write(): expected 2 arguments, got %d", n_args);
     if (!fh_is_string(&args[0]) || !fh_is_string(&args[1]))
         return fh_set_error(prog, "Illegal parameter, expected filename:string and data:string");
 
@@ -54,7 +54,7 @@ static int fn_love_filesystem_write(struct fh_program *prog,
 static int fn_love_filesystem_append(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_filesystem_append(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.append(): expected 2 arguments, got %d", n_args);
     if (!fh_is_string(&args[0]) || !fh_is_string(&args[1]))
         return fh_set_error(prog, "Illegal parameter, expected filename:string and data:string");
 
@@ -89,7 +89,7 @@ static int fn_love_filesystem_getInfo(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
 
 	if (n_args != 1)
-		return fh_set_error(prog, "love_filesystem_getInfo(): expected 1 argument, got %d", n_args);
+		return fh_set_error(prog, "love.filesystem.getInfo(): expected 1 argument, got %d", n_args);
 	if (!fh_is_string(&args[0])) {
 		return fh_set_error(prog, "Expected path");
 	}
@@ -135,7 +135,7 @@ static int fn_love_filesystem_getInfo(struct fh_program *prog,
 static int fn_love_filesystem_exists(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_filesystem_exists(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.exists(): expected 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Illegal parameter, expected filename:string");
     const char *filename = fh_get_string(&args[0]);
@@ -147,7 +147,7 @@ static int fn_love_filesystem_exists(struct fh_program *prog,
 static int fn_love_filesystem_setSource(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_filesystem_setSource(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.setSource(): expected 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Illegal parameter, expected source:string");
     const char *source = fh_get_string(&args[0]);
@@ -159,7 +159,7 @@ static int fn_love_filesystem_getSource(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     UNUSED(args);
     if (n_args != 0)
-        return fh_set_error(prog, "love_filesystem_getSource(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.getSource(): expected no arguments, got %d", n_args);
 
     // Borrowed, not owned. This used to free() what it was handed, which is
     // either the module's own string or SDL's base path -- neither is the
@@ -171,7 +171,7 @@ static int fn_love_filesystem_getSource(struct fh_program *prog,
 static int fn_love_filesystem_remove(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_filesystem_remove(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.remove(): expected 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Illegal parameter, expected filename:string");
     const char *filename = fh_get_string(&args[0]);
@@ -183,7 +183,7 @@ static int fn_love_filesystem_remove(struct fh_program *prog,
 static int fn_love_filesystem_rename(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_filesystem_rename(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.rename(): expected 2 arguments, got %d", n_args);
     if (!fh_is_string(&args[0]) || !fh_is_string(&args[1]))
         return fh_set_error(prog, "Illegal parameter, expected old_filename:string and new_filename:string");
     const char *old_filename = fh_get_string(&args[0]);
@@ -196,7 +196,7 @@ static int fn_love_filesystem_rename(struct fh_program *prog,
 static int fn_love_filesystem_state(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love_filesystem_state(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.state(): expected at least 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Illegal parameter, expected filename:string");
     const char *filename = fh_get_string(&args[0]);
@@ -223,7 +223,7 @@ static int fn_love_filesystem_state(struct fh_program *prog,
 static int fn_love_filesystem_isSymLink(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_filesystem_isSymLink(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.isSymLink(): expected 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Illegal parameter, expected filename:string");
     const char *filename = fh_get_string(&args[0]);
@@ -235,7 +235,7 @@ static int fn_love_filesystem_isSymLink(struct fh_program *prog,
 static int fn_love_filesystem_mkDir(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_filesystem_mkDir(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.mkDir(): expected 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Illegal parameter, expected name:string");
     const char *name = fh_get_string(&args[0]);
@@ -247,7 +247,7 @@ static int fn_love_filesystem_mkDir(struct fh_program *prog,
 static int fn_love_filesystem_isDir(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_filesystem_isDir(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.isDir(): expected 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Illegal parameter, expected name:string");
     const char *name = fh_get_string(&args[0]);
@@ -278,7 +278,7 @@ static int fn_love_filesystem_setIdentity(struct fh_program *prog,
 static int fn_love_filesystem_enumerate(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_filesystem_enumerate(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.enumerate(): expected 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Illegal parameter, expected name:string");
     const char *path = fh_get_string(&args[0]);
@@ -309,10 +309,10 @@ static int fn_love_filesystem_enumerate(struct fh_program *prog,
     return 0;
 }
 
-/* love_filesystem_list(path) -> [{ "name": string, "dir": bool }, ...]
+/* love.filesystem.list(path) -> [{ "name": string, "dir": bool }, ...]
  *
  * A listing of a real directory, sorted with the directories first. Unlike
- * love_filesystem_enumerate() this does not go through PhysFS, so it sees the
+ * love.filesystem.enumerate() this does not go through PhysFS, so it sees the
  * whole machine and takes absolute paths -- it is what a file picker needs.
  * "." and ".." are left out. Errors (no such directory, no permission) come
  * back as null rather than as a script error, so a browser can just show the
@@ -320,9 +320,9 @@ static int fn_love_filesystem_enumerate(struct fh_program *prog,
 static int fn_love_filesystem_list(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_filesystem_list(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.list(): expected 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
-        return fh_set_error(prog, "love_filesystem_list(): expected the directory path as a string");
+        return fh_set_error(prog, "love.filesystem.list(): expected the directory path as a string");
 
     int count = 0;
     struct DirEntry *entries = filesystem_listDirectory(fh_get_string(&args[0]), &count);
@@ -355,29 +355,29 @@ static int fn_love_filesystem_list(struct fh_program *prog,
     return 0;
 }
 
-/* love_filesystem_getWorkingDirectory() -> string or null
+/* love.filesystem.getWorkingDirectory() -> string or null
  *
  * The directory the process is running in, which for CLove is the one main.fh
  * was loaded from -- the base a game's relative paths are resolved against.
- * love_filesystem_getCurrentDirectory() is a different thing despite the name:
+ * love.filesystem.getCurrentDirectory() is a different thing despite the name:
  * it answers PhysFS's base directory, where the executable lives. */
 static int fn_love_filesystem_getWorkingDirectory(struct fh_program *prog,
                                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     (void) args;
     if (n_args != 0)
-        return fh_set_error(prog, "love_filesystem_getWorkingDirectory(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.getWorkingDirectory(): expected no arguments, got %d", n_args);
 
     const char *cwd = filesystem_getWorkingDirectory();
     *ret = cwd ? fh_new_string(prog, cwd) : fh_new_null();
     return 0;
 }
 
-/* love_filesystem_getHomeDirectory() -> string or null */
+/* love.filesystem.getHomeDirectory() -> string or null */
 static int fn_love_filesystem_getHomeDirectory(struct fh_program *prog,
                                                struct fh_value *ret, struct fh_value *args, int n_args) {
     (void) args;
     if (n_args != 0)
-        return fh_set_error(prog, "love_filesystem_getHomeDirectory(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.filesystem.getHomeDirectory(): expected no arguments, got %d", n_args);
 
     const char *home = filesystem_getHomeDirectory();
     *ret = home ? fh_new_string(prog, home) : fh_new_null();

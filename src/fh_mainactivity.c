@@ -93,7 +93,7 @@ static bool quit_function(void) {
 
 /* love_resize(w, h) -- optional, and two real arguments, the way LOVE's
  * love.resize has them. A program that lays anything out by hand needs to be
- * told, and asking love_window_getWidth() every frame is not the same thing:
+ * told, and asking love.window.getWidth() every frame is not the same thing:
  * it cannot tell you *that* it changed. */
 static void resize_function(int width, int height) {
     if (!fh_function_exists(loopData.prog, "love_resize"))

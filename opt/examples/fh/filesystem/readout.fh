@@ -10,20 +10,20 @@ fn shorten(text, limit) {
 }
 
 fn readout_row(label, value, x, y) {
-	love_graphics_setColor(150, 155, 170);
-	love_graphics_print(label, x, y);
-	love_graphics_setColor(225, 228, 238);
-	love_graphics_print(shorten(value, PATH_LIMIT), x + LABEL_WIDTH, y);
+	love.graphics.setColor(150, 155, 170);
+	love.graphics.print(label, x, y);
+	love.graphics.setColor(225, 228, 238);
+	love.graphics.print(shorten(value, PATH_LIMIT), x + LABEL_WIDTH, y);
 	return 0;
 }
 
 # The four roots in play at once -- which is the point: they are not the same
 # directory, and which one a call uses depends on the call.
 fn readout_roots(x, y) {
-	readout_row("working dir", love_filesystem_getWorkingDirectory(), x, y);
-	readout_row("save dir", love_filesystem_getSaveDirectory(), x, y + 22);
-	readout_row("home", love_filesystem_getHomeDirectory(), x, y + 44);
-	readout_row("source", love_filesystem_getSource(), x, y + 66);
+	readout_row("working dir", love.filesystem.getWorkingDirectory(), x, y);
+	readout_row("save dir", love.filesystem.getSaveDirectory(), x, y + 22);
+	readout_row("home", love.filesystem.getHomeDirectory(), x, y + 44);
+	readout_row("source", love.filesystem.getSource(), x, y + 66);
 	return 0;
 }
 
@@ -31,10 +31,10 @@ fn readout_info(browser, x, y) {
 	let entry = browser.current();
 	if (entry == null) { return 0; }
 
-	love_graphics_setColor(120, 200, 255);
-	love_graphics_print("getInfo", x, y);
+	love.graphics.setColor(120, 200, 255);
+	love.graphics.print("getInfo", x, y);
 
-	let info = love_filesystem_getInfo(browser.path_of(entry));
+	let info = love.filesystem.getInfo(browser.path_of(entry));
 	if (info == false) {
 		readout_row("", "not readable through PhysFS", x, y + 26);
 		return 0;
@@ -48,19 +48,19 @@ fn readout_info(browser, x, y) {
 }
 
 fn readout_store(store, x, y) {
-	love_graphics_setColor(120, 200, 255);
-	love_graphics_print("read + write, in the save directory", x, y);
+	love.graphics.setColor(120, 200, 255);
+	love.graphics.print("read + write, in the save directory", x, y);
 
-	love_graphics_setColor(60, 64, 78);
-	love_geometry_rectangle("line", x - 4, y + 26, 460, 140);
+	love.graphics.setColor(60, 64, 78);
+	love.geometry.rectangle("line", x - 4, y + 26, 460, 140);
 
-	love_graphics_setColor(210, 214, 224);
-	love_graphics_print(store.content, x + 6, y + 36);
+	love.graphics.setColor(210, 214, 224);
+	love.graphics.print(store.content, x + 6, y + 36);
 
-	love_graphics_setColor(150, 200, 160);
-	love_graphics_print(store.note, x, y + 180);
+	love.graphics.setColor(150, 200, 160);
+	love.graphics.print(store.note, x, y + 180);
 
-	love_graphics_setColor(150, 155, 170);
-	love_graphics_print("W write    A append    D delete    escape quit", x, y + 206);
+	love.graphics.setColor(150, 155, 170);
+	love.graphics.print("W write    A append    D delete    escape quit", x, y + 206);
 	return 0;
 }

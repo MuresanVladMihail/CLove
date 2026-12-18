@@ -32,7 +32,7 @@ static void gcStreamSource(void *ptr) {
 static int fn_love_audio_newSource(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love_audio_newSource(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.newSource(): expected at least 1 argument, got %d", n_args);
 
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Expected string as filename");
@@ -73,7 +73,7 @@ static int fn_love_audio_newSource(struct fh_program *prog,
 static int fn_love_audio_play(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_play(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.play(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *source = fh_get_c_obj_value(&args[0]);
@@ -92,7 +92,7 @@ static int fn_love_audio_play(struct fh_program *prog,
 static int fn_love_audio_getType(struct fh_program *prog,
                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_getType(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.getType(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         *ret = fh_new_string(prog, "static");
@@ -108,7 +108,7 @@ static int fn_love_audio_getType(struct fh_program *prog,
 static int fn_love_audio_stop(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_stop(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.stop(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *source = fh_get_c_obj_value(&args[0]);
@@ -127,7 +127,7 @@ static int fn_love_audio_stop(struct fh_program *prog,
 static int fn_love_audio_pause(struct fh_program *prog,
                                struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_pause(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.pause(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *source = fh_get_c_obj_value(&args[0]);
@@ -147,7 +147,7 @@ static int fn_love_audio_pause(struct fh_program *prog,
 static int fn_love_audio_resume(struct fh_program *prog,
                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_resume(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.resume(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *source = fh_get_c_obj_value(&args[0]);
@@ -167,7 +167,7 @@ static int fn_love_audio_resume(struct fh_program *prog,
 static int fn_love_audio_isStopped(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_isStopped(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.isStopped(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *source = fh_get_c_obj_value(&args[0]);
@@ -184,7 +184,7 @@ static int fn_love_audio_isStopped(struct fh_program *prog,
 static int fn_love_audio_isPlaying(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_isPlaying(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.isPlaying(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *source = fh_get_c_obj_value(&args[0]);
@@ -202,7 +202,7 @@ static int fn_love_audio_isPlaying(struct fh_program *prog,
 static int fn_love_audio_isPaused(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_isPaused(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.isPaused(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *source = fh_get_c_obj_value(&args[0]);
@@ -243,7 +243,7 @@ static int fn_love_audio_setVolume(struct fh_program *prog,
 static int fn_love_audio_getVolume(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_getVolume(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.getVolume(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *source = fh_get_c_obj_value(&args[0]);
@@ -284,7 +284,7 @@ static int fn_love_audio_setPitch(struct fh_program *prog,
 static int fn_love_audio_getPitch(struct fh_program *prog,
                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_getPitch(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.getPitch(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *source = fh_get_c_obj_value(&args[0]);
@@ -325,7 +325,7 @@ static int fn_love_audio_setLooping(struct fh_program *prog,
 static int fn_love_audio_isLooping(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_isLooping(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.isLooping(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *source = fh_get_c_obj_value(&args[0]);
@@ -397,7 +397,7 @@ static int fn_love_audio_setGlobalVolume(struct fh_program *prog,
     // args[1] (which previously made a correct 1-argument call fail with
     // "expected 2 arguments" and required a bogus leading argument).
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_setGlobalVolume(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.setGlobalVolume(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_number(&args[0]))
         return fh_set_error(prog, "Expected volume:number");
@@ -409,9 +409,9 @@ static int fn_love_audio_setGlobalVolume(struct fh_program *prog,
     return 0;
 }
 
-/* love_audio_getDuration(source) -> seconds
- * love_audio_tell(source)        -> seconds played so far
- * love_audio_seek(source, secs)
+/* love.audio.getDuration(source) -> seconds
+ * love.audio.tell(source)        -> seconds played so far
+ * love.audio.seek(source, secs)
  *
  * A source had no notion of position at all before this, which ruled out
  * anything that has to line up with the music -- a rhythm game most obviously,
@@ -423,7 +423,7 @@ static int fn_love_audio_setGlobalVolume(struct fh_program *prog,
 static int fn_love_audio_getDuration(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_getDuration(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.getDuration(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *src = fh_get_c_obj_value(&args[0]);
@@ -440,7 +440,7 @@ static int fn_love_audio_getDuration(struct fh_program *prog,
 static int fn_love_audio_tell(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_audio_tell(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.tell(): expected 1 argument, got %d", n_args);
 
     if (fh_is_c_obj_of_type(&args[0], FH_AUDIO_STATIC_SOURCE_TYPE)) {
         audio_StaticSource *src = fh_get_c_obj_value(&args[0]);
@@ -457,9 +457,9 @@ static int fn_love_audio_tell(struct fh_program *prog,
 static int fn_love_audio_seek(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_audio_seek(): expected 2 arguments (source, seconds), got %d", n_args);
+        return fh_set_error(prog, "love.audio.seek(): expected 2 arguments (source, seconds), got %d", n_args);
     if (!fh_is_number(&args[1]))
-        return fh_set_error(prog, "love_audio_seek(): the position must be a number of seconds");
+        return fh_set_error(prog, "love.audio.seek(): the position must be a number of seconds");
 
     float secs = (float) fh_get_number(&args[1]);
 

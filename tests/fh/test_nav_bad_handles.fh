@@ -45,47 +45,47 @@ fn replaced(args, at, value) {
 }
 
 fn love_load() {
-    let grid = love_nav_newGrid(4, 4);
-    let graph = love_nav_newGraph([[0, 0], [1, 0], [2, 0]], [[0, 1], [1, 2]]);
+    let grid = love.nav.newGrid(4, 4);
+    let graph = love.nav.newGraph([[0, 0], [1, 0], [2, 0]], [[0, 1], [1, 2]]);
     let query = grid:request(0, 0, 3, 3);
-    let image = love_graphics_newImageData(2, 2);
-    let tween = love_tween_new(0, 1, 1.0);
+    let image = love.graphics.newImageData(2, 2);
+    let tween = love.tween.new(0, 1, 1.0);
 
     # not a nav object at all: must be refused wherever a handle goes
     let foreign = [null, 0, 7, -1, 2.5, math_huge(), "grid", [], [1, 2], {}, {"w": 4},
-                   image, tween, love_nav_newGrid, true];
+                   image, tween, love.nav.newGrid, true];
     # nav objects, but maybe the wrong kind: must not crash
     let natives = [grid, graph, query];
 
     # [name, function, good arguments, index of the handle or -1]
     let calls = [
-        ["newGrid", love_nav_newGrid, [4, 4], -1],
-        ["newGraph", love_nav_newGraph, [[[0, 0], [1, 0]], [[0, 1]]], -1],
-        ["getWidth", love_nav_getWidth, [grid], 0],
-        ["getHeight", love_nav_getHeight, [grid], 0],
-        ["getNodeCount", love_nav_getNodeCount, [grid], 0],
-        ["getLinkCount", love_nav_getLinkCount, [graph], 0],
-        ["getNode", love_nav_getNode, [graph, 1], 0],
-        ["getRevision", love_nav_getRevision, [grid], 0],
-        ["getHeuristic", love_nav_getHeuristic, [graph], 0],
-        ["setBlocked", love_nav_setBlocked, [grid, 1, 1, false], 0],
-        ["isBlocked", love_nav_isBlocked, [grid, 1, 1], 0],
-        ["setCellCost", love_nav_setCellCost, [grid, 1, 1, 1], 0],
-        ["getCellCost", love_nav_getCellCost, [grid, 1, 1], 0],
-        ["setLinkEnabled", love_nav_setLinkEnabled, [graph, 0, 1, true], 0],
-        ["isLinkEnabled", love_nav_isLinkEnabled, [graph, 0, 1], 0],
-        ["setLinkCost", love_nav_setLinkCost, [graph, 0, 1, 1], 0],
-        ["getLinkCost", love_nav_getLinkCost, [graph, 0, 1], 0],
-        ["request", love_nav_request, [grid, 0, 0, 3, 3], 0],
-        ["step", love_nav_step, [query, 1], 0],
-        ["getState", love_nav_getState, [query], 0],
-        ["getPath", love_nav_getPath, [query], 0],
-        ["getCost", love_nav_getCost, [query], 0],
-        ["getExpansions", love_nav_getExpansions, [query], 0],
-        ["cancel", love_nav_cancel, [query], 0],
-        ["getMap", love_nav_getMap, [query], 0],
-        ["update", love_nav_update, [1], -1],
-        ["getPendingCount", love_nav_getPendingCount, [], -1]
+        ["newGrid", love.nav.newGrid, [4, 4], -1],
+        ["newGraph", love.nav.newGraph, [[[0, 0], [1, 0]], [[0, 1]]], -1],
+        ["getWidth", love.nav.getWidth, [grid], 0],
+        ["getHeight", love.nav.getHeight, [grid], 0],
+        ["getNodeCount", love.nav.getNodeCount, [grid], 0],
+        ["getLinkCount", love.nav.getLinkCount, [graph], 0],
+        ["getNode", love.nav.getNode, [graph, 1], 0],
+        ["getRevision", love.nav.getRevision, [grid], 0],
+        ["getHeuristic", love.nav.getHeuristic, [graph], 0],
+        ["setBlocked", love.nav.setBlocked, [grid, 1, 1, false], 0],
+        ["isBlocked", love.nav.isBlocked, [grid, 1, 1], 0],
+        ["setCellCost", love.nav.setCellCost, [grid, 1, 1, 1], 0],
+        ["getCellCost", love.nav.getCellCost, [grid, 1, 1], 0],
+        ["setLinkEnabled", love.nav.setLinkEnabled, [graph, 0, 1, true], 0],
+        ["isLinkEnabled", love.nav.isLinkEnabled, [graph, 0, 1], 0],
+        ["setLinkCost", love.nav.setLinkCost, [graph, 0, 1, 1], 0],
+        ["getLinkCost", love.nav.getLinkCost, [graph, 0, 1], 0],
+        ["request", love.nav.request, [grid, 0, 0, 3, 3], 0],
+        ["step", love.nav.step, [query, 1], 0],
+        ["getState", love.nav.getState, [query], 0],
+        ["getPath", love.nav.getPath, [query], 0],
+        ["getCost", love.nav.getCost, [query], 0],
+        ["getExpansions", love.nav.getExpansions, [query], 0],
+        ["cancel", love.nav.cancel, [query], 0],
+        ["getMap", love.nav.getMap, [query], 0],
+        ["update", love.nav.update, [1], -1],
+        ["getPendingCount", love.nav.getPendingCount, [], -1]
     ];
 
     let tried = 0;
@@ -123,12 +123,12 @@ fn love_load() {
     }
 
     # an array where a point or a link should be, and the reverse
-    check(!call(love_nav_newGraph, [[{}], []]).ok, "a map where a point should be");
-    check(!call(love_nav_newGraph, [[[0, 0]], [{}]]).ok, "a map where a link should be");
-    check(!call(love_nav_newGraph, [[[0, 0], [1, 1]], [[0, [1]]]]).ok, "an array where a node id should be");
-    check(!call(love_nav_newGraph, [[[0, 0], [1, 1]], [[0, 1, [2]]]]).ok, "an array where a cost should be");
-    check(!call(love_nav_newGraph, [[[[0], 0]], []]).ok, "an array where a coordinate should be");
-    check(!call(love_nav_newGraph, [{"0": [0, 0]}, []]).ok, "a map of points instead of an array");
+    check(!call(love.nav.newGraph, [[{}], []]).ok, "a map where a point should be");
+    check(!call(love.nav.newGraph, [[[0, 0]], [{}]]).ok, "a map where a link should be");
+    check(!call(love.nav.newGraph, [[[0, 0], [1, 1]], [[0, [1]]]]).ok, "an array where a node id should be");
+    check(!call(love.nav.newGraph, [[[0, 0], [1, 1]], [[0, 1, [2]]]]).ok, "an array where a cost should be");
+    check(!call(love.nav.newGraph, [[[[0], 0]], []]).ok, "an array where a coordinate should be");
+    check(!call(love.nav.newGraph, [{"0": [0, 0]}, []]).ok, "a map of points instead of an array");
 
     # and through the method syntax, which hands the object over as argument 1
     check(!pcall(fn() { return grid:step(10); }).ok, "a grid has no step");
@@ -145,7 +145,7 @@ fn love_load() {
 
     println("tried " + tried + " bad calls");
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

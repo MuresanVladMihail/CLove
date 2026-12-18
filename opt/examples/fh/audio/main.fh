@@ -29,7 +29,7 @@ fn love_load() {
 # would flip sixty times a second while the key is held.
 fn love_keypressed(key) {
 	let k = key[0];
-	if (k == "escape") { love_event_quit(); }
+	if (k == "escape") { love.event.quit(); }
 	elif (k == "space") { APP.track.play(); }
 	elif (k == "s") { APP.track.stop(); }
 	elif (k == "l") { APP.track.toggle_loop(); }
@@ -46,15 +46,15 @@ fn love_mousepressed(m) {
 
 # Held keys, on the other hand, want polling.
 fn love_update(dt, app) {
-	if (love_keyboard_isDown("up")) { app.track.nudge_volume(dt); }
-	if (love_keyboard_isDown("down")) { app.track.nudge_volume(0.0 - dt); }
-	if (love_keyboard_isDown("right")) { app.track.nudge_pitch(dt); }
-	if (love_keyboard_isDown("left")) { app.track.nudge_pitch(0.0 - dt); }
+	if (love.keyboard.isDown("up")) { app.track.nudge_volume(dt); }
+	if (love.keyboard.isDown("down")) { app.track.nudge_volume(0.0 - dt); }
+	if (love.keyboard.isDown("right")) { app.track.nudge_pitch(dt); }
+	if (love.keyboard.isDown("left")) { app.track.nudge_pitch(0.0 - dt); }
 	return 0;
 }
 
 fn love_draw(app) {
-	love_graphics_setBackgroundColor(24, 26, 34);
+	love.graphics.setBackgroundColor(24, 26, 34);
 	panel_draw(app.track);
 	return 0;
 }

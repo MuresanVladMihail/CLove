@@ -18,10 +18,10 @@ fn love_draw(self) {
     # but perfectly usable.
     check(self != null, "the state map should still be handed to love_draw");
 
-    love_graphics_print("optional callbacks", 10, 10);
+    love.graphics.print("optional callbacks", 10, 10);
 
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

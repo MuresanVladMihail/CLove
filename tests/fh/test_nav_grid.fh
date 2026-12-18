@@ -82,7 +82,7 @@ fn check_path(grid, diagonal, q, sx, sy, gx, gy, label) {
 }
 
 fn random_grid(w, h, diagonal, blocked_pct, costs) {
-    let grid = love_nav_newGrid(w, h, diagonal);
+    let grid = love.nav.newGrid(w, h, diagonal);
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
             if (math_random(100) <= blocked_pct) { grid:setBlocked(x, y, true); }
@@ -109,8 +109,8 @@ fn test_oracle() {
         let h = 2 + math_random(9);
         let diagonal = round % 3 == 0;
         let grid = random_grid(w, h, diagonal, math_random(35) - 1, round % 2 == 0);
-        check(love_nav_getHeuristic(grid) == "manhattan" || diagonal, "4 neighbours: Manhattan");
-        check(love_nav_getHeuristic(grid) == "octile" || !diagonal, "8 neighbours: octile");
+        check(love.nav.getHeuristic(grid) == "manhattan" || diagonal, "4 neighbours: Manhattan");
+        check(love.nav.getHeuristic(grid) == "octile" || !diagonal, "8 neighbours: octile");
 
         for (let k = 0; k < 4; k++) {
             let sx = math_random(w) - 1;
@@ -139,7 +139,7 @@ fn test_oracle() {
 }
 
 fn test_states() {
-    let grid = love_nav_newGrid(5, 5);
+    let grid = love.nav.newGrid(5, 5);
     check(grid:getWidth() == 5 && grid:getHeight() == 5, "a 5x5 grid");
     check(grid:getNodeCount() == 25, "of 25 cells");
     check(grid:getCellCost(2, 2) == 1, "each costing 1");
@@ -202,7 +202,7 @@ fn test_slices() {
 }
 
 fn test_invalidate_and_cancel() {
-    let grid = love_nav_newGrid(30, 30);
+    let grid = love.nav.newGrid(30, 30);
     let q = grid:request(0, 0, 29, 29);
     check(q:step(10) == "pending", "partway through");
     let r = grid:getRevision();
@@ -255,17 +255,17 @@ fn test_shared_budget() {
         let a = alone[i];
         append(shared, grid:request(a[0], a[1], a[2], a[3]));
     }
-    check(love_nav_getPendingCount() >= 12, "twelve queries waiting");
+    check(love.nav.getPendingCount() >= 12, "twelve queries waiting");
 
     let frames = 0;
     let total = 0;
-    while (love_nav_getPendingCount() > 0 && frames < 10000) {
-        let spent = love_nav_update(150);
+    while (love.nav.getPendingCount() > 0 && frames < 10000) {
+        let spent = love.nav.update(150);
         check(spent <= 150, "a frame never spends more than its budget");
         total = total + spent;
         frames++;
     }
-    check(love_nav_getPendingCount() == 0, "every query finished");
+    check(love.nav.getPendingCount() == 0, "every query finished");
     check(frames > 1, "spread over " + frames + " frames");
 
     let expanded = 0;
@@ -287,7 +287,7 @@ fn love_load() {
     test_invalidate_and_cancel();
     test_shared_budget();
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

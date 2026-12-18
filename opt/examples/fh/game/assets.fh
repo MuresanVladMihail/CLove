@@ -11,7 +11,7 @@ fn Assets() {
 		if (path == null) { return null; }
 		if (!contains_key(self.images, path)) {
 			if (io_filetype(path) != "file") { return null; }
-			self.images[path] = love_graphics_newImage(path);
+			self.images[path] = love.graphics.newImage(path);
 		}
 		return self.images[path];
 	};
@@ -23,8 +23,8 @@ fn Assets() {
 		let img = self.image(path);
 		if (img == null) { return null; }
 
-		let quad = love_graphics_newQuad(rect[0], rect[1], rect[2], rect[3],
-			love_image_getWidth(img), love_image_getHeight(img));
+		let quad = love.graphics.newQuad(rect[0], rect[1], rect[2], rect[3],
+			love.image.getWidth(img), love.image.getHeight(img));
 		self.quads[key] = quad;
 		return quad;
 	};

@@ -25,10 +25,10 @@ The optional desktop renderer loads GLB models and the C engine runs Box3D.
 The bundled FH interpreter (vendored under `src/3rdparty/FH`) ships with a
 register-based VM, separate integer/float types, fused loop opcodes, an
 adaptive garbage collector and a small-object allocator — on the bundled
-benchmarks it outruns Lua 5.4, Python and Ruby. Scripts can call the engine
-as `love.graphics.draw(...)` or `love_graphics_draw(...)`, and FH's own
-library as `math.sin(...)` or `math_sin(...)`. In each pair, both spellings
-call the same function.
+benchmarks it outruns Lua 5.4, Python and Ruby. Scripts call the engine
+as `love.graphics.draw(...)`, or as a method on what it returns
+(`image:draw(x, y)`), and FH's own library as `math.sin(...)` or
+`math_sin(...)`, two spellings of the same function.
 
 There is a level editor, a particle system, Box2D 3 physics, tweening, SVG
 that stays sharp as you scale it, image loading on worker threads, and a
@@ -123,9 +123,8 @@ software OpenGL. `tests/README.md` explains how the cases are written.
 Features
 ========
 - Scripting languages: FH and Lua
-- The FH API in two spellings, `love.graphics.draw` and `love_graphics_draw`,
-  with the module functions also available as methods on resources
-  (`image:draw(x, y)`).
+- The FH API as `love.graphics.draw`, with the module functions also
+  available as methods on resources (`image:draw(x, y)`).
 - Can be used as a shared or static library.
 - Native C support.
 - Easy to learn and use api.
@@ -165,7 +164,7 @@ The state returned by `love_load` is passed back to `love_update` and
 `love_draw`. Callbacks like `love_keypressed`, `love_focus` or `love_quit`
 are optional — define only the ones you need.
 
-`love.graphics.draw(...)` and `love_graphics_draw(...)` are the same function.
+`love.graphics.draw(...)` and `love.graphics.draw(...)` are the same function.
 A resource also takes its module's functions as methods, so `image:draw(x, y)`
 is `love.graphics.draw(image, x, y)`. In a hot loop, copy the function into a
 local first (`let draw = love.graphics.draw;`). That is as fast as the flat
@@ -370,7 +369,7 @@ fn main() {}
 
 1500 seeds, each turned by the golden angle from the one before, redrawn every
 frame. The functions are copied into locals before the loop, which makes each
-call as cheap as the flat `love_geometry_circle`.
+call as cheap as the flat `love.geometry.circle`.
 
 ~~~php
 # A sunflower head: 1500 seeds, each turned by the golden angle from the one
@@ -393,7 +392,7 @@ fn love_update(dt, self) {
 fn love_draw(self) {
 	love.graphics.setBackgroundColor(10, 10, 18);
 	# Copied into locals, these are called as cheaply as math_sin and
-	# love_geometry_circle. Writing love.geometry.circle(...) in the loop would
+	# love.geometry.circle. Writing love.geometry.circle(...) in the loop would
 	# look the function up in a map on every call (see tests/bench_api).
 	let sin = math.sin;
 	let cos = math.cos;

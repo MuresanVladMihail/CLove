@@ -12,10 +12,10 @@
  *
  * Three kinds of object, all with methods through the love.nav table
  * (src/fhapi/namespace.c), so grid:setBlocked(x, y, true) is
- * love_nav_setBlocked(grid, x, y, true):
+ * love.nav.setBlocked(grid, x, y, true):
  *
- *   grid   love_nav_newGrid(w, h [, diagonal])  cells (x, y), zero-based
- *   graph  love_nav_newGraph(nodes, links)      points and directed links
+ *   grid   love.nav.newGrid(w, h [, diagonal])  cells (x, y), zero-based
+ *   graph  love.nav.newGraph(nodes, links)      points and directed links
  *   query  map:request(...)                     one search, stepped
  *
  * Lifetime. A query holds its map twice over: the C query has a reference on
@@ -40,7 +40,7 @@
 #include "../3rdparty/FH/src/value.h"
 #include "../include/nav.h"
 
-/* Every query a script starts joins this, so love_nav_update(budget) can
+/* Every query a script starts joins this, so love.nav.update(budget) can
  * share one budget between all of them. A query leaves it when it finishes,
  * is cancelled or is collected. */
 static nav_Scheduler scheduler;
@@ -270,7 +270,7 @@ static int wrap_map(struct fh_program *prog, struct fh_value *ret, nav_Map *map,
 
 static int fn_love_nav_newGrid(struct fh_program *prog, struct fh_value *ret,
                                struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_newGrid()";
+    const char *fn = "love.nav.newGrid()";
     if (n_args < 2 || n_args > 3) return usage(prog, fn, "(width, height [, diagonal])", n_args);
 
     int64_t w, h;
@@ -388,7 +388,7 @@ static int read_links(struct fh_program *prog, const char *fn, struct fh_value *
 
 static int fn_love_nav_newGraph(struct fh_program *prog, struct fh_value *ret,
                                 struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_newGraph()";
+    const char *fn = "love.nav.newGraph()";
     if (n_args != 2) return usage(prog, fn, "(nodes, links)", n_args);
 
     double *xyz;
@@ -430,7 +430,7 @@ static int fn_love_nav_newGraph(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_getWidth(struct fh_program *prog, struct fh_value *ret,
                                 struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getWidth()";
+    const char *fn = "love.nav.getWidth()";
     if (n_args != 1) return usage(prog, fn, "(grid)", n_args);
     nav_Map *grid = arg_grid(prog, fn, &args[0]);
     if (!grid) return -1;
@@ -440,7 +440,7 @@ static int fn_love_nav_getWidth(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_getHeight(struct fh_program *prog, struct fh_value *ret,
                                  struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getHeight()";
+    const char *fn = "love.nav.getHeight()";
     if (n_args != 1) return usage(prog, fn, "(grid)", n_args);
     nav_Map *grid = arg_grid(prog, fn, &args[0]);
     if (!grid) return -1;
@@ -450,7 +450,7 @@ static int fn_love_nav_getHeight(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_getNodeCount(struct fh_program *prog, struct fh_value *ret,
                                     struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getNodeCount()";
+    const char *fn = "love.nav.getNodeCount()";
     if (n_args != 1) return usage(prog, fn, "(grid or graph)", n_args);
     nav_Map *map = arg_map(prog, fn, &args[0]);
     if (!map) return -1;
@@ -460,7 +460,7 @@ static int fn_love_nav_getNodeCount(struct fh_program *prog, struct fh_value *re
 
 static int fn_love_nav_getLinkCount(struct fh_program *prog, struct fh_value *ret,
                                     struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getLinkCount()";
+    const char *fn = "love.nav.getLinkCount()";
     if (n_args != 1) return usage(prog, fn, "(graph)", n_args);
     nav_Map *graph = arg_graph(prog, fn, &args[0]);
     if (!graph) return -1;
@@ -470,7 +470,7 @@ static int fn_love_nav_getLinkCount(struct fh_program *prog, struct fh_value *re
 
 static int fn_love_nav_getNode(struct fh_program *prog, struct fh_value *ret,
                                struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getNode()";
+    const char *fn = "love.nav.getNode()";
     if (n_args != 2) return usage(prog, fn, "(graph, node)", n_args);
     nav_Map *graph = arg_graph(prog, fn, &args[0]);
     int32_t node;
@@ -488,7 +488,7 @@ static int fn_love_nav_getNode(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_getRevision(struct fh_program *prog, struct fh_value *ret,
                                    struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getRevision()";
+    const char *fn = "love.nav.getRevision()";
     if (n_args != 1) return usage(prog, fn, "(grid, graph or query)", n_args);
     if (fh_is_c_obj_of_type(&args[0], FH_NAV_QUERY)) {
         *ret = fh_new_integer((int64_t) nav_Query_revision(fh_get_c_obj_value(&args[0])));
@@ -502,7 +502,7 @@ static int fn_love_nav_getRevision(struct fh_program *prog, struct fh_value *ret
 
 static int fn_love_nav_getHeuristic(struct fh_program *prog, struct fh_value *ret,
                                     struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getHeuristic()";
+    const char *fn = "love.nav.getHeuristic()";
     if (n_args != 1) return usage(prog, fn, "(grid, graph or query)", n_args);
     nav_Heuristic h;
     if (fh_is_c_obj_of_type(&args[0], FH_NAV_QUERY)) {
@@ -518,7 +518,7 @@ static int fn_love_nav_getHeuristic(struct fh_program *prog, struct fh_value *re
 
 static int fn_love_nav_setBlocked(struct fh_program *prog, struct fh_value *ret,
                                   struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_setBlocked()";
+    const char *fn = "love.nav.setBlocked()";
     const char *shape = "(grid, x, y, blocked) or (graph, node, blocked)";
     if (n_args < 1) return usage(prog, fn, shape, n_args);
     nav_Map *map = arg_map(prog, fn, &args[0]);
@@ -546,7 +546,7 @@ static int fn_love_nav_setBlocked(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_isBlocked(struct fh_program *prog, struct fh_value *ret,
                                  struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_isBlocked()";
+    const char *fn = "love.nav.isBlocked()";
     const char *shape = "(grid, x, y) or (graph, node)";
     if (n_args < 1) return usage(prog, fn, shape, n_args);
     nav_Map *map = arg_map(prog, fn, &args[0]);
@@ -570,7 +570,7 @@ static int fn_love_nav_isBlocked(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_setCellCost(struct fh_program *prog, struct fh_value *ret,
                                    struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_setCellCost()";
+    const char *fn = "love.nav.setCellCost()";
     if (n_args != 4) return usage(prog, fn, "(grid, x, y, cost)", n_args);
     nav_Map *grid = arg_grid(prog, fn, &args[0]);
     int32_t node;
@@ -586,7 +586,7 @@ static int fn_love_nav_setCellCost(struct fh_program *prog, struct fh_value *ret
 
 static int fn_love_nav_getCellCost(struct fh_program *prog, struct fh_value *ret,
                                    struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getCellCost()";
+    const char *fn = "love.nav.getCellCost()";
     if (n_args != 3) return usage(prog, fn, "(grid, x, y)", n_args);
     nav_Map *grid = arg_grid(prog, fn, &args[0]);
     int32_t node;
@@ -609,7 +609,7 @@ static int link_ends(struct fh_program *prog, const char *fn, struct fh_value *a
 
 static int fn_love_nav_setLinkEnabled(struct fh_program *prog, struct fh_value *ret,
                                       struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_setLinkEnabled()";
+    const char *fn = "love.nav.setLinkEnabled()";
     if (n_args != 4) return usage(prog, fn, "(graph, from, to, enabled)", n_args);
     nav_Map *graph;
     int32_t from, to;
@@ -624,7 +624,7 @@ static int fn_love_nav_setLinkEnabled(struct fh_program *prog, struct fh_value *
 
 static int fn_love_nav_isLinkEnabled(struct fh_program *prog, struct fh_value *ret,
                                      struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_isLinkEnabled()";
+    const char *fn = "love.nav.isLinkEnabled()";
     if (n_args != 3) return usage(prog, fn, "(graph, from, to)", n_args);
     nav_Map *graph;
     int32_t from, to;
@@ -637,7 +637,7 @@ static int fn_love_nav_isLinkEnabled(struct fh_program *prog, struct fh_value *r
 
 static int fn_love_nav_setLinkCost(struct fh_program *prog, struct fh_value *ret,
                                    struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_setLinkCost()";
+    const char *fn = "love.nav.setLinkCost()";
     if (n_args != 4) return usage(prog, fn, "(graph, from, to, cost)", n_args);
     nav_Map *graph;
     int32_t from, to;
@@ -652,7 +652,7 @@ static int fn_love_nav_setLinkCost(struct fh_program *prog, struct fh_value *ret
 
 static int fn_love_nav_getLinkCost(struct fh_program *prog, struct fh_value *ret,
                                    struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getLinkCost()";
+    const char *fn = "love.nav.getLinkCost()";
     if (n_args != 3) return usage(prog, fn, "(graph, from, to)", n_args);
     nav_Map *graph;
     int32_t from, to;
@@ -668,7 +668,7 @@ static int fn_love_nav_getLinkCost(struct fh_program *prog, struct fh_value *ret
 
 static int fn_love_nav_request(struct fh_program *prog, struct fh_value *ret,
                                struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_request()";
+    const char *fn = "love.nav.request()";
     const char *shape = "(grid, startX, startY, goalX, goalY) or (graph, start, goal)";
     if (n_args < 1) return usage(prog, fn, shape, n_args);
     nav_Map *map = arg_map(prog, fn, &args[0]);
@@ -713,7 +713,7 @@ static int fn_love_nav_request(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_step(struct fh_program *prog, struct fh_value *ret,
                             struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_step()";
+    const char *fn = "love.nav.step()";
     if (n_args != 2) return usage(prog, fn, "(query, budget)", n_args);
     nav_Query *q = arg_query(prog, fn, &args[0]);
     int64_t budget;
@@ -726,7 +726,7 @@ static int fn_love_nav_step(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_getState(struct fh_program *prog, struct fh_value *ret,
                                 struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getState()";
+    const char *fn = "love.nav.getState()";
     if (n_args != 1) return usage(prog, fn, "(query)", n_args);
     nav_Query *q = arg_query(prog, fn, &args[0]);
     if (!q) return -1;
@@ -736,7 +736,7 @@ static int fn_love_nav_getState(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_getPath(struct fh_program *prog, struct fh_value *ret,
                                struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getPath()";
+    const char *fn = "love.nav.getPath()";
     if (n_args != 1) return usage(prog, fn, "(query)", n_args);
     nav_Query *q = arg_query(prog, fn, &args[0]);
     if (!q) return -1;
@@ -745,7 +745,7 @@ static int fn_love_nav_getPath(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_getCost(struct fh_program *prog, struct fh_value *ret,
                                struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getCost()";
+    const char *fn = "love.nav.getCost()";
     if (n_args != 1) return usage(prog, fn, "(query)", n_args);
     nav_Query *q = arg_query(prog, fn, &args[0]);
     if (!q) return -1;
@@ -756,7 +756,7 @@ static int fn_love_nav_getCost(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_getExpansions(struct fh_program *prog, struct fh_value *ret,
                                      struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getExpansions()";
+    const char *fn = "love.nav.getExpansions()";
     if (n_args != 1) return usage(prog, fn, "(query)", n_args);
     nav_Query *q = arg_query(prog, fn, &args[0]);
     if (!q) return -1;
@@ -766,7 +766,7 @@ static int fn_love_nav_getExpansions(struct fh_program *prog, struct fh_value *r
 
 static int fn_love_nav_cancel(struct fh_program *prog, struct fh_value *ret,
                               struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_cancel()";
+    const char *fn = "love.nav.cancel()";
     if (n_args != 1) return usage(prog, fn, "(query)", n_args);
     nav_Query *q = arg_query(prog, fn, &args[0]);
     if (!q) return -1;
@@ -776,7 +776,7 @@ static int fn_love_nav_cancel(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_getMap(struct fh_program *prog, struct fh_value *ret,
                               struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_getMap()";
+    const char *fn = "love.nav.getMap()";
     if (n_args != 1) return usage(prog, fn, "(query)", n_args);
     if (!arg_query(prog, fn, &args[0])) return -1;
     struct fh_value *map = query_slot(&args[0], SLOT_MAP);
@@ -790,7 +790,7 @@ static int fn_love_nav_getMap(struct fh_program *prog, struct fh_value *ret,
 
 static int fn_love_nav_update(struct fh_program *prog, struct fh_value *ret,
                               struct fh_value *args, int n_args) {
-    const char *fn = "love_nav_update()";
+    const char *fn = "love.nav.update()";
     if (n_args != 1) return usage(prog, fn, "(budget)", n_args);
     int64_t budget;
     if (arg_budget(prog, fn, &args[0], &budget) < 0) return -1;
@@ -801,7 +801,7 @@ static int fn_love_nav_update(struct fh_program *prog, struct fh_value *ret,
 static int fn_love_nav_getPendingCount(struct fh_program *prog, struct fh_value *ret,
                                        struct fh_value *args, int n_args) {
     (void) args;
-    const char *fn = "love_nav_getPendingCount()";
+    const char *fn = "love.nav.getPendingCount()";
     if (n_args != 0) return usage(prog, fn, "no arguments", n_args);
     *ret = fh_new_integer(nav_Scheduler_pending(&scheduler));
     return 0;

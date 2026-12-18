@@ -36,26 +36,26 @@ fn NavRoutesOverlay() {
 				append(line, line[1]);
 			}
 			if (len(line) >= 4) {
-				love_graphics_setColor(colour[0], colour[1], colour[2], 90);
-				overlay.with_width(app, 1, fn() { love_geometry_line(line); });
+				love.graphics.setColor(colour[0], colour[1], colour[2], 90);
+				overlay.with_width(app, 1, fn() { love.geometry.line(line); });
 			}
 
 			for (let i = 0; i < n; i++) {
 				let x = line[2 * i];
 				let y = line[2 * i + 1];
-				love_graphics_setColor(colour[0], colour[1], colour[2], 255);
+				love.graphics.setColor(colour[0], colour[1], colour[2], 255);
 				if (mine) {
-					love_geometry_circle("fill", x, y, radius * 1.25, 16);
-					love_graphics_setColor(255, 255, 255, 255);
-					love_geometry_circle("line", x, y, radius * 1.25, 16);
+					love.geometry.circle("fill", x, y, radius * 1.25, 16);
+					love.graphics.setColor(255, 255, 255, 255);
+					love.geometry.circle("line", x, y, radius * 1.25, 16);
 				} else {
-					love_geometry_circle("fill", x, y, radius, 12);
+					love.geometry.circle("fill", x, y, radius, 12);
 				}
-				love_graphics_setColor(255, 255, 255, 255);
-				love_graphics_print("" + (i + 1), x + radius + 2, y - radius - 4);
+				love.graphics.setColor(255, 255, 255, 255);
+				love.graphics.print("" + (i + 1), x + radius + 2, y - radius - 4);
 			}
 		}
-		love_graphics_setColor(255, 255, 255, 255);
+		love.graphics.setColor(255, 255, 255, 255);
 		return 0;
 	};
 

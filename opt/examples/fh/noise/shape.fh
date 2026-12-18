@@ -1,10 +1,10 @@
-# The polygon on the right: drag a corner and watch love_math_isConvex()
+# The polygon on the right: drag a corner and watch love.math.isConvex()
 # follow. Box2D only has convex shapes, which is why the answer matters.
 
 let GRAB_RADIUS2 = 400;   # 20 pixels, squared
 
 fn ConvexShape(points) {
-	let self = { "points": points, "convex": love_math_isConvex(points), "drag": -1 };
+	let self = { "points": points, "convex": love.math.isConvex(points), "drag": -1 };
 
 	self.grab_at = fn(x, y) {
 		self.drag = -1;
@@ -28,7 +28,7 @@ fn ConvexShape(points) {
 		if (self.drag < 0) { return 0; }
 		self.points[self.drag] = x;
 		self.points[self.drag + 1] = y;
-		self.convex = love_math_isConvex(self.points);
+		self.convex = love.math.isConvex(self.points);
 		return 0;
 	};
 
@@ -39,19 +39,19 @@ fn ConvexShape(points) {
 
 	self.draw = fn() {
 		if (self.convex) {
-			love_graphics_setColor(120, 220, 160);
+			love.graphics.setColor(120, 220, 160);
 		} else {
-			love_graphics_setColor(240, 130, 120);
+			love.graphics.setColor(240, 130, 120);
 		}
 
 		let closed = [];
 		for (let i = 0; i < len(self.points); i++) { append(closed, self.points[i]); }
 		append(closed, self.points[0]);
 		append(closed, self.points[1]);
-		love_geometry_polygon("line", closed);
+		love.geometry.polygon("line", closed);
 
 		for (let i = 0; i + 1 < len(self.points); i = i + 2) {
-			love_geometry_circle("fill", self.points[i], self.points[i + 1], 5);
+			love.geometry.circle("fill", self.points[i], self.points[i + 1], 5);
 		}
 		return 0;
 	};

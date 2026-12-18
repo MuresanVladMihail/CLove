@@ -18,23 +18,23 @@ fn vertex_source() {
 }
 
 # Two textures blended. `extern Image` is a sampler uniform, filled in with
-# love_shader_send().
+# love.shader.send().
 fn effect_mix(other) {
-	let shader = love_graphics_newShader(vertex_source(),
+	let shader = love.graphics.newShader(vertex_source(),
 		"extern Image other;" +
 		"extern float amount;" +
 		"vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen) {" +
 		"  return mix(Texel(tex, uv), Texel(other, uv), amount) * color;" +
 		"}");
-	love_shader_send(shader, "other", other);
-	love_shader_send(shader, "amount", 0.5);
+	love.shader.send(shader, "other", other);
+	love.shader.send(shader, "amount", 0.5);
 	return shader;
 }
 
 # A fragment shader on its own -- no vertex stage needed, the default
 # pass-through one is used.
 fn effect_greyscale() {
-	return love_graphics_newShader(
+	return love.graphics.newShader(
 		"vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen) {" +
 		"  vec4 c = Texel(tex, uv) * color;" +
 		"  float g = dot(c.rgb, vec3(0.299, 0.587, 0.114));" +
@@ -44,7 +44,7 @@ fn effect_greyscale() {
 
 # A uniform updated every frame, which is how anything animated is driven.
 fn effect_wave() {
-	return love_graphics_newShader(
+	return love.graphics.newShader(
 		"extern float time;" +
 		"vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen) {" +
 		"  vec2 p = uv + vec2(sin(uv.y * 20.0 + time * 4.0) * 0.03, 0.0);" +
@@ -75,12 +75,12 @@ fn Effects(other) {
 
 	self.update = fn(dt) {
 		self.time = self.time + dt;
-		love_shader_send(self.wave, "time", self.time);
+		love.shader.send(self.wave, "time", self.time);
 		return 0;
 	};
 
 	self.bind = fn() {
-		love_graphics_setShader(self.current().shader);
+		love.graphics.setShader(self.current().shader);
 		return 0;
 	};
 

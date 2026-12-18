@@ -1,6 +1,6 @@
 # Text: the default font, a TTF at a chosen size, and a bitmap font.
 #
-# love_graphics_print(text, x, y, r, sx, sy) draws with whatever font is
+# love.graphics.print(text, x, y, r, sx, sy) draws with whatever font is
 # current. The metric calls (getWidth, getHeight, getBaseline, getAscent,
 # getDescent, getWrap) are what you need to lay text out yourself.
 #
@@ -17,26 +17,26 @@ fn load_fonts() {
 	let fonts = {};
 
 	# A size on its own uses CLove's built-in font.
-	fonts.big = love_graphics_newFont(64);
+	fonts.big = love.graphics.newFont(64);
 
 	# A path plus a size loads a TTF.
-	fonts.small = love_graphics_newFont("../assets/vera.ttf", 28);
-	love_font_setFilter(fonts.small, "linear", "linear", love_graphics_getMaxAnisotropy());
+	fonts.small = love.graphics.newFont("../assets/vera.ttf", 28);
+	love.font.setFilter(fonts.small, "linear", "linear", love.graphics.getMaxAnisotropy());
 
 	# A bitmap font is an image plus the glyphs it contains, in order, and the
 	# width of one cell.
-	fonts.bitmap = love_graphics_newBitmapFont("../assets/bitmapfont.png", " abcd\n", 9);
-	love_font_setFilter(fonts.bitmap, "nearest", "nearest", 1.0);
+	fonts.bitmap = love.graphics.newBitmapFont("../assets/bitmapfont.png", " abcd\n", 9);
+	love.font.setFilter(fonts.bitmap, "nearest", "nearest", 1.0);
 
 	return fonts;
 }
 
 fn report_metrics(fonts, wrapped) {
-	println("big font  height=", love_font_getHeight(fonts.big),
-		" width('Hello world!')=", love_font_getWidth(fonts.big, "Hello world!"),
-		" baseline=", love_font_getBaseline(fonts.big),
-		" ascent=", love_font_getAscent(fonts.big),
-		" descent=", love_font_getDescent(fonts.big));
+	println("big font  height=", love.font.getHeight(fonts.big),
+		" width('Hello world!')=", love.font.getWidth(fonts.big, "Hello world!"),
+		" baseline=", love.font.getBaseline(fonts.big),
+		" ascent=", love.font.getAscent(fonts.big),
+		" descent=", love.font.getDescent(fonts.big));
 	println("wrapped into ", wrapped[1], " lines");
 	return 0;
 }
@@ -45,12 +45,12 @@ fn report_metrics(fonts, wrapped) {
 # background to read at all -- a bitmap font carries its own colours and
 # setColor only multiplies them.
 fn draw_bitmap_strip(font) {
-	love_graphics_setColor(225, 225, 230);
-	love_geometry_rectangle("fill", 30, 385, 300, 70);
+	love.graphics.setColor(225, 225, 230);
+	love.geometry.rectangle("fill", 30, 385, 300, 70);
 
-	love_graphics_setColor(255, 255, 255);
-	love_graphics_setFont(font);
-	love_graphics_print("abcd dcba", 45, 400, 0, 3, 3);
+	love.graphics.setColor(255, 255, 255);
+	love.graphics.setFont(font);
+	love.graphics.print("abcd dcba", 45, 400, 0, 3, 3);
 	return 0;
 }
 
@@ -59,37 +59,37 @@ fn love_load() {
 	app.fonts = load_fonts();
 
 	# getWrap returns [wrapped text, line count].
-	app.wrapped = love_font_getWrap(app.fonts.small, wrap_sample(), 300);
+	app.wrapped = love.font.getWrap(app.fonts.small, wrap_sample(), 300);
 
 	report_metrics(app.fonts, app.wrapped);
 	return app;
 }
 
 fn love_update(dt, app) {
-	if (love_keyboard_isDown("escape")) { love_event_quit(); }
+	if (love.keyboard.isDown("escape")) { love.event.quit(); }
 	return 0;
 }
 
 fn love_draw(app) {
-	love_graphics_setBackgroundColor(26, 28, 36);
-	love_graphics_setColor(235, 235, 245);
+	love.graphics.setBackgroundColor(26, 28, 36);
+	love.graphics.setColor(235, 235, 245);
 
-	love_graphics_setFont(app.fonts.big);
-	love_graphics_print("Hello world!", 40, 60);
+	love.graphics.setFont(app.fonts.big);
+	love.graphics.print("Hello world!", 40, 60);
 
-	love_graphics_setFont(app.fonts.small);
-	love_graphics_print("Vera, 28pt", 40, 160);
-	love_graphics_print(app.wrapped[0], 40, 200);
+	love.graphics.setFont(app.fonts.small);
+	love.graphics.print("Vera, 28pt", 40, 160);
+	love.graphics.print(app.wrapped[0], 40, 200);
 
 	# print takes a rotation and a scale, like draw does.
-	love_graphics_setColor(255, 190, 100);
-	love_graphics_print("rotated", 640, 120, 0.4);
+	love.graphics.setColor(255, 190, 100);
+	love.graphics.print("rotated", 640, 120, 0.4);
 
 	draw_bitmap_strip(app.fonts.bitmap);
 
-	love_graphics_setFont(app.fonts.small);
-	love_graphics_setColor(160, 165, 180);
-	love_graphics_print("escape to quit", 40, 500);
+	love.graphics.setFont(app.fonts.small);
+	love.graphics.setColor(160, 165, 180);
+	love.graphics.print("escape to quit", 40, 500);
 	return 0;
 }
 

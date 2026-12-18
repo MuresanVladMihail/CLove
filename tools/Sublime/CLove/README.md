@@ -4,7 +4,7 @@ Highlighting, completions and a build system for CLove games written in FH.
 
 CLove games *are* FH scripts, so this package does not redefine the language: it
 inherits the FH grammar (`extends: Packages/FH/FH.sublime-syntax`) and adds the
-engine's `love_*` API on top. That means **the FH package is required** -- it
+engine's `love.*` API on top. That means **the FH package is required** -- it
 lives in the FH repository at `tools/Sublime/FH` and must be installed as
 `Packages/FH`. Sublime Text 4 build 4075 or newer is needed for `extends`.
 
@@ -108,4 +108,4 @@ The generator also writes the VS Code injection and VSIX in
 FH's built-in catalogue and language packages stay upstream. Flat and dotted calls,
 resource methods and Orbit constructors share a source list. Run
 `python3 -B tests/check_api.py build/clove` with a 3D-enabled build to
-compare each registered alias in the VM with the editor list.
+compare each registered `love.*` function in the VM with the editor list.

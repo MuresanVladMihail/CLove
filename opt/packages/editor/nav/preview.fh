@@ -76,7 +76,7 @@ fn NavPreview() {
 		return n;
 	};
 
-	# Equal shares, the way love_nav_update() divides its budget -- but only
+	# Equal shares, the way love.nav.update() divides its budget -- but only
 	# over the preview's own queries, so an editor hosted in a game never
 	# spends the game's searches.
 	preview.step = fn(budget) {
@@ -104,7 +104,7 @@ fn NavPreview() {
 	preview.revision = fn() { return my.revision; };
 
 	# The leg's path as world points through the cell centres, flat
-	# [x0, y0, x1, y1, ...] for love_geometry_line(); worked out once.
+	# [x0, y0, x1, y1, ...] for love.geometry.line(); worked out once.
 	preview.points = fn(app, leg) {
 		if (leg.points != null) { return leg.points; }
 		if (leg.state != "found") { return null; }

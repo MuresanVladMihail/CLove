@@ -167,7 +167,7 @@ int fn_love_window_hasMouseFocus(struct fh_program *prog, struct fh_value *ret, 
 int fn_love_window_setMode(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 2)
         return fh_set_error(prog,
-                "love_window_setMode(): expected at least 2 arguments (width, height), got %d", n_args);
+                "love.window.setMode(): expected at least 2 arguments (width, height), got %d", n_args);
 
     for (int i = 0; i < 2; i++) {
         if (!fh_is_number(&args[i]))
@@ -191,14 +191,14 @@ int fn_love_window_setMode(struct fh_program *prog, struct fh_value *ret, struct
     return 0;
 }
 
-/* love_window_getSafeArea() -> [x, y, w, h]: the part of the window that no
+/* love.window.getSafeArea() -> [x, y, w, h]: the part of the window that no
  * system UI covers (notch / Dynamic Island, rounded corners, home indicator),
- * in the same units as love_graphics_getWidth() -- pixels on iOS. On desktop
+ * in the same units as love.graphics.getWidth() -- pixels on iOS. On desktop
  * it is the whole window, [0, 0, w, h]. LOVE has love.window.getSafeArea. */
 int fn_love_window_getSafeArea(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
     (void) args;
     if (n_args != 0)
-        return fh_set_error(prog, "love_window_getSafeArea(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.window.getSafeArea(): expected no arguments, got %d", n_args);
 
     int x, y, w, h;
     graphics_getSafeArea(&x, &y, &w, &h);

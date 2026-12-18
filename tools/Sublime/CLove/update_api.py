@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Regenerate the CLove Sublime package's API lists from the engine sources.
 
-The `love_*` names in CLove.sublime-syntax and CLove.sublime-completions are
+The `love.*` names in CLove.sublime-syntax and CLove.sublime-completions are
 generated from the `c_funcs[]` tables in src/fhapi/*.c, so they can never drift
-from what the engine actually registers.  Run this after adding, renaming or
+from what the engine actually registers. Those tables use internal names
+(love_graphics_draw); scripts only reach them as love.graphics.draw, the
+spelling dotted() gives and src/fhapi/namespace.c exposes.  Run this after adding, renaming or
 removing a binding:
 
     python3 tools/Sublime/CLove/update_api.py
@@ -176,26 +178,17 @@ def render_variables(names):
         raise SystemExit(f'unknown love_<area>_ prefixes {sorted(unknown)}; '
                          f'add them to AREA_ORDER in {os.path.basename(__file__)}')
 
+    # One line per variable: YAML block scalars fold newlines into spaces,
+    # which would silently corrupt the alternation.
     out = [BEGIN]
-    for area in AREA_ORDER:
-        if not areas[area]:
-            continue
-        # longest first, so an alternation never has to backtrack past a
-        # shorter name that is a prefix of a longer one
-        body = '|'.join(sorted(areas[area], key=lambda s: (-len(s), s)))
-        var = 'clove_' + area.lower()
-        # One line per variable: YAML block scalars fold newlines into spaces,
-        # which would silently corrupt the alternation.
-        out.append(f"  {var}: '{body}'")
-        out.append('')
     out.append("  clove_callback: '%s'"
                % '|'.join(sorted((c[0] for c in CALLBACKS),
                                  key=lambda s: (-len(s), s))))
     out.append('')
-    out.append("  clove_api: '%s'"
-               % '|'.join('{{clove_%s}}' % a.lower()
-                          for a in AREA_ORDER if areas[a]))
-    out.append("  clove_dotted: '%s'" % '|'.join(re.escape(dotted(n)) for n in names))
+    # longest first, so an alternation never has to backtrack past a shorter
+    # name that is a prefix of a longer one
+    out.append("  clove_dotted: '%s'" % '|'.join(
+        re.escape(d) for d in sorted((dotted(n) for n in names), key=lambda s: (-len(s), s))))
     out.append("  clove_orbit: '%s'" % '|'.join(sorted(orbit_names())))
     out.append("  clove_method: '%s'" % '|'.join(method_names(names)))
     out.append(END)
@@ -229,13 +222,13 @@ def write_completions(groups):
         })
     for name in names:
         completions.append({
-            'trigger': name,
-            'contents': f'{name}($0)',
+            'trigger': dotted(name),
+            'contents': f'{dotted(name)}($0)',
             'annotation': area_of(name),
             'kind': ['function', 'f', 'CLove API'],
             'details': f'src/fhapi/{source_of[name]}',
         })
-    for name in [dotted(n) for n in names] + sorted(orbit_names()):
+    for name in sorted(orbit_names()):
         completions.append({'trigger': name, 'contents': name + '($0)',
                             'annotation': 'Orbit' if name.startswith('Orbit') else 'CLove'})
     for key, value, doc in CONFIG_KEYS:
@@ -269,7 +262,7 @@ def main():
     total, api = write_completions(groups)
     print(f'{api} API functions from {len(groups)} modules')
     from editors import sync
-    sync(Path(ROOT), names, [dotted(n) for n in names], method_names(names),
+    sync(Path(ROOT), [], [dotted(n) for n in names], method_names(names),
          sorted(orbit_names()) + [callback[0] for callback in CALLBACKS])
     print(f'{total} completions written')
 

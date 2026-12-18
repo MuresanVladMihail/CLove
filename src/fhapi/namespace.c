@@ -1,6 +1,8 @@
-// Expose the *same* C callbacks as love.graphics.draw, image:draw and
-// love_graphics_draw. No script wrappers, per-frame string creation or second
-// hand-maintained function catalogue.
+// Expose the C callbacks as love.graphics.draw and image:draw. They are
+// registered under internal names (love_graphics_draw, ...) and taken out of
+// FH's function table once love.* is built, so love.area.name is the one
+// spelling a script can use. No script wrappers, per-frame string creation or
+// second hand-maintained function catalogue.
 #include "../3rdparty/FH/src/program.h"
 #include "../include/physics.h"
 #include "love.h"
@@ -98,8 +100,11 @@ int fh_namespace_register(struct fh_program *prog) {
         return fh_set_error(prog, "Cannot allocate CLove namespaces");
 
     stack_foreach(struct named_c_func, *, entry, &prog->c_funcs) {
-        if (strncmp(entry->name, "love_", 5) == 0 && expose(prog, root, entry) < 0)
-            return -1;
+        if (strncmp(entry->name, "love_", 5) != 0) continue;
+        if (expose(prog, root, entry) < 0) return -1;
+        // Only love.area.name reaches it from now on: a script that writes
+        // love_area_name gets "unknown variable or function".
+        map_remove(&prog->c_funcs_map, entry->name);
     }
 
     static const struct { int type; const char *area; bool drawable; } objects[] = {

@@ -35,7 +35,7 @@ static int wrapParticleSystem(struct fh_program *prog, struct fh_value *ret,
 static int fn_love_graphics_newParticleSystem(struct fh_program *prog,
                                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love_graphics_newParticleSystem(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.graphics.newParticleSystem(): expected at least 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
         return fh_set_error(prog, "Expected image");
@@ -55,7 +55,7 @@ static int fn_love_graphics_newParticleSystem(struct fh_program *prog,
 static int fn_love_particleSystem_clone(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_clone(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.clone(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected a particle system");
@@ -78,7 +78,7 @@ static int fn_love_particleSystem_clone(struct fh_program *prog,
 static int fn_love_particleSystem_setLinearDamping(struct fh_program *prog,
                                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_particleSystem_setLinearDamping(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setLinearDamping(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1])
@@ -98,7 +98,7 @@ static int fn_love_particleSystem_setLinearDamping(struct fh_program *prog,
 static int fn_love_particleSystem_getLinearDamping(struct fh_program *prog,
                                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getLinearDamping(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getLinearDamping(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -125,7 +125,7 @@ static int fn_love_particleSystem_getLinearDamping(struct fh_program *prog,
 static int fn_love_particleSystem_setBufferSize(struct fh_program *prog,
                                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setBufferSize(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setBufferSize(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]))
@@ -143,7 +143,7 @@ static int fn_love_particleSystem_setBufferSize(struct fh_program *prog,
 static int fn_love_particleSystem_getBufferSize(struct fh_program *prog,
                                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getBufferSize(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getBufferSize(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -183,7 +183,7 @@ static const char *area_mode_to_string(graphics_AreaSpreadDistribution mode) {
 static int fn_love_particleSystem_setAreaSpread(struct fh_program *prog,
                                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 4)
-        return fh_set_error(prog, "love_particleSystem_setAreaSpread(): expected 4 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setAreaSpread(): expected 4 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_string(&args[1])
@@ -209,7 +209,7 @@ static int fn_love_particleSystem_setAreaSpread(struct fh_program *prog,
 static int fn_love_particleSystem_getAreaSpread(struct fh_program *prog,
                                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getAreaSpread(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getAreaSpread(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -243,7 +243,7 @@ static int fn_love_particleSystem_setEmissionArea(struct fh_program *prog,
                                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 4 || n_args > 6)
         return fh_set_error(prog,
-                "love_particleSystem_setEmissionArea(): expected 4 to 6 arguments "
+                "love.particleSystem.setEmissionArea(): expected 4 to 6 arguments "
                 "(particle, mode, dx, dy [, angle [, directionRelativeToCenter]]), got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
@@ -278,7 +278,7 @@ static int fn_love_particleSystem_setEmissionArea(struct fh_program *prog,
 static int fn_love_particleSystem_getEmissionArea(struct fh_program *prog,
                                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getEmissionArea(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getEmissionArea(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -312,7 +312,7 @@ static int fn_love_particleSystem_getEmissionArea(struct fh_program *prog,
 static int fn_love_particleSystem_setColors(struct fh_program *prog,
                                             struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setColors(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setColors(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE) || !fh_is_array(&args[1]))
         return fh_set_error(prog, "Expected particle and an array");
@@ -322,7 +322,7 @@ static int fn_love_particleSystem_setColors(struct fh_program *prog,
     struct fh_array *arr = GET_VAL_ARRAY(&args[1]);
     if (arr->len < 4 || arr->len % 4 != 0)
         return fh_set_error(prog,
-                "love_particleSystem_setColors(): expected a flat r,g,b,a array "
+                "love.particleSystem.setColors(): expected a flat r,g,b,a array "
                 "of at least one colour, got %d values", (int)arr->len);
 
     uint32_t len = arr->len / 4;
@@ -349,7 +349,7 @@ static int fn_love_particleSystem_setColors(struct fh_program *prog,
 static int fn_love_particleSystem_getColors(struct fh_program *prog,
                                             struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getColors(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getColors(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -384,7 +384,7 @@ static int fn_love_particleSystem_getColors(struct fh_program *prog,
 static int fn_love_particleSystem_getCount(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getCount(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getCount(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -398,7 +398,7 @@ static int fn_love_particleSystem_getCount(struct fh_program *prog,
 static int fn_love_particleSystem_setDirection(struct fh_program *prog,
                                                struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setDirection(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setDirection(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]))
@@ -415,7 +415,7 @@ static int fn_love_particleSystem_setDirection(struct fh_program *prog,
 static int fn_love_particleSystem_setEmissionRate(struct fh_program *prog,
                                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setEmissionRate(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setEmissionRate(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]))
@@ -432,7 +432,7 @@ static int fn_love_particleSystem_setEmissionRate(struct fh_program *prog,
 static int fn_love_particleSystem_setEmitterLifetime(struct fh_program *prog,
                                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setEmitterLifetime(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setEmitterLifetime(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]))
@@ -449,7 +449,7 @@ static int fn_love_particleSystem_setEmitterLifetime(struct fh_program *prog,
 static int fn_love_particleSystem_setSizeVariation(struct fh_program *prog,
                                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setSizeVariation(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setSizeVariation(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]))
@@ -466,7 +466,7 @@ static int fn_love_particleSystem_setSizeVariation(struct fh_program *prog,
 static int fn_love_particleSystem_setSpinVariation(struct fh_program *prog,
                                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setSpinVariation(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setSpinVariation(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]))
@@ -483,7 +483,7 @@ static int fn_love_particleSystem_setSpinVariation(struct fh_program *prog,
 static int fn_love_particleSystem_setSpread(struct fh_program *prog,
                                             struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setSpread(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setSpread(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]))
@@ -500,7 +500,7 @@ static int fn_love_particleSystem_setSpread(struct fh_program *prog,
 static int fn_love_particleSystem_getDirection(struct fh_program *prog,
                                                struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getDirection(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getDirection(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -514,7 +514,7 @@ static int fn_love_particleSystem_getDirection(struct fh_program *prog,
 static int fn_love_particleSystem_getEmissionRate(struct fh_program *prog,
                                                   struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getEmissionRate(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getEmissionRate(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -528,7 +528,7 @@ static int fn_love_particleSystem_getEmissionRate(struct fh_program *prog,
 static int fn_love_particleSystem_getEmitterLifetime(struct fh_program *prog,
                                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getEmitterLifetime(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getEmitterLifetime(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -542,7 +542,7 @@ static int fn_love_particleSystem_getEmitterLifetime(struct fh_program *prog,
 static int fn_love_particleSystem_getSizeVariation(struct fh_program *prog,
                                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getSizeVariation(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getSizeVariation(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -556,7 +556,7 @@ static int fn_love_particleSystem_getSizeVariation(struct fh_program *prog,
 static int fn_love_particleSystem_getSpinVariation(struct fh_program *prog,
                                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getSpinVariation(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getSpinVariation(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -570,7 +570,7 @@ static int fn_love_particleSystem_getSpinVariation(struct fh_program *prog,
 static int fn_love_particleSystem_getSpread(struct fh_program *prog,
                                             struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getSpread(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getSpread(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -584,7 +584,7 @@ static int fn_love_particleSystem_getSpread(struct fh_program *prog,
 static int fn_love_particleSystem_setOffset(struct fh_program *prog,
                                             struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_particleSystem_setOffset(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setOffset(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]) || !fh_is_number(&args[2]))
@@ -601,7 +601,7 @@ static int fn_love_particleSystem_setOffset(struct fh_program *prog,
 static int fn_love_particleSystem_setPosition(struct fh_program *prog,
                                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_particleSystem_setPosition(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setPosition(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]) || !fh_is_number(&args[2]))
@@ -618,7 +618,7 @@ static int fn_love_particleSystem_setPosition(struct fh_program *prog,
 static int fn_love_particleSystem_setRadialAcceleration(struct fh_program *prog,
                                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_particleSystem_setRadialAcceleration(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setRadialAcceleration(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]) || !fh_is_number(&args[2]))
@@ -635,7 +635,7 @@ static int fn_love_particleSystem_setRadialAcceleration(struct fh_program *prog,
 static int fn_love_particleSystem_setRotation(struct fh_program *prog,
                                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_particleSystem_setRotation(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setRotation(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]) || !fh_is_number(&args[2]))
@@ -652,7 +652,7 @@ static int fn_love_particleSystem_setRotation(struct fh_program *prog,
 static int fn_love_particleSystem_setSpeed(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_particleSystem_setSpeed(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setSpeed(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]) || !fh_is_number(&args[2]))
@@ -669,7 +669,7 @@ static int fn_love_particleSystem_setSpeed(struct fh_program *prog,
 static int fn_love_particleSystem_setSpin(struct fh_program *prog,
                                           struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_particleSystem_setSpin(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setSpin(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]) || !fh_is_number(&args[2]))
@@ -686,7 +686,7 @@ static int fn_love_particleSystem_setSpin(struct fh_program *prog,
 static int fn_love_particleSystem_setTangentialAcceleration(struct fh_program *prog,
                                                             struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_particleSystem_setTangentialAcceleration(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setTangentialAcceleration(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]) || !fh_is_number(&args[2]))
@@ -703,7 +703,7 @@ static int fn_love_particleSystem_setTangentialAcceleration(struct fh_program *p
 static int fn_love_particleSystem_getOffset(struct fh_program *prog,
                                             struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getOffset(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getOffset(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -730,7 +730,7 @@ static int fn_love_particleSystem_getOffset(struct fh_program *prog,
 static int fn_love_particleSystem_setParticleLifetime(struct fh_program *prog,
                                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_particleSystem_setParticleLifetime(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setParticleLifetime(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1])
@@ -749,7 +749,7 @@ static int fn_love_particleSystem_setParticleLifetime(struct fh_program *prog,
 
 static int fn_love_particleSystem_getParticleLifetime(struct fh_program *prog, struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getParticleLifetime(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getParticleLifetime(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -777,7 +777,7 @@ static int fn_love_particleSystem_getParticleLifetime(struct fh_program *prog, s
 static int fn_love_particleSystem_getPosition(struct fh_program *prog,
                                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getPosition(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getPosition(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -805,7 +805,7 @@ static int fn_love_particleSystem_getPosition(struct fh_program *prog,
 static int fn_love_particleSystem_getRadialAcceleration(struct fh_program *prog,
                                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getRadialAcceleration(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getRadialAcceleration(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -833,7 +833,7 @@ static int fn_love_particleSystem_getRadialAcceleration(struct fh_program *prog,
 static int fn_love_particleSystem_getRotation(struct fh_program *prog,
                                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getRotation(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getRotation(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -860,7 +860,7 @@ static int fn_love_particleSystem_getRotation(struct fh_program *prog,
 static int fn_love_particleSystem_getSpeed(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getSpeed(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getSpeed(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -888,7 +888,7 @@ static int fn_love_particleSystem_getSpeed(struct fh_program *prog,
 static int fn_love_particleSystem_getSpin(struct fh_program *prog,
                                           struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getSpin(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getSpin(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -916,7 +916,7 @@ static int fn_love_particleSystem_getSpin(struct fh_program *prog,
 static int fn_love_particleSystem_getTangentialAcceleration(struct fh_program *prog,
                                                             struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getTangentialAcceleration(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getTangentialAcceleration(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -944,7 +944,7 @@ static int fn_love_particleSystem_getTangentialAcceleration(struct fh_program *p
 static int fn_love_particleSystem_setTexture(struct fh_program *prog,
                                              struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setTexture(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setTexture(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_c_obj_of_type(&args[1], FH_IMAGE_TYPE))
@@ -961,7 +961,7 @@ static int fn_love_particleSystem_setTexture(struct fh_program *prog,
 static int fn_love_particleSystem_getTexture(struct fh_program *prog,
                                              struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getTexture(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getTexture(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -973,7 +973,7 @@ static int fn_love_particleSystem_getTexture(struct fh_program *prog,
 static int fn_love_particleSystem_setSizes(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setSizes(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setSizes(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE) || !fh_is_array(&args[1]))
         return fh_set_error(prog, "Expected particle and an array");
@@ -982,7 +982,7 @@ static int fn_love_particleSystem_setSizes(struct fh_program *prog,
 
     struct fh_array *arr = GET_VAL_ARRAY(&args[1]);
     if (arr->len < 1)
-        return fh_set_error(prog, "love_particleSystem_setSizes(): expected at least one size");
+        return fh_set_error(prog, "love.particleSystem.setSizes(): expected at least one size");
 
     float *sizes = malloc(sizeof(float) * arr->len);
     if (!sizes)
@@ -993,7 +993,7 @@ static int fn_love_particleSystem_setSizes(struct fh_program *prog,
         // past the first was read from beyond the end of the array.
         if (!fh_is_number(&arr->items[i])) {
             free(sizes);
-            return fh_set_error(prog, "love_particleSystem_setSizes(): size %d is not a number", (int)i);
+            return fh_set_error(prog, "love.particleSystem.setSizes(): size %d is not a number", (int)i);
         }
         sizes[i] = (float)fh_get_number(&arr->items[i]);
     }
@@ -1008,7 +1008,7 @@ static int fn_love_particleSystem_setSizes(struct fh_program *prog,
 static int fn_love_particleSystem_getSizes(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getSizes(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getSizes(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1038,7 +1038,7 @@ static int fn_love_particleSystem_getSizes(struct fh_program *prog,
 static int fn_love_particleSystem_setQuads(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setQuads(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setQuads(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE) || !fh_is_array(&args[1]))
         return fh_set_error(prog, "Expected particle and an array");
@@ -1047,7 +1047,7 @@ static int fn_love_particleSystem_setQuads(struct fh_program *prog,
 
     struct fh_array *arr = GET_VAL_ARRAY(&args[1]);
     if (arr->len < 1)
-        return fh_set_error(prog, "love_particleSystem_setQuads(): expected at least one quad");
+        return fh_set_error(prog, "love.particleSystem.setQuads(): expected at least one quad");
 
     graphics_Quad **quads = malloc(sizeof(graphics_Quad *) * arr->len);
     if (!quads)
@@ -1058,7 +1058,7 @@ static int fn_love_particleSystem_setQuads(struct fh_program *prog,
         // should have accepted -- and returned without freeing `quads`.
         if (!fh_is_c_obj_of_type(&arr->items[i], FH_GRAPHICS_QUAD)) {
             free(quads);
-            return fh_set_error(prog, "love_particleSystem_setQuads(): item %d is not a quad", (int)i);
+            return fh_set_error(prog, "love.particleSystem.setQuads(): item %d is not a quad", (int)i);
         }
         quads[i] = fh_get_c_obj_value(&arr->items[i]);
     }
@@ -1074,7 +1074,7 @@ static int fn_love_particleSystem_setQuads(struct fh_program *prog,
 static int fn_love_particleSystem_getQuads(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getQuads(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getQuads(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1111,7 +1111,7 @@ static int fn_love_particleSystem_getQuads(struct fh_program *prog,
 static int fn_love_particleSystem_setRelativeRotation(struct fh_program *prog,
                                                       struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setRelativeRotation(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setRelativeRotation(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE) ||
             !fh_is_bool(&args[1]))
@@ -1128,7 +1128,7 @@ static int fn_love_particleSystem_setRelativeRotation(struct fh_program *prog,
 static int fn_love_particleSystem_hasRelativeRotation(struct fh_program *prog,
                                                       struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_hasRelativeRotation(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.hasRelativeRotation(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1141,7 +1141,7 @@ static int fn_love_particleSystem_hasRelativeRotation(struct fh_program *prog,
 static int fn_love_particleSystem_setInsertMode(struct fh_program *prog,
                                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_setInsertMode(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setInsertMode(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE) ||
             !fh_is_string(&args[1]))
@@ -1169,7 +1169,7 @@ static int fn_love_particleSystem_setInsertMode(struct fh_program *prog,
 static int fn_love_particleSystem_getInsertMode(struct fh_program *prog,
                                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getInsertMode(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getInsertMode(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1199,7 +1199,7 @@ static int fn_love_particleSystem_getInsertMode(struct fh_program *prog,
 static int fn_love_particleSystem_isActive(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_isActive(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.isActive(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1212,7 +1212,7 @@ static int fn_love_particleSystem_isActive(struct fh_program *prog,
 static int fn_love_particleSystem_isPaused(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_isPaused(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.isPaused(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1225,7 +1225,7 @@ static int fn_love_particleSystem_isPaused(struct fh_program *prog,
 static int fn_love_particleSystem_isStopped(struct fh_program *prog,
                                             struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_isStopped(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.isStopped(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1238,7 +1238,7 @@ static int fn_love_particleSystem_isStopped(struct fh_program *prog,
 static int fn_love_particleSystem_moveTo(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
-        return fh_set_error(prog, "love_particleSystem_moveTo(): expected 3 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.moveTo(): expected 3 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE)
             || !fh_is_number(&args[1]) || !fh_is_number(&args[2]))
@@ -1255,7 +1255,7 @@ static int fn_love_particleSystem_moveTo(struct fh_program *prog,
 static int fn_love_particleSystem_emit(struct fh_program *prog,
                                        struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_emit(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.emit(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE) ||
             !fh_is_number(&args[1]))
@@ -1272,7 +1272,7 @@ static int fn_love_particleSystem_emit(struct fh_program *prog,
 static int fn_love_particleSystem_start(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_start(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.start(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1286,7 +1286,7 @@ static int fn_love_particleSystem_start(struct fh_program *prog,
 static int fn_love_particleSystem_stop(struct fh_program *prog,
                                        struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_stop(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.stop(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1300,7 +1300,7 @@ static int fn_love_particleSystem_stop(struct fh_program *prog,
 static int fn_love_particleSystem_reset(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_reset(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.reset(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1314,7 +1314,7 @@ static int fn_love_particleSystem_reset(struct fh_program *prog,
 static int fn_love_particleSystem_pause(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_pause(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.pause(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");
@@ -1328,7 +1328,7 @@ static int fn_love_particleSystem_pause(struct fh_program *prog,
 static int fn_love_particleSystem_update(struct fh_program *prog,
                                          struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love_particleSystem_update(): expected 2 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.update(): expected 2 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE) ||
             !fh_is_number(&args[1]))
@@ -1344,7 +1344,7 @@ static int fn_love_particleSystem_update(struct fh_program *prog,
 static int fn_love_particleSystem_setLinearAcceleration(struct fh_program *prog,
                                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 5)
-        return fh_set_error(prog, "love_particleSystem_setLinearAcceleration(): expected 5 arguments, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.setLinearAcceleration(): expected 5 arguments, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE) ||
             !fh_is_number(&args[1]) || !fh_is_number(&args[2])
@@ -1364,7 +1364,7 @@ static int fn_love_particleSystem_setLinearAcceleration(struct fh_program *prog,
 static int fn_love_particleSystem_getLinearAcceleration(struct fh_program *prog,
                                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_particleSystem_getLinearAcceleration(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.particleSystem.getLinearAcceleration(): expected 1 argument, got %d", n_args);
 
     if (!fh_is_c_obj_of_type(&args[0], FH_GRAPHICS_PARTICLE))
         return fh_set_error(prog, "Expected particle");

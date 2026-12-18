@@ -18,7 +18,7 @@ fn love_update(dt, self) {
 fn love_draw(self) {
 	love.graphics.setBackgroundColor(10, 10, 18);
 	# Copied into locals, these are called as cheaply as math_sin and
-	# love_geometry_circle. Writing love.geometry.circle(...) in the loop would
+	# love.geometry.circle. Writing love.geometry.circle(...) in the loop would
 	# look the function up in a map on every call (see tests/bench_api).
 	let sin = math.sin;
 	let cos = math.cos;

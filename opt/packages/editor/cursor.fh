@@ -114,12 +114,12 @@ let GLYPHS = {
 };
 
 fn cursor_hide_system(app) {
-	love_mouse_setVisible(false);
+	love.mouse.setVisible(false);
 	return 0;
 }
 
 fn cursor_restore_system(app) {
-	love_mouse_setVisible(true);
+	love.mouse.setVisible(true);
 	return 0;
 }
 
@@ -150,7 +150,7 @@ fn cursor_handle_glyph(app, e, handle) {
 
 fn cursor_update(app, inside) {
 	# ours inside the viewport, the system's over the panels
-	love_mouse_setVisible(!inside);
+	love.mouse.setVisible(!inside);
 
 	app.cursor_kind = "arrow";
 	app.cursor_label = "";
@@ -197,7 +197,7 @@ fn cursor_update(app, inside) {
 		app.cursor_kind = "cross";
 		let layer = tiles_current_layer(app);
 		let erase = tiles_erasing(app,
-			love_keyboard_isDown("lshift") || love_keyboard_isDown("rshift"));
+			love.keyboard.isDown("lshift") || love.keyboard.isDown("rshift"));
 
 		# what this click would do, in the words the panel uses for it
 		let verb = "paint";
@@ -269,11 +269,11 @@ fn cursor_draw_glyph(app, name, x, y) {
 					run = run + 1;
 				}
 				if (ch == "o") {
-					love_graphics_setColor(12, 14, 20, 255);
+					love.graphics.setColor(12, 14, 20, 255);
 				} else {
-					love_graphics_setColor(245, 246, 250, 255);
+					love.graphics.setColor(245, 246, 250, 255);
 				}
-				love_geometry_rectangle("fill", x + c * PIXEL, y + r * PIXEL,
+				love.geometry.rectangle("fill", x + c * PIXEL, y + r * PIXEL,
 					run * PIXEL, PIXEL);
 				c = c + run;
 			} else {
@@ -304,20 +304,20 @@ fn cursor_draw(app) {
 	# used to abort the process the moment the cursor picked up a label --
 	# hovering an entity, or panning with the right button.
 	if (len(app.cursor_label) > 0) {
-		let tw = love_font_getWidth(app.cursor_label);
-		let th = love_font_getHeight();
+		let tw = love.font.getWidth(app.cursor_label);
+		let th = love.font.getHeight();
 		let bx = x + 16;
 		let by = y + 16;
 		let bw = tw + 10;
 		let bh = th + 6;
 
-		love_graphics_setColor(18, 20, 26, 220);
-		love_geometry_rectangle("fill", bx, by, bw, bh);
-		love_graphics_setColor(70, 76, 90, 255);
-		love_geometry_rectangle("line", bx, by, bw, bh);
-		love_graphics_setColor(230, 232, 240, 255);
-		love_graphics_print(app.cursor_label, bx + 5, by + 3);
-		love_graphics_setColor(255, 255, 255, 255);
+		love.graphics.setColor(18, 20, 26, 220);
+		love.geometry.rectangle("fill", bx, by, bw, bh);
+		love.graphics.setColor(70, 76, 90, 255);
+		love.geometry.rectangle("line", bx, by, bw, bh);
+		love.graphics.setColor(230, 232, 240, 255);
+		love.graphics.print(app.cursor_label, bx + 5, by + 3);
+		love.graphics.setColor(255, 255, 255, 255);
 	}
 	return 0;
 }

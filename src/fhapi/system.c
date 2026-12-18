@@ -24,7 +24,7 @@ static int fn_love_system_getOS(struct fh_program *prog,
                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     UNUSED(args);
     if (n_args != 0)
-        return fh_set_error(prog, "love_system_getOS(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.system.getOS(): expected no arguments, got %d", n_args);
 
     const char *os = system_getOS();
     *ret = fh_new_string(prog, os ? os : "unknown");
@@ -35,7 +35,7 @@ static int fn_love_system_getProcessorCount(struct fh_program *prog,
                                             struct fh_value *ret, struct fh_value *args, int n_args) {
     UNUSED(args);
     if (n_args != 0)
-        return fh_set_error(prog, "love_system_getProcessorCount(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.system.getProcessorCount(): expected no arguments, got %d", n_args);
 
     *ret = fh_new_number(system_getProcessorCount());
     return 0;
@@ -45,7 +45,7 @@ static int fn_love_system_getClipboardText(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     UNUSED(args);
     if (n_args != 0)
-        return fh_set_error(prog, "love_system_getClipboardText(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.system.getClipboardText(): expected no arguments, got %d", n_args);
 
     const char *text = system_getClipboardText();
     *ret = fh_new_string(prog, text ? text : "");
@@ -55,16 +55,16 @@ static int fn_love_system_getClipboardText(struct fh_program *prog,
 static int fn_love_system_setClipboardText(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_system_setClipboardText(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.system.setClipboardText(): expected 1 argument, got %d", n_args);
     if (!fh_is_string(&args[0]))
-        return fh_set_error(prog, "love_system_setClipboardText(): expected a string");
+        return fh_set_error(prog, "love.system.setClipboardText(): expected a string");
 
     system_setClipboardText(fh_get_string(&args[0]));
     *ret = fh_new_null();
     return 0;
 }
 
-/* love_system_getPowerInfo() -> [state, seconds, percent]
+/* love.system.getPowerInfo() -> [state, seconds, percent]
  *
  * `state` is SDL's word for it ("battery", "charging", "charged", "nobattery",
  * "unknown"); `seconds` and `percent` are -1 when the platform will not say,
@@ -73,7 +73,7 @@ static int fn_love_system_getPowerInfo(struct fh_program *prog,
                                        struct fh_value *ret, struct fh_value *args, int n_args) {
     UNUSED(args);
     if (n_args != 0)
-        return fh_set_error(prog, "love_system_getPowerInfo(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.system.getPowerInfo(): expected no arguments, got %d", n_args);
 
     system_PowerState power = system_getPowerInfo();
 

@@ -8,42 +8,42 @@ fn collect() {
 }
 
 fn texture(red) {
-    let data = love_graphics_newImageData(1, 1);
-    love_image_setPixel(data, 0, 0, red, 64, 32, 255);
-    return love_graphics_newImage(data);
+    let data = love.graphics.newImageData(1, 1);
+    love.image.setPixel(data, 0, 0, red, 64, 32, 255);
+    return love.graphics.newImage(data);
 }
 
 fn makeOwners() {
     let original = texture(192);
-    let batch = love_graphics_newSpriteBatch(original, 4);
-    let particles = love_graphics_newParticleSystem(original, 4);
-    let clone = love_particleSystem_clone(particles);
-    check(love_graphics_batch_getTexture(batch) == original, "batch preserves image identity");
-    check(love_particleSystem_getTexture(clone) == original, "clone keeps the original texture");
-    love_graphics_batch_setTexture(batch, texture(96));
-    love_particleSystem_setTexture(particles, texture(48));
+    let batch = love.graphics.newSpriteBatch(original, 4);
+    let particles = love.graphics.newParticleSystem(original, 4);
+    let clone = love.particleSystem.clone(particles);
+    check(love.graphics.batch.getTexture(batch) == original, "batch preserves image identity");
+    check(love.particleSystem.getTexture(clone) == original, "clone keeps the original texture");
+    love.graphics.batch.setTexture(batch, texture(96));
+    love.particleSystem.setTexture(particles, texture(48));
     return [batch, particles, clone];
 }
 
 fn unwrap() {
     let owners = makeOwners();
     collect();
-    let batchImage = love_graphics_batch_getTexture(owners[0]);
-    let particleImage = love_particleSystem_getTexture(owners[1]);
-    let cloneImage = love_particleSystem_getTexture(owners[2]);
-    check(batchImage == love_graphics_batch_getTexture(owners[0]), "batch getters share one handle");
-    check(particleImage == love_particleSystem_getTexture(owners[1]), "particle getters share one handle");
+    let batchImage = love.graphics.batch.getTexture(owners[0]);
+    let particleImage = love.particleSystem.getTexture(owners[1]);
+    let cloneImage = love.particleSystem.getTexture(owners[2]);
+    check(batchImage == love.graphics.batch.getTexture(owners[0]), "batch getters share one handle");
+    check(particleImage == love.particleSystem.getTexture(owners[1]), "particle getters share one handle");
     return [batchImage, particleImage, cloneImage];
 }
 
 fn love_load() {
     let images = unwrap();
     collect();
-    check(love_image_getPixel(images[0], 0, 0)[0] == 96, "replacement batch texture survives");
-    check(love_image_getPixel(images[1], 0, 0)[0] == 48, "replacement particle texture survives");
-    check(love_image_getPixel(images[2], 0, 0)[0] == 192, "clone texture survives independently");
+    check(love.image.getPixel(images[0], 0, 0)[0] == 96, "replacement batch texture survives");
+    check(love.image.getPixel(images[1], 0, 0)[0] == 48, "replacement particle texture survives");
+    check(love.image.getPixel(images[2], 0, 0)[0] == 192, "clone texture survives independently");
     println("CLOVE_TEST_OK");
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

@@ -7,7 +7,7 @@
 
 
 fn view_draw_grid(app) {
-	love_graphics_setColor(46, 50, 60, 255);
+	love.graphics.setColor(46, 50, 60, 255);
 
 	# only the visible span, so zooming out does not draw thousands of lines
 	let tl = cam_to_world(app, app.vp_x, app.vp_y);
@@ -19,12 +19,12 @@ fn view_draw_grid(app) {
 	# one step past the edge, so the last line is not clipped away
 	let x = math_floor(tl[0] / step) * step;
 	while (x <= br[0] + step) {
-		love_geometry_line([x, tl[1], x, br[1]]);
+		love.geometry.line([x, tl[1], x, br[1]]);
 		x = x + step;
 	}
 	let y = math_floor(tl[1] / step) * step;
 	while (y <= br[1] + step) {
-		love_geometry_line([tl[0], y, br[0], y]);
+		love.geometry.line([tl[0], y, br[0], y]);
 		y = y + step;
 	}
 	return 0;
@@ -48,7 +48,7 @@ fn view_fill_polygon(app, e, cx, cy, angle) {
 			append(pts, cx + piece[i] * ca - piece[i + 1] * sa);
 			append(pts, cy + piece[i] * sa + piece[i + 1] * ca);
 		}
-		love_geometry_polygon("fill", pts);
+		love.geometry.polygon("fill", pts);
 	}
 	return true;
 }
@@ -62,7 +62,7 @@ fn view_draw_traced_outline(app, e, cx, cy, angle) {
 	let pieces = sim_pieces(app, e);
 	let f = doc_shape(app, e);
 	if (len(pieces) == 0) {
-		love_geometry_rectangle("line", cx, cy, f.w, f.h,
+		love.geometry.rectangle("line", cx, cy, f.w, f.h,
 			angle, 1, 1, f.w * 0.5, f.h * 0.5);
 		return 0;
 	}
@@ -78,7 +78,7 @@ fn view_draw_traced_outline(app, e, cx, cy, angle) {
 		}
 		append(line, cx + piece[0] * ca - piece[1] * sa);
 		append(line, cy + piece[0] * sa + piece[1] * ca);
-		love_geometry_line(line);
+		love.geometry.line(line);
 	}
 	return 0;
 }
@@ -96,18 +96,18 @@ fn view_draw_entity(app, e) {
 		# tints the artwork when there is. It used to be forced to white
 		# before drawing a sprite, so the Appearance sliders did nothing the
 		# moment an entity had a texture. White means untinted.
-		love_graphics_setColor(e.color[0], e.color[1], e.color[2], 255);
+		love.graphics.setColor(e.color[0], e.color[1], e.color[2], 255);
 
 		let img = sprite_of(app, e);
 		if (img == null) {
 			if (f.shape == "circle") {
-				love_geometry_circle("fill", cx, cy, f.w * 0.5, 32);
+				love.geometry.circle("fill", cx, cy, f.w * 0.5, 32);
 			} else if (view_fill_polygon(app, e, cx, cy, angle)) {
 				# a polygon fills as itself; a box would say nothing about it
 			} else {
 				# x,y is the origin anchor, so the shape is centred on the
 				# body and rotates about its own middle
-				love_geometry_rectangle("fill", cx, cy, f.w, f.h,
+				love.geometry.rectangle("fill", cx, cy, f.w, f.h,
 					angle, 1, 1, f.w * 0.5, f.h * 0.5);
 			}
 		} else {
@@ -117,12 +117,12 @@ fn view_draw_entity(app, e) {
 			let ih = size[1];
 			let quad = sprite_quad_of(app, e);
 			if (quad == null) {
-				love_graphics_draw(img, cx, cy, angle,
+				love.graphics.draw(img, cx, cy, angle,
 					f.w / iw, f.h / ih, iw * 0.5, ih * 0.5);
 			} else {
 				# one tile of a sheet: the same call with the crop in front of
 				# the position, and the origin in the crop's own coordinates
-				love_graphics_draw(img, quad, cx, cy, angle,
+				love.graphics.draw(img, quad, cx, cy, angle,
 					f.w / iw, f.h / ih, iw * 0.5, ih * 0.5);
 			}
 		}
@@ -132,25 +132,25 @@ fn view_draw_entity(app, e) {
 	# physics editor gives you so the artwork cannot hide a wrong fixture
 	if (app.show_fixtures) {
 		if (e.body.type == "dynamic") {
-			love_graphics_setColor(120, 190, 255, 150);
+			love.graphics.setColor(120, 190, 255, 150);
 		} else if (e.body.type == "kinematic") {
-			love_graphics_setColor(190, 140, 255, 150);
+			love.graphics.setColor(190, 140, 255, 150);
 		} else {
-			love_graphics_setColor(150, 155, 165, 130);
+			love.graphics.setColor(150, 155, 165, 130);
 		}
 		if (f.shape == "circle") {
-			love_geometry_circle("line", cx, cy, f.w * 0.5, 32);
+			love.geometry.circle("line", cx, cy, f.w * 0.5, 32);
 		} else if (f.shape == "traced" || f.shape == "polygon") {
 			view_draw_traced_outline(app, e, cx, cy, angle);
 		} else {
-			love_geometry_rectangle("line", cx, cy, f.w, f.h,
+			love.geometry.rectangle("line", cx, cy, f.w, f.h,
 				angle, 1, 1, f.w * 0.5, f.h * 0.5);
 		}
 	}
 
 	if (e.id == app.selected_id) {
-		love_graphics_setColor(255, 214, 90, 255);
-		love_geometry_rectangle("line", cx, cy, f.w + 6, f.h + 6,
+		love.graphics.setColor(255, 214, 90, 255);
+		love.geometry.rectangle("line", cx, cy, f.w + 6, f.h + 6,
 			angle, 1, 1, f.w * 0.5 + 3, f.h * 0.5 + 3);
 	}
 	return 0;
@@ -169,10 +169,10 @@ fn view_draw_contacts(app) {
 		# inside the camera transform.
 		let r = (4 + 10 * (1.0 - fade)) / app.cam.zoom;
 
-		love_graphics_setColor(255, 210, 90, math_floor(220 * fade));
-		love_geometry_circle("line", c.x, c.y, r, 16);
+		love.graphics.setColor(255, 210, 90, math_floor(220 * fade));
+		love.geometry.circle("line", c.x, c.y, r, 16);
 	}
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
 
@@ -181,7 +181,7 @@ fn view_draw_contacts(app) {
 fn view_draw_draft(app) {
 	let d = app.draft;
 
-	love_graphics_setColor(120, 200, 255, 230);
+	love.graphics.setColor(120, 200, 255, 230);
 	if (len(d) >= 4) {
 		let line = [];
 		for (let i = 0; i + 1 < len(d); i = i + 2) {
@@ -192,14 +192,14 @@ fn view_draw_draft(app) {
 		append(line, app.wy);
 		append(line, d[0]);
 		append(line, d[1]);
-		love_geometry_line(line);
+		love.geometry.line(line);
 	}
 
 	let r = 4 / app.cam.zoom;
 	for (let i = 0; i + 1 < len(d); i = i + 2) {
-		love_geometry_circle("fill", d[i], d[i + 1], r, 10);
+		love.geometry.circle("fill", d[i], d[i + 1], r, 10);
 	}
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
 
@@ -219,17 +219,17 @@ fn view_draw_vertices(app, e) {
 		let p = cam_to_screen(app, wx, wy);
 
 		if (i == app.vertex) {
-			love_graphics_setColor(255, 220, 120, 255);
+			love.graphics.setColor(255, 220, 120, 255);
 		} else {
-			love_graphics_setColor(235, 238, 245, 255);
+			love.graphics.setColor(235, 238, 245, 255);
 		}
-		love_geometry_rectangle("fill", p[0] - HANDLE_HALF, p[1] - HANDLE_HALF,
+		love.geometry.rectangle("fill", p[0] - HANDLE_HALF, p[1] - HANDLE_HALF,
 			HANDLE_HALF * 2, HANDLE_HALF * 2);
-		love_graphics_setColor(30, 34, 42, 255);
-		love_geometry_rectangle("line", p[0] - HANDLE_HALF, p[1] - HANDLE_HALF,
+		love.graphics.setColor(30, 34, 42, 255);
+		love.geometry.rectangle("line", p[0] - HANDLE_HALF, p[1] - HANDLE_HALF,
 			HANDLE_HALF * 2, HANDLE_HALF * 2);
 	}
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
 
@@ -259,14 +259,14 @@ fn view_draw_joints(app) {
 		}
 
 		if (j.type == "revolute") {
-			love_graphics_setColor(255, 170, 90, 200);
+			love.graphics.setColor(255, 170, 90, 200);
 		} else {
-			love_graphics_setColor(140, 210, 255, 200);
+			love.graphics.setColor(140, 210, 255, 200);
 		}
-		love_geometry_line([pa[0], pa[1], ax, ay, pb[0], pb[1]]);
-		love_geometry_circle("line", ax, ay, 5, 12);
+		love.geometry.line([pa[0], pa[1], ax, ay, pb[0], pb[1]]);
+		love.geometry.circle("line", ax, ay, 5, 12);
 	}
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
 
@@ -281,37 +281,37 @@ fn view_draw_selection(app) {
 		let e = sel[i];
 		let b = doc_bounds(app, e);
 		if (e.id == app.selected_id) {
-			love_graphics_setColor(255, 220, 120, 255);
+			love.graphics.setColor(255, 220, 120, 255);
 		} else {
-			love_graphics_setColor(190, 200, 220, 190);
+			love.graphics.setColor(190, 200, 220, 190);
 		}
-		love_geometry_rectangle("line", b[0] - 2, b[1] - 2, b[2] + 4, b[3] + 4);
+		love.geometry.rectangle("line", b[0] - 2, b[1] - 2, b[2] + 4, b[3] + 4);
 	}
 	cam_pop(app);
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
 
 fn view_draw_marquee(app) {
 	let r = marquee_rect(app);
 	cam_push(app);
-	love_graphics_setColor(120, 170, 255, 40);
-	love_geometry_rectangle("fill", r[0], r[1], r[2], r[3]);
-	love_graphics_setColor(150, 190, 255, 220);
-	love_geometry_rectangle("line", r[0], r[1], r[2], r[3]);
+	love.graphics.setColor(120, 170, 255, 40);
+	love.geometry.rectangle("fill", r[0], r[1], r[2], r[3]);
+	love.graphics.setColor(150, 190, 255, 220);
+	love.geometry.rectangle("line", r[0], r[1], r[2], r[3]);
 	cam_pop(app);
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }
 
 fn view_draw(app) {
-	love_graphics_setColor(20, 22, 28, 255);
-	love_geometry_rectangle("fill", app.vp_x, app.vp_y, app.vp_w, app.vp_h);
+	love.graphics.setColor(20, 22, 28, 255);
+	love.geometry.rectangle("fill", app.vp_x, app.vp_y, app.vp_w, app.vp_h);
 
 	# Keep the scene inside the viewport while it pans. Note the Y: unlike
-	# every other drawing call, love_graphics_setScissor() hands its
+	# every other drawing call, love.graphics.setScissor() hands its
 	# rectangle straight to glScissor(), whose origin is the *bottom* left.
-	love_graphics_setScissor(app.vp_x, app.screen_h - app.vp_y - app.vp_h, app.vp_w, app.vp_h);
+	love.graphics.setScissor(app.vp_x, app.screen_h - app.vp_y - app.vp_h, app.vp_w, app.vp_h);
 	cam_push(app);
 
 	if (app.show_grid) { view_draw_grid(app); }
@@ -371,11 +371,11 @@ fn view_draw(app) {
 		cursor_draw(app);
 	}
 
-	love_graphics_setScissor();
+	love.graphics.setScissor();
 
-	love_graphics_setColor(70, 76, 90, 255);
-	love_geometry_rectangle("line", app.vp_x, app.vp_y, app.vp_w, app.vp_h);
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(70, 76, 90, 255);
+	love.geometry.rectangle("line", app.vp_x, app.vp_y, app.vp_w, app.vp_h);
+	love.graphics.setColor(255, 255, 255, 255);
 
 	view_draw_splitters(app);
 	return 0;
@@ -395,22 +395,22 @@ fn view_draw_splitters(app) {
 		let warm = hot != null && hot[5] == s[5];
 
 		if (live) {
-			love_graphics_setColor(120, 170, 255, 255);
+			love.graphics.setColor(120, 170, 255, 255);
 		} else if (warm) {
-			love_graphics_setColor(90, 120, 170, 255);
+			love.graphics.setColor(90, 120, 170, 255);
 		} else {
-			love_graphics_setColor(48, 52, 62, 255);
+			love.graphics.setColor(48, 52, 62, 255);
 		}
-		love_geometry_rectangle("fill", s[0], s[1], s[2], s[3]);
+		love.geometry.rectangle("fill", s[0], s[1], s[2], s[3]);
 
 		# a grip mark in the middle, so an untouched groove still reads as one
-		love_graphics_setColor(110, 118, 135, 255);
+		love.graphics.setColor(110, 118, 135, 255);
 		if (s[4] == "x") {
-			love_geometry_rectangle("fill", s[0] + 2, s[1] + s[3] * 0.5 - 12, 2, 24);
+			love.geometry.rectangle("fill", s[0] + 2, s[1] + s[3] * 0.5 - 12, 2, 24);
 		} else {
-			love_geometry_rectangle("fill", s[0] + s[2] * 0.5 - 12, s[1] + 2, 24, 2);
+			love.geometry.rectangle("fill", s[0] + s[2] * 0.5 - 12, s[1] + 2, 24, 2);
 		}
 	}
-	love_graphics_setColor(255, 255, 255, 255);
+	love.graphics.setColor(255, 255, 255, 255);
 	return 0;
 }

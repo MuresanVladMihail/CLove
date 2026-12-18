@@ -11,7 +11,7 @@ fn run() {
 fn love_load() {
     run();
     println("CLOVE_TEST_OK"); # must NOT be reached
-    love_event_quit();
+    love.event.quit();
 }
 
 fn main() {}

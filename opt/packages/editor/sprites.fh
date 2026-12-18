@@ -3,8 +3,8 @@
 # ----------------------------------------------------------------------------
 #  Vector art needs no help with its rasterisation scale:
 #  graphics_Image_updateVectorScale() picks it from the draw scale *and* the
-#  matrix stack, so the camera's love_graphics_scale() is already part of it.
-#  Calling love_image_setVectorScale() would pin the scale and switch that off
+#  matrix stack, so the camera's love.graphics.scale() is already part of it.
+#  Calling love.image.setVectorScale() would pin the scale and switch that off
 #  (pass 0 to hand it back if you ever do pin one).
 # ============================================================================
 
@@ -24,10 +24,10 @@ fn sprite_image(app, path) {
 		return null;
 	}
 
-	let img = love_graphics_newImage(path);
+	let img = love.graphics.newImage(path);
 	app.sprite_cache[path] = img;
 	let kind = "bitmap";
-	if (love_image_isVector(img)) { kind = "vector"; }
+	if (love.image.isVector(img)) { kind = "vector"; }
 	log_line(app, "loaded " + path + " (" + kind + ")");
 	return img;
 }
@@ -41,7 +41,7 @@ fn sprite_of(app, e) {
 
 # One tile of a sheet, as a quad, when the entity's sprite is a crop of a
 # bigger image -- null when it is the whole file, which is what
-# love_graphics_draw() wants for that case anyway.
+# love.graphics.draw() wants for that case anyway.
 #
 # The rectangle is stored on the entity; the quad is not, because a quad is
 # made against the loaded texture's size. tile_quad() caches it (tiles.fh).
@@ -59,5 +59,5 @@ fn sprite_quad_of(app, e) {
 fn sprite_size_of(app, e, img) {
 	let quad = e?.["sprite"]?.["quad"];
 	if (quad != null && len(quad) == 4) { return [quad[2], quad[3]]; }
-	return [love_image_getWidth(img), love_image_getHeight(img)];
+	return [love.image.getWidth(img), love.image.getHeight(img)];
 }

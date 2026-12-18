@@ -117,14 +117,14 @@ static int drawPath(struct fh_program *prog, struct fh_value *ret, struct fh_val
 static int fn_love_geometry_points(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_geometry_points(): expected one coordinate array");
+        return fh_set_error(prog, "love.geometry.points(): expected one coordinate array");
     return drawPath(prog, ret, &args[0], POINTS);
 }
 
 static int fn_love_geometry_line(struct fh_program *prog,
                                  struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love_geometry_line(): expected one coordinate array");
+        return fh_set_error(prog, "love.geometry.line(): expected one coordinate array");
     return drawPath(prog, ret, &args[0], LINE);
 }
 
@@ -132,7 +132,7 @@ static int fn_love_geometry_polygon(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     bool filled;
     if (n_args < 2 || !readFillMode(&args[0], &filled))
-        return fh_set_error(prog, "love_geometry_polygon(): expected 'fill' or 'line' and a coordinate array");
+        return fh_set_error(prog, "love.geometry.polygon(): expected 'fill' or 'line' and a coordinate array");
     return drawPath(prog, ret, &args[1], filled ? POLYGON_FILL : POLYGON_LINE);
 }
 

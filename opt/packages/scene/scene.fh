@@ -76,7 +76,7 @@ fn Scene(source) {
 	scene.version = fn() { return doc.version; };
 
 	# Pixels per Box2D metre the level was authored at. Feed it to
-	# love_physics_setMeter() before building a world, or distances come out
+	# love.physics.setMeter() before building a world, or distances come out
 	# wrong by exactly this ratio.
 	scene.meter = fn() {
 		if (contains_key(doc, "meter")) { return doc.meter; }
@@ -134,8 +134,8 @@ fn Scene(source) {
 	scene.body_type = fn(e) { return e.body.type; };
 
 	# The path the artwork was authored with, or null. Load it with
-	# love_graphics_newImage(): it takes .svg and .png through the same call,
-	# and love_image_isVector() tells them apart afterwards.
+	# love.graphics.newImage(): it takes .svg and .png through the same call,
+	# and love.image.isVector() tells them apart afterwards.
 	scene.sprite_path = fn(e) {
 		# `?.["key"]` is the ordinary lookup, answering null rather than
 		# erroring when what it indexes is null or has no such key
@@ -146,8 +146,8 @@ fn Scene(source) {
 
 	# The rectangle of that image the entity actually draws, [x, y, w, h], when
 	# its artwork is one tile of a spritesheet -- null when it is the whole
-	# file. Turn it into something drawable with love_graphics_newQuad(x, y, w,
-	# h, image width, image height) and pass that to love_graphics_draw()
+	# file. Turn it into something drawable with love.graphics.newQuad(x, y, w,
+	# h, image width, image height) and pass that to love.graphics.draw()
 	# before the position.
 	scene.sprite_quad = fn(e) {
 		let quad = e?.["sprite"]?.["quad"];
@@ -309,7 +309,7 @@ fn Scene(source) {
 	#      let sheets = {};
 	#      for (let i = 0; i < len(scene.tilesets()); i++) {
 	#          let ts = scene.tilesets()[i];
-	#          sheets["" + ts.id] = love_graphics_newImage(ts.path);
+	#          sheets["" + ts.id] = love.graphics.newImage(ts.path);
 	#      }
 	#      let cells = scene.tile_cells(layer);
 	#      for (let i = 0; i < len(cells); i++) {
@@ -317,9 +317,9 @@ fn Scene(source) {
 	#          let ts = scene.tileset(c[2]);
 	#          let src = scene.tile_source(ts, c[3], c[4]);
 	#          let img = sheets["" + ts.id];
-	#          let quad = love_graphics_newQuad(src[0], src[1], src[2], src[3],
-	#              love_image_getWidth(img), love_image_getHeight(img));
-	#          love_graphics_draw(img, quad, c[0] * size[0], c[1] * size[1]);
+	#          let quad = love.graphics.newQuad(src[0], src[1], src[2], src[3],
+	#              love.image.getWidth(img), love.image.getHeight(img));
+	#          love.graphics.draw(img, quad, c[0] * size[0], c[1] * size[1]);
 	#      }
 	#
 	#  Build the quads once, not per frame -- and a love_graphics_newBatch()
@@ -506,7 +506,7 @@ fn Scene(source) {
 	#     "friction": 0.4, "restitution": 0, "sensor": false,
 	#     "category": 1, "mask": 65535, "group": 0, "name": "" }
 	#
-	# in world units, ready for love_physics_newRectangleShape() on a static
+	# in world units, ready for love.physics.newRectangleShape() on a static
 	# body. Each row of touching cells is merged into one rectangle -- but only
 	# across cells that collide *alike*, or a patch of ice would quietly take
 	# the friction of the stone beside it.
@@ -639,7 +639,7 @@ fn Scene(source) {
 	#  with love.nav, on the map as it is when it runs:
 	#
 	#      let area = scene.nav_area();            # [x0, y0, x1, y1] in cells
-	#      let grid = love_nav_newGrid(area[2] - area[0] + 1,
+	#      let grid = love.nav.newGrid(area[2] - area[0] + 1,
 	#                                  area[3] - area[1] + 1, scene.nav_diagonal());
 	#      let blocked = scene.nav_blocked_cells();
 	#      for (let i = 0; i < len(blocked); i++) {

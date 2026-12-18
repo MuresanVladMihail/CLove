@@ -144,7 +144,7 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
   FH's standard library as `math.sin` etc. (see SKILLS.md). Don't register a
   CLove global under one of those names.
 - `pcall(f [, args...])` works on CLove's bindings, not only on script
-  functions, so a failed `love_graphics_newImage()` is recoverable rather
+  functions, so a failed `love.graphics.newImage()` is recoverable rather
   than fatal. See SKILLS.md; `tests/fh/test_pcall.fh` locks it in and doubles
   as the check that all ~680 bindings still resolve by name.
 
@@ -165,7 +165,7 @@ without linking it, the same arrangement freetype has.
 LÖVE's API needs on top of Box2D:
 
 - **Pixels in, pixels out.** Scripts never see metres. `physics_scaleDown` /
-  `physics_scaleUp` convert with `love_physics_setMeter()` (30 by default).
+  `physics_scaleUp` convert with `love.physics.setMeter()` (30 by default).
   Lengths and forces scale once, torque and rotational inertia twice.
 - **A child retains its parent** (fixture -> body -> world; joint -> world and
   both bodies), and a parent keeps a *weak* list of live children only so
@@ -191,7 +191,7 @@ number/string user data) are listed in SKILLS.md.
 `AL_SEC_OFFSET` / `AL_SAMPLE_OFFSET` / `AL_BYTE_OFFSET`**, which upstream
 leaves as `FIXME("offsets")` in all four places (get and set, float and int).
 Without them a source cannot say where it is or be moved, so
-`love_audio_tell()` and `love_audio_seek()` have nothing to stand on — and
+`love.audio.tell()` and `love.audio.seek()` have nothing to stand on — and
 that rules out anything that lines up with the audio: a rhythm game, a
 cutscene, a replay, a loop point.
 
@@ -234,7 +234,7 @@ depth, so the two do not divide into each other. That is why
 thread; `src/fhapi/asset.c` is `love.asset` on top of it. Two invariants:
 
 - **The GL upload stays on the main thread.** A worker produces an
-  `image_ImageData` — pixels in memory — and `love_asset_take()` turns that
+  `image_ImageData` — pixels in memory — and `love.asset.take()` turns that
   into a `graphics_Image`. A GL context belongs to one thread.
 - **A `Job *` is only valid while the lock is held.** The job array is one
   contiguous block that `asyncload_requestImage()` reallocs as it grows, so a
@@ -266,7 +266,7 @@ UBSan against a Dijkstra oracle (the CI job `nav`). `src/fhapi/nav.c` is
   search says which entries are current. A change to the map moves its
   revision; a pending query on an older revision is invalidated, not finished.
 - Every pending query joins one `nav_Scheduler` in the binding;
-  `love_nav_update(budget)` runs it. A collected query unlinks itself.
+  `love.nav.update(budget)` runs it. A collected query unlinks itself.
 
 The editor's Navigation tool is `opt/packages/editor/nav.fh` plus `nav/`, and
 the scene package reads its data back (`scene.nav_*`). Two FH limits shaped
