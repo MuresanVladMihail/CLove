@@ -230,7 +230,11 @@ static void shaderxc_copySpirv(glslang_program_t *program, shaderxc_Result *out,
 }
 
 static bool shaderxc_link(shaderxc_Job *job, glslang_program_t *program) {
-    int messages = GLSLANG_MSG_SPV_RULES_BIT | GLSLANG_MSG_VULKAN_RULES_BIT;
+    /* Cross-stage checks: a fragment input no vertex output feeds is a link
+     * error, as GLSL 3.30 makes it on GL. Metal would only refuse the pipeline
+     * later, and older Metal compilers (macOS 15) not even then. */
+    int messages = GLSLANG_MSG_SPV_RULES_BIT | GLSLANG_MSG_VULKAN_RULES_BIT |
+                   GLSLANG_MSG_VALIDATE_CROSS_STAGE_IO_BIT;
     char message[SHADERXC_NAME_LEN * SHADERXC_NAME_LEN];
     if (glslang_program_link(program, messages) && glslang_program_map_io(program)) {
         return true;

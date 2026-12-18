@@ -1,0 +1,72 @@
+name: Metal
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/master' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+# CLove's Metal backend (src/graphics/backend/metal/metal_backend.m) on
+# GitHub's macOS runners, which render with Metal offscreen (a paravirtual
+# GPU; checked by a probe on 2026-12-18). tests/gfx_metal drives the backend
+# directly, hidden and windowless, under Metal's debug layer with errors
+# logged: every case must pass and the layer must log no error. The Intel
+# runner's GPU has no unified memory, so it also exercises managed storage.
+jobs:
+  backend:
+    name: metal backend (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+    env:
+      SDL_AUDIO_DRIVER: dummy
+    steps:
+      - uses: actions/checkout@v6
+      - run: cmake -S . -B build/metal -DCMAKE_BUILD_TYPE=Release -DCLOVE_GFX_METAL=ON
+      - run: cmake --build build/metal --target gfx_metal_test -j 4
+      - name: The backend's cases, under the debug layer
+        run: |
+          mkdir -p build/metal/out
+          MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog MTL_DEBUG_LAYER_WARNING_MODE=ignore \
+            build/metal/gfx_metal_test --out build/metal/out > build/metal/out/log.txt 2>&1 || status=$?
+          cat build/metal/out/log.txt
+          # nslog mode prints "<Call> Validation" over each message, or a failed
+          # assertion; "Metal API Validation Enabled" is only the banner.
+          if grep -v "Metal API Validation Enabled" build/metal/out/log.txt \
+              | grep -qE "failed assertion|[A-Za-z] Validation$"; then
+            echo "Metal's debug layer logged an error"; exit 1
+          fi
+          exit ${status:-0}
+      - name: The same without texture swizzles
+        run: |
+          CLOVE_METAL_NO_SWIZZLE=1 build/metal/gfx_metal_test --out build/metal/out-noswizzle
+      # The windowed present: a shown SDL_WINDOW_METAL window, nextDrawable
+      # from its layer, the PRESENT pass, presentDrawable. GitHub's runners
+      # have a GUI session; the case opens a window, so it runs only here
+      # (GFX_METAL_TEST_WINDOW=1), never on a developer's screen.
+      - name: The windowed present, under the debug layer
+        run: |
+          mkdir -p build/metal/out-window
+          GFX_METAL_TEST_WINDOW=1 MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog \
+            MTL_DEBUG_LAYER_WARNING_MODE=ignore build/metal/gfx_metal_test \
+            --out build/metal/out-window present_window > build/metal/out-window/log.txt 2>&1 \
+            || status=$?
+          cat build/metal/out-window/log.txt
+          if grep -q "skipped: it opens a window" build/metal/out-window/log.txt; then
+            echo "present_window did not run"; exit 1
+          fi
+          if grep -v "Metal API Validation Enabled" build/metal/out-window/log.txt \
+              | grep -qE "failed assertion|[A-Za-z] Validation$"; then
+            echo "Metal's debug layer logged an error"; exit 1
+          fi
+          exit ${status:-0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metal-${{ matrix.os }}
+          path: build/metal/out*
+          if-no-files-found: ignore

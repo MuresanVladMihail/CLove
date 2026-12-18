@@ -318,6 +318,10 @@ static void testFailures(void) {
                   SHADERXC_FRAGMENT_ERROR, "oops");
     expectFailure("vertex syntax error", "vec4 position(mat4 m, vec4 v) { return nope; }", NULL,
                   SHADERXC_VERTEX_ERROR, "nope");
+    expectFailure("a varying no stage writes", NULL,
+                  "in vec3 extra;"
+                  "vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) { return vec4(extra, 1.0); }",
+                  SHADERXC_LINK_ERROR, "extra");
     expectFailure("named uniform block", NULL,
                   "uniform Light { vec4 tone; };"
                   "vec4 effect(vec4 c, Image t, vec2 uv, vec2 sc) { return c * tone; }",
