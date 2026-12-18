@@ -1,0 +1,52 @@
+# The colour mask on drawing: one column per mask over a striped background,
+# a shape and an image in each. Then into a canvas: a mask that writes only
+# alpha, with the replace mode, punches see-through holes that show when the
+# canvas is drawn. On Metal the mask is part of the pipeline state.
+include "golden.fh"
+
+let masks = [[true, false, false, true], [false, true, false, true], [false, false, true, true],
+             [true, true, true, false], [false, false, false, true], [true, true, false, false]];
+
+fn love_load() {
+    return {"quads": golden_image(16, 16, golden_quadrants), "c": love.graphics.newCanvas(120, 80)};
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(50, 50, 60);
+    love.graphics.clear();
+    for (let i = 0; i < 6; i++) {
+        love.graphics.setColor(40 * i, 120, 200 - 30 * i);
+        love.geometry.rectangle("fill", 0, i * 30, 400, 15);
+    }
+    for (let i = 0; i < len(masks); i++) {
+        let m = masks[i];
+        let x = 10 + i * 64;
+        love.graphics.setColorMask(m[0], m[1], m[2], m[3]);
+        love.graphics.setColor(255, 230, 200, 200);
+        love.geometry.rectangle("fill", x, 10, 54, 80);
+        love.graphics.setColor(255, 255, 255);
+        love.graphics.draw(self.quads, x + 3, 100, 0, 3, 3);
+    }
+    love.graphics.setColorMask(true, true, true, true);
+
+    love.graphics.setCanvas(self.c);
+    love.graphics.setBackgroundColor(220, 120, 40, 255);
+    love.graphics.clear();
+    love.graphics.setBlendMode("replace");
+    love.graphics.setColorMask(false, false, false, true);
+    love.graphics.setColor(0, 0, 0, 0);
+    love.geometry.circle("fill", 40, 40, 25, 30);
+    love.graphics.setColor(0, 0, 0, 128);
+    love.geometry.rectangle("fill", 75, 10, 35, 60);
+    love.graphics.setColorMask(true, true, true, true);
+    love.graphics.setBlendMode("alpha");
+    love.graphics.setCanvas();
+
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.c, 20, 170);
+    love.graphics.draw(self.c, 200, 170, 0, 1.5, 1.5);
+    golden_reset();
+}
+
+fn main() {}

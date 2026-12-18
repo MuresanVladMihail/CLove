@@ -1,0 +1,75 @@
+# Buffers whose contents must outlive the frame that wrote them. A backend
+# that keeps a rewritten buffer in a per-frame ring (Metal, with
+# CLOVE_GFX_FRAMES_IN_FLIGHT = 3 frames on the GPU) recycles a frame's part of
+# the ring when that frame's slot comes round again, three frames later. A
+# buffer it does not keep a copy of elsewhere then draws whatever the ring
+# holds by then. GL keeps every buffer's bytes, so every picture here is
+# exact there.
+#
+#   - "early": a sprite batch and a mesh filled in love_load, outside any
+#     frame, and drawn for the first time in the photographed frame.
+#   - "skipped": a batch and a mesh drawn three frames before the
+#     photographed one (frame 1 of 4: the same frame slot) and not again
+#     until the photographed frame.
+#   - "rewritten": a batch emptied and refilled three frames before the
+#     photographed one, not drawn then, and drawn in the photographed frame.
+include "golden.fh"
+
+# The frame three before the photographed one, or the first.
+fn earlyFrame() { return math_max(1, golden.shot - 3); }
+
+fn fill(batch, quad, count, colour) {
+    love.graphics.batch.clear(batch);
+    love.graphics.batch.setColor(batch, colour[0], colour[1], colour[2], 1.0);
+    for (let i = 0; i < count; i++) {
+        love.graphics.batch.add(batch, quad, (i % 4) * 26, math_floor(i / 4) * 26, 0, 3, 3);
+    }
+    love.graphics.batch.setColor(batch, null);
+    love.graphics.batch.flush(batch);
+}
+
+fn diamond(cx, cy, r, colour) {
+    return [[cx, cy, 0.5, 0.5, 255, 255, 255, 255], [cx + r, cy, 1, 0.5, colour[0], colour[1], colour[2], 255],
+            [cx, cy + r, 0.5, 1, colour[0], colour[1], colour[2], 255], [cx - r, cy, 0, 0.5, colour[0], colour[1], colour[2], 255],
+            [cx, cy - r, 0.5, 0, colour[0], colour[1], colour[2], 255], [cx + r, cy, 1, 0.5, colour[0], colour[1], colour[2], 255]];
+}
+
+fn love_load() {
+    let atlas = golden_image(16, 16, golden_quadrants);
+    let s = {"atlas": atlas};
+    s.q = [love.graphics.newQuad(0, 0, 8, 8, 16, 16), love.graphics.newQuad(8, 0, 8, 8, 16, 16),
+           love.graphics.newQuad(0, 8, 8, 8, 16, 16), love.graphics.newQuad(8, 8, 8, 8, 16, 16)];
+    s.early = love.graphics.newSpriteBatch(atlas, 16);
+    fill(s.early, s.q[0], 12, [1.0, 1.0, 1.0]);
+    s.skipped = love.graphics.newSpriteBatch(atlas, 16);
+    fill(s.skipped, s.q[1], 10, [1.0, 0.8, 0.6]);
+    s.rewritten = love.graphics.newSpriteBatch(atlas, 16);
+    fill(s.rewritten, s.q[3], 3, [0.3, 0.3, 0.3]);
+    s.earlyMesh = love.graphics.newMesh(diamond(40, 40, 36, [255, 90, 60]), [0, 1, 2, 3, 4, 5]);
+    s.skippedMesh = love.graphics.newMesh(diamond(40, 40, 36, [60, 160, 255]), [0, 1, 2, 3, 4, 5]);
+    return s;
+}
+
+fn love_draw(self) {
+    let shot = golden_frame();
+    let frame = golden.frame;
+    love.graphics.setBackgroundColor(26, 30, 36);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+
+    if (frame == earlyFrame()) {
+        fill(self.rewritten, self.q[2], 16, [0.6, 1.0, 0.6]);
+    }
+    if (frame == earlyFrame() || shot) {
+        love.graphics.draw(self.skipped, 140, 10);
+        love.graphics.draw(self.skippedMesh, 140, 180);
+    }
+    if (shot) {
+        love.graphics.draw(self.early, 10, 10);
+        love.graphics.draw(self.earlyMesh, 10, 180);
+        love.graphics.draw(self.rewritten, 270, 10);
+    }
+    golden_reset();
+}
+
+fn main() {}

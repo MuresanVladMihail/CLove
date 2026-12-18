@@ -1,0 +1,77 @@
+# Images. A PNG is uploaded with the channels it has: 1 is an alpha mask
+# (white, alpha = grey), 2 grey + alpha, 3 RGB, 4 RGBA -- four texture
+# formats, two of them swizzled. Then the sampler state: nearest and linear
+# filtering, repeat wrapping (through a quad that reaches past the image) and
+# a mipmapped image drawn small. Then two textures rewritten in the middle of
+# the frame: vector art drawn small and then large (it is re-rasterized into
+# the same texture before the second draw) and an image refreshed with new
+# pixels between two draws of it (and put back after).
+include "golden.fh"
+
+fn checker1(x, y) {
+    if ((x + y) % 2 == 0) { return [255, 255, 255, 255]; }
+    return [0, 0, 0, 255];
+}
+
+fn solid(r, g, b) {
+    let data = love.graphics.newImageData(8, 8);
+    for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) { love.image.setPixel(data, x, y, r, g, b, 255); }
+    }
+    return data;
+}
+
+fn love_load() {
+    let s = {};
+    s.formats = [love.graphics.newImage("assets/grey.png"), love.graphics.newImage("assets/grey_alpha.png"),
+                 love.graphics.newImage("assets/rgb.png"), love.graphics.newImage("assets/rgba.png")];
+    s.nearest = golden_image(16, 16, golden_quadrants);
+    love.image.setFilter(s.nearest, "nearest", "nearest");
+    s.linear = golden_image(16, 16, golden_quadrants);
+    s.tiled = golden_image(16, 16, golden_quadrants);
+    love.image.setWrap(s.tiled, "repeat", "repeat");
+    s.wide = love.graphics.newQuad(-8, -8, 40, 40, 16, 16);
+    s.mip = golden_image(64, 64, checker1);
+    love.image.setMipmapFilter(s.mip, "linear", 0);
+    s.flat = golden_image(64, 64, checker1);
+    s.svg = love.graphics.newImage("assets/vector.svg");
+    s.red = solid(220, 40, 40);
+    s.green = solid(40, 200, 80);
+    # The image starts from an ImageData of its own and is refreshed from
+    # others. (Before #67 newImage() emptied the handle it was given and a
+    # refresh with that handle crashed; the image shares the pixels now.)
+    s.live = love.graphics.newImage(solid(220, 40, 40));
+    return s;
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(100, 100, 112);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+
+    for (let i = 0; i < len(self.formats); i++) {
+        love.graphics.draw(self.formats[i], 10 + i * 70, 10, 0, 4, 4);
+    }
+    love.graphics.setColor(255, 160, 60);
+    love.graphics.draw(self.formats[0], 290, 10, 0, 4, 4);
+    love.graphics.setColor(255, 255, 255);
+
+    love.graphics.draw(self.nearest, 10, 84, 0, 3.5, 3.5);
+    love.graphics.draw(self.linear, 80, 84, 0, 3.5, 3.5);
+    love.graphics.draw(self.tiled, self.wide, 150, 84, 0, 1.5, 1.5);
+    love.graphics.draw(self.mip, 220, 84, 0, 0.3, 0.3);
+    love.graphics.draw(self.flat, 250, 84, 0, 0.3, 0.3);
+    love.graphics.draw(self.nearest, 300, 84, 0.6, 2, 2, 8, 8);
+
+    love.graphics.draw(self.svg, 10, 160);
+    love.graphics.draw(self.svg, 100, 150, 0, 3, 3);
+
+    love.graphics.draw(self.live, 330, 160, 0, 3, 3);
+    love.image.refresh(self.live, self.green);
+    love.graphics.draw(self.live, 330, 200, 0, 3, 3);
+    love.image.refresh(self.live, self.red);
+    golden_reset();
+}
+
+fn main() {}

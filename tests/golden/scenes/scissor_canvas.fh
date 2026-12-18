@@ -1,0 +1,55 @@
+# The scissor in a canvas, where the same numbers count y from the TOP: a
+# canvas is drawn with a flipped projection, so its framebuffer rows run the
+# other way from the window's. Idolbreakers relies on both conventions
+# (orbitkit/screen.fh). The box is state of its own, not of the target: one
+# set on the screen and still on when a canvas is bound applies in the
+# canvas's coordinates, and one set in a canvas applies to the screen
+# afterwards in the screen's. A backend has to re-apply the box with the new
+# target's convention whenever the target changes.
+include "golden.fh"
+
+fn love_load() {
+    return {"c": love.graphics.newCanvas(200, 150), "quads": golden_image(16, 16, golden_quadrants)};
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(10, 10, 30);
+    love.graphics.clear();
+
+    love.graphics.setCanvas(self.c);
+    love.graphics.setBackgroundColor(240, 240, 240);
+    love.graphics.clear();
+    love.graphics.setScissor(10, 10, 80, 40);
+    love.graphics.setColor(200, 50, 50);
+    love.geometry.rectangle("fill", 0, 0, 200, 150);
+    love.graphics.setScissor(100, 90, 90, 50);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.quads, 100, 90, 0, 6, 4);
+    love.graphics.setScissor();
+    love.graphics.setColor(0, 0, 0);
+    love.geometry.rectangle("line", 10.5, 10.5, 79, 39);
+
+    # Set on the screen, then a canvas is bound with the box still on.
+    love.graphics.setCanvas();
+    love.graphics.setScissor(30, 30, 60, 60);
+    love.graphics.setCanvas(self.c);
+    love.graphics.setColor(40, 160, 60, 200);
+    love.geometry.circle("fill", 60, 60, 50, 32);
+    love.graphics.setScissor();
+
+    love.graphics.setCanvas();
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.c, 10, 10);
+    love.graphics.draw(self.c, 220, 170, 0, 0.8, 0.8);
+
+    # Set in the canvas, then back on the screen with the box still on.
+    love.graphics.setCanvas(self.c);
+    love.graphics.setScissor(250, 20, 100, 60);
+    love.graphics.setCanvas();
+    love.graphics.setColor(250, 200, 60, 200);
+    love.geometry.rectangle("fill", 0, 0, 400, 300);
+    golden_reset();
+}
+
+fn main() {}

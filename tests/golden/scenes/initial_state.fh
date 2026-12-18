@@ -1,0 +1,28 @@
+# The state a game gets when it never sets any: no setBlendMode(), no
+# reset(), no colour mask, the default shader and filters. Every other scene
+# puts the engine's defaults back at the end of each frame; this one never
+# does, so it records the state graphics_init() leaves -- including a quirk:
+# graphics_setDefaultState() selects the "alpha" mode and then calls
+# glBlendFunc(SRC_ALPHA, ONE_MINUS_SRC_ALPHA), which blends the alpha channel
+# with those factors too (the "alpha" mode writes alpha with ONE,
+# ONE_MINUS_SRC_ALPHA). Translucent drawing therefore leaves the screen's
+# alpha below 255 until a game first sets a blend mode, and screenshots keep
+# that alpha. A backend's initial state must match it.
+include "golden.fh"
+
+fn love_load() { return {"quads": golden_image(16, 16, golden_quadrants)}; }
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setColor(255, 255, 255, 255);
+    love.geometry.rectangle("fill", 20, 20, 160, 120);
+    love.graphics.setColor(40, 120, 220, 128);
+    love.geometry.rectangle("fill", 100, 80, 200, 120);
+    love.graphics.setColor(255, 255, 255, 100);
+    love.graphics.draw(self.quads, 220, 30, 0, 6, 6);
+    love.graphics.setColor(230, 80, 60, 200);
+    love.geometry.circle("fill", 120, 220, 50, 40);
+    love.graphics.setColor(255, 255, 255, 255);
+}
+
+fn main() {}

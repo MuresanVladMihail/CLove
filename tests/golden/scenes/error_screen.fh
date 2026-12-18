@@ -1,0 +1,26 @@
+# The error screen (src/error/error_screen.c): a script error in the
+# photographed frame, drawn by the engine's own loop with two TrueType sizes,
+# a translucent panel and a scissor it converts itself. The harness runs
+# error_* scenes with CLOVE_ERROR_SCREENSHOT instead of CLOVE_SCREENSHOT, and
+# without CLOVE_NO_ERROR_SCREEN; the engine exits with an error afterwards.
+# A canvas, a scissor and a translucent colour are still set when the error
+# happens: the error screen must put all of them back.
+include "golden.fh"
+
+fn love_load() { return {"c": love.graphics.newCanvas(64, 64)}; }
+
+fn love_draw(self) {
+    let shot = golden_frame();
+    love.graphics.setBackgroundColor(20, 60, 90);
+    love.graphics.clear();
+    love.geometry.rectangle("fill", 20, 20, 120, 80);
+    if (shot) {
+        love.graphics.setCanvas(self.c);
+        love.graphics.setScissor(4, 4, 20, 20);
+        love.graphics.setColor(255, 0, 0, 120);
+        error("golden: an error raised on purpose in the photographed frame");
+    }
+    golden_reset();
+}
+
+fn main() {}

@@ -1,0 +1,128 @@
+# Every uniform type a game can send, each turned into a colour patch: float,
+# int, bool, vec2/3/4, mat2/3/4, a float array and a vec3 array (elements set
+# through "name[i]"), a bvec2, and an ivec2 that no send can set (sendVector
+# uses glUniform*fv, which GL refuses for an ivec, so it stays 0). On a
+# backend with a uniform block these are the cases its layout rule (std140:
+# a mat3 column and an array element take 16 bytes) and its packing of
+# CLove's tightly packed values get wrong first.
+#
+# One integer, "which", picks the patch and changes before every draw, so a
+# backend that uploads its CPU copy of the uniforms once per frame instead of
+# per draw paints every patch the same. The other values are sent once, in
+# love_load, and must last across frames.
+#
+# Two extra samplers: "alpha" and "beta" take texture units 1 and 2 in
+# alphabetical order. The first shader sends them in that order and shows the
+# left half from alpha (orange), the right half from beta (teal). The second
+# sends beta first: love.shader.sendTexture fills units in the order of the
+# calls, so its halves come out swapped -- a quirk kept until after the
+# backend work (docs/GRAPHICS_BACKEND.md 5.14).
+include "golden.fh"
+
+fn uniformsSource() {
+    return "extern int which;\n" +
+           "extern float f;\n" +
+           "extern int i;\n" +
+           "extern bool b;\n" +
+           "extern vec2 v2;\n" +
+           "extern vec3 v3;\n" +
+           "extern vec4 v4;\n" +
+           "extern mat2 m2;\n" +
+           "extern mat3 m3;\n" +
+           "extern mat4 m4;\n" +
+           "extern float fa[3];\n" +
+           "extern vec3 va[2];\n" +
+           "extern bvec2 bv;\n" +
+           "extern ivec2 iv;\n" +
+           "extern Image alpha;\n" +
+           "extern Image beta;\n" +
+           "vec3 pick(vec2 uv) {\n" +
+           "    if (which == 0) { return vec3(f, 0.25, 0.5); }\n" +
+           "    if (which == 1) { return vec3(float(i) / 4.0, 0.5, 0.25); }\n" +
+           "    if (which == 2) { return b ? vec3(0.2, 0.9, 0.3) : vec3(0.9, 0.2, 0.2); }\n" +
+           "    if (which == 3) { return vec3(v2, 0.75); }\n" +
+           "    if (which == 4) { return v3; }\n" +
+           "    if (which == 5) { return v4.rgb * v4.a; }\n" +
+           "    if (which == 6) { return vec3(m2[0], m2[1].x); }\n" +
+           "    if (which == 7) { return vec3(m2[1].y, 0.5, 0.5); }\n" +
+           "    if (which >= 8 && which <= 10) { return m3[which - 8]; }\n" +
+           "    if (which >= 11 && which <= 14) { return m4[which - 11].xyz * m4[which - 11].w; }\n" +
+           "    if (which == 15) { return vec3(fa[0], fa[1], fa[2]); }\n" +
+           "    if (which == 16) { return va[0]; }\n" +
+           "    if (which == 17) { return va[1]; }\n" +
+           "    if (which == 18) { return vec3(bv.x ? 1.0 : 0.0, bv.y ? 1.0 : 0.0, 0.5); }\n" +
+           "    if (which == 19) { return vec3(float(iv.x) / 4.0, float(iv.y) / 4.0, 0.5); }\n" +
+           "    return uv.x < 0.5 ? Texel(alpha, uv).rgb : Texel(beta, uv).rgb;\n" +
+           "}\n" +
+           "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n" +
+           "    return vec4(pick(uv), 1.0) * Texel(tex, uv) * color;\n" +
+           "}\n";
+}
+
+fn samplersSource() {
+    return "extern Image alpha;\n" +
+           "extern Image beta;\n" +
+           "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n" +
+           "    return (uv.x < 0.5 ? Texel(alpha, uv) : Texel(beta, uv)) * color;\n" +
+           "}\n";
+}
+
+fn white(x, y) { return [255, 255, 255, 255]; }
+fn orange(x, y) { return [240, 140, 30, 255]; }
+fn teal(x, y) { return [30, 170, 160, 255]; }
+
+# The number of patches the first shader draws: "which" 0 to 20.
+let PATCHES = 21;
+
+fn love_load() {
+    let s = {};
+    s.white = golden_image(8, 8, white);
+    s.orange = golden_image(8, 8, orange);
+    s.teal = golden_image(8, 8, teal);
+    s.uniforms = love.graphics.newShader(uniformsSource());
+    s.samplers = love.graphics.newShader(samplersSource());
+
+    let u = s.uniforms;
+    love.shader.sendFloat(u, "f", 0.8);
+    love.shader.sendInteger(u, "i", 3);
+    love.shader.sendBool(u, "b", true);
+    love.shader.sendVector(u, "v2", [0.1, 0.6]);
+    love.shader.sendVector(u, "v3", [0.9, 0.7, 0.1]);
+    love.shader.sendVector(u, "v4", [0.4, 0.8, 1.0, 0.5]);
+    love.shader.sendMatrice(u, "m2", [0.1, 0.3, 0.5, 0.7]);
+    love.shader.sendMatrice(u, "m3", [0.9, 0.1, 0.1, 0.1, 0.9, 0.1, 0.2, 0.3, 0.8]);
+    love.shader.sendMatrice(u, "m4", [1.0, 0.5, 0.0, 1.0, 0.0, 1.0, 0.5, 0.75,
+                                      0.5, 0.0, 1.0, 0.5, 0.8, 0.8, 0.2, 1.0]);
+    love.shader.sendFloat(u, "fa", 0.2);
+    love.shader.sendFloat(u, "fa[1]", 0.5);
+    love.shader.sendFloat(u, "fa[2]", 0.85);
+    love.shader.sendVector(u, "va", [0.95, 0.4, 0.6]);
+    love.shader.sendVector(u, "va[1]", [0.3, 0.3, 0.95]);
+    love.shader.sendVector(u, "bv", [1.0, 0.0]);
+    love.shader.sendVector(u, "iv", [2.0, 3.0]);
+    love.shader.sendTexture(u, "alpha", s.orange);
+    love.shader.sendTexture(u, "beta", s.teal);
+
+    love.shader.sendTexture(s.samplers, "beta", s.teal);
+    love.shader.sendTexture(s.samplers, "alpha", s.orange);
+    return s;
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(24, 24, 30);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+
+    love.graphics.setShader(self.uniforms);
+    for (let k = 0; k < PATCHES; k++) {
+        love.shader.sendInteger(self.uniforms, "which", k);
+        love.graphics.draw(self.white, 10 + (k % 7) * 55, 10 + math_floor(k / 7) * 55, 0, 5, 5);
+    }
+    love.graphics.setShader(self.samplers);
+    love.graphics.draw(self.white, 10, 175, 0, 5, 5);
+    love.graphics.setShader(null);
+    golden_reset();
+}
+
+fn main() {}

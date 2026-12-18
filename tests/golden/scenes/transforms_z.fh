@@ -1,0 +1,50 @@
+# The z that love.graphics.translate(x, y, z) and scale(x, y, z) feed into
+# 2D drawing. Every 2D vertex sits at z = 0.1 in eye space, and the 2D
+# projection keeps z from 0.1 (near) to 100 (far): a translate by z = 60 or
+# 99, or a scale of z by 2 or 500, keeps a drawing on screen; a translate by
+# z = 150 or a scale of z by 2000 moves it past the far plane, and it is not
+# drawn. x and y never depend on z here (no rotation about x or y in FH).
+#
+# docs/GRAPHICS_BACKEND.md 5.3 widens that range on the near side only, so
+# that 0.1 no longer lies on the near plane; everything this scene draws, and
+# everything it does not, must stay so.
+include "golden.fh"
+
+fn love_load() { return {"quads": golden_image(16, 16, golden_quadrants)}; }
+
+fn mark(self, x, y) {
+    love.graphics.draw(self.quads, x, y, 0, 2, 2);
+    love.geometry.rectangle("fill", x + 36, y, 14, 32);
+}
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(36, 30, 40);
+    love.graphics.clear();
+    love.graphics.setColor(255, 255, 255);
+
+    let translates = [0, 60, 99, 150];
+    for (let i = 0; i < len(translates); i++) {
+        love.graphics.push();
+        love.graphics.translate(20 + i * 90, 20, translates[i]);
+        mark(self, 0, 0);
+        love.graphics.pop();
+    }
+    let scales = [1, 2, 500, 2000];
+    for (let i = 0; i < len(scales); i++) {
+        love.graphics.push();
+        love.graphics.translate(20 + i * 90, 120);
+        love.graphics.scale(1.5, 1.5, scales[i]);
+        mark(self, 0, 0);
+        love.graphics.pop();
+    }
+    love.graphics.push();
+    love.graphics.translate(20, 220, 30);
+    love.graphics.scale(2, 2, 2);
+    love.graphics.rotate(0.3);
+    mark(self, 10, 0);
+    love.graphics.pop();
+    golden_reset();
+}
+
+fn main() {}

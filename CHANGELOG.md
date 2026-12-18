@@ -1,5 +1,22 @@
 version 0.8.0 not yet released
 ========================
+* added: docs/GRAPHICS_BACKEND.md, the spec for moving CLove's OpenGL code
+	behind a C backend interface and adding a Metal backend (macOS first,
+	iOS later; GL stays for Linux and Windows and as the fallback on Apple).
+	With it, a draft of the interface, src/graphics/backend/backend.h, which
+	the engine does not build yet (tests/gfx_backend/check.sh compiles it as
+	strict C99, C++11 and Objective-C with ARC in every tools/check.sh run),
+	and golden images: tests/golden/run_golden.sh draws 20 scenes (blend
+	modes, canvases, scissor on the screen and in a canvas, clears, the
+	colour mask, fonts, batches, buffers drawn frames after they were
+	written, meshes, shapes, custom shaders with colours above 1.0, every
+	uniform type, line widths, images, the initial state, 2D drawing moved
+	in z, microui and particles, the error screen and, with --3d, the 3D
+	world) on Linux under Xvfb with Mesa's llvmpipe, through Docker on a
+	Mac, and compares them bit for bit with tests/golden/expected. A CI job,
+	"golden images", runs them, and warns instead of failing when Ubuntu's
+	Mesa is no longer the one that drew them. The engine itself is
+	unchanged.
 * fixed: love.image.refresh(image, imageData) crashed the engine (a
 	segmentation fault) when the ImageData was the one the image was made
 	from. love.graphics.newImage(imageData) took the pixels over and
