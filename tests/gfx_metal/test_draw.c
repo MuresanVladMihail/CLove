@@ -13,6 +13,7 @@
  * computed on the CPU; the counters come from clove_gfx_metal_stat(). */
 #include "harness.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -376,6 +377,43 @@ static void depth_canvas_frame(gfx_test *t, clove_gfx_target *canvas) {
     t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
 }
 
+/* Clear depths outside 0..1 are clamped as glClearDepth does (NaN: 1): as a
+ * load action (else a debug-layer error) and as a quad (else the quad is
+ * clipped and its colour lost too). */
+static const clove_gfx_rect CLAMP_RECT = {10, 200, 60, 60};
+static const clove_gfx_rect CLAMP_BOX = {100, 200, 40, 40};
+static const clove_gfx_rect NAN_RECT = {200, 200, 60, 60};
+static const float BEYOND_FAR = 1.5f;
+static const float FAR_PAST = 2.0f;
+static const float VERY_FAR = 0.99f;
+static const int CLAMP_IN[2] = {40, 230};
+static const int CLAMP_BOX_IN[2] = {120, 220};
+static const int NAN_IN[2] = {230, 230};
+
+static void depth_clamp_frame(gfx_test *t) {
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->depth(true, true, CLOVE_GFX_COMPARE_LESS);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR | CLOVE_GFX_CLEAR_DEPTH, BLACK, BEYOND_FAR);
+    rect_at_depth(t, &CLAMP_RECT, BLUE, VERY_FAR);
+    rect_at_depth(t, &CLAMP_BOX, BLUE, NEAR_DEPTH);
+    rect_at_depth(t, &NAN_RECT, BLUE, NEAR_DEPTH);
+    t->gfx->scissor(&CLAMP_BOX);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR | CLOVE_GFX_CLEAR_DEPTH, GREEN, FAR_PAST);
+    t->gfx->scissor(NULL);
+    rect_at_depth(t, &CLAMP_BOX, RED, VERY_FAR);
+    t->gfx->clear(CLOVE_GFX_CLEAR_DEPTH, NULL, NAN);
+    rect_at_depth(t, &NAN_RECT, YELLOW, VERY_FAR);
+    t->gfx->depth(false, false, CLOVE_GFX_COMPARE_LESS);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        expect_float(t, CLAMP_IN[0], CLAMP_IN[1], BLUE, "a load clear of depth 1.5 is 1");
+        expect_float(t, CLAMP_BOX_IN[0], CLAMP_BOX_IN[1], RED, "a quad clear of depth 2 is 1");
+        expect_float(t, NAN_IN[0], NAN_IN[1], YELLOW, "a clear of depth NaN is 1");
+        gt_png(t, "clamp");
+    }
+}
+
 /* A depth-only clear mid-pass with depth test on, as the 3D layer does
  * (render.c view_begin and LAYER_TOOL). */
 static bool test_depth_clear_mid_pass(gfx_test *t) {
@@ -392,6 +430,7 @@ static bool test_depth_clear_mid_pass(gfx_test *t) {
     expect_float(t, OVERLAP[0], OVERLAP[1], BLUE, "after the depth clear the far rect shows");
     expect_float(t, LATE_IN[0], LATE_IN[1], YELLOW, "a depth clear with writes off did nothing");
     gt_png(t, "screen");
+    depth_clamp_frame(t);
     clove_gfx_target *canvas = canvas_new(t, false, &color);
     if (!canvas) {
         return false;
@@ -411,9 +450,14 @@ static const float POINT_XY[POINTS][2] = {{10.5f, 10.5f}, {20.5f, 10.5f}, {30.5f
 static const float LINE_XY[SEGMENTS][2] = {{10.0f, 20.5f}, {50.0f, 20.5f}};
 static const float STRIP_XY[STRIP][2] = {{10.0f, 40.5f}, {50.5f, 40.5f}, {50.5f, 70.0f}};
 
+/* Four points in a STATIC buffer: drawn whole, then past its end. */
+enum { BUFFER_POINTS = 4, PAST_FIRST = 2 };
+static const float BUFFER_XY[BUFFER_POINTS][2] = {
+    {400.5f, 300.5f}, {402.5f, 300.5f}, {404.5f, 300.5f}, {406.5f, 300.5f}};
+
 /* Pixels that must be lit, and pixels next to them that must not. */
-static const int LIT[][2] = {{10, 10}, {20, 10}, {30, 12}, {30, 20},
-                             {11, 20}, {48, 20}, {30, 40}, {50, 55}};
+static const int LIT[][2] = {{10, 10}, {20, 10}, {30, 12}, {30, 20},   {11, 20},
+                             {48, 20}, {30, 40}, {50, 55}, {400, 300}, {406, 300}};
 static const int DARK[][2] = {{11, 10}, {9, 10},  {10, 11}, {10, 9},  {30, 11}, {30, 19},
                               {30, 21}, {30, 39}, {30, 41}, {49, 55}, {51, 55}};
 
@@ -427,6 +471,43 @@ static void draw_xy(gfx_test *t, clove_gfx_primitive primitive, const float (*xy
         memcpy(v[i].color, WHITE, sizeof v[i].color);
     }
     gt_vertices(t, primitive, v, count);
+}
+
+/* A non-indexed draw must lie inside its vertex buffer: one past the end
+ * (first + count, or the offset) is skipped and logged once. */
+static void draw_buffer_range(gfx_test *t) {
+    clove_gfx_vertex_2d v[BUFFER_POINTS];
+    clove_gfx_builtins b;
+    memset(v, 0, sizeof v);
+    for (int i = 0; i < BUFFER_POINTS; i++) {
+        memcpy(v[i].pos, BUFFER_XY[i], sizeof v[i].pos);
+        memcpy(v[i].color, WHITE, sizeof v[i].color);
+    }
+    clove_gfx_buffer *buffer =
+        t->gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, CLOVE_GFX_USAGE_STATIC, sizeof v, v);
+    gt_builtins(t, &b);
+    clove_gfx_draw draw = {CLOVE_GFX_POINTS,
+                           CLOVE_GFX_LAYOUT_2D,
+                           buffer,
+                           0,
+                           NULL,
+                           0,
+                           CLOVE_GFX_INDEX_NONE,
+                           0,
+                           BUFFER_POINTS,
+                           NULL,
+                           &b,
+                           1.0f};
+    int64_t before = stat("draws");
+    t->gfx->shader_use(t->plain);
+    t->gfx->draw(&draw);
+    draw.first = PAST_FIRST;
+    t->gfx->draw(&draw);
+    draw.first = 0;
+    draw.vertex_offset = sizeof v;
+    t->gfx->draw(&draw);
+    gt_check(t, stat("draws") - before == 1, "draws past the end of their buffer are skipped");
+    t->gfx->buffer_free(buffer);
 }
 
 /* Points and lines: one pixel each, with every vertex function writing the
@@ -443,6 +524,7 @@ static bool test_points_lines(gfx_test *t) {
     draw_xy(t, CLOVE_GFX_POINTS, POINT_XY, POINTS);
     draw_xy(t, CLOVE_GFX_LINES, LINE_XY, SEGMENTS);
     draw_xy(t, CLOVE_GFX_LINE_STRIP, STRIP_XY, STRIP);
+    draw_buffer_range(t);
     t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
     if (!gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
         return false;
@@ -673,6 +755,38 @@ static void uniforms_later_frames(gfx_test *t, clove_gfx_shader *s) {
     }
 }
 
+/* GL's count rules: a count of 2 on the non-array
+ * `amount` writes nothing; four values into float[3] set the first three. */
+static const float AMOUNT_TWICE[2] = {0.1f, 0.1f};
+static const float ARR_LONG[4] = {0.1f, 0.3f, 0.5f, 0.7f};
+static const float SHOWN_ARR_LONG[GT_RGBA] = {0.1f, 0.3f, 0.5f, 1.0f};
+static const int32_t EDGE_SHOW[] = {SHOW_AMOUNT, SHOW_ARRAY};
+
+static void uniforms_edge_frame(gfx_test *t, clove_gfx_shader *s, const clove_gfx_reflection *r) {
+    clove_gfx_builtins b;
+    send(t, s, r, "amount", 2, AMOUNT_TWICE);
+    send(t, s, r, "arr", (int)(sizeof ARR_LONG / sizeof ARR_LONG[0]), ARR_LONG);
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    gt_builtins(t, &b);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, BLACK, 1.0f);
+    for (int i = 0; i < (int)(sizeof EDGE_SHOW / sizeof EDGE_SHOW[0]); i++) {
+        clove_gfx_rect c = cell(EDGE_SHOW[i]);
+        send(t, s, r, "which", 1, &EDGE_SHOW[i]);
+        quad_draw(t, s, &c, WHITE, &b);
+    }
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+}
+
+static void uniforms_probe_edge(gfx_test *t) {
+    const float amount[GT_RGBA] = {AMOUNT_SECOND, OFF[0], OFF[1], 1.0f};
+    unsigned char want[GT_RGBA];
+    gt_bytes(amount, want);
+    expect_cell(t, SHOW_AMOUNT, want, GT_EXACT, "count 2 on a non-array: nothing written");
+    gt_bytes(SHOWN_ARR_LONG, want);
+    expect_cell(t, SHOW_ARRAY, want, GT_EXACT, "four values into float[3]: the first three");
+}
+
 /* User uniforms: send, persist across draws and frames, re-upload only when
  * dirty or stale; extra sampler slots by name (docs 5.10). */
 static bool test_shader_uniforms(gfx_test *t) {
@@ -697,6 +811,11 @@ static bool test_shader_uniforms(gfx_test *t) {
         unsigned char want[GT_RGBA];
         gt_bytes(last, want);
         expect_cell(t, SHOW_AMOUNT, want, GT_EXACT, "the last value, three frames later");
+    }
+    uniforms_edge_frame(t, s, &r);
+    if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        uniforms_probe_edge(t);
+        gt_png(t, "edge");
     }
     t->gfx->shader_free(s);
     t->gfx->texture_free(other);
@@ -846,6 +965,67 @@ static bool test_fragcoord(gfx_test *t) {
     return true;
 }
 
+/* ---- shader_lifetime ------------------------------------------------------------ */
+
+/* GL refuses both at link time; so must Metal, not hand out a shader whose
+ * every draw is then dropped. */
+static const char UNWRITTEN_VARYING[] =
+    "in vec3 extra;\n"
+    "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords) {\n"
+    "    return vec4(extra, 1.0);\n"
+    "}\n";
+static const char MISMATCH_VERTEX[] =
+    "#version 330 core\n"
+    "layout(location = 0) in vec3 vPos;\n"
+    "out vec2 a;\n"
+    "void main() { a = vPos.xy; gl_Position = vec4(vPos, 1.0); }\n";
+static const char MISMATCH_FRAGMENT[] = "#version 330 core\n"
+                                        "in vec3 b;\n"
+                                        "out vec4 FragColor;\n"
+                                        "void main() { FragColor = vec4(b, 1.0); }\n";
+
+static void expect_link_error(gfx_test *t, const clove_gfx_shader_desc *desc, const char *what) {
+    clove_gfx_reflection r = {1, NULL, 1};
+    clove_gfx_shader_result result = {CLOVE_GFX_SHADER_OK, NULL};
+    clove_gfx_shader *s = t->gfx->shader_new(desc, &r, &result);
+    printf("  %s: %s\n", what, result.log ? result.log : "(no log)");
+    gt_check(t, s == NULL && result.status == CLOVE_GFX_SHADER_LINK_ERROR && result.log, what);
+    gt_check(t, r.count == 0 && r.uniforms == NULL, "a refused shader has no reflection");
+    if (s) {
+        t->gfx->shader_free(s);
+    }
+    free(result.log);
+}
+
+/* Shaders GL would not link are refused at shader_new. A game's shader
+ * outlives the backend's shutdown (section 1's ownership rule) and its free
+ * after shutdown destroys it once; the harness then frees its own two the
+ * same way. */
+static bool test_shader_lifetime(gfx_test *t) {
+    static const unsigned char LIT_BYTES[GT_RGBA] = {BYTE_MAX, BYTE_MAX, BYTE_MAX, BYTE_MAX};
+    clove_gfx_shader_desc loose = {CLOVE_GFX_SHADER_LOVE_2D, NULL, UNWRITTEN_VARYING, NULL};
+    clove_gfx_shader_desc mismatch = {CLOVE_GFX_SHADER_GLSL_330, MISMATCH_VERTEX, MISMATCH_FRAGMENT,
+                                      NULL};
+    clove_gfx_reflection r;
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    expect_link_error(t, &loose, "an effect reading a varying no stage writes");
+    expect_link_error(t, &mismatch, "a GLSL 3.30 pair whose varyings do not match");
+    clove_gfx_shader *kept = love_shader(t, HDR_EFFECT, &r);
+    t->gfx->begin_frame();
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    gt_rect(t, CELL_MARGIN, CELL_MARGIN, CELL, CELL, WHITE);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        expect_cell(t, 0, LIT_BYTES, GT_EXACT, "drawing goes on after refused shaders");
+    }
+    t->gfx->shutdown();
+    gt_check(t, stat("frames") == -1, "the backend is down");
+    t->gfx->shader_free(kept);
+    return kept != NULL;
+}
+
 const gt_case gt_cases_draw[] = {
     {"blend_modes", "C", 0, test_blend_modes},
     {"clear_scissor_mask", "C", 0, test_clear_scissor_mask},
@@ -855,5 +1035,6 @@ const gt_case gt_cases_draw[] = {
     {"shader_uniforms", "C", 0, test_shader_uniforms},
     {"pipeline_cache", "C", 0, test_pipeline_cache},
     {"fragcoord", "C", 0, test_fragcoord},
+    {"shader_lifetime", "C", 0, test_shader_lifetime},
 };
 const int gt_cases_draw_count = (int)(sizeof gt_cases_draw / sizeof gt_cases_draw[0]);
