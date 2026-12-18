@@ -58,6 +58,13 @@ jobs:
       - name: FH test suite on the simulator
         run: platform/ios/run_tests_sim.sh --device "${{ steps.sim.outputs.udid }}" --bundle-id org.clove.ci.tests
 
+      # A frame that ends with a canvas bound or a scissor on, under 4x MSAA:
+      # the simulator's screenshot must be the screen, whole.
+      - name: Present check on the simulator
+        run: |
+          tests/ios_present/run.sh --device "${{ steps.sim.outputs.udid }}" \
+              --build-dir build-ios-sim --out ios-artifacts/present
+
       - name: Demo screenshot
         run: |
           platform/ios/build_ios.sh --device "${{ steps.sim.outputs.udid }}" --bundle-id org.clove.ci

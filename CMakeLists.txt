@@ -414,6 +414,10 @@ set(BOX2D_LIBRARIES box2d)
 # The run-time GLSL to MSL shader translator (CLOVE_SHADERXC).
 include(cmake/shaderxc.cmake)
 
+# The OpenGL backend and its test driver (CLOVE_GFX_GL), EXCLUDE_FROM_ALL until
+# phase 0b-c links it into clove.
+include(cmake/gfx_gl.cmake)
+
 # ----------------------------------------------------------------------------
 # Targets
 # ----------------------------------------------------------------------------
@@ -487,6 +491,13 @@ if(CLOVE_3D)
     endif()
     target_compile_definitions(clove PRIVATE CLOVE_3D)
     target_link_libraries(clove box3d)
+    # tools/check.sh builds tests/aurelia/frustum.c by hand (cc -std=c17).
+    # Compiled here too, never linked, so compile_commands.json gives
+    # tools/check_native.py's clang-tidy its real flags (box3d's headers, C17),
+    # not a neighbour's.
+    add_library(test_frustum_sources OBJECT EXCLUDE_FROM_ALL tests/aurelia/frustum.c)
+    target_link_libraries(test_frustum_sources PRIVATE box3d)
+    set_target_properties(test_frustum_sources PROPERTIES C_STANDARD 17 C_EXTENSIONS OFF)
 endif()
 
 # ----------------------------------------------------------------------------

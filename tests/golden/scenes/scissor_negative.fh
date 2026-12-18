@@ -1,0 +1,33 @@
+# A scissor box of negative size (N1 of the GL backend's parity review). The
+# script API hands it to glScissor as it is; GL refuses it and keeps the box
+# set before, and the scissor test is still turned on. So a draw after
+# setScissor(x, y, w, -h) is clipped to the previous box -- also when the
+# scissor was off in between, since GL remembers the last box it took.
+include "golden.fh"
+
+fn love_load() { return {}; }
+
+fn love_draw(self) {
+    golden_frame();
+    love.graphics.setBackgroundColor(16, 16, 16);
+    love.graphics.clear();
+
+    love.graphics.setScissor(20, 20, 150, 100);
+    love.graphics.setColor(60, 120, 220);
+    love.geometry.rectangle("fill", 0, 0, 400, 300);
+
+    love.graphics.setScissor(0, 0, 100, -40);
+    love.graphics.setColor(230, 200, 60);
+    love.geometry.circle("fill", 150, 200, 90, 40);
+
+    love.graphics.setScissor();
+    love.graphics.setColor(220, 60, 60);
+    love.geometry.rectangle("fill", 300, 20, 80, 40);
+
+    love.graphics.setScissor(250, 200, 10, -1);
+    love.graphics.setColor(80, 220, 120);
+    love.geometry.rectangle("fill", 100, 150, 300, 150);
+    golden_reset();
+}
+
+fn main() {}

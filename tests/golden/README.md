@@ -72,14 +72,22 @@ tests/golden/run_golden.sh --3d     # and the 3D one (builds with -DCLOVE_3D=ON)
 | `transforms_z` | `translate(x, y, z)` and `scale(x, y, z)` moving 2D drawing in depth: kept inside 0.1..100, gone past the far plane |
 | `ui_particles` | microui (`love.ui`): its scissor conversion, nearest-filtered atlas and font; a particle system (a stream batch refilled on every draw), plain and additive |
 | `error_screen` | the error screen after a script error in the photographed frame, with a canvas, a scissor and a colour still set |
+| `mip_filters` | a checker squeezed 8:1 with linear mips at LOD bias 0 and 1.5, 16x anisotropy, and nearest mips |
+| `canvas_at_end` | `love_draw` returning with a canvas bound: the screenshot reads the screen, and the next frame's engine clear clears the bound canvas |
+| `load_canvas` | shapes, lines, an image and text drawn into a canvas in `love_load`, before the first frame, then only shown |
+| `canvas_new_binds_screen` | a canvas made while another is bound sends the next draws to the screen, through the bound canvas's viewport and unflipped projection (kept for parity, docs §5.14) |
+| `scissor_negative` | a scissor box of negative size: GL refuses it, the box before stays and the test is on, also after the scissor was off |
 | `3d_world` | (`--3d`) the 3D pass: lit sky, water, world, a view model that clears depth mid-pass, 2D drawn after it |
 
 Mip sampling is covered since #67 made mipmapped images draw their colours
 (`images` re-recorded then: the mipmapped checker turned from black to grey).
-Not covered yet: anisotropy and a LOD bias, and reading the screen while
-a canvas is bound (master reads the screen since `claude/hidden-window`
-landed, PR #65; it read the canvas before). Both are added when the set is
-re-recorded before phase 0b (docs/GRAPHICS_BACKEND.md, "Golden images").
+Before phase 0b five scenes were added, recorded on master 2b20bfaa, the 20
+earlier pictures untouched:
+- `mip_filters`: the LOD bias and anisotropy;
+- `canvas_at_end`: reading the screen while a canvas is bound, since PR #65;
+- `load_canvas`, `canvas_new_binds_screen` and `scissor_negative`: paths that
+  moving the GL code behind the backend interface could change without any
+  earlier scene noticing.
 
 `assets/make_assets.py` (Pillow) says how the four channel-layout PNGs were
 made; `bitmapfont.png` and `vector.svg` are copies of `tests/fh/assets`.
@@ -92,9 +100,10 @@ made; `bitmapfont.png` and `vector.svg` are copies of `tests/fh/assets`.
 only on purpose, and look at every changed picture before committing it:
 
 - after a change that is meant to change pixels (say what changed in the commit);
-- before phase 0b starts, after `claude/ios-port` lands: the cases above
-  are added then. (The mipmap fix, #67, already re-recorded `images`.) `claude/hidden-window` (PR #65) landed
-  without changing a picture: the harness pins `CLOVE_HIDDEN=0`;
+- not before phase 0b: `claude/ios-port` (#70) and the GL backend (#71)
+  changed no picture, and the five scenes above were added instead. (The
+  mipmap fix, #67, re-recorded `images`; `claude/hidden-window`, #65, changed
+  no picture: the harness pins `CLOVE_HIDDEN=0`);
 - when Mesa changes. The pictures are bit-exact only for the renderer in
   `RENDERER.txt` (Mesa 25.2.8, llvmpipe, LLVM 20, aarch64). When the CI job's
   Ubuntu updates Mesa, the harness prints both renderers next to the failure;
