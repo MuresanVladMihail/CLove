@@ -37,21 +37,19 @@ typedef enum {
     GFX_BLEND_PREMULTIPLIED
 } gfx_blend;
 
-typedef enum {
-    GFX_TRIANGLES,
-    GFX_TRIANGLE_STRIP,
-    GFX_LINE_STRIP,
-    GFX_POINTS
-} gfx_prim;
+typedef enum { GFX_TRIANGLES, GFX_TRIANGLE_STRIP, GFX_LINE_STRIP, GFX_POINTS } gfx_prim;
+
+/* Floats in a 4x4 matrix and in a vec4. */
+enum { GFX_MAT4 = 16, GFX_VEC4 = 4 };
 
 /* CLove's per-draw built-in uniforms (shader.c graphics_Shader_activate). */
 typedef struct {
-    float projection[16];
-    float view[16];
-    float model[16];
-    float texture_rect[4]; /* mat2: column 0 offset (x,y), column 1 scale */
+    float projection[GFX_MAT4];
+    float view[GFX_MAT4];
+    float model[GFX_MAT4];
+    float texture_rect[GFX_VEC4]; /* mat2: column 0 offset (x,y), column 1 scale */
     float size[2];
-    float color[4];
+    float color[GFX_VEC4];
 } gfx_builtins;
 
 /* ---- implemented by each backend ---- */
