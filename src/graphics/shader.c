@@ -102,6 +102,7 @@ static void graphics_Shader_dumpBody(const char *dir, unsigned long hash, const 
 
 static void graphics_Shader_dump(const char *vertex, const char *fragment) {
     enum { FNV_OFFSET = 2166136261u, FNV_PRIME = 16777619u, SEPARATOR = 1 };
+    const unsigned long HASH_MASK = 0xffffffffUL; /* 32 bits, as the file names have */
     const char *dir = getenv("CLOVE_SHADER_DUMP");
     if (!dir || !*dir) {
         return;
@@ -110,9 +111,9 @@ static void graphics_Shader_dump(const char *vertex, const char *fragment) {
     const char *parts[2] = {vertex ? vertex : "", fragment ? fragment : ""};
     for (int i = 0; i < 2; i++) {
         for (const char *c = parts[i]; *c; c++) {
-            hash = ((hash ^ (unsigned char)*c) * FNV_PRIME) & 0xffffffffUL;
+            hash = ((hash ^ (unsigned char)*c) * FNV_PRIME) & HASH_MASK;
         }
-        hash = ((hash ^ SEPARATOR) * FNV_PRIME) & 0xffffffffUL;
+        hash = ((hash ^ SEPARATOR) * FNV_PRIME) & HASH_MASK;
     }
     graphics_Shader_dumpBody(dir, hash, "vert", vertex);
     graphics_Shader_dumpBody(dir, hash, "frag", fragment);
@@ -266,12 +267,13 @@ static bool graphics_Shader_splitElement(char const *name, char *base, size_t si
     if (*digit == ']') {
         return false;
     }
+    enum { DECIMAL = 10 };
     long value = 0;
     for (; *digit != ']'; ++digit) {
-        if (*digit < '0' || *digit > '9' || value > (long)INT32_MAX / 10) {
+        if (*digit < '0' || *digit > '9' || value > (long)INT32_MAX / DECIMAL) {
             return false;
         }
-        value = value * 10 + (*digit - '0');
+        value = value * DECIMAL + (*digit - '0');
     }
     *element = (int)value;
     return true;

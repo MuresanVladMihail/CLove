@@ -116,8 +116,8 @@ void graphics_Mesh_setIndices(graphics_Mesh *mesh, unsigned int *indices, int in
 }
 
 /* By graphics_MeshDrawMode; a fan's indices are triangles already. */
-static const clove_gfx_primitive MESH_PRIMITIVES[] = {
-    CLOVE_GFX_TRIANGLES, CLOVE_GFX_TRIANGLE_STRIP, CLOVE_GFX_TRIANGLES, CLOVE_GFX_POINTS};
+static const clove_gfx_primitive MESH_PRIMITIVES[] = {CLOVE_GFX_TRIANGLES, CLOVE_GFX_TRIANGLE_STRIP,
+                                                      CLOVE_GFX_TRIANGLES, CLOVE_GFX_POINTS};
 
 /* A textureless mesh draws with the plain colour shader unless a script's
  * shader is set; with one, it samples the backend's white (docs 5.14). */

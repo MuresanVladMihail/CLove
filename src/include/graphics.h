@@ -131,7 +131,6 @@ typedef struct {
 
 void graphics_draw(graphics_Draw const *draw);
 
-
 //Window
 SDL_Window *graphics_getWindow(void);
 

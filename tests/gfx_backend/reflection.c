@@ -84,9 +84,10 @@ static int compare(const char *hash, const clove_gfx_reflection *gl,
         if (g->type != m->type || g->elements != m->elements ||
             (g->type == CLOVE_GFX_UNIFORM_SAMPLER_2D && g->slot != m->slot) ||
             (g->flags & CLOVE_GFX_UNIFORM_BUILTIN) != (m->flags & CLOVE_GFX_UNIFORM_BUILTIN)) {
-            printf("  %s: %s: GL type %d x%d slot %d flags %u, Metal type %d x%d slot %d flags %u\n",
-                   hash, g->name, (int)g->type, g->elements, g->slot, (unsigned)g->flags,
-                   (int)m->type, m->elements, m->slot, (unsigned)m->flags);
+            printf(
+                "  %s: %s: GL type %d x%d slot %d flags %u, Metal type %d x%d slot %d flags %u\n",
+                hash, g->name, (int)g->type, g->elements, g->slot, (unsigned)g->flags, (int)m->type,
+                m->elements, m->slot, (unsigned)m->flags);
             bad++;
         }
     }
@@ -125,14 +126,47 @@ static int list_hashes(const char *dir, char (*hashes)[HASH_CHARS + 1]) {
 }
 
 static bool start(const clove_gfx_backend *b) {
-    const clove_gfx_init_desc desc = {"gfx_reflection_test", WIDTH, HEIGHT,
-                                      CLOVE_GFX_WINDOW_HIDDEN, 0, 0};
+    const clove_gfx_init_desc desc = {"gfx_reflection_test",   WIDTH, HEIGHT,
+                                      CLOVE_GFX_WINDOW_HIDDEN, 0,     0};
     struct SDL_Window *window = NULL;
     if (!b->init(&desc, &window)) {
         printf("reflection: the %s backend does not start\n", b->name);
         return false;
     }
     return true;
+}
+
+/* One shader on both backends: the differences, or 1 when only one made
+ * it; *compared counts the shaders both made. */
+static int compare_shader(const char *dir, const char *hash, int *compared) {
+    char path[PATH_BYTES];
+    snprintf(path, sizeof(path), "%s/%s.vert", dir, hash);
+    char *vertex = read_file(path);
+    snprintf(path, sizeof(path), "%s/%s.frag", dir, hash);
+    char *fragment = read_file(path);
+    const clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_LOVE_2D, vertex, fragment, NULL};
+    clove_gfx_reflection rg;
+    clove_gfx_reflection rm;
+    clove_gfx_shader *g = clove_gfx_gl.shader_new(&desc, &rg, NULL);
+    clove_gfx_shader *m = clove_gfx_metal.shader_new(&desc, &rm, NULL);
+    int bad = 0;
+    if (!g || !m) {
+        printf("  %s: GL %s, Metal %s\n", hash, g ? "made it" : "refused it",
+               m ? "made it" : "refused it");
+        bad = (g != NULL) != (m != NULL);
+    } else {
+        bad = compare(hash, &rg, &rm);
+        (*compared)++;
+    }
+    if (g) {
+        clove_gfx_gl.shader_free(g);
+    }
+    if (m) {
+        clove_gfx_metal.shader_free(m);
+    }
+    free(vertex);
+    free(fragment);
+    return bad;
 }
 
 int main(int argc, char **argv) {
@@ -149,32 +183,7 @@ int main(int argc, char **argv) {
     int bad = 0;
     int compared = 0;
     for (int i = 0; i < n; i++) {
-        char path[PATH_BYTES];
-        snprintf(path, sizeof(path), "%s/%s.vert", argv[1], hashes[i]);
-        char *vertex = read_file(path);
-        snprintf(path, sizeof(path), "%s/%s.frag", argv[1], hashes[i]);
-        char *fragment = read_file(path);
-        const clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_LOVE_2D, vertex, fragment, NULL};
-        clove_gfx_reflection rg;
-        clove_gfx_reflection rm;
-        clove_gfx_shader *g = clove_gfx_gl.shader_new(&desc, &rg, NULL);
-        clove_gfx_shader *m = clove_gfx_metal.shader_new(&desc, &rm, NULL);
-        if (!g || !m) {
-            printf("  %s: GL %s, Metal %s\n", hashes[i], g ? "made it" : "refused it",
-                   m ? "made it" : "refused it");
-            bad += (g != NULL) != (m != NULL);
-        } else {
-            bad += compare(hashes[i], &rg, &rm);
-            compared++;
-        }
-        if (g) {
-            clove_gfx_gl.shader_free(g);
-        }
-        if (m) {
-            clove_gfx_metal.shader_free(m);
-        }
-        free(vertex);
-        free(fragment);
+        bad += compare_shader(argv[1], hashes[i], &compared);
     }
     clove_gfx_metal.shutdown();
     clove_gfx_gl.shutdown();

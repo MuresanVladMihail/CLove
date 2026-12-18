@@ -225,8 +225,8 @@ static int fn_love_graphics_getShaderWarnings(struct fh_program *prog,
  * send reaches only the types glUniform*v reached, anything else is ignored
  * as GL's error ignored it, and a missing name is ignored too unless the send
  * errors on it. */
-static const clove_gfx_uniform *uniformOf(fh_graphics_Shader *shader, const char *name,
-                                          int *index, int *first) {
+static const clove_gfx_uniform *uniformOf(fh_graphics_Shader *shader, const char *name, int *index,
+                                          int *first) {
     return graphics_Shader_findUniform(&shader->shader, name, index, first);
 }
 
@@ -305,15 +305,34 @@ static int fn_love_shader_sendBool(struct fh_program *prog,
 
 /* N numbers, as glUniformNfv set them: a vecN, or a bvecN, which stores
  * f != 0 for each; never an ivecN. */
-static int fn_love_shader_sendVector(struct fh_program *prog,
-                                     struct fh_value *ret, struct fh_value *args, int n_args) {
-    enum { VECTOR_MAX = 4 };
+enum { VECTOR_MAX = 4 };
+
+/* n floats to the vecN or the bvecN `name` names; anything else is GL's
+ * error, ignored. */
+static void sendVectorValues(fh_graphics_Shader *shader, const char *name, const float *v,
+                             uint32_t n) {
     static const clove_gfx_uniform_type FLOATS[VECTOR_MAX + 1] = {
         CLOVE_GFX_UNIFORM_OTHER, CLOVE_GFX_UNIFORM_OTHER, CLOVE_GFX_UNIFORM_VEC2,
         CLOVE_GFX_UNIFORM_VEC3, CLOVE_GFX_UNIFORM_VEC4};
     static const clove_gfx_uniform_type BOOLS[VECTOR_MAX + 1] = {
         CLOVE_GFX_UNIFORM_OTHER, CLOVE_GFX_UNIFORM_OTHER, CLOVE_GFX_UNIFORM_BVEC2,
         CLOVE_GFX_UNIFORM_BVEC3, CLOVE_GFX_UNIFORM_BVEC4};
+    int index = 0;
+    int first = 0;
+    const clove_gfx_uniform *u = uniformOf(shader, name, &index, &first);
+    if (u && u->type == FLOATS[n]) {
+        graphics_Shader_send(&shader->shader, index, first, 1, v);
+    } else if (u && u->type == BOOLS[n]) {
+        int32_t b[VECTOR_MAX];
+        for (uint32_t i = 0; i < n; i++) {
+            b[i] = v[i] != 0.0f;
+        }
+        graphics_Shader_send(&shader->shader, index, first, 1, b);
+    }
+}
+
+static int fn_love_shader_sendVector(struct fh_program *prog,
+                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 3)
         return fh_set_error(prog, "Expected 3 arguments, got '%d'", n_args);
 
@@ -334,18 +353,7 @@ static int fn_love_shader_sendVector(struct fh_program *prog,
         v[i] = (float)fh_get_number(&arr->items[i]);
     }
 
-    int index = 0;
-    int first = 0;
-    const clove_gfx_uniform *u = uniformOf(shader, fh_get_string(&args[1]), &index, &first);
-    if (u && u->type == FLOATS[arr->len]) {
-        graphics_Shader_send(&shader->shader, index, first, 1, v);
-    } else if (u && u->type == BOOLS[arr->len]) {
-        int32_t b[VECTOR_MAX];
-        for (uint32_t i = 0; i < arr->len; i++) {
-            b[i] = v[i] != 0.0f;
-        }
-        graphics_Shader_send(&shader->shader, index, first, 1, b);
-    }
+    sendVectorValues(shader, fh_get_string(&args[1]), v, arr->len);
     *ret = fh_new_null();
     return 0;
 }

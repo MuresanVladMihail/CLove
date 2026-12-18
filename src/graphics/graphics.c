@@ -813,10 +813,8 @@ void graphics_draw(graphics_Draw const *d) {
     memcpy(builtins.projection, &moduleData.projectionMatrix.m[0][0], sizeof(builtins.projection));
     memcpy(builtins.view, &view->m[0][0], sizeof(builtins.view));
     memcpy(builtins.model, &d->model->m[0][0], sizeof(builtins.model));
-    builtins.texture_rect[0] = d->quad->x;
-    builtins.texture_rect[1] = d->quad->y;
-    builtins.texture_rect[2] = d->quad->w;
-    builtins.texture_rect[3] = d->quad->h;
+    const float rect[CLOVE_GFX_VEC4_FLOATS] = {d->quad->x, d->quad->y, d->quad->w, d->quad->h};
+    memcpy(builtins.texture_rect, rect, sizeof(builtins.texture_rect));
     builtins.size[0] = d->ws;
     builtins.size[1] = d->hs;
     memcpy(builtins.color, d->color, sizeof(builtins.color));

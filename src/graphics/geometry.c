@@ -237,26 +237,34 @@ static uint32_t loopToStrip(uint32_t count) {
 /* The shape in moduleData.data and .index, in the backend's stream memory,
  * drawn with the plain colour shader (master's per-shape glBufferData of
  * both, GL_STREAM_DRAW, then glDrawElements). */
+/* `bytes` of `data` into this frame's stream memory: its buffer, and the
+ * offset in *offset; NULL when there is no room. */
+static clove_gfx_buffer *streamCopy(clove_gfx_buffer_kind kind, const void *data, size_t bytes,
+                                    size_t *offset) {
+    clove_gfx_buffer *buffer = NULL;
+    void *to = clove_gfx->stream_alloc(kind, bytes, &buffer, offset);
+    if (!to) {
+        return NULL;
+    }
+    memcpy(to, data, bytes);
+    return buffer;
+}
+
 static void uploadAndDraw(uint32_t indices, uint32_t vertices, clove_gfx_primitive primitive) {
     if (!clove_gfx || indices == 0 || vertices == 0) {
         return;
     }
-    clove_gfx_buffer *vertexBuffer = NULL;
-    clove_gfx_buffer *indexBuffer = NULL;
     size_t vertexOffset = 0;
     size_t indexOffset = 0;
-    size_t vertexBytes = vertices * sizeof(*moduleData.data);
-    size_t indexBytes = indices * sizeof(*moduleData.index);
-    void *v = clove_gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, vertexBytes, &vertexBuffer,
-                                      &vertexOffset);
-    void *i = v ? clove_gfx->stream_alloc(CLOVE_GFX_BUFFER_INDEX, indexBytes, &indexBuffer,
-                                          &indexOffset)
-                : NULL;
-    if (!v || !i) {
+    clove_gfx_buffer *vertexBuffer = streamCopy(CLOVE_GFX_BUFFER_VERTEX, moduleData.data,
+                                                vertices * sizeof(*moduleData.data), &vertexOffset);
+    clove_gfx_buffer *indexBuffer =
+        vertexBuffer ? streamCopy(CLOVE_GFX_BUFFER_INDEX, moduleData.index,
+                                  indices * sizeof(*moduleData.index), &indexOffset)
+                     : NULL;
+    if (!vertexBuffer || !indexBuffer) {
         return;
     }
-    memcpy(v, moduleData.data, vertexBytes);
-    memcpy(i, moduleData.index, indexBytes);
 
     graphics_Shader *shader = graphics_getShader();
     graphics_setShader(&moduleData.plainColorShader);
