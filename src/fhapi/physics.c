@@ -490,7 +490,19 @@ static int fn_love_physics_newFixture(struct fh_program *prog,
 
     float density = (float)fh_optnumber(args, n_args, 2, 1.0);
 
-    physics_Fixture *fixture = physics_Fixture_new(body, shape, density);
+    /* CLove's fourth argument: Box2D 3 decides whether a shape is a sensor
+     * when it is created, so this is the only place it can be asked for --
+     * fixture:setSensor() can only confirm what the fixture already is. */
+    bool sensor = false;
+    if (n_args > 3 && !fh_is_null(&args[3])) {
+        if (!fh_is_bool(&args[3]))
+            return type_error(prog, 3, "boolean (sensor)");
+        sensor = fh_get_bool(&args[3]);
+    }
+    if (sensor && shape->type == physics_ShapeType_chain)
+        return fh_set_error(prog, "A chain shape cannot be a sensor in Box2D 3");
+
+    physics_Fixture *fixture = physics_Fixture_new(body, shape, density, sensor);
     if (!fixture)
         return fh_set_error(prog, "Could not attach the Shape to the Body");
 
@@ -1796,7 +1808,7 @@ static int fn_love_fixture_setSensor(struct fh_program *prog,
      * is the one LÖVE setter that cannot be honoured after the fact. */
     if (b2Shape_IsSensor(shape) != fh_get_bool(&args[1]))
         return fh_set_error(prog, "Box2D 3 cannot turn sensing on or off after a Fixture "
-                                  "exists; create the Shape as a sensor instead");
+                                  "exists; pass true as newFixture's fourth argument instead");
     *ret = fh_new_null();
     return 0;
 }

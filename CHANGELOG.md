@@ -1,5 +1,16 @@
 version 0.8.0 not yet released
 ========================
+* fixed: the 2D editor's Play failed on any level holding a sensor -- an
+	entity with Sensor ticked, or a tile marked sensor -- with "Box2D 3
+	cannot turn sensing on or off after a Fixture exists". Box2D 3 decides
+	whether a shape is a sensor when it is made, and CLove offered no way to
+	ask for one. love.physics.newFixture(body, shape, density, sensor) takes
+	it now as an optional fourth argument (a chain cannot be one), and
+	fixture:setSensor() still only confirms what a fixture already is. The
+	editor, opt/examples/fh/game and the scene README build sensors that way.
+	A sensor raises no beginContact in Box2D 3; dispatching its overlap
+	events is separate work. tests/fh/test_physics_sensor.fh and
+	test_editor_sensors.fh.
 * changed: the engine API has one spelling, love.area.name. The flat
 	love_area_name that the binding tables register internally is no longer
 	reachable from a script: src/fhapi/namespace.c takes it out of FH's

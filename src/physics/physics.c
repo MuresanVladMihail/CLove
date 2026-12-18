@@ -408,8 +408,12 @@ void physics_Body_release(physics_Body *body) {
 /* Fixture                                                             */
 /* ------------------------------------------------------------------ */
 
-physics_Fixture *physics_Fixture_new(physics_Body *body, physics_Shape *shape, float density) {
+physics_Fixture *physics_Fixture_new(physics_Body *body, physics_Shape *shape, float density,
+                                     bool sensor) {
     if (!physics_Body_isValid(body) || !shape)
+        return NULL;
+    /* Box2D 3 has no sensor chains: a chain definition has no such flag. */
+    if (sensor && shape->type == physics_ShapeType_chain)
         return NULL;
 
     physics_Fixture *fixture = calloc(1, sizeof(physics_Fixture));
@@ -434,6 +438,9 @@ physics_Fixture *physics_Fixture_new(physics_Body *body, physics_Shape *shape, f
         def.density = density;
         def.userData = fixture;
         def.enableContactEvents = true;
+        /* Fixed for the shape's lifetime in Box2D 3, which is why it is an
+         * argument here rather than a setter afterwards. */
+        def.isSensor = sensor;
 
         fixture->kind = physics_FixtureKind_shape;
         fixture->chainId = b2_nullChainId;

@@ -72,10 +72,12 @@ fn sim_build(app) {
 		}
 
 		for (let k = 0; k < len(shapes); k++) {
-			let fixture = love.physics.newFixture(body, shapes[k], f.density);
+			# Box2D 3 makes a shape a sensor when it is created or never, so
+			# the flag goes in here rather than through setSensor() after.
+			# A sensor reports no beginContact, so it leaves no contact mark.
+			let fixture = love.physics.newFixture(body, shapes[k], f.density, f.sensor);
 			love.fixture.setFriction(fixture, f.friction);
 			love.fixture.setRestitution(fixture, f.restitution);
-			love.fixture.setSensor(fixture, f.sensor);
 			love.fixture.setFilterData(fixture, f.category, f.mask, f.group);
 
 			# The entity's id, on every fixture. A collision callback is handed
@@ -120,10 +122,9 @@ fn sim_tile_bodies(app) {
 		let body = love.physics.newBody(app.world,
 			r.x + r.w * 0.5, r.y + r.h * 0.5, "static");
 		let shape = love.physics.newRectangleShape(r.w, r.h);
-		let fixture = love.physics.newFixture(body, shape, 1);
+		let fixture = love.physics.newFixture(body, shape, 1, r.sensor);
 		love.fixture.setFriction(fixture, r.friction);
 		love.fixture.setRestitution(fixture, r.restitution);
-		love.fixture.setSensor(fixture, r.sensor);
 		love.fixture.setFilterData(fixture, r.category, r.mask, r.group);
 		if (len(r.name) > 0) { love.fixture.setUserData(fixture, r.name); }
 	}

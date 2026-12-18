@@ -221,8 +221,11 @@ bool physics_Body_isValid(const physics_Body *body);
 void physics_Body_destroy(physics_Body *body);
 
 /* --- fixture --- */
-/* density is in kg/m^2 as in LÖVE; returns NULL on failure (bad geometry). */
-physics_Fixture *physics_Fixture_new(physics_Body *body, physics_Shape *shape, float density);
+/* density is in kg/m^2 as in LÖVE; sensor makes a shape that reports overlap
+ * and never collides, which Box2D 3 only allows at creation (a chain cannot be
+ * one). Returns NULL on failure (bad geometry, a sensor chain). */
+physics_Fixture *physics_Fixture_new(physics_Body *body, physics_Shape *shape, float density,
+                                     bool sensor);
 void physics_Fixture_retain(physics_Fixture *fixture);
 void physics_Fixture_release(physics_Fixture *fixture);
 bool physics_Fixture_isValid(const physics_Fixture *fixture);

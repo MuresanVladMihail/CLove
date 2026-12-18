@@ -601,7 +601,8 @@ world; keep your bodies in a variable.
   `newCircleShape([x, y,] r)`, `newRectangleShape(w, h)` or
   `(x, y, w, h [, angle])`, `newPolygonShape(x1, y1, ... )` (3–8 points, loose
   numbers or one array), `newEdgeShape(x1, y1, x2, y2)`,
-  `newChainShape(loop, x1, y1, ...)`, `newFixture(body, shape [, density])`.
+  `newChainShape(loop, x1, y1, ...)`,
+  `newFixture(body, shape [, density [, sensor]])` (`sensor` is CLove's, see below).
 - **Joints:** `newDistanceJoint`, `newRevoluteJoint`, `newPrismaticJoint`,
   `newWheelJoint`, `newWeldJoint`, `newMotorJoint`, `newMouseJoint`,
   `newFrictionJoint`, `newRopeJoint` — LÖVE's argument order.
@@ -653,8 +654,14 @@ Where this differs from LÖVE 11, and why:
   and still report `"friction"` / `"rope"` from `joint:getType()`.
 - **User data is a number or a string** (or `null`), not an arbitrary value:
   FH gives C no way to keep a script value alive across a garbage collection.
-- **`fixture:setSensor()` can only confirm what a fixture already is.** Box2D 3
-  fixes that at creation time.
+- **A sensor is made, not switched on.** Box2D 3 fixes whether a shape is a
+  sensor when it is created, so pass `true` as `newFixture`'s fourth argument:
+  `love.physics.newFixture(body, shape, 1, true)`. `fixture:setSensor()` can
+  only confirm what a fixture already is, and errors on a change. A chain
+  cannot be a sensor. A sensor never collides and, in Box2D 3, raises no
+  `beginContact`/`endContact` either: overlap events are a separate stream
+  CLove does not dispatch yet, so test overlap with `queryBoundingBox` or
+  your own bounds check for now (`tests/fh/test_physics_sensor.fh`).
 - **Multiple return values come back as an array**, like everywhere else in
   CLove: `let g = love.world.getGravity(w); let gx = g[0];`.
 

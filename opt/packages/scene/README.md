@@ -186,6 +186,18 @@ for `love.physics.newRectangleShape()` on a static body:
   "category": 1, "mask": 65535, "group": 0, "name": "" }
 ```
 
+```
+let run = runs[i];
+let body = love.physics.newBody(world, run.x + run.w * 0.5, run.y + run.h * 0.5, "static");
+# a sensor is decided when the fixture is made -- Box2D 3 cannot switch one on later
+let fixture = love.physics.newFixture(body,
+    love.physics.newRectangleShape(run.w, run.h), 1, run.sensor);
+love.fixture.setFriction(fixture, run.friction);
+love.fixture.setRestitution(fixture, run.restitution);
+love.fixture.setFilterData(fixture, run.category, run.mask, run.group);
+if (len(run.name) > 0) { love.fixture.setUserData(fixture, run.name); }
+```
+
 Each row of touching cells is merged into one rectangle — but only across cells
 that collide *alike*, or a patch of ice would quietly take the friction of the
 stone beside it. That is one shape per run rather than one per tile: Box2D

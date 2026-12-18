@@ -103,6 +103,11 @@ cells at a time. Switch **Show fixtures** on and the merged rectangles are
 outlined in the viewport, so what will collide is visible before you press
 Play.
 
+A **sensor** — a tile marked so, or an entity with **Sensor** ticked under Body
+— is built as a Box2D sensor: a trigger, water, the bottom of a pit. It lets
+everything through and, in Box2D 3, raises no contact either, so it leaves no
+contact mark while Play runs.
+
 **Brush -> selected sprite** gives whatever is selected the brush's tile as its
 artwork: the same sheet, cropped to that one tile. A crate and the ground it
 sits on can come out of the same file.

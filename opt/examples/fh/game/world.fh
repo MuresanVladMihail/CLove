@@ -23,7 +23,9 @@ fn GameWorld(scene) {
 		let shape = love.physics.newRectangleShape(size[0], size[1]);
 		if (f.shape == "circle") { shape = love.physics.newCircleShape(size[0] * 0.5); }
 
-		let fixture = love.physics.newFixture(body, shape, f.density);
+		# a sensor is decided when the fixture is made: Box2D 3 cannot turn
+		# one on afterwards
+		let fixture = love.physics.newFixture(body, shape, f.density, f.sensor == true);
 		love.fixture.setFriction(fixture, f.friction);
 		love.fixture.setRestitution(fixture, f.restitution);
 
@@ -44,11 +46,10 @@ fn GameWorld(scene) {
 		let body = love.physics.newBody(self.world,
 			run.x + run.w * 0.5, run.y + run.h * 0.5, "static");
 		let fixture = love.physics.newFixture(body,
-			love.physics.newRectangleShape(run.w, run.h), 1);
+			love.physics.newRectangleShape(run.w, run.h), 1, run.sensor);
 
 		love.fixture.setFriction(fixture, run.friction);
 		love.fixture.setRestitution(fixture, run.restitution);
-		love.fixture.setSensor(fixture, run.sensor);
 		love.fixture.setFilterData(fixture, run.category, run.mask, run.group);
 
 		# The map has no entity behind it, so a contact callback would read
