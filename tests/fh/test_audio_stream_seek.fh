@@ -1,0 +1,60 @@
+# love.audio.seek() on a "stream" source lands on the sample asked for. The
+# stb_vorbis CLove had until 1.25 (it was 1.04, from 2014) landed 1024 frames
+# late past the first Ogg page, 32 ms at 32 kHz, and some 45 ms early in
+# shorter files.
+#
+# edge.ogg is 32 kHz: a loud tone up to 2.0 s, then 0.15 s of silence. So a
+# seek just before the edge must be heard, and one just after must not.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn near(a, b, tol) {
+    let d = a - b;
+    if (d < 0) { d = 0 - d; }
+    return d <= tol;
+}
+
+# Plays the stream from `at` to its end, and says how loud that was.
+fn start(self, at) {
+    let s = self.s;
+    s:seek(at);
+    check(near(s:tell(), at, 0.001), "seek(" + tostring(at) + ") then tell() says " + tostring(s:tell()));
+    love.audio.getPeaks();
+    s:play();
+    self.at = at;
+}
+
+fn love_load() {
+    let s = love.audio.newSource("assets/edge.ogg", "stream");
+
+    s:seek(-1);
+    check(s:tell() == 0, "a negative position clamps to the start");
+    s:seek(60);
+    check(near(s:tell(), 2.15, 0.001), "a position past the end clamps to it, tell() says " + tostring(s:tell()));
+
+    let self = {"s": s, "step": 0, "start": love.timer.getTime()};
+    start(self, 1.97);
+    return self;
+}
+
+fn love_update(dt, self) {
+    # Frames without vsync take no time at all, and tools/check.sh gives a test
+    # 600 of them. At this pace that is nine seconds, as on a 60 Hz screen.
+    love.timer.sleep(15);
+    check(love.timer.getTime() - self.start < 5, "stuck at step " + tostring(self.step));
+
+    if (!self.s:isStopped()) { return; }
+    let heard = love.audio.getPeaks()[0];
+
+    if (self.step == 0) {
+        check(heard > 0.5, "30 ms before the edge there is a tone to hear, the loudest was " + tostring(heard));
+        start(self, 2.03);
+    } else {
+        check(heard < 0.1, "30 ms after the edge there is silence, the loudest was " + tostring(heard));
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+    self.step = self.step + 1;
+}
+
+fn main() {}

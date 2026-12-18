@@ -72,7 +72,6 @@ static int fn_love_math_noise(struct fh_program *prog,
     return 0;
 }
 
-
 /* love.math.triangulate(points) -> [[x,y,x,y,x,y], ...]
  *
  * Ear-clips a simple polygon into triangles, the way love.math.triangulate
@@ -86,7 +85,9 @@ static int fn_love_math_noise(struct fh_program *prog,
 static int fn_love_math_triangulate(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.math.triangulate(): expected 1 argument (a flat x,y array), got %d", n_args);
+        return fh_set_error(
+            prog, "love.math.triangulate(): expected 1 argument (a flat x,y array), got %d",
+            n_args);
 
     if (!fh_is_array(&args[0]))
         return fh_set_error(prog, "love.math.triangulate(): expected a flat x,y array, got %s",
@@ -94,9 +95,9 @@ static int fn_love_math_triangulate(struct fh_program *prog,
 
     struct fh_array *arr = GET_VAL_ARRAY(&args[0]);
     if (arr->len < 6 || arr->len % 2 != 0)
-        return fh_set_error(prog,
-                "love.math.triangulate(): expected at least three x,y pairs, got %d values",
-                (int) arr->len);
+        return fh_set_error(
+            prog, "love.math.triangulate(): expected at least three x,y pairs, got %d values",
+            (int)arr->len);
 
     int count = (int) (arr->len / 2);
 
@@ -107,7 +108,7 @@ static int fn_love_math_triangulate(struct fh_program *prog,
     for (uint32_t i = 0; i < arr->len; i++) {
         if (!fh_is_number(&arr->items[i])) {
             free(verts);
-            return fh_set_error(prog, "love.math.triangulate(): value %d is not a number", (int) i);
+            return fh_set_error(prog, "love.math.triangulate(): value %d is not a number", (int)i);
         }
         verts[i] = (float) fh_get_number(&arr->items[i]);
     }
@@ -122,8 +123,8 @@ static int fn_love_math_triangulate(struct fh_program *prog,
     if (written <= 0) {
         free(verts);
         free(indices);
-        return fh_set_error(prog,
-                "love.math.triangulate(): no ear left to clip -- this outline crosses itself");
+        return fh_set_error(
+            prog, "love.math.triangulate(): no ear left to clip -- this outline crosses itself");
     }
 
     int tris = written / 3;

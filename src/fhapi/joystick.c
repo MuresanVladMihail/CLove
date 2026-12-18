@@ -90,7 +90,8 @@ static int fn_love_joystick_getCount(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
     UNUSED(args);
     if (n_args != 0)
-        return fh_set_error(prog, "love.joystick.getCount(): expected no arguments, got %d", n_args);
+        return fh_set_error(prog, "love.joystick.getCount(): expected no arguments, got %d",
+                            n_args);
 
     *ret = fh_new_number(joystick_getCount());
     return 0;
@@ -109,7 +110,8 @@ static int fn_love_joystick_getName(struct fh_program *prog,
 static int fn_love_joystick_isConnected(struct fh_program *prog,
                                         struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.joystick.isConnected(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.joystick.isConnected(): expected 1 argument, got %d",
+                            n_args);
     if (!fh_is_number(&args[0]))
         return fh_set_error(prog, "love.joystick.isConnected(): the joystick id must be a number");
 
@@ -132,7 +134,8 @@ static int fn_love_joystick_isGamepad(struct fh_program *prog,
 static int fn_love_joystick_isDown(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.joystick.isDown(): expected 2 arguments (id, button), got %d", n_args);
+        return fh_set_error(
+            prog, "love.joystick.isDown(): expected 2 arguments (id, button), got %d", n_args);
 
     joystick_Joystick *js = require_stick(prog, args, n_args, "love.joystick.isDown()");
     if (!js) return -1;
@@ -157,7 +160,8 @@ static int fn_love_joystick_isDown(struct fh_program *prog,
 static int fn_love_joystick_getAxis(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.joystick.getAxis(): expected 2 arguments (id, axis), got %d", n_args);
+        return fh_set_error(
+            prog, "love.joystick.getAxis(): expected 2 arguments (id, axis), got %d", n_args);
 
     joystick_Joystick *js = require_stick(prog, args, n_args, "love.joystick.getAxis()");
     if (!js) return -1;
@@ -167,7 +171,8 @@ static int fn_love_joystick_getAxis(struct fh_program *prog,
 
     int axis = (int) fh_get_number(&args[1]);
     if (axis < 0 || axis >= joystick_getNumAxes(js))
-        return fh_set_error(prog, "love.joystick.getAxis(): this joystick has %d axes, asked for %d",
+        return fh_set_error(prog,
+                            "love.joystick.getAxis(): this joystick has %d axes, asked for %d",
                             joystick_getNumAxes(js), axis);
 
     *ret = fh_new_number((double) joystick_getAxis(js, axis));
@@ -177,7 +182,9 @@ static int fn_love_joystick_getAxis(struct fh_program *prog,
 static int fn_love_joystick_getGamepadAxis(struct fh_program *prog,
                                            struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.joystick.getGamepadAxis(): expected 2 arguments (id, axis), got %d", n_args);
+        return fh_set_error(
+            prog, "love.joystick.getGamepadAxis(): expected 2 arguments (id, axis), got %d",
+            n_args);
 
     joystick_Joystick *js = require_stick(prog, args, n_args, "love.joystick.getGamepadAxis()");
     if (!js) return -1;
@@ -228,7 +235,8 @@ static int fn_love_joystick_getHatCount(struct fh_program *prog,
 static int fn_love_joystick_getHat(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.joystick.getHat(): expected 2 arguments (id, hat), got %d", n_args);
+        return fh_set_error(prog, "love.joystick.getHat(): expected 2 arguments (id, hat), got %d",
+                            n_args);
 
     joystick_Joystick *js = require_stick(prog, args, n_args, "love.joystick.getHat()");
     if (!js) return -1;

@@ -12,6 +12,7 @@
 
 #include "../include/vector.h" // for CLAMP
 #include "../include/audio.h"
+#include "../include/audiooutput.h"
 #include "../include/staticsource.h"
 #include "../include/streamsource.h"
 
@@ -32,7 +33,8 @@ static void gcStreamSource(void *ptr) {
 static int fn_love_audio_newSource(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
-        return fh_set_error(prog, "love.audio.newSource(): expected at least 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.newSource(): expected at least 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "Expected string as filename");
@@ -397,7 +399,8 @@ static int fn_love_audio_setGlobalVolume(struct fh_program *prog,
     // args[1] (which previously made a correct 1-argument call fail with
     // "expected 2 arguments" and required a bogus leading argument).
     if (n_args != 1)
-        return fh_set_error(prog, "love.audio.setGlobalVolume(): expected 1 argument, got %d", n_args);
+        return fh_set_error(prog, "love.audio.setGlobalVolume(): expected 1 argument, got %d",
+                            n_args);
 
     if (!fh_is_number(&args[0]))
         return fh_set_error(prog, "Expected volume:number");
@@ -417,8 +420,8 @@ static int fn_love_audio_setGlobalVolume(struct fh_program *prog,
  * anything that has to line up with the music -- a rhythm game most obviously,
  * but also a cutscene, a replay, or a loop point.
  *
- * A static source asks OpenAL, which owns the whole buffer. A stream counts
- * the samples of the buffers it has already unqueued, because the decoder runs
+ * A static source asks OpenAL, which owns the whole buffer. A stream knows
+ * which part of the file each queued buffer holds, because the decoder runs
  * ahead of the speaker by whatever is still queued. */
 static int fn_love_audio_getDuration(struct fh_program *prog,
                                      struct fh_value *ret, struct fh_value *args, int n_args) {
@@ -457,7 +460,8 @@ static int fn_love_audio_tell(struct fh_program *prog,
 static int fn_love_audio_seek(struct fh_program *prog,
                               struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 2)
-        return fh_set_error(prog, "love.audio.seek(): expected 2 arguments (source, seconds), got %d", n_args);
+        return fh_set_error(
+            prog, "love.audio.seek(): expected 2 arguments (source, seconds), got %d", n_args);
     if (!fh_is_number(&args[1]))
         return fh_set_error(prog, "love.audio.seek(): the position must be a number of seconds");
 
@@ -477,10 +481,70 @@ static int fn_love_audio_seek(struct fh_program *prog,
     return 0;
 }
 
+/* love.audio.setLimiterEnabled(enabled)
+ * love.audio.isLimiterEnabled() -> bool
+ *
+ * Sounds that add up to more than full scale are turned down, all together,
+ * for as long as they do, rather than clipped by the device. */
+static int fn_love_audio_setLimiterEnabled(struct fh_program *prog, struct fh_value *ret,
+                                           struct fh_value *args, int n_args) {
+    if (n_args != 1)
+        return fh_set_error(prog, "love.audio.setLimiterEnabled(): expected 1 argument, got %d",
+                            n_args);
+    if (!fh_is_bool(&args[0]))
+        return fh_set_error(prog, "love.audio.setLimiterEnabled(): expected a bool");
+
+    audio_setLimiterEnabled(fh_get_bool(&args[0]));
+    *ret = fh_new_null();
+    return 0;
+}
+
+static int fn_love_audio_isLimiterEnabled(struct fh_program *prog, struct fh_value *ret,
+                                          struct fh_value *args, int n_args) {
+    (void)args;
+    if (n_args != 0)
+        return fh_set_error(prog, "love.audio.isLimiterEnabled(): expected no arguments, got %d",
+                            n_args);
+
+    *ret = fh_new_bool(audio_isLimiterEnabled());
+    return 0;
+}
+
+/* love.audio.getPeaks() -> [mixed, output]
+ *
+ * The loudest sample since the last call, 1 being full scale: as the sources
+ * added up, and as it went to the device. Above 1 the first one says how far
+ * over the mix goes; the second is what a level meter shows. */
+static int fn_love_audio_getPeaks(struct fh_program *prog, struct fh_value *ret,
+                                  struct fh_value *args, int n_args) {
+    (void)args;
+    if (n_args != 0)
+        return fh_set_error(prog, "love.audio.getPeaks(): expected no arguments, got %d", n_args);
+
+    int pin_state = fh_get_pin_state(prog);
+    struct fh_array *arr = fh_make_array(prog, true);
+    if (!fh_grow_array_object(prog, arr, 2))
+        return fh_set_error(prog, "out of memory");
+
+    float mixed, output;
+    audio_takePeaks(&mixed, &output);
+    arr->items[0] = fh_new_number((double)mixed);
+    arr->items[1] = fh_new_number((double)output);
+
+    struct fh_value peaks = fh_new_array(prog);
+    fh_restore_pin_state(prog, pin_state);
+    peaks.data.obj = arr;
+    *ret = peaks;
+    return 0;
+}
+
 #define DEF_FN(name) { #name, fn_##name }
 static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_audio_newSource),
     DEF_FN(love_audio_setGlobalVolume),
+    DEF_FN(love_audio_setLimiterEnabled),
+    DEF_FN(love_audio_isLimiterEnabled),
+    DEF_FN(love_audio_getPeaks),
     DEF_FN(love_audio_play),
     DEF_FN(love_audio_pause),
     DEF_FN(love_audio_stop),

@@ -4,7 +4,7 @@
 # and builds the window from what the function sets. The file next to this
 # one lists every key, with a comment on each -- it is the reference.
 #
-# The values come back through love_window_* at runtime, which is what this
+# The values come back through love.window.* at runtime, which is what this
 # program prints.
 #
 #   cd opt/examples/fh/config && ../../../../build/clove

@@ -24,6 +24,9 @@ A short-lived window appears per test. To try a windowless run (only the
 non-GL tests are guaranteed to work) set `CLOVE_HEADLESS=1` — it forces SDL's
 dummy video driver.
 
+Audio goes to SDL's dummy driver, which mixes without playing, unless
+`SDL_AUDIO_DRIVER` names another one.
+
 ## Layout
 
 - `fh/test_*.fh` — positive tests. Each is a standalone CLove program whose
@@ -55,6 +58,14 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_fh_std_namespaces` | FH's `math.`/`string.`/`io.tar.`/`os.`/`json.` spellings are the same functions as the flat names and work next to the `love.*` API |
 | `test_fh_gc_frames` | FH keeps collecting while a game allocates every frame: 60 frames of temporaries leave the live heap small (an earlier collector stopped after its first automatic run) |
 | `test_audio_ogg_stream` | an Ogg Vorbis file opens as a `"stream"` source (an uninitialised error code rejected every stream), plays, stops and reports its duration |
+| `test_audio_stream_replay` | a stream plays from the top after `stop()`, after `stop()` and `play()` in one frame, and after its end; pause and resume keep the place |
+| `test_audio_stream_tell_loop` | `tell()` on a looping stream matches what is heard, loop after loop |
+| `test_audio_stream_seek` | `seek()` on a stream lands on the sample: 30 ms before the end of a tone it is heard, 30 ms after it is not; out-of-range positions clamp |
+| `test_audio_stream_underrun` | a stream that ran dry in a long hitch plays on |
+| `test_audio_limiter` | the limiter holds a mix over full scale, leaves one that fits alone, and can be switched off |
+| `test_audio_pan` | a centred mono source plays at 0.707 per speaker, a stereo one at 1 |
+| `xfail_audio_missing_ogg` | a missing `.ogg` is a script error (stb_vorbis 1.25 reports more than -1) |
+| `xfail_audio_limiter_argtype` | `setLimiterEnabled` takes a bool only |
 | `test_nav_grid` | love.nav on grids: every search on generated maps (with and without diagonals, costs below and above 1) matches a Dijkstra written in FH and its path is walked back; start == goal, blocked and walled-in goals, slicing, invalidation, cancellation, the shared budget |
 | `test_nav_graph` | love.nav on graphs: one-way ramps, disconnected floors, a link cheaper than its length switching the heuristic off, and the Dijkstra oracle on generated graphs |
 | `test_nav_gc` | a pending query keeps the map only it references alive through forced collections; a dropped query leaves the shared queue |
@@ -85,6 +96,12 @@ same result. Timings are descriptive, with no
 machine-specific pass threshold. For the standalone interpreter, run
 `src/3rdparty/FH/run_tests` for the full ASan + UBSan suite or
 `make -C src/3rdparty/FH test-gc` for a quick collector check.
+
+`tests/audio_device` is run by `tools/check.sh` too, because it needs that
+test-only executable: `CLOVE_TEST_INPUT=audio-format` changes the format of
+SDL's dummy audio device under a playing sound, as unplugging a monitor or
+headphones does, and the sound must carry on in time and the program exit
+cleanly.
 
 The A* core is plain C with no engine around it, so it has a test of its own:
 `sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds

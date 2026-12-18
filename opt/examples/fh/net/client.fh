@@ -1,0 +1,59 @@
+# A client: tells the host where its own square is, and reads where the
+# others are. It has the same four methods as Host, so main.fh does not care
+# which one it got.
+
+fn Client(world, address) {
+	let client = {};
+	let session = net_client({"address": address, "port": NET_PORT, "protocol": PROTOCOL});
+	let history = net_history_new(square_fields());
+	let squares = {};                    # id -> {id, x, y}: what the host says
+	let out = net_packet_new();
+	let lost = null;
+
+	client.receive = fn() {
+		let e = session:poll();
+		while (e != null) {
+			if (e.type == "connect") {
+				world.mine.id = session:id();
+			} elif (e.type == "disconnect") {
+				lost = e.reason;
+			} elif (e.channel == CH_WORLD) {
+				let news = history:read(e.packet, squares);
+				if (news != null) {
+					for (let i = 0; i < len(news.removed); i++) { world.gone(news.removed[i]); }
+					let id = next_key(squares, null);
+					while (id != null) {
+						# My own square is where I say it is, not where the host saw it.
+						if (id != world.mine.id) { world.seen(id, squares[id].x, squares[id].y); }
+						id = next_key(squares, id);
+					}
+				}
+			}
+			e = session:poll();
+		}
+	};
+
+	client.send = fn(tick) {
+		if (tick % 2 != 0 || session:state() != "open") { return; }   # 30 per second
+		out:reset();
+		out:write_bits(history:tick(), 32);
+		out:write_number(world.mine.x, 11, 4);
+		out:write_number(world.mine.y, 11, 4);
+		session:send(0, CH_MINE, out);
+	};
+
+	client.bad_network = fn(on) {
+		if (session:state() != "open") { return; }
+		if (on) { session:simulate({"delay": 80, "jitter": 20, "loss": 0.1}); }
+		else { session:simulate({}); }
+	};
+
+	client.status = fn() {
+		if (lost != null) { return "the host is gone (" + lost + ")"; }
+		let stats = session:stats(0);
+		if (stats == null) { return "connecting ..."; }
+		return "I am number " + session:id() + "   ping " + tointeger(stats.ping) + " ms";
+	};
+
+	return client;
+}

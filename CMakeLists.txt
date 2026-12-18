@@ -73,7 +73,8 @@ if(WIN32)
     # looks for __imp_alcOpenDevice and the rest in an OpenAL DLL.
     add_compile_definitions(AL_LIBTYPE_STATIC)
 
-    set(OS_SPECIFIC_LIBRARIES ws2_32)
+    # ws2_32 and winmm: Winsock and timeGetTime(), for FH's networking (ENet).
+    set(OS_SPECIFIC_LIBRARIES ws2_32 winmm)
 
     file(GLOB SOURCE_PHYSFS_FILES CONFIGURE_DEPENDS
         src/3rdparty/physfs/*.c
@@ -175,7 +176,11 @@ if(USE_FH)
         src/3rdparty/FH/src/map/*.c    src/3rdparty/FH/src/map/*.h
         src/3rdparty/FH/src/vec/*.c    src/3rdparty/FH/src/vec/*.h
         src/3rdparty/FH/src/regex/*.c  src/3rdparty/FH/src/regex/*.h
-        src/3rdparty/FH/src/crypto/*.c src/3rdparty/FH/src/crypto/*.h)
+        src/3rdparty/FH/src/crypto/*.c src/3rdparty/FH/src/crypto/*.h
+        # FH's networking (the net_* functions) and the ENet it is built on.
+        # ENet is one header, included by FH/src/net/transport.c alone.
+        src/3rdparty/FH/src/net/*.c    src/3rdparty/FH/src/net/*.h
+        src/3rdparty/FH/src/enet/*.h)
 endif()
 
 if(USE_LUA)
@@ -228,6 +233,15 @@ set(SDL_LIBRARIES SDL3-static)
 include_directories(src/3rdparty/SDL3/include)
 # mojoAL includes its own "al.h" / "alc.h" unqualified.
 include_directories(src/3rdparty/mojoAL/AL)
+# When the device changes format (another output, after the player unplugs a
+# monitor or headphones), mojoAL switches its context to the new channel count
+# but keeps the old frame size, and overflows its mix buffer. CLove keeps the
+# context in its first format instead: these two route mojoAL's calls to
+# src/audio/device.c. mojoal.c itself stays as upstream ships it.
+set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
+    COMPILE_DEFINITIONS
+        SDL_GetAudioStreamDevice=audio_getStreamDevice
+        SDL_GetAudioDeviceFormat=audio_getDeviceFormat)
 # mojoAL tags its NEON functions SDL_TARGETING("neon"), that is
 # __attribute__((target("neon"))). Clang takes that on ARM; GCC does not
 # ("pragma or attribute 'target("neon")' is not valid"), so a GCC build for ARM
@@ -238,6 +252,12 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarc
     set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
         COMPILE_DEFINITIONS SDL_DISABLE_NEON)
 endif()
+# CLove puts a limiter on the final mix and so needs the SDL stream mojoAL
+# plays through, which mojoAL keeps to itself. It opens that stream with
+# SDL_OpenAudioDeviceStream(); this has it call the function of the same
+# signature in src/audio/output.c instead, again without touching mojoal.c.
+set_property(SOURCE src/3rdparty/mojoAL/mojoal.c APPEND PROPERTY
+    COMPILE_DEFINITIONS SDL_OpenAudioDeviceStream=audio_openDeviceStream)
 
 if(USE_LUA)
     add_subdirectory(src/3rdparty/lua)

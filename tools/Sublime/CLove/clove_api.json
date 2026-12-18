@@ -1,0 +1,838 @@
+{
+ "generated_by": "tools/Sublime/CLove/update_api.py",
+ "love": {
+  "areas": {
+   "arena": {
+    "areas": {},
+    "functions": {
+     "new": "src/fhapi/../scene3d/arena.c",
+     "reload": "src/fhapi/../scene3d/arena.c",
+     "restart": "src/fhapi/../scene3d/arena.c",
+     "state": "src/fhapi/../scene3d/arena.c",
+     "step": "src/fhapi/../scene3d/arena.c"
+    }
+   },
+   "asset": {
+    "areas": {},
+    "functions": {
+     "loadImage": "src/fhapi/asset.c",
+     "pending": "src/fhapi/asset.c",
+     "status": "src/fhapi/asset.c",
+     "take": "src/fhapi/asset.c"
+    }
+   },
+   "audio": {
+    "areas": {},
+    "functions": {
+     "getDuration": "src/fhapi/audio.c",
+     "getPeaks": "src/fhapi/audio.c",
+     "getPitch": "src/fhapi/audio.c",
+     "getType": "src/fhapi/audio.c",
+     "getVolume": "src/fhapi/audio.c",
+     "isLimiterEnabled": "src/fhapi/audio.c",
+     "isLooping": "src/fhapi/audio.c",
+     "isPaused": "src/fhapi/audio.c",
+     "isPlaying": "src/fhapi/audio.c",
+     "isStopped": "src/fhapi/audio.c",
+     "newSource": "src/fhapi/audio.c",
+     "pause": "src/fhapi/audio.c",
+     "play": "src/fhapi/audio.c",
+     "resume": "src/fhapi/audio.c",
+     "seek": "src/fhapi/audio.c",
+     "setGlobalVolume": "src/fhapi/audio.c",
+     "setLimiterEnabled": "src/fhapi/audio.c",
+     "setLooping": "src/fhapi/audio.c",
+     "setPitch": "src/fhapi/audio.c",
+     "setPosition": "src/fhapi/audio.c",
+     "setVelocity": "src/fhapi/audio.c",
+     "setVolume": "src/fhapi/audio.c",
+     "stop": "src/fhapi/audio.c",
+     "tell": "src/fhapi/audio.c"
+    }
+   },
+   "body": {
+    "areas": {},
+    "functions": {
+     "applyAngularImpulse": "src/fhapi/physics.c",
+     "applyForce": "src/fhapi/physics.c",
+     "applyLinearImpulse": "src/fhapi/physics.c",
+     "applyTorque": "src/fhapi/physics.c",
+     "destroy": "src/fhapi/physics.c",
+     "getAngle": "src/fhapi/physics.c",
+     "getAngularDamping": "src/fhapi/physics.c",
+     "getAngularVelocity": "src/fhapi/physics.c",
+     "getFixtures": "src/fhapi/physics.c",
+     "getGravityScale": "src/fhapi/physics.c",
+     "getInertia": "src/fhapi/physics.c",
+     "getJoints": "src/fhapi/physics.c",
+     "getLinearDamping": "src/fhapi/physics.c",
+     "getLinearVelocity": "src/fhapi/physics.c",
+     "getLinearVelocityFromLocalPoint": "src/fhapi/physics.c",
+     "getLinearVelocityFromWorldPoint": "src/fhapi/physics.c",
+     "getLocalCenter": "src/fhapi/physics.c",
+     "getLocalPoint": "src/fhapi/physics.c",
+     "getLocalVector": "src/fhapi/physics.c",
+     "getMass": "src/fhapi/physics.c",
+     "getMassData": "src/fhapi/physics.c",
+     "getPosition": "src/fhapi/physics.c",
+     "getType": "src/fhapi/physics.c",
+     "getUserData": "src/fhapi/physics.c",
+     "getWorld": "src/fhapi/physics.c",
+     "getWorldCenter": "src/fhapi/physics.c",
+     "getWorldPoint": "src/fhapi/physics.c",
+     "getWorldPoints": "src/fhapi/physics.c",
+     "getWorldVector": "src/fhapi/physics.c",
+     "getX": "src/fhapi/physics.c",
+     "getY": "src/fhapi/physics.c",
+     "isActive": "src/fhapi/physics.c",
+     "isAwake": "src/fhapi/physics.c",
+     "isBullet": "src/fhapi/physics.c",
+     "isDestroyed": "src/fhapi/physics.c",
+     "isFixedRotation": "src/fhapi/physics.c",
+     "isSleepingAllowed": "src/fhapi/physics.c",
+     "resetMassData": "src/fhapi/physics.c",
+     "setActive": "src/fhapi/physics.c",
+     "setAngle": "src/fhapi/physics.c",
+     "setAngularDamping": "src/fhapi/physics.c",
+     "setAngularVelocity": "src/fhapi/physics.c",
+     "setAwake": "src/fhapi/physics.c",
+     "setBullet": "src/fhapi/physics.c",
+     "setFixedRotation": "src/fhapi/physics.c",
+     "setGravityScale": "src/fhapi/physics.c",
+     "setLinearDamping": "src/fhapi/physics.c",
+     "setLinearVelocity": "src/fhapi/physics.c",
+     "setPosition": "src/fhapi/physics.c",
+     "setSleepingAllowed": "src/fhapi/physics.c",
+     "setTransform": "src/fhapi/physics.c",
+     "setType": "src/fhapi/physics.c",
+     "setUserData": "src/fhapi/physics.c",
+     "setX": "src/fhapi/physics.c",
+     "setY": "src/fhapi/physics.c"
+    }
+   },
+   "canvas": {
+    "areas": {},
+    "functions": {
+     "getDimensions": "src/fhapi/graphics_canvas.c",
+     "getHeight": "src/fhapi/graphics_canvas.c",
+     "getWidth": "src/fhapi/graphics_canvas.c"
+    }
+   },
+   "contact": {
+    "areas": {},
+    "functions": {
+     "getFixtures": "src/fhapi/physics.c",
+     "getFriction": "src/fhapi/physics.c",
+     "getNormal": "src/fhapi/physics.c",
+     "getPositions": "src/fhapi/physics.c",
+     "getRestitution": "src/fhapi/physics.c",
+     "isTouching": "src/fhapi/physics.c"
+    }
+   },
+   "distancejoint": {
+    "areas": {},
+    "functions": {
+     "getDampingRatio": "src/fhapi/physics.c",
+     "getFrequency": "src/fhapi/physics.c",
+     "getLength": "src/fhapi/physics.c",
+     "setDampingRatio": "src/fhapi/physics.c",
+     "setFrequency": "src/fhapi/physics.c",
+     "setLength": "src/fhapi/physics.c"
+    }
+   },
+   "event": {
+    "areas": {},
+    "functions": {
+     "quit": "src/fhapi/event.c",
+     "reload": "src/fhapi/event.c"
+    }
+   },
+   "filesystem": {
+    "areas": {},
+    "functions": {
+     "append": "src/fhapi/filesystem.c",
+     "enumerate": "src/fhapi/filesystem.c",
+     "exists": "src/fhapi/filesystem.c",
+     "getCurrentDirectory": "src/fhapi/filesystem.c",
+     "getHomeDirectory": "src/fhapi/filesystem.c",
+     "getInfo": "src/fhapi/filesystem.c",
+     "getSaveDirectory": "src/fhapi/filesystem.c",
+     "getSource": "src/fhapi/filesystem.c",
+     "getUsrDir": "src/fhapi/filesystem.c",
+     "getWorkingDirectory": "src/fhapi/filesystem.c",
+     "isDir": "src/fhapi/filesystem.c",
+     "isSymLink": "src/fhapi/filesystem.c",
+     "list": "src/fhapi/filesystem.c",
+     "mkDir": "src/fhapi/filesystem.c",
+     "read": "src/fhapi/filesystem.c",
+     "remove": "src/fhapi/filesystem.c",
+     "rename": "src/fhapi/filesystem.c",
+     "saveDocument": "src/fhapi/filesystem.c",
+     "setIdentity": "src/fhapi/filesystem.c",
+     "setSource": "src/fhapi/filesystem.c",
+     "state": "src/fhapi/filesystem.c",
+     "write": "src/fhapi/filesystem.c"
+    }
+   },
+   "fixture": {
+    "areas": {},
+    "functions": {
+     "destroy": "src/fhapi/physics.c",
+     "getBody": "src/fhapi/physics.c",
+     "getBoundingBox": "src/fhapi/physics.c",
+     "getCategory": "src/fhapi/physics.c",
+     "getDensity": "src/fhapi/physics.c",
+     "getFilterData": "src/fhapi/physics.c",
+     "getFriction": "src/fhapi/physics.c",
+     "getGroupIndex": "src/fhapi/physics.c",
+     "getMask": "src/fhapi/physics.c",
+     "getMassData": "src/fhapi/physics.c",
+     "getRestitution": "src/fhapi/physics.c",
+     "getShape": "src/fhapi/physics.c",
+     "getUserData": "src/fhapi/physics.c",
+     "isDestroyed": "src/fhapi/physics.c",
+     "isSensor": "src/fhapi/physics.c",
+     "rayCast": "src/fhapi/physics.c",
+     "setCategory": "src/fhapi/physics.c",
+     "setDensity": "src/fhapi/physics.c",
+     "setFilterData": "src/fhapi/physics.c",
+     "setFriction": "src/fhapi/physics.c",
+     "setGroupIndex": "src/fhapi/physics.c",
+     "setMask": "src/fhapi/physics.c",
+     "setRestitution": "src/fhapi/physics.c",
+     "setSensor": "src/fhapi/physics.c",
+     "setUserData": "src/fhapi/physics.c",
+     "testPoint": "src/fhapi/physics.c"
+    }
+   },
+   "font": {
+    "areas": {},
+    "functions": {
+     "getAscent": "src/fhapi/graphics_font.c",
+     "getBaseline": "src/fhapi/graphics_font.c",
+     "getDescent": "src/fhapi/graphics_font.c",
+     "getFilter": "src/fhapi/graphics_font.c",
+     "getHeight": "src/fhapi/graphics_font.c",
+     "getWidth": "src/fhapi/graphics_font.c",
+     "getWrap": "src/fhapi/graphics_font.c",
+     "setFilter": "src/fhapi/graphics_font.c"
+    }
+   },
+   "frictionjoint": {
+    "areas": {},
+    "functions": {
+     "getMaxForce": "src/fhapi/physics.c",
+     "getMaxTorque": "src/fhapi/physics.c",
+     "setMaxForce": "src/fhapi/physics.c",
+     "setMaxTorque": "src/fhapi/physics.c"
+    }
+   },
+   "geometry": {
+    "areas": {},
+    "functions": {
+     "circle": "src/fhapi/graphics_geometry.c",
+     "getLineWidth": "src/fhapi/graphics_geometry.c",
+     "line": "src/fhapi/graphics_geometry.c",
+     "points": "src/fhapi/graphics_geometry.c",
+     "polygon": "src/fhapi/graphics_geometry.c",
+     "rectangle": "src/fhapi/graphics_geometry.c",
+     "setLineWidth": "src/fhapi/graphics_geometry.c"
+    }
+   },
+   "graphics": {
+    "areas": {
+     "batch": {
+      "areas": {},
+      "functions": {
+       "add": "src/fhapi/graphics_batch.c",
+       "bind": "src/fhapi/graphics_batch.c",
+       "clear": "src/fhapi/graphics_batch.c",
+       "flush": "src/fhapi/graphics_batch.c",
+       "getBufferSize": "src/fhapi/graphics_batch.c",
+       "getColor": "src/fhapi/graphics_batch.c",
+       "getCount": "src/fhapi/graphics_batch.c",
+       "getTexture": "src/fhapi/graphics_batch.c",
+       "set": "src/fhapi/graphics_batch.c",
+       "setBufferSize": "src/fhapi/graphics_batch.c",
+       "setColor": "src/fhapi/graphics_batch.c",
+       "setTexture": "src/fhapi/graphics_batch.c",
+       "unbind": "src/fhapi/graphics_batch.c"
+      }
+     }
+    },
+    "functions": {
+     "captureScreenshot": "src/fhapi/graphics.c",
+     "clear": "src/fhapi/graphics.c",
+     "draw": "src/fhapi/graphics.c",
+     "drawModel": "src/fhapi/../scene3d/model.c",
+     "getBackgroundColor": "src/fhapi/graphics.c",
+     "getBlendMode": "src/fhapi/graphics.c",
+     "getColor": "src/fhapi/graphics.c",
+     "getColorMask": "src/fhapi/graphics.c",
+     "getDPIScale": "src/fhapi/graphics.c",
+     "getFont": "src/fhapi/graphics_font.c",
+     "getHeight": "src/fhapi/graphics.c",
+     "getMaxAnisotropy": "src/fhapi/graphics.c",
+     "getMaxTextureUnits": "src/fhapi/graphics_shader.c",
+     "getScissor": "src/fhapi/graphics.c",
+     "getShader": "src/fhapi/graphics_shader.c",
+     "getShaderWarnings": "src/fhapi/graphics_shader.c",
+     "getWidth": "src/fhapi/graphics.c",
+     "newBitmapFont": "src/fhapi/graphics_bitmapfont.c",
+     "newCanvas": "src/fhapi/graphics_canvas.c",
+     "newFont": "src/fhapi/graphics_font.c",
+     "newImage": "src/fhapi/image.c",
+     "newImageData": "src/fhapi/image.c",
+     "newMesh": "src/fhapi/graphics_mesh.c",
+     "newParticleSystem": "src/fhapi/graphics_particlesystem.c",
+     "newQuad": "src/fhapi/graphics_quad.c",
+     "newShader": "src/fhapi/graphics_shader.c",
+     "newSpriteBatch": "src/fhapi/graphics_batch.c",
+     "origin": "src/fhapi/graphics.c",
+     "pop": "src/fhapi/graphics.c",
+     "print": "src/fhapi/graphics_font.c",
+     "printf": "src/fhapi/graphics_font.c",
+     "push": "src/fhapi/graphics.c",
+     "reset": "src/fhapi/graphics.c",
+     "rotate": "src/fhapi/graphics.c",
+     "scale": "src/fhapi/graphics.c",
+     "setBackgroundColor": "src/fhapi/graphics.c",
+     "setBlendMode": "src/fhapi/graphics.c",
+     "setCanvas": "src/fhapi/graphics_canvas.c",
+     "setColor": "src/fhapi/graphics.c",
+     "setColorMask": "src/fhapi/graphics.c",
+     "setFont": "src/fhapi/graphics_font.c",
+     "setScissor": "src/fhapi/graphics.c",
+     "setShader": "src/fhapi/graphics_shader.c",
+     "shear": "src/fhapi/graphics.c",
+     "translate": "src/fhapi/graphics.c"
+    }
+   },
+   "image": {
+    "areas": {},
+    "functions": {
+     "getChannels": "src/fhapi/image.c",
+     "getDimensions": "src/fhapi/image.c",
+     "getFilter": "src/fhapi/image.c",
+     "getHeight": "src/fhapi/image.c",
+     "getMipmapFilter": "src/fhapi/image.c",
+     "getPath": "src/fhapi/image.c",
+     "getPixel": "src/fhapi/image.c",
+     "getVectorContours": "src/fhapi/image.c",
+     "getVectorScale": "src/fhapi/image.c",
+     "getWidth": "src/fhapi/image.c",
+     "getWrap": "src/fhapi/image.c",
+     "isVector": "src/fhapi/image.c",
+     "refresh": "src/fhapi/image.c",
+     "save": "src/fhapi/image.c",
+     "setFilter": "src/fhapi/image.c",
+     "setMipmapFilter": "src/fhapi/image.c",
+     "setPixel": "src/fhapi/image.c",
+     "setVectorScale": "src/fhapi/image.c",
+     "setWrap": "src/fhapi/image.c"
+    }
+   },
+   "joint": {
+    "areas": {},
+    "functions": {
+     "destroy": "src/fhapi/physics.c",
+     "getAnchors": "src/fhapi/physics.c",
+     "getBodies": "src/fhapi/physics.c",
+     "getCollideConnected": "src/fhapi/physics.c",
+     "getReactionForce": "src/fhapi/physics.c",
+     "getReactionTorque": "src/fhapi/physics.c",
+     "getType": "src/fhapi/physics.c",
+     "isDestroyed": "src/fhapi/physics.c"
+    }
+   },
+   "joystick": {
+    "areas": {},
+    "functions": {
+     "getAxis": "src/fhapi/joystick.c",
+     "getAxisCount": "src/fhapi/joystick.c",
+     "getBallCount": "src/fhapi/joystick.c",
+     "getButtonCount": "src/fhapi/joystick.c",
+     "getCount": "src/fhapi/joystick.c",
+     "getGamepadAxis": "src/fhapi/joystick.c",
+     "getHat": "src/fhapi/joystick.c",
+     "getHatCount": "src/fhapi/joystick.c",
+     "getName": "src/fhapi/joystick.c",
+     "isConnected": "src/fhapi/joystick.c",
+     "isDown": "src/fhapi/joystick.c",
+     "isGamepad": "src/fhapi/joystick.c"
+    }
+   },
+   "keyboard": {
+    "areas": {},
+    "functions": {
+     "hasKeyRepeat": "src/fhapi/keyboard.c",
+     "hasTextInput": "src/fhapi/keyboard.c",
+     "isDown": "src/fhapi/keyboard.c",
+     "setKeyRepeat": "src/fhapi/keyboard.c",
+     "setTextInput": "src/fhapi/keyboard.c"
+    }
+   },
+   "math": {
+    "areas": {},
+    "functions": {
+     "isConvex": "src/fhapi/math.c",
+     "noise": "src/fhapi/math.c",
+     "triangulate": "src/fhapi/math.c"
+    }
+   },
+   "mesh": {
+    "areas": {},
+    "functions": {
+     "setIndices": "src/fhapi/graphics_mesh.c",
+     "setTexture": "src/fhapi/graphics_mesh.c",
+     "setVertices": "src/fhapi/graphics_mesh.c"
+    }
+   },
+   "model": {
+    "areas": {},
+    "functions": {
+     "draw": "src/fhapi/../scene3d/model.c",
+     "new": "src/fhapi/../scene3d/model.c",
+     "setPosition": "src/fhapi/../scene3d/model.c",
+     "setRotation": "src/fhapi/../scene3d/model.c",
+     "setScale": "src/fhapi/../scene3d/model.c"
+    }
+   },
+   "motorjoint": {
+    "areas": {},
+    "functions": {
+     "getAngularOffset": "src/fhapi/physics.c",
+     "getCorrectionFactor": "src/fhapi/physics.c",
+     "getLinearOffset": "src/fhapi/physics.c",
+     "getMaxForce": "src/fhapi/physics.c",
+     "getMaxTorque": "src/fhapi/physics.c",
+     "setAngularOffset": "src/fhapi/physics.c",
+     "setCorrectionFactor": "src/fhapi/physics.c",
+     "setLinearOffset": "src/fhapi/physics.c",
+     "setMaxForce": "src/fhapi/physics.c",
+     "setMaxTorque": "src/fhapi/physics.c"
+    }
+   },
+   "mouse": {
+    "areas": {},
+    "functions": {
+     "getPosition": "src/fhapi/mouse.c",
+     "getX": "src/fhapi/mouse.c",
+     "getY": "src/fhapi/mouse.c",
+     "isDown": "src/fhapi/mouse.c",
+     "isVisible": "src/fhapi/mouse.c",
+     "setPosition": "src/fhapi/mouse.c",
+     "setVisible": "src/fhapi/mouse.c",
+     "setX": "src/fhapi/mouse.c",
+     "setY": "src/fhapi/mouse.c"
+    }
+   },
+   "mousejoint": {
+    "areas": {},
+    "functions": {
+     "getDampingRatio": "src/fhapi/physics.c",
+     "getFrequency": "src/fhapi/physics.c",
+     "getMaxForce": "src/fhapi/physics.c",
+     "getTarget": "src/fhapi/physics.c",
+     "setDampingRatio": "src/fhapi/physics.c",
+     "setFrequency": "src/fhapi/physics.c",
+     "setMaxForce": "src/fhapi/physics.c",
+     "setTarget": "src/fhapi/physics.c"
+    }
+   },
+   "nav": {
+    "areas": {},
+    "functions": {
+     "cancel": "src/fhapi/nav.c",
+     "getCellCost": "src/fhapi/nav.c",
+     "getCost": "src/fhapi/nav.c",
+     "getExpansions": "src/fhapi/nav.c",
+     "getHeight": "src/fhapi/nav.c",
+     "getHeuristic": "src/fhapi/nav.c",
+     "getLinkCost": "src/fhapi/nav.c",
+     "getLinkCount": "src/fhapi/nav.c",
+     "getMap": "src/fhapi/nav.c",
+     "getNode": "src/fhapi/nav.c",
+     "getNodeCount": "src/fhapi/nav.c",
+     "getPath": "src/fhapi/nav.c",
+     "getPendingCount": "src/fhapi/nav.c",
+     "getRevision": "src/fhapi/nav.c",
+     "getState": "src/fhapi/nav.c",
+     "getWidth": "src/fhapi/nav.c",
+     "isBlocked": "src/fhapi/nav.c",
+     "isLinkEnabled": "src/fhapi/nav.c",
+     "newGraph": "src/fhapi/nav.c",
+     "newGrid": "src/fhapi/nav.c",
+     "request": "src/fhapi/nav.c",
+     "setBlocked": "src/fhapi/nav.c",
+     "setCellCost": "src/fhapi/nav.c",
+     "setLinkCost": "src/fhapi/nav.c",
+     "setLinkEnabled": "src/fhapi/nav.c",
+     "step": "src/fhapi/nav.c",
+     "update": "src/fhapi/nav.c"
+    }
+   },
+   "particleSystem": {
+    "areas": {},
+    "functions": {
+     "clone": "src/fhapi/graphics_particlesystem.c",
+     "emit": "src/fhapi/graphics_particlesystem.c",
+     "getAreaSpread": "src/fhapi/graphics_particlesystem.c",
+     "getBufferSize": "src/fhapi/graphics_particlesystem.c",
+     "getColors": "src/fhapi/graphics_particlesystem.c",
+     "getCount": "src/fhapi/graphics_particlesystem.c",
+     "getDirection": "src/fhapi/graphics_particlesystem.c",
+     "getEmissionArea": "src/fhapi/graphics_particlesystem.c",
+     "getEmissionRate": "src/fhapi/graphics_particlesystem.c",
+     "getEmitterLifetime": "src/fhapi/graphics_particlesystem.c",
+     "getInsertMode": "src/fhapi/graphics_particlesystem.c",
+     "getLinearAcceleration": "src/fhapi/graphics_particlesystem.c",
+     "getLinearDamping": "src/fhapi/graphics_particlesystem.c",
+     "getOffset": "src/fhapi/graphics_particlesystem.c",
+     "getParticleLifetime": "src/fhapi/graphics_particlesystem.c",
+     "getPosition": "src/fhapi/graphics_particlesystem.c",
+     "getQuads": "src/fhapi/graphics_particlesystem.c",
+     "getRadialAcceleration": "src/fhapi/graphics_particlesystem.c",
+     "getRotation": "src/fhapi/graphics_particlesystem.c",
+     "getSizeVariation": "src/fhapi/graphics_particlesystem.c",
+     "getSizes": "src/fhapi/graphics_particlesystem.c",
+     "getSpeed": "src/fhapi/graphics_particlesystem.c",
+     "getSpin": "src/fhapi/graphics_particlesystem.c",
+     "getSpinVariation": "src/fhapi/graphics_particlesystem.c",
+     "getSpread": "src/fhapi/graphics_particlesystem.c",
+     "getTangentialAcceleration": "src/fhapi/graphics_particlesystem.c",
+     "getTexture": "src/fhapi/graphics_particlesystem.c",
+     "hasRelativeRotation": "src/fhapi/graphics_particlesystem.c",
+     "isActive": "src/fhapi/graphics_particlesystem.c",
+     "isPaused": "src/fhapi/graphics_particlesystem.c",
+     "isStopped": "src/fhapi/graphics_particlesystem.c",
+     "moveTo": "src/fhapi/graphics_particlesystem.c",
+     "pause": "src/fhapi/graphics_particlesystem.c",
+     "reset": "src/fhapi/graphics_particlesystem.c",
+     "setAreaSpread": "src/fhapi/graphics_particlesystem.c",
+     "setBufferSize": "src/fhapi/graphics_particlesystem.c",
+     "setColors": "src/fhapi/graphics_particlesystem.c",
+     "setDirection": "src/fhapi/graphics_particlesystem.c",
+     "setEmissionArea": "src/fhapi/graphics_particlesystem.c",
+     "setEmissionRate": "src/fhapi/graphics_particlesystem.c",
+     "setEmitterLifetime": "src/fhapi/graphics_particlesystem.c",
+     "setInsertMode": "src/fhapi/graphics_particlesystem.c",
+     "setLinearAcceleration": "src/fhapi/graphics_particlesystem.c",
+     "setLinearDamping": "src/fhapi/graphics_particlesystem.c",
+     "setOffset": "src/fhapi/graphics_particlesystem.c",
+     "setParticleLifetime": "src/fhapi/graphics_particlesystem.c",
+     "setPosition": "src/fhapi/graphics_particlesystem.c",
+     "setQuads": "src/fhapi/graphics_particlesystem.c",
+     "setRadialAcceleration": "src/fhapi/graphics_particlesystem.c",
+     "setRelativeRotation": "src/fhapi/graphics_particlesystem.c",
+     "setRotation": "src/fhapi/graphics_particlesystem.c",
+     "setSizeVariation": "src/fhapi/graphics_particlesystem.c",
+     "setSizes": "src/fhapi/graphics_particlesystem.c",
+     "setSpeed": "src/fhapi/graphics_particlesystem.c",
+     "setSpin": "src/fhapi/graphics_particlesystem.c",
+     "setSpinVariation": "src/fhapi/graphics_particlesystem.c",
+     "setSpread": "src/fhapi/graphics_particlesystem.c",
+     "setTangentialAcceleration": "src/fhapi/graphics_particlesystem.c",
+     "setTexture": "src/fhapi/graphics_particlesystem.c",
+     "start": "src/fhapi/graphics_particlesystem.c",
+     "stop": "src/fhapi/graphics_particlesystem.c",
+     "update": "src/fhapi/graphics_particlesystem.c"
+    }
+   },
+   "physics": {
+    "areas": {},
+    "functions": {
+     "getMeter": "src/fhapi/physics.c",
+     "newBody": "src/fhapi/physics.c",
+     "newChainShape": "src/fhapi/physics.c",
+     "newCircleShape": "src/fhapi/physics.c",
+     "newDistanceJoint": "src/fhapi/physics.c",
+     "newEdgeShape": "src/fhapi/physics.c",
+     "newFixture": "src/fhapi/physics.c",
+     "newFrictionJoint": "src/fhapi/physics.c",
+     "newMotorJoint": "src/fhapi/physics.c",
+     "newMouseJoint": "src/fhapi/physics.c",
+     "newPolygonShape": "src/fhapi/physics.c",
+     "newPrismaticJoint": "src/fhapi/physics.c",
+     "newRectangleShape": "src/fhapi/physics.c",
+     "newRevoluteJoint": "src/fhapi/physics.c",
+     "newRopeJoint": "src/fhapi/physics.c",
+     "newWeldJoint": "src/fhapi/physics.c",
+     "newWheelJoint": "src/fhapi/physics.c",
+     "newWorld": "src/fhapi/physics.c",
+     "setMeter": "src/fhapi/physics.c"
+    }
+   },
+   "prismaticjoint": {
+    "areas": {},
+    "functions": {
+     "areLimitsEnabled": "src/fhapi/physics.c",
+     "getJointSpeed": "src/fhapi/physics.c",
+     "getJointTranslation": "src/fhapi/physics.c",
+     "getLimits": "src/fhapi/physics.c",
+     "getLowerLimit": "src/fhapi/physics.c",
+     "getMaxMotorForce": "src/fhapi/physics.c",
+     "getMotorForce": "src/fhapi/physics.c",
+     "getMotorSpeed": "src/fhapi/physics.c",
+     "getUpperLimit": "src/fhapi/physics.c",
+     "isMotorEnabled": "src/fhapi/physics.c",
+     "setLimits": "src/fhapi/physics.c",
+     "setLimitsEnabled": "src/fhapi/physics.c",
+     "setMaxMotorForce": "src/fhapi/physics.c",
+     "setMotorEnabled": "src/fhapi/physics.c",
+     "setMotorSpeed": "src/fhapi/physics.c"
+    }
+   },
+   "quad": {
+    "areas": {},
+    "functions": {
+     "getViewport": "src/fhapi/graphics_quad.c",
+     "setViewport": "src/fhapi/graphics_quad.c"
+    }
+   },
+   "revolutejoint": {
+    "areas": {},
+    "functions": {
+     "areLimitsEnabled": "src/fhapi/physics.c",
+     "getJointAngle": "src/fhapi/physics.c",
+     "getJointSpeed": "src/fhapi/physics.c",
+     "getLimits": "src/fhapi/physics.c",
+     "getLowerLimit": "src/fhapi/physics.c",
+     "getMaxMotorTorque": "src/fhapi/physics.c",
+     "getMotorSpeed": "src/fhapi/physics.c",
+     "getMotorTorque": "src/fhapi/physics.c",
+     "getUpperLimit": "src/fhapi/physics.c",
+     "isMotorEnabled": "src/fhapi/physics.c",
+     "setLimits": "src/fhapi/physics.c",
+     "setLimitsEnabled": "src/fhapi/physics.c",
+     "setLowerLimit": "src/fhapi/physics.c",
+     "setMaxMotorTorque": "src/fhapi/physics.c",
+     "setMotorEnabled": "src/fhapi/physics.c",
+     "setMotorSpeed": "src/fhapi/physics.c",
+     "setUpperLimit": "src/fhapi/physics.c"
+    }
+   },
+   "ropejoint": {
+    "areas": {},
+    "functions": {
+     "getMaxLength": "src/fhapi/physics.c",
+     "setMaxLength": "src/fhapi/physics.c"
+    }
+   },
+   "scene": {
+    "areas": {},
+    "functions": {
+     "begin": "src/fhapi/../scene3d/scene.c",
+     "body": "src/fhapi/../scene3d/scene.c",
+     "capture": "src/fhapi/../scene3d/scene.c",
+     "draw": "src/fhapi/../scene3d/scene.c",
+     "drawBody": "src/fhapi/../scene3d/scene.c",
+     "finish": "src/fhapi/../scene3d/scene.c",
+     "lighting": "src/fhapi/../scene3d/scene.c",
+     "load": "src/fhapi/../scene3d/scene.c",
+     "mouse": "src/fhapi/../scene3d/scene.c",
+     "move": "src/fhapi/../scene3d/scene.c",
+     "place": "src/fhapi/../scene3d/scene.c",
+     "position": "src/fhapi/../scene3d/scene.c",
+     "step": "src/fhapi/../scene3d/scene.c",
+     "trace": "src/fhapi/../scene3d/scene.c"
+    }
+   },
+   "shader": {
+    "areas": {},
+    "functions": {
+     "send": "src/fhapi/graphics_shader.c",
+     "sendBool": "src/fhapi/graphics_shader.c",
+     "sendFloat": "src/fhapi/graphics_shader.c",
+     "sendInteger": "src/fhapi/graphics_shader.c",
+     "sendMatrice": "src/fhapi/graphics_shader.c",
+     "sendTexture": "src/fhapi/graphics_shader.c",
+     "sendVector": "src/fhapi/graphics_shader.c"
+    }
+   },
+   "shape": {
+    "areas": {},
+    "functions": {
+     "getChildCount": "src/fhapi/physics.c",
+     "getPoint": "src/fhapi/physics.c",
+     "getPoints": "src/fhapi/physics.c",
+     "getRadius": "src/fhapi/physics.c",
+     "getType": "src/fhapi/physics.c"
+    }
+   },
+   "system": {
+    "areas": {},
+    "functions": {
+     "getClipboardText": "src/fhapi/system.c",
+     "getOS": "src/fhapi/system.c",
+     "getPowerInfo": "src/fhapi/system.c",
+     "getProcessorCount": "src/fhapi/system.c",
+     "setClipboardText": "src/fhapi/system.c"
+    }
+   },
+   "timer": {
+    "areas": {},
+    "functions": {
+     "getAverageDelta": "src/fhapi/timer.c",
+     "getDelta": "src/fhapi/timer.c",
+     "getFPS": "src/fhapi/timer.c",
+     "getTime": "src/fhapi/timer.c",
+     "sleep": "src/fhapi/timer.c",
+     "step": "src/fhapi/timer.c"
+    }
+   },
+   "tween": {
+    "areas": {},
+    "functions": {
+     "ease": "src/fhapi/tween.c",
+     "get": "src/fhapi/tween.c",
+     "getDuration": "src/fhapi/tween.c",
+     "getEasings": "src/fhapi/tween.c",
+     "getProgress": "src/fhapi/tween.c",
+     "isDone": "src/fhapi/tween.c",
+     "isPaused": "src/fhapi/tween.c",
+     "new": "src/fhapi/tween.c",
+     "reset": "src/fhapi/tween.c",
+     "seek": "src/fhapi/tween.c",
+     "setLoops": "src/fhapi/tween.c",
+     "setPaused": "src/fhapi/tween.c",
+     "then": "src/fhapi/tween.c",
+     "update": "src/fhapi/tween.c"
+    }
+   },
+   "ui": {
+    "areas": {},
+    "functions": {
+     "align": "src/fhapi/ui.c",
+     "begin": "src/fhapi/ui.c",
+     "begin_panel": "src/fhapi/ui.c",
+     "begin_popup": "src/fhapi/ui.c",
+     "begin_tree": "src/fhapi/ui.c",
+     "begin_window": "src/fhapi/ui.c",
+     "bringToFront": "src/fhapi/ui.c",
+     "button": "src/fhapi/ui.c",
+     "capturesKeyboard": "src/fhapi/ui.c",
+     "checkbox": "src/fhapi/ui.c",
+     "clear_textbox": "src/fhapi/ui.c",
+     "control_text": "src/fhapi/ui.c",
+     "end": "src/fhapi/ui.c",
+     "end_panel": "src/fhapi/ui.c",
+     "end_popup": "src/fhapi/ui.c",
+     "end_tree": "src/fhapi/ui.c",
+     "end_window": "src/fhapi/ui.c",
+     "getColor": "src/fhapi/ui.c",
+     "getContainerContentSize": "src/fhapi/ui.c",
+     "getContainerInfo": "src/fhapi/ui.c",
+     "getContainerScroll": "src/fhapi/ui.c",
+     "hasFocus": "src/fhapi/ui.c",
+     "header": "src/fhapi/ui.c",
+     "hovered": "src/fhapi/ui.c",
+     "label": "src/fhapi/ui.c",
+     "last_id": "src/fhapi/ui.c",
+     "layout_begin_column": "src/fhapi/ui.c",
+     "layout_end_column": "src/fhapi/ui.c",
+     "layout_height": "src/fhapi/ui.c",
+     "layout_next": "src/fhapi/ui.c",
+     "layout_row": "src/fhapi/ui.c",
+     "layout_setNext": "src/fhapi/ui.c",
+     "layout_width": "src/fhapi/ui.c",
+     "mouse_over": "src/fhapi/ui.c",
+     "newContainer": "src/fhapi/ui.c",
+     "number": "src/fhapi/ui.c",
+     "open_popup": "src/fhapi/ui.c",
+     "opt": "src/fhapi/ui.c",
+     "popId": "src/fhapi/ui.c",
+     "popup_open": "src/fhapi/ui.c",
+     "pushId": "src/fhapi/ui.c",
+     "rect": "src/fhapi/ui.c",
+     "res_state": "src/fhapi/ui.c",
+     "setColor": "src/fhapi/ui.c",
+     "setContainerInfo": "src/fhapi/ui.c",
+     "setContainerScroll": "src/fhapi/ui.c",
+     "setFocus": "src/fhapi/ui.c",
+     "setWindowOpen": "src/fhapi/ui.c",
+     "setWindowRect": "src/fhapi/ui.c",
+     "slider": "src/fhapi/ui.c",
+     "text": "src/fhapi/ui.c",
+     "textbox": "src/fhapi/ui.c"
+    }
+   },
+   "weldjoint": {
+    "areas": {},
+    "functions": {
+     "getDampingRatio": "src/fhapi/physics.c",
+     "getFrequency": "src/fhapi/physics.c",
+     "getLinearDampingRatio": "src/fhapi/physics.c",
+     "getLinearFrequency": "src/fhapi/physics.c",
+     "setDampingRatio": "src/fhapi/physics.c",
+     "setFrequency": "src/fhapi/physics.c",
+     "setLinearDampingRatio": "src/fhapi/physics.c",
+     "setLinearFrequency": "src/fhapi/physics.c"
+    }
+   },
+   "wheeljoint": {
+    "areas": {},
+    "functions": {
+     "getMaxMotorTorque": "src/fhapi/physics.c",
+     "getMotorSpeed": "src/fhapi/physics.c",
+     "getMotorTorque": "src/fhapi/physics.c",
+     "getSpringDampingRatio": "src/fhapi/physics.c",
+     "getSpringFrequency": "src/fhapi/physics.c",
+     "isMotorEnabled": "src/fhapi/physics.c",
+     "setMaxMotorTorque": "src/fhapi/physics.c",
+     "setMotorEnabled": "src/fhapi/physics.c",
+     "setMotorSpeed": "src/fhapi/physics.c",
+     "setSpringDampingRatio": "src/fhapi/physics.c",
+     "setSpringFrequency": "src/fhapi/physics.c"
+    }
+   },
+   "window": {
+    "areas": {},
+    "functions": {
+     "getDesktopDimension": "src/fhapi/graphics_window.c",
+     "getDimensions": "src/fhapi/graphics_window.c",
+     "getDisplayCount": "src/fhapi/graphics_window.c",
+     "getDisplayName": "src/fhapi/graphics_window.c",
+     "getHeight": "src/fhapi/graphics_window.c",
+     "getIcon": "src/fhapi/graphics_window.c",
+     "getSafeArea": "src/fhapi/graphics_window.c",
+     "getTitle": "src/fhapi/graphics_window.c",
+     "getWidth": "src/fhapi/graphics_window.c",
+     "hasFocus": "src/fhapi/graphics_window.c",
+     "hasMouseFocus": "src/fhapi/graphics_window.c",
+     "isCreated": "src/fhapi/graphics_window.c",
+     "setFullscreen": "src/fhapi/graphics_window.c",
+     "setIcon": "src/fhapi/graphics_window.c",
+     "setMode": "src/fhapi/graphics_window.c",
+     "setPosition": "src/fhapi/graphics_window.c",
+     "setTitle": "src/fhapi/graphics_window.c",
+     "setVsync": "src/fhapi/graphics_window.c"
+    }
+   },
+   "world": {
+    "areas": {},
+    "functions": {
+     "destroy": "src/fhapi/physics.c",
+     "getBodies": "src/fhapi/physics.c",
+     "getBodyCount": "src/fhapi/physics.c",
+     "getCallbacks": "src/fhapi/physics.c",
+     "getGravity": "src/fhapi/physics.c",
+     "getJointCount": "src/fhapi/physics.c",
+     "getJoints": "src/fhapi/physics.c",
+     "isDestroyed": "src/fhapi/physics.c",
+     "isSleepingAllowed": "src/fhapi/physics.c",
+     "queryBoundingBox": "src/fhapi/physics.c",
+     "rayCast": "src/fhapi/physics.c",
+     "rayCastClosest": "src/fhapi/physics.c",
+     "setCallbacks": "src/fhapi/physics.c",
+     "setGravity": "src/fhapi/physics.c",
+     "setSleepingAllowed": "src/fhapi/physics.c",
+     "update": "src/fhapi/physics.c"
+    }
+   }
+  },
+  "functions": {
+   "getVersion": "src/fhapi/love.c"
+  }
+ }
+}

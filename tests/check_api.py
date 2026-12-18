@@ -72,15 +72,23 @@ def check_editors(names):
     vim = (ROOT / "tools/vim/after/syntax/fh.vim").read_text()
     sublime = json.loads(Path(api.COMPLETIONS).read_text())
     triggers = {item["trigger"] for item in sublime["completions"]}
-    expected = [api.dotted(name) for name in names] + list(api.orbit_names())
-    for name in expected:
-        assert name in triggers and regex.fullmatch(name), name
-        assert re.escape(name) in vim, name
-    # The internal love_area_name spelling is not something a script can call,
-    # so no editor offers or highlights it.
+    tree = json.loads(Path(api.API_TREE).read_text())["love"]
     for name in names:
+        dotted = api.dotted(name)
+        *path, leaf = dotted.split(".")[1:]
+        node = tree
+        for part in path:
+            node = node["areas"][part]
+        assert leaf in node["functions"], dotted
+        assert regex.fullmatch(dotted) and re.escape(dotted) in vim, dotted
+        # The internal love_area_name spelling is not something a script can
+        # call, so no editor offers or highlights it.
         assert name not in triggers and not regex.fullmatch(name), name
         assert not re.search(r"\b" + name + r"\b", vim), name
+    for name in api.orbit_names():
+        assert name in triggers and regex.fullmatch(name) and re.escape(name) in vim, name
+    subprocess.run([sys.executable, "-B", str(ROOT / "tools/Sublime/CLove/test_clove_api.py")], check=True)
+
     # A catalogue generated without either set of bindings can agree with itself.
     syntax = Path(api.SYNTAX).read_text()
     for name in ("love_nav_newGrid", "love_nav_newGraph", "love_model_new",
@@ -90,8 +98,25 @@ def check_editors(names):
     assert not regex.fullmatch("love.scene.bogus")
 
 
+def check_messages(names):
+    """No binding error message names a flat function a script cannot call."""
+    literal = re.compile(r'"(?:\\.|[^"\\\n])*"')
+    registration = re.compile(r'DEF_FN\(|\{\s*"love_\w+"\s*,\s*\w+\s*\}')
+    flat = re.compile(r"(?<![\w.])(" + "|".join(sorted(names, key=len, reverse=True)) + r")(?!\w)")
+    for path in sorted((ROOT / "src").rglob("*.[ch]")):
+        if "3rdparty" in path.parts:
+            continue
+        for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            if registration.search(line) or "dotted-convert: keep" in line:
+                continue
+            for text in literal.findall(line):
+                hit = flat.search(text)
+                assert not hit, f"{path.relative_to(ROOT)}:{number}: {hit.group(1)} in a message"
+
+
 if __name__ == "__main__":
     names = sorted({n for group in api.read_api().values() for n in group})
     check_editors(names)
+    check_messages(names)
     exercise(names, Path(sys.argv[1]).resolve())
     print(f"Matched {len(names)} CLove functions")

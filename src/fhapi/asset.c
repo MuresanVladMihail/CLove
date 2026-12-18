@@ -33,7 +33,8 @@
 static int fn_love_asset_loadImage(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.asset.loadImage(): expected 1 argument (a path), got %d", n_args);
+        return fh_set_error(prog, "love.asset.loadImage(): expected 1 argument (a path), got %d",
+                            n_args);
     if (!fh_is_string(&args[0]))
         return fh_set_error(prog, "love.asset.loadImage(): expected a path");
 
@@ -44,10 +45,11 @@ static int fn_love_asset_loadImage(struct fh_program *prog,
         /* Vector art is the likely reason, and it deserves saying so: svg.c
          * keeps one shared rasterizer, so it cannot be decoded on a worker --
          * and at about a millisecond there would be nothing to gain. */
-        return fh_set_error(prog,
-                "love.asset.loadImage(): could not queue '%s'. Vector art (.svg) has to be "
-                "loaded with love.graphics.newImage(); it rasterizes in about a millisecond.",
-                path);
+        return fh_set_error(
+            prog,
+            "love.asset.loadImage(): could not queue '%s'. Vector art (.svg) has to be "
+            "loaded with love.graphics.newImage(); it rasterizes in about a millisecond.",
+            path);
     }
 
     *ret = fh_new_number(id);
@@ -57,7 +59,8 @@ static int fn_love_asset_loadImage(struct fh_program *prog,
 static int fn_love_asset_status(struct fh_program *prog,
                                 struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
-        return fh_set_error(prog, "love.asset.status(): expected 1 argument (a job), got %d", n_args);
+        return fh_set_error(prog, "love.asset.status(): expected 1 argument (a job), got %d",
+                            n_args);
     if (!fh_is_number(&args[0]))
         return fh_set_error(prog, "love.asset.status(): expected a job handle");
 
@@ -86,8 +89,10 @@ static int fn_love_asset_take(struct fh_program *prog,
     asyncload_Status status = asyncload_status(id);
 
     if (status == asyncload_Status_pending) {
-        return fh_set_error(prog, "love.asset.take(): job %d is still loading -- "
-                                  "check love.asset.status() first", id);
+        return fh_set_error(prog,
+                            "love.asset.take(): job %d is still loading -- "
+                            "check love.asset.status() first",
+                            id);
     }
     if (status == asyncload_Status_failed) {
         char const *path = asyncload_path(id);
@@ -95,8 +100,10 @@ static int fn_love_asset_take(struct fh_program *prog,
                             path ? ": " : "", path ? path : "");
     }
     if (status == asyncload_Status_unknown) {
-        return fh_set_error(prog, "love.asset.take(): there is no job %d "
-                                  "(never queued, or already taken)", id);
+        return fh_set_error(prog,
+                            "love.asset.take(): there is no job %d "
+                            "(never queued, or already taken)",
+                            id);
     }
 
     image_ImageData *data = asyncload_take(id);

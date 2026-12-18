@@ -6,7 +6,7 @@ the optional desktop modules in `src/scene3d/`. A script calls every engine func
 as `love.area.name(...)` (`love.graphics.draw`, `love.ui.begin_window`,
 `love.graphics.batch.add`), or as a method on the resource it returns
 (`image:draw(x, y)`). The tables register internal names such as
-`love_graphics_draw`, which no script can call: writing one is the error
+`love_graphics_draw`, which no script can call: writing one is the error <!-- dotted-convert: keep -->
 "unknown variable or function".
 
 ## Reusing the 3D guide
@@ -518,10 +518,28 @@ next to the automatic one, zooming in and out).
 
 `love.audio.getDuration(src)`, `love.audio.tell(src)` and
 `love.audio.seek(src, seconds)` are all in seconds. They work for both static
-and streaming sources, though a stream's `tell` is only as fine-grained as
-its buffers between the offsets the mixer reports. Seeking a stream tears the
-queue down and re-decodes from the new point, so it is not free — a rhythm
-game should seek once and then read `tell`, not seek every frame.
+and streaming sources. `tell` is what is heard, also across the loop point of
+a looping stream. Seeking a stream tears the queue down and re-decodes from the
+new point, so it is not free — a rhythm game should seek once and then read
+`tell`, not seek every frame. It lands on the sample asked for.
+
+A stream that is stopped, or has played to its end, is back at the start, and
+`play` plays it again. `isPlaying` is true until the end is heard. One that ran
+dry in a long hitch carries on from where it fell silent.
+
+**Limiter.** Sounds that add up to more than full scale are turned down
+together while they do, instead of clipping; a mix that fits is not changed.
+On by default, 2.9 ms of delay: `love.audio.setLimiterEnabled(bool)`,
+`love.audio.isLimiterEnabled()`. `love.audio.getPeaks()` -> `[mixed, output]`
+is the loudest sample since the last call, before and after the limiter, 1
+being full scale: `mixed` above 1 says how far over a game's mix goes.
+
+**Mono sources are 3 dB down in the middle, on purpose.** They are panned at
+constant power: 0.707 per speaker straight ahead, 1 in one speaker at the side.
+Stereo sources are not panned and play at 1. OpenAL Soft, and so LÖVE, has a
+centred mono source at 0.596 (-4.5 dB), so CLove is already the louder one, and
+0 dB would make a sound dip as it moves to the side. A sound that should play
+at full level and never moves can be a stereo file.
 
 `love.audio.newSource(path, "static" | "stream")` then `love.audio.play`,
 `pause`, `resume`, `stop`. Vorbis (.ogg) and Wav are supported; streaming is for
@@ -538,7 +556,7 @@ only their own arguments — so anything they touch has to live in a
 module-level map. See `opt/examples/fh/input`.
 
 Poll state with `love.keyboard.isDown(key)`, `love.mouse.getX/getY`,
-`love.mouse.isDown(button)`, `love_joystick_*`, or react via the callbacks above.
+`love.mouse.isDown(button)`, `love.joystick.*`, or react via the callbacks above.
 
 ## Math — `src/fhapi/math.c`
 
@@ -628,10 +646,10 @@ world; keep your bodies in a variable.
   `getRadius`, `getPoint` (circle centre), `getPoints`, `getChildCount`.
 - **Joint:** `getType`, `getBodies`, `getAnchors`, `getReactionForce`,
   `getReactionTorque`, `getCollideConnected`, `destroy`, `isDestroyed`, plus
-  per-kind methods under `love_distancejoint_*`, `love_revolutejoint_*`,
-  `love_prismaticjoint_*`, `love_wheeljoint_*`, `love_weldjoint_*`,
-  `love_mousejoint_*`, `love_motorjoint_*`, `love_frictionjoint_*` and
-  `love_ropejoint_*`.
+  per-kind methods under `love.distancejoint.*`, `love.revolutejoint.*`,
+  `love.prismaticjoint.*`, `love.wheeljoint.*`, `love.weldjoint.*`,
+  `love.mousejoint.*`, `love.motorjoint.*`, `love.frictionjoint.*` and
+  `love.ropejoint.*` (also as methods: `joint:setLength(...)`).
 - **Contact** (the third argument to a collision callback):
   `getNormal`, `getPositions`, `getFriction`, `getRestitution`, `isTouching`,
   `getFixtures`.
@@ -672,7 +690,7 @@ drag around with a mouse joint).
 
 CLove's own A* (`src/nav/nav.c`, plain C99): a **grid** of cells or a **graph**
 of 3D points joined by **directed** links, searched in slices. LÖVE has no
-`love.nav`. Every function is `love_nav_*` / `love.nav.*`, and grids, graphs and
+`love.nav`. Every function is `love.nav.*`, and grids, graphs and
 queries take their methods from `love.nav`, so `grid:setBlocked(x, y, true)` is
 `love.nav.setBlocked(grid, x, y, true)`. Indices are zero-based.
 
@@ -887,7 +905,7 @@ read the top of one of microui's stacks, and only `love.ui.begin_window`,
 top level — from `love_draw`, say, to put a label next to the cursor — used to
 abort the process on an assertion inside microui; it now raises an ordinary
 script error, but the call still does nothing. Draw outside the UI with
-`love_geometry_*` and `love.graphics.print` instead.
+`love.geometry.*` and `love.graphics.print` instead.
 
 ## Two transform gotchas
 
@@ -960,6 +978,67 @@ Things worth knowing:
   on the main thread.
 - Shutting the game down with jobs in flight is fine: the workers are joined
   and anything nobody collected is freed.
+
+## Networking — FH's `net_*` (`src/3rdparty/FH/src/net`)
+
+Games for a few friends: one player **hosts**, the others **join**. The
+functions belong to the FH language, not to `love.*`, and are documented in
+full in section 2.10 of `src/3rdparty/FH/docs/doc.mkd`. The short version:
+
+```php
+let host = net_host({"port": 45200, "players": 4, "protocol": 1});
+let me = net_client({"address": "192.168.1.20", "port": 45200, "protocol": 1});
+
+fn love_update(dt, self) {
+    let e = self.session:poll();          # until it says null, every frame
+    while (e != null) {
+        if (e.type == "connect") { ... }          # e.peer
+        elif (e.type == "disconnect") { ... }     # e.peer, e.reason, e.code
+        elif (e.type == "data") { ... }           # e.peer, e.channel, e.packet
+        e = self.session:poll();
+    }
+}
+```
+
+- **Sessions:** `net_host(options)`, `net_client(options)`, then
+  `session:poll()`, `:send(peer, channel, packet [, reliable])`,
+  `:broadcast(channel, packet [, reliable])`, `:disconnect(peer [, code])`,
+  `:close()`, `:state()`, `:id()`, `:port()`, `:peers()`, `:stats(peer)`
+  (ping, loss, address) and `:simulate({delay, jitter, loss})` for a bad
+  network on purpose. On a host the friends are peers 1, 2, 3; for a client the
+  host is peer 0.
+- **Packets:** `net_packet_new()`, `:write_bits(value, bits)`,
+  `:write_number(value, bits, steps, min)`, `:write_bool`, `:write_float`,
+  `:write_string`, the matching `:read_*`, `:is_bad()`, `:size()`, `:reset()`.
+- **Snapshots:** `net_schema_new(fields)` describes a kind of thing,
+  `net_history_new(schema)` remembers what was sent, and
+  `history:write(packet, list, tick, confirmed)` /
+  `history:read(packet, items)` send a list as the changes since the snapshot
+  the other side has. 200 creatures of which 60 move cost about 280 bytes.
+
+Things to know:
+
+- A **reliable** packet arrives, in order, however long it takes; use it for
+  what must not be lost. An unreliable one is sent once; use it for what the
+  next packet replaces anyway (positions). Keep unreliable packets under 1204
+  bytes.
+- **A wrong argument is an error; wrong data from the network never is.** Reads
+  past the end give 0 and `packet:is_bad()`, an unusable snapshot gives `null`.
+  Check numbers that came over the network before using them as an index.
+- **The engine serves the connections once per frame**, after `love_update`. A
+  script that is busy (loading a level) and does not poll for a while stays
+  connected. If the whole frame stops (a dragged window on Windows), nothing
+  is served, and after `timeout` seconds (10 by default) the others give up.
+- Count game time in **ticks** of your own, not in `dt` or
+  `love.timer.getTime()` (a 32-bit float of whole milliseconds).
+- Nothing is encrypted, and it does not get through home routers by itself:
+  over the internet the host forwards the UDP port, or everybody uses a private
+  network. `net_local_addresses()` gives the address to tell a friend at home.
+- `net_is_supported()` is false in a build without it (the web).
+
+`opt/examples/fh/net` is a complete small program: `Host(world)` and
+`Client(world)` with the same four methods, fixed ticks, snapshots and drawing
+the others a tenth of a second in the past.
 
 ## System — `src/fhapi/system.c`
 

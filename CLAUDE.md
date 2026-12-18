@@ -78,7 +78,8 @@ src/
   nav/                 A* over grids and 3D graphs (love.nav), plain C99
   filesystem/, timer/, net/, tools/, ui/   supporting modules
   include/             CLove's own headers, plus vendored stb_image.c,
-                       stb_image_write.h and stb_vorbis.c/.h
+                       stb_image_write.h and stb_vorbis.c (stb_vorbis.h is
+                       CLove's: it includes the .c's header part)
   3rdparty/            vendored deps: FH, SDL3, box2d, mojoAL, microtar, slre,
                        microui, physfs, glew, noise, CMath
 ```
@@ -125,6 +126,18 @@ function called back into the script, scribbling over the outermost
 function's registers; and the optional-include warning had no trailing
 newline, so a missing `config.fh` ran into the next line of output.
 
+**Networking lives in FH** (`src/3rdparty/FH/src/net`, on ENet in
+`src/3rdparty/FH/src/enet`), not in `src/net/` -- that is the older blocking
+TCP for the Lua backend, and its header defines the macros `UNIX` and
+`WINDOWS`, so never include it next to FH's. CLove's part is small:
+`CMakeLists.txt` globs the two FH directories and links `winmm` on Windows;
+`fh_main_loop()` calls `fh_net_service()` right after `love_update`, which
+sends what the script queued and keeps connections alive while a script does
+not poll (`tests/fh/test_net.fh` fails without it); sessions are closed by
+`fh_deinit()` in `clove_finish()`, before SDL goes down. There is no
+`love.net.*`: scripts use FH's `net_*` / `net.*` directly. ENet's licence is
+`licenses/enet`.
+
 FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
 - Values carry separate integer and float types. `fh_get_number(v)` reads
   **either** (int or float) as a double; `fh_new_number(n)` makes a float.
@@ -132,7 +145,7 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
 - `fh_optnumber` / `fh_optinteger` also convert across int/float.
 - `fh_function_exists(prog, name)` — use before calling optional script
   callbacks so a missing function isn't a per-frame error.
-- CMake globs `FH/src/*.c` + map/vec/regex/crypto subdirs but **not**
+- CMake globs `FH/src/*.c` + map/vec/regex/crypto/net/enet subdirs but **not**
   `FH/src/tar`; FH's `mtar_*` calls link against CLove's own
   `src/3rdparty/microtar` (the two microtar headers must stay identical —
   check that after every re-sync).
@@ -145,8 +158,9 @@ FH's public API is `src/3rdparty/FH/src/fh.h`. Notes for binding authors:
   CLove global under one of those names.
 - `pcall(f [, args...])` works on CLove's bindings, not only on script
   functions, so a failed `love.graphics.newImage()` is recoverable rather
-  than fatal. See SKILLS.md; `tests/fh/test_pcall.fh` locks it in and doubles
-  as the check that all ~680 bindings still resolve by name.
+  than fatal. See SKILLS.md; `tests/fh/test_pcall.fh` locks it in.
+  `tests/check_api.py` checks that every registered function is reachable as
+  `love.area.name` and that no flat `love_area_name` is.
 
 ## Physics (Box2D)
 
@@ -184,49 +198,31 @@ LÖVE's API needs on top of Box2D:
 The API's differences from LÖVE 11 (no gear/pulley joints, callbacks by name,
 number/string user data) are listed in SKILLS.md.
 
-## The vendored mojoAL is patched — offsets
+## Audio: mojoAL and what CLove adds
 
-`src/3rdparty/mojoAL/mojoal.c` is upstream
-(https://github.com/icculus/mojoAL) **plus an implementation of
-`AL_SEC_OFFSET` / `AL_SAMPLE_OFFSET` / `AL_BYTE_OFFSET`**, which upstream
-leaves as `FIXME("offsets")` in all four places (get and set, float and int).
-Without them a source cannot say where it is or be moved, so
-`love.audio.tell()` and `love.audio.seek()` have nothing to stand on — and
-that rules out anything that lines up with the audio: a rhythm game, a
-cutscene, a replay, a loop point.
+`src/3rdparty/mojoAL/mojoal.c` is upstream (https://github.com/icculus/mojoAL),
+**unpatched** — keep it that way. What it lacks is done around it:
 
-The patch is `source_current_buffer()`, `source_offset_units()`,
-`source_get_offset()` and `source_set_offset()` just above `alSourcefv()`,
-plus the four case bodies that call them. It leans on state the mixer already
-keeps: `src->offset` (bytes into the *converted* float32 data, at the
-buffer's channel count) and `src->offset_latched`, which `source_play()`
-already honours. `tests/fh/test_audio_wav.fh` fails without it.
+- **The limiter** (`src/audio/output.c`) sits between mojoAL and the device.
+  CMake compiles mojoal.c with `SDL_OpenAudioDeviceStream` defined as
+  `audio_openDeviceStream`, which gives mojoAL a stream of CLove's to mix into.
+  Do not move it to `SDL_SetAudioPostmixCallback()`: with one set, SDL clips
+  the mix to full scale *before* calling it, so it looks limited and is not.
+- **A stream's position** comes from `chunks[]`, what each queued buffer holds.
+  mojoAL's `AL_SAMPLE_OFFSET` divides by a float32 frame, so it is half of the
+  truth for 16-bit data; `audio_StreamSource_tell()` reads `AL_BYTE_OFFSET`.
+- **Every queue starts with an empty buffer** (`primeQueue()`): a source stopped
+  and played before the mixer has run loses its first one.
+- **The pan law is mojoAL's**, -3 dB for a centred mono source; SKILLS.md says
+  why it stays.
+- **stb_vorbis** (`src/include/stb_vorbis.c`) is upstream v1.25, unpatched. To
+  upgrade, copy the new file over it; `stb_vorbis.h` needs no change. Then run
+  `test_audio_stream_seek` and `test_audio_stream_tell_loop`: the first checks
+  that seeks land on the sample, the second that loops stay gapless. Since 1.23
+  `stb_vorbis_decode_filename()` fails with any negative number, not just -1.
 
-**Upstream has since implemented this itself**, with the same two function
-names — so the patch is a backport, not a divergence, and it is written to
-match upstream's semantics so that dropping it later is clean: an offset out
-of range is `AL_INVALID_VALUE` rather than a clamp (CLove clamps in
-`audio_StaticSource_seek()` instead), and seeking a *streaming* source is
-`AL_INVALID_OPERATION`, which is what upstream does too — only CLove knows
-about the vorbis decoder behind the queue, so `audio_StreamSource_seek()`
-moves the decoder and rebuilds the queue itself.
-
-What blocks simply taking upstream is that **mojoAL has moved to SDL3**
-(`SDL_PutAudioStreamData` and friends) while CLove vendors SDL 2.32.10. So
-the upgrade is an SDL3 port of the engine, not a file copy. When that
-happens, delete this patch — do not merge it.
-
-One thing the patch does *not* copy from upstream: their streaming getter
-assumes every queued buffer is the same length
-(`processed * buffer->len + offset`). CLove counts each buffer's real size as
-it is unqueued, in `audio_StreamSource`'s `samplesPlayed`, which is where the
-decoder lives anyway.
-
-One upstream quirk the patch does **not** change: `alGetBufferi(AL_SIZE)`
-reports mojoAL's float32 length while `AL_BITS` reports the source file's
-depth, so the two do not divide into each other. That is why
-`audio_StaticSource_getDuration()` takes the length from the decoders
-(`audio_wav_load` / `audio_vorbis_load` report it) instead of asking OpenAL.
+To hear a change without hearing it: `SDL_AUDIO_DRIVER=disk
+SDL_AUDIO_DISK_OUTPUT_FILE=mix.raw` records the mix as float32 stereo, 44.1 kHz.
 
 ## Asynchronous loading
 
@@ -371,6 +367,17 @@ on a 2.9 MB, 1029-path cairo drawing it is ~5% of the rasterization time.
 
 ## Platform gotchas
 
+- **The audio device changing format** (the player unplugs a monitor or
+  headphones, and the system moves the output elsewhere): mojoAL switches its
+  context to the new device's channel count but keeps the old frame size, so
+  with more channels than before every mix wrote past the end of its buffer.
+  The heap was corrupt from then on, and `alcCloseDevice()` aborted at exit
+  ("pointer being freed was not allocated"). CLove keeps mojoAL's context in
+  the format it was made with and lets SDL convert: CMake routes mojoal.c's
+  `SDL_GetAudioStreamDevice` and `SDL_GetAudioDeviceFormat` to
+  `src/audio/device.c`; mojoal.c is still upstream's. `tools/check.sh` runs
+  `tests/audio_device`, where a test-only hook (`CLOVE_TEST_INPUT=audio-format`
+  in `tests/input/events.c`) changes the dummy device to 8 channels at 48 kHz.
 - **macOS shutdown (fixed):** the bundled SDL 2.0.8 CoreAudio backend used to
   block ~15s closing the audio device at exit (`mojoAL alcCloseDevice` → SDL,
   and via `SDL_Quit`). This was fixed by upgrading the vendored SDL to

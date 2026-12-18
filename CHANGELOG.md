@@ -153,6 +153,18 @@ version 0.8.0 not yet released
 	A sensor raises no beginContact in Box2D 3; dispatching its overlap
 	events is separate work. tests/fh/test_physics_sensor.fh and
 	test_editor_sensors.fh.
+* added: networking for games with friends. It is part of FH, not of the
+	engine (the vendored FH is re-synced for it): net_host(), net_client(),
+	net_poll(), net_send() ..., packets packed to the bit (net_packet_*) and
+	lists sent as the changes since the last snapshot (net_schema_new(),
+	net_history_*), over UDP on ENet (zpl-c/enet v2.7.3, MIT,
+	licenses/enet). Works over IPv4 and IPv6, never blocks, and bad data
+	from the network never raises a script error. What the engine adds: it
+	serves every open connection once per frame, right after love_update(),
+	so what a script sent leaves at once and a game that is busy loading is
+	not taken for gone; and clove.exe links winmm. SKILLS.md "Networking",
+	opt/examples/fh/net (two windows, two squares), tests/fh/test_net.fh.
+	The Lua backend's src/net/net.c (blocking TCP) is left as it was.
 * changed: the engine API has one spelling, love.area.name. The flat
 	love_area_name that the binding tables register internally is no longer
 	reachable from a script: src/fhapi/namespace.c takes it out of FH's
@@ -161,12 +173,60 @@ version 0.8.0 not yet released
 	test, example, package, document and editor file in the repository uses
 	love.graphics.draw (or image:draw) instead; callbacks keep their names
 	(fn love_load, love_update, love_draw, ...). Error messages from the
-	bindings name the dotted function. The Sublime, VS Code and vim support
-	lists only love.* names, tests/check_api.py checks that none offers the
-	flat ones, and tests/fh/xfail_api_flat_name.fh that a script using one
-	fails to load. tests/bench_api times the three remaining call styles. A
+	bindings name the dotted function, and tests/check_api.py fails if a C
+	string names a flat one. The Sublime, VS Code and vim support lists only
+	love.* names; Sublime completes them one level at a time through a small
+	plugin (tools/Sublime/CLove/clove_api.py), since "." ends a word there.
+	tests/fh/xfail_api_flat_name.fh checks that a script using a flat name
+	fails to load. tools/migrate_dotted_api.py rewrites a game, a package or
+	a branch being merged (dry run by default; --apply to write). tests/bench_api times the three remaining call styles. A
 	love.area.name call looks two names up in a map, about 20-25 ns more than
 	a direct call on an M3; in a hot loop, copy the function to a local.
+* fixed: a crash at exit, "pointer being freed was not allocated" in
+	alcCloseDevice(), after the audio output changed under a running game:
+	a monitor or headphones unplugged, a Mac waking up with another display.
+	When the new device has more channels, mojoAL switched its mixing to them
+	but kept the old frame size, so every mix wrote past the end of its
+	buffer (four times its size from 2 to 8 channels) and the sound ran that
+	much too fast. CLove now keeps mojoAL mixing in the format it started
+	with, and SDL converts for the new device. mojoal.c is unchanged; see
+	CLAUDE.md. tests/audio_device, run by tools/check.sh.
+* changed: stb_vorbis, the Ogg Vorbis decoder, is v1.25 (November 2026); it was
+	v1.04, from 2014. It is vendored unmodified now: CLove's copy had one
+	local line, an alloca.h include that upstream has had since.
+	- seek() on a stream lands on the sample asked for. It landed 1024
+	  frames late past the first Ogg page (32 ms at 32 kHz, in every one of
+	  the game's music files), and up to 48 ms early in short files; a debug
+	  build could stop at an assertion instead.
+	- the fixes for CVE-2019-13217 to -13223 (crashes on crafted files) and
+	  the checks for bad files since; no undefined behaviour under UBSan.
+	- the decoded audio differs by 1 LSB at most, over 82 dB below the
+	  signal, and is just as long and as fast to decode.
+	stb_vorbis_decode_filename() fails with any negative error code now, not
+	-1, and a missing .ogg loaded as a static source would have been taken
+	for one that was there. tests/fh/test_audio_stream_seek.fh,
+	tests/fh/xfail_audio_missing_ogg.fh.
+* fixed: a "stream" source could not be played again. stop() left the decoder
+	where it was, so play() carried on seconds further into the file. A
+	stream now goes back to the start when it is stopped or ends, and
+	isPlaying() stays true until the end is heard (it went false up to three
+	seconds early). resume() on a paused stream queued its buffers twice.
+	tests/fh/test_audio_stream_replay.fh.
+* fixed: love_audio_tell() on a stream. When looping it went back to 0 as the
+	decoder reached the end, seconds before the speaker did, and within each
+	buffer it ran at half speed. tests/fh/test_audio_stream_tell_loop.fh.
+* fixed: a stream that ran dry (a long hitch, an app in the background) stayed
+	silent for good; it now plays on. tests/fh/test_audio_stream_underrun.fh.
+* fixed: streams lost a 32 ms block now and then, the first one half a second
+	in: the decoder's buffer was grown without keeping what was in it.
+* added: a limiter on the final mix, on by default. Sounds that add up to more
+	than full scale are turned down instead of clipped; a mix that fits comes
+	out unchanged. love_audio_setLimiterEnabled(), love_audio_isLimiterEnabled()
+	and love_audio_getPeaks(), which measures the mix before and after it.
+* documented: a centred mono source plays 3 dB down in each speaker, and stays
+	that way: OpenAL Soft, which LOVE uses, has it at -4.5 dB. See SKILLS.md.
+* changed: tests/run_tests.sh uses SDL's dummy audio driver unless
+	SDL_AUDIO_DRIVER names another, so the suite makes no sound.
 * added: love.nav, A* path search written for CLove in portable C99
 	(src/nav/nav.c, FH bindings in src/fhapi/nav.c). It searches a 2D grid
 	(4 neighbours, or diagonals that never cut past a blocked cell; a cost

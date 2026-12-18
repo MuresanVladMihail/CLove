@@ -2185,7 +2185,7 @@ static int fn_love_shape_getPoints(struct fh_program *prog,
     if (!shape)
         return -1;
     if (shape->type == physics_ShapeType_circle)
-        return fh_set_error(prog, "A circle Shape has no points; use love_shape_getPoint");
+        return fh_set_error(prog, "A circle Shape has no points; use love.shape.getPoint");
 
     if (shape->type == physics_ShapeType_edge) {
         ARRAY_BEGIN(4);
