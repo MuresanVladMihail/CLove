@@ -1,0 +1,244 @@
+# Hidden mode (CLOVE_HIDDEN=1): what a run that puts nothing on screen draws.
+#
+# tests/hidden/run.sh drives this program through its phases, one run each,
+# chosen with HIDDEN_PHASE:
+#
+#   scene   a known frame: flat shapes, an antialiased circle and a canvas
+#           drawn back onto the screen. CLOVE_SCREENSHOT photographs it.
+#   resize  love.window.setMode() to 640x360, then a frame drawn to the new
+#           corners. The photograph must be 640x360 and show them.
+#   error   a script error in love_draw. CLOVE_ERROR_SCREENSHOT photographs
+#           the error screen, which a hidden run draws only for that.
+#   linger  every call that could show, move or raise the window, then a
+#           second and a half of frames at the pace vsync would give them.
+#           On macOS, run.sh watches this one with no_window.swift.
+#   show    the scene for a second, then quits: no_window.swift's proof, in
+#           a window on screen, that it sees one when there is one.
+#   verify  reads back what the others wrote to HIDDEN_OUT and checks it.
+#   compare scene.png against visible.png, when they are not the same file.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn phase() {
+    let p = os_getenv("HIDDEN_PHASE");
+    if (p == null || p == "") { return "scene"; }
+    return p;
+}
+
+# ---------------------------------------------------------------- scene
+
+fn draw_scene(self) {
+    love.graphics.setBackgroundColor(20, 40, 80);
+    love.graphics.setColor(255, 0, 0);
+    love.geometry.rectangle("fill", 100, 100, 200, 100);
+    love.graphics.setColor(0, 255, 0);
+    love.geometry.circle("fill", 500, 150, 60);
+
+    # A canvas, then back to the screen. In a hidden run "the screen" is an
+    # offscreen framebuffer, and setCanvas() with no argument must find it.
+    love.graphics.setCanvas(self.canvas);
+    love.graphics.setBackgroundColor(0, 0, 255);
+    love.graphics.clear();
+    love.graphics.setCanvas();
+    # The engine clears the next frame with the last colour set.
+    love.graphics.setBackgroundColor(20, 40, 80);
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.draw(self.canvas, 600, 400);
+
+    # The bottom-right corner: the whole frame is read, the right way up.
+    love.graphics.setColor(255, 255, 0);
+    love.geometry.rectangle("fill", 760, 560, 40, 40);
+}
+
+# ---------------------------------------------------------------- resize
+
+fn draw_resize(self) {
+    love.graphics.setBackgroundColor(0, 0, 0);
+    love.graphics.setColor(255, 0, 255);
+    love.geometry.rectangle("fill", 600, 320, 40, 40);
+    love.graphics.setColor(0, 255, 255);
+    love.geometry.rectangle("fill", 0, 0, 40, 40);
+}
+
+# ---------------------------------------------------------------- linger
+
+fn linger_calls(self) {
+    love.window.setMode(700, 400);
+    love.window.setFullscreen(true, "desktop");
+    love.window.setFullscreen(false, "desktop");
+    love.window.setPosition(10, 10);
+    love.window.setTitle("CLove hidden-mode probe");
+    love.window.setVsync(true);
+    # Moves the game's idea of the mouse, never the pointer on the desktop.
+    love.mouse.setPosition(30, 40);
+    check(love.mouse.getX() == 30 && love.mouse.getY() == 40, "setPosition moves the game's mouse");
+    # As the window in front would: a game that reads input only while it has
+    # the focus still takes what a test injects.
+    check(love.window.hasFocus(), "a hidden window reports the focus a shown one has");
+}
+
+# X11 resizes a window, hidden or not, when the server answers, so the size
+# is asked a few frames later.
+fn linger_size(self) {
+    let size = love.window.getDimensions();
+    check(size[0] == 700 && size[1] == 400, "the window reports the size the game asked for, not " +
+          tostring(size[0]) + "x" + tostring(size[1]));
+}
+
+fn update_show(self) {
+    if (love.timer.getTime() - self.start >= 1) {
+        println("HIDDEN_SHOW_OK");
+        love.event.quit();
+    }
+}
+
+fn update_linger(self) {
+    if (self.frame == 5) { linger_calls(self); }
+    if (self.frame == 15) { linger_size(self); }
+    let t = love.timer.getTime() - self.start;
+    if (t < 1.5) { return; }
+    # With vsync on, a hidden window waits a refresh per frame as a shown
+    # one does. No display refreshes faster than 240 Hz; an unpaced loop
+    # drawing this little runs at thousands of frames a second.
+    let fps = self.frame / t;
+    check(fps < 250, "a hidden window keeps the pace vsync sets, not " + tostring(fps) + " fps");
+    println("HIDDEN_LINGER_OK " + tostring(self.frame) + " frames");
+    love.event.quit();
+}
+
+# ---------------------------------------------------------------- verify
+
+fn shot(name) { return love.graphics.newImage(os_getenv("HIDDEN_OUT") + "/" + name); }
+
+fn exact(img, x, y, rgb, label) {
+    let p = love.image.getPixel(img, x, y);
+    check(p[0] == rgb[0] && p[1] == rgb[1] && p[2] == rgb[2],
+          label + ": got " + tostring(p[0]) + "," + tostring(p[1]) + "," + tostring(p[2]));
+}
+
+fn verify_scene() {
+    let s = shot("scene.png");
+    check(love.image.getWidth(s) == 800 && love.image.getHeight(s) == 600, "scene is 800x600");
+    exact(s, 10, 10, [20, 40, 80], "background");
+    exact(s, 200, 150, [255, 0, 0], "red rectangle");
+    exact(s, 500, 150, [0, 255, 0], "circle centre");
+    exact(s, 632, 432, [0, 0, 255], "canvas drawn on the screen");
+    exact(s, 780, 580, [255, 255, 0], "bottom-right corner");
+    exact(s, 750, 590, [20, 40, 80], "beside it, background again");
+    # A hidden frame is multisampled as deeply as the window's would be, which
+    # the engine logged (run.sh passes it on as HIDDEN_SAMPLES): some windows
+    # are, Mesa's under Xvfb is not. Smoothed edges if and only if it is.
+    let samples = tonumber(os_getenv("HIDDEN_SAMPLES"));
+    check((smoothed(s) > 0) == (samples > 0),
+          "the circle's edges must be smoothed exactly when the window has samples, " +
+          tostring(samples) + " here");
+}
+
+# Pixels on the circle's slanted rim with colours between its green and the
+# background: what multisampling leaves along an edge.
+fn smoothed(img) {
+    let n = 0;
+    for (let y = 95; y < 130; y++) {
+        for (let x = 440; x < 500; x++) {
+            let p = love.image.getPixel(img, x, y);
+            if (p[1] > 45 && p[1] < 245) { n++; }
+        }
+    }
+    return n;
+}
+
+fn verify_resize() {
+    let s = shot("resize.png");
+    check(love.image.getWidth(s) == 640 && love.image.getHeight(s) == 360,
+          "after setMode the frame is 640x360, not " + tostring(love.image.getWidth(s)) + "x" +
+          tostring(love.image.getHeight(s)));
+    exact(s, 620, 340, [255, 0, 255], "the new bottom-right corner");
+    exact(s, 20, 20, [0, 255, 255], "the top-left corner");
+    exact(s, 320, 180, [0, 0, 0], "the middle");
+}
+
+fn verify_error() {
+    let s = shot("error.png");
+    check(love.image.getWidth(s) == 800 && love.image.getHeight(s) == 600, "error screen is 800x600");
+    exact(s, 5, 300, [251, 120, 172], "the error screen's frame, #FB78AC");
+    exact(s, 18, 300, [227, 60, 119], "the error screen's body, #E33C77");
+}
+
+# When scene.png (hidden) and visible.png (on screen) are not the same file.
+#
+# Multisampling places its samples per framebuffer, and a driver need not use
+# the same pattern for a window as for an offscreen framebuffer. macOS does
+# not: its OpenGL draws the window upside down underneath, so the window's
+# pattern is the offscreen one mirrored, and an edge pixel that is 3/4 covered
+# in one is 1/4 covered in the other. (Mesa under Xvfb has no samples, and the
+# two files are identical.) So: everything but the circle -- shapes
+# on whole pixels, the canvas, the background -- must be identical, and the
+# circle, symmetric about its centre, must cover the same area in both, to
+# within four pixels' worth. Anything else is a real difference.
+fn compare_shots() {
+    let a = shot("scene.png");
+    let b = shot("visible.png");
+    let w = love.image.getWidth(a);
+    let h = love.image.getHeight(a);
+    check(w == love.image.getWidth(b) && h == love.image.getHeight(b), "the two frames differ in size");
+    let edge = 0;
+    let areaA = 0;
+    let areaB = 0;
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            let p = love.image.getPixel(a, x, y);
+            let q = love.image.getPixel(b, x, y);
+            let circle = x >= 438 && x < 562 && y >= 88 && y < 212;
+            if (circle) {
+                areaA = areaA + p[1];
+                areaB = areaB + q[1];
+            }
+            if (p[0] != q[0] || p[1] != q[1] || p[2] != q[2]) {
+                check(circle, "the frames differ at " + tostring(x) + "," + tostring(y) + ", away from any edge");
+                edge++;
+            }
+        }
+    }
+    check(math.abs(areaA - areaB) <= 4 * 255, "the circle covers " + tostring(areaA / 255) +
+          " pixels hidden and " + tostring(areaB / 255) + " on screen");
+    check((smoothed(a) > 0) == (smoothed(b) > 0), "one frame has smoothed edges and the other not");
+    println("HIDDEN_COMPARE_OK " + tostring(edge));
+    love.event.quit();
+}
+
+# ---------------------------------------------------------------- callbacks
+
+fn love_load() {
+    let self = {"frame": 0, "start": love.timer.getTime(), "phase": phase()};
+    if (self.phase == "verify") {
+        verify_scene();
+        verify_resize();
+        verify_error();
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+    if (self.phase == "compare") { compare_shots(); }
+    if (self.phase == "scene" || self.phase == "show") {
+        self.canvas = love.graphics.newCanvas(64, 64);
+    }
+    if (self.phase == "resize") { love.window.setMode(640, 360); }
+    return self;
+}
+
+fn love_update(dt, self) {
+    self.frame++;
+    if (self.phase == "linger") { update_linger(self); }
+    if (self.phase == "show") { update_show(self); }
+}
+
+fn love_draw(self) {
+    if (self.phase == "scene" || self.phase == "show") { draw_scene(self); }
+    if (self.phase == "resize") { draw_resize(self); }
+    if (self.phase == "error") {
+        love.graphics.setColor(255, 255, 255);
+        love.geometry.rectangle("fill", 0, 0, 100, 100);
+        if (self.frame >= 3) { error("a script error, photographed in a hidden window"); }
+    }
+}
+
+fn main() {}
