@@ -297,6 +297,10 @@ set(BOX2D_LIBRARIES box2d)
 # The run-time GLSL to MSL shader translator (CLOVE_SHADERXC).
 include(cmake/shaderxc.cmake)
 
+# The OpenGL backend and its test driver (CLOVE_GFX_GL), EXCLUDE_FROM_ALL until
+# phase 0b-c links it into clove.
+include(cmake/gfx_gl.cmake)
+
 # ----------------------------------------------------------------------------
 # Targets
 # ----------------------------------------------------------------------------
