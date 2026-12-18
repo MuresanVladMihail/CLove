@@ -8,12 +8,15 @@ version 0.8.0 not yet released
 	builds now take OpenGL from libGL.so.1 alone (OpenGL_GL_PREFERENCE
 	LEGACY in CMakeLists.txt, and glew_s linked to it), which every desktop
 	Linux with OpenGL has; GLX, EGL and Wayland contexts work through it as
-	before. A Clang build also needed libGLU.so.1, libSM, libICE and
-	libXext, none of which CLove calls; it no longer does.
+	before. A Clang build also needed libGLX.so.0, libGLU.so.1, libSM,
+	libICE, libXext, libXxf86vm, libXrandr and libXi, with or without
+	libOpenGL.so on the build machine, none of which CLove calls (SDL
+	opens X11 itself); CMakeLists.txt no longer links them.
 	tests/linux_libs/check.sh reads the built clove's NEEDED entries and
-	fails on libOpenGL.so.0, libGLX.so.0 or libGLU.so.1, or without
-	libGL.so.1; tools/check.sh and the lua CI job run it on every Linux
-	build. Windows and macOS link as before.
+	fails on any library but libGL.so.1, the C library and its parts, zlib
+	and the C++ runtime, or without libGL.so.1. It runs on every Linux
+	build tools/check.sh and tests/golden/run_golden.sh make, and on the
+	lua CI job's build. Windows and macOS link as before.
 * added: iOS (iPhone and iPad), tested in the iOS Simulator only: not yet on
 	a device, nothing signed. The same CMakeLists.txt builds it
 	(CMAKE_SYSTEM_NAME=iOS, Xcode generator), with the game inside the app;

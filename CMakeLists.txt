@@ -224,7 +224,13 @@ elseif(UNIX)
         "-Wl,-rpath=$ORIGIN,--as-needed,--allow-multiple-definition,--build-id")
 
     # dl is linked as a library (CMAKE_DL_LIBS) below, not as a compile flag.
-    set(OS_SPECIFIC_LIBRARIES pthread Xxf86vm X11 Xrandr Xi ${CMAKE_DL_LIBS})
+    # No X11 libraries: CLove calls none, and SDL loads libX11, libXrandr,
+    # libXi and the rest itself at run time (SDL_X11_SHARED; where it cannot,
+    # SDL3-static links them on its own). Linked here, a Clang build needed
+    # libXxf86vm, libXrandr and libXi to start, which libGL does not bring
+    # along; GCC with --as-needed dropped them. tests/linux_libs/check.sh
+    # checks what the built clove needs.
+    set(OS_SPECIFIC_LIBRARIES pthread ${CMAKE_DL_LIBS})
     set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
     set(CMAKE_INSTALL_RPATH "install")
 
@@ -317,12 +323,13 @@ set(FREETYPE_LIBRARIES freetype)
 if(NOT IOS)
     add_subdirectory(src/3rdparty/glew/build/cmake)
     set(GLEW_LIBRARIES glew_s)
-    # glew's CMake links glew_s to libOpenGL + libGLX whenever they are
-    # installed, whatever OpenGL_GL_PREFERENCE says, and to X11's libraries
-    # (libXext, libSM, libICE). Ubuntu's GCC links with --as-needed and drops
-    # them, as libGL comes first; Clang keeps them all. libGL.so.1 has every
-    # GL and GLX function GLEW calls, and GLEW calls no Xlib function.
-    if(UNIX AND NOT APPLE AND OPENGL_opengl_LIBRARY AND OPENGL_gl_LIBRARY)
+    # glew's CMake links glew_s, whatever OpenGL_GL_PREFERENCE says, to
+    # libOpenGL instead of libGL where libOpenGL is installed, and to libGLX
+    # and X11's libraries (libXext, libSM, libICE) even where it is not.
+    # Ubuntu's GCC links with --as-needed and drops them, as libGL comes
+    # first; Clang keeps them all. libGL.so.1 has every GL and GLX function
+    # GLEW calls, and GLEW calls no Xlib function.
+    if(UNIX AND NOT APPLE AND OPENGL_gl_LIBRARY)
         set_property(TARGET glew_s PROPERTY INTERFACE_LINK_LIBRARIES ${OPENGL_gl_LIBRARY})
     endif()
 endif()

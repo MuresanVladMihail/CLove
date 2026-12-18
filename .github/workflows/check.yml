@@ -174,7 +174,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libasound2-dev xvfb xauth
       - run: cmake -S . -B build/lua -DUSE_LUA=ON -DUSE_FH=OFF -DCLOVE_3D=OFF -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build/lua --target clove -j 4
-      - name: OpenGL comes from libGL.so.1, not libOpenGL.so.0
+      - name: The clove needs libGL.so.1 and the C library, nothing else
         run: sh tests/linux_libs/check.sh build/lua/clove
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tests/lua/run.sh build/lua/clove
 

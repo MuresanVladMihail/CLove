@@ -150,10 +150,12 @@ silent, every source loading and none playing, where a stream used to crash
 it.
 
 On Linux, `tools/check.sh` runs `tests/linux_libs/check.sh` right after its
-build (the lua CI job on its own build too): from the clove binary's ELF
-NEEDED entries, OpenGL must come from `libGL.so.1` alone, which every desktop
-Linux with OpenGL has, and not from GLVND's `libOpenGL.so.0` (a package of its
-own that many systems lack), `libGLX.so.0` or `libGLU.so.1`. It runs nothing.
+build, and so do `tests/golden/run_golden.sh` and the lua CI job on theirs:
+every one of the clove binary's ELF NEEDED entries must be on its list, which
+is `libGL.so.1` (every desktop Linux with OpenGL has it, and the clove must
+need it), the C library and its parts, zlib and the C++ runtime. GLVND's
+`libOpenGL.so.0` (a package of its own that many systems lack), `libGLX.so.0`,
+`libGLU.so.1`, `libEGL.so.1` or X11's libraries fail it. It runs nothing.
 
 The A* core is plain C with no engine around it, so it has a test of its own:
 `sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds
