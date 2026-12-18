@@ -1,16 +1,8 @@
 stb_image, stb_image_write, stb_vorbis (src/include) -- Sean Barrett and contributors
 
-stb_image v2.06:
-   This software is in the public domain. Where that dedication is not
-   recognized, you are granted a perpetual, irrevocable license to copy
-   and modify this file however you want.
-
-stb_image_write v1.02: dual-licensed to the public domain and under a
-perpetual, irrevocable license to copy, modify, publish and distribute
-(see the LICENSE section at the end of src/include/stb_image_write.h).
-
-stb_vorbis v1.25: dual-licensed, MIT or public domain (the LICENSE section at
-the end of src/include/stb_vorbis.c):
+stb_image v2.34 (src/include/stb_image.c, upstream's stb_image.h),
+stb_image_write v1.19 and stb_vorbis v1.25 are each dual-licensed, MIT or
+public domain (the LICENSE section at the end of each file):
 
    This software is available under 2 licenses -- choose whichever you prefer.
    ALTERNATIVE A - MIT License
