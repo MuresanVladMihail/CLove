@@ -43,6 +43,17 @@ export CLOVE_NO_ERROR_SCREEN=1 CLOVE_SCREENSHOT_FRAME=600 CLOVE_SCREENSHOT="$bin
 sh tests/run_tests.sh "$bin"
 (cd tests/input && CLOVE_TEST_INPUT=buttons "$bin") > "$build/input.log"
 grep CLOVE_TEST_OK "$build/input.log"
+# Touch and the app lifecycle (iOS), driven by the same fixture. The plain
+# suite above runs these tests with no events; here they get them.
+for scenario in touch:test_touch_events lifecycle:test_lifecycle_background \
+                terminate:test_lifecycle_terminate; do
+    name=${scenario%%:*}
+    dir="$build/input-$name"
+    rm -rf "$dir" && mkdir -p "$dir"
+    cp "tests/fh/${scenario#*:}.fh" "$dir/main.fh"
+    (cd "$dir" && CLOVE_TEST_INPUT="$name" "$bin") > "$dir.log"
+    grep CLOVE_TEST_OK "$dir.log"
+done
 (cd tests/audio_device && SDL_AUDIO_DRIVER=dummy CLOVE_TEST_INPUT=audio-format "$bin") > "$build/audio_device.log"
 grep CLOVE_TEST_OK "$build/audio_device.log"
 (cd tests/bench_api && "$bin")
