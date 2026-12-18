@@ -7,83 +7,855 @@
 #   under the terms of the MIT license. See LICENSE.md for details.
 */
 
-/* Resource cases: worker B (metal_buffer.m, metal_texture.m). */
+/* Resource cases: worker B (metal_backend.m sections 5 and 6): buffers and
+ * the ring, stream_alloc, texture writes in GL order, formats, mipmaps,
+ * samplers and deferred frees. Every case checks the pixels and the counters
+ * of the path it means to take (writes.*, buffer_renames, ...). */
 #include "harness.h"
 
-/* One vertex buffer rewritten three times in a frame, a draw after each:
- * every draw shows its own data (docs 5.6, golden `batch`). */
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* ---- shared helpers --------------------------------------------------------- */
+
+/* Vertices of a quad drawn as a triangle strip. */
+enum { QUAD = 4 };
+static const float UNIT[QUAD][2] = {{0, 0}, {1.0f, 0}, {0, 1.0f}, {1.0f, 1.0f}};
+
+/* The model matrix's translation, and textureRect's scale. */
+enum { MODEL_TX = 12, MODEL_TY = 13, RECT_SCALE_U = 2 };
+
+/* Room for one check's text. */
+enum { LINE = 128 };
+
+static const float BLACK[GT_RGBA] = {0, 0, 0, 1.0f};
+static const float WHITE[GT_RGBA] = {1.0f, 1.0f, 1.0f, 1.0f};
+static const float RED[GT_RGBA] = {1.0f, 0, 0, 1.0f};
+static const float GREEN[GT_RGBA] = {0, 1.0f, 0, 1.0f};
+static const float BLUE[GT_RGBA] = {0, 0, 1.0f, 1.0f};
+static const float YELLOW[GT_RGBA] = {1.0f, 1.0f, 0, 1.0f};
+static const float MAGENTA[GT_RGBA] = {1.0f, 0, 1.0f, 1.0f};
+
+static const unsigned char TEXEL_BLACK[GT_RGBA] = {0, 0, 0, 255};
+static const unsigned char TEXEL_WHITE[GT_RGBA] = {255, 255, 255, 255};
+static const unsigned char TEXEL_RED[GT_RGBA] = {255, 0, 0, 255};
+static const unsigned char TEXEL_BLUE[GT_RGBA] = {0, 0, 255, 255};
+
+/* The quad (x, y, w, h) with uv 0..1 and one colour. */
+static void quad(clove_gfx_vertex_2d v[QUAD], float x, float y, float w, float h,
+                 const float rgba[GT_RGBA]) {
+    for (int i = 0; i < QUAD; i++) {
+        v[i].pos[0] = x + UNIT[i][0] * w;
+        v[i].pos[1] = y + UNIT[i][1] * h;
+        v[i].uv[0] = UNIT[i][0];
+        v[i].uv[1] = UNIT[i][1];
+        memcpy(v[i].color, rgba, sizeof v[i].color);
+    }
+}
+
+/* Begins a frame with `target` bound (w x h) and cleared to black. */
+static void frame_begin(gfx_test *t, clove_gfx_target *target, int w, int h) {
+    t->gfx->begin_frame();
+    gt_bind(t, target, w, h);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, BLACK, 1.0f);
+}
+
+/* Ends the frame offscreen and reads all of the screen. */
+static bool frame_read(gfx_test *t) {
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    return gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height);
+}
+
+/* Built-ins for the bound target, the model moved by (x, y), the unit quad
+ * scaled by (w, h) and the uv's u scaled by su. */
+static void builtins(const gfx_test *t, clove_gfx_builtins *b, float x, float y, float w, float h,
+                     float su) {
+    gt_builtins(t, b);
+    b->model[MODEL_TX] = x;
+    b->model[MODEL_TY] = y;
+    b->size[0] = w;
+    b->size[1] = h;
+    b->texture_rect[RECT_SCALE_U] = su;
+}
+
+/* One strip of QUAD vertices from (buffer, offset) with `shader`. */
+static void draw(gfx_test *t, clove_gfx_shader *shader, clove_gfx_buffer *buffer, size_t offset,
+                 clove_gfx_texture *texture, const clove_gfx_builtins *b) {
+    clove_gfx_draw d = {0};
+    d.primitive = CLOVE_GFX_TRIANGLE_STRIP;
+    d.layout = CLOVE_GFX_LAYOUT_2D;
+    d.vertex_buffer = buffer;
+    d.vertex_offset = offset;
+    d.index_type = CLOVE_GFX_INDEX_NONE;
+    d.count = QUAD;
+    d.texture = texture;
+    d.builtins = b;
+    d.line_width = 1.0f;
+    t->gfx->shader_use(shader);
+    t->gfx->draw(&d);
+}
+
+/* Draws the quad held by `buffer` at `offset` with t->plain, moved by (x, y). */
+static void draw_buffer(gfx_test *t, clove_gfx_buffer *buffer, size_t offset, float x, float y) {
+    clove_gfx_builtins b;
+    builtins(t, &b, x, y, 1.0f, 1.0f, 1.0f);
+    draw(t, t->plain, buffer, offset, NULL, &b);
+}
+
+/* Draws `texture` over (x, y, w, h) with t->image, the uv's u scaled by su. */
+static void draw_texture(gfx_test *t, clove_gfx_texture *texture, float x, float y, float w,
+                         float h, float su) {
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_buffer *buffer = NULL;
+    size_t offset = 0;
+    clove_gfx_builtins b;
+    void *memory = t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, sizeof v, &buffer, &offset);
+    if (!gt_check(t, memory != NULL, "stream_alloc for a textured quad")) {
+        return;
+    }
+    quad(v, 0, 0, 1.0f, 1.0f, WHITE);
+    memcpy(memory, v, sizeof v);
+    builtins(t, &b, x, y, w, h, su);
+    draw(t, t->image, buffer, offset, texture, &b);
+}
+
+/* Probes (x, y) of the last read against a float colour. */
+static bool probe(gfx_test *t, int x, int y, const float rgba[GT_RGBA], const char *what) {
+    unsigned char bytes[GT_RGBA];
+    gt_bytes(rgba, bytes);
+    return gt_expect(t, x, y, bytes, GT_EXACT, what);
+}
+
+/* A counter must equal `want`. */
+static bool counter(gfx_test *t, const char *name, int64_t want) {
+    char line[LINE];
+    int64_t got = clove_gfx_metal_stat(name);
+    snprintf(line, sizeof line, "%s = %lld (want %lld)", name, (long long)got, (long long)want);
+    return gt_check(t, got == want, line);
+}
+
+/* A texture of w x h in `format` from `pixels` (NULL: undefined). */
+static clove_gfx_texture *texture(gfx_test *t, int w, int h, clove_gfx_format format,
+                                  const void *pixels, bool mipmaps) {
+    clove_gfx_texture_desc desc = {w, h, format, mipmaps, false, pixels};
+    clove_gfx_texture *made = t->gfx->texture_new(&desc);
+    gt_check(t, made != NULL, "texture_new");
+    return made;
+}
+
+/* A canvas of side x side: its colour texture (filled from rgba, or
+ * undefined) and target. */
+static clove_gfx_target *canvas(gfx_test *t, int side, const void *rgba,
+                                clove_gfx_texture **color) {
+    clove_gfx_texture_desc desc = {side, side, CLOVE_GFX_FORMAT_RGBA8, false, true, rgba};
+    *color = t->gfx->texture_new(&desc);
+    clove_gfx_target *target = *color ? t->gfx->target_new(*color, false) : NULL;
+    gt_check(t, target != NULL, "a canvas");
+    return target;
+}
+
+/* Sets a texture's sampler: filter (min and mag), mip filter, wrap. */
+static void sampler(gfx_test *t, clove_gfx_texture *texture, clove_gfx_filter filter,
+                    clove_gfx_mip_filter mip, clove_gfx_wrap wrap) {
+    clove_gfx_sampler s = {filter, filter, mip, wrap, wrap, 1.0f, 0};
+    t->gfx->texture_sampler(texture, &s);
+}
+
+/* ---- buffers ------------------------------------------------------------------ */
+
+/* One buffer of `usage` written three times in a frame, a draw after each:
+ * red in place, green with DISCARD (renamed), then only the colours blue with
+ * KEEP (renamed once; the positions survive). */
+static void rename_run(gfx_test *t, clove_gfx_usage usage) {
+    enum { SIDE = 80, STEP = 100, MID = 40 };
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_buffer *b = t->gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, usage, sizeof v, NULL);
+    if (!gt_check(t, b != NULL, "buffer_new")) {
+        return;
+    }
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    quad(v, 0, 0, SIDE, SIDE, RED);
+    t->gfx->buffer_write(b, 0, v, sizeof v, CLOVE_GFX_WRITE_KEEP);
+    draw_buffer(t, b, 0, 0, 0);
+    quad(v, 0, 0, SIDE, SIDE, GREEN);
+    t->gfx->buffer_write(b, 0, v, sizeof v, CLOVE_GFX_WRITE_DISCARD);
+    draw_buffer(t, b, 0, STEP, 0);
+    for (size_t i = 0; i < QUAD; i++) {
+        size_t at = i * sizeof v[0] + offsetof(clove_gfx_vertex_2d, color);
+        t->gfx->buffer_write(b, at, BLUE, sizeof v[0].color, CLOVE_GFX_WRITE_KEEP);
+    }
+    draw_buffer(t, b, 0, STEP * 2, 0);
+    t->gfx->buffer_free(b);
+    frame_read(t);
+    probe(t, MID, MID, RED, "the first draw keeps the first data");
+    probe(t, STEP + MID, MID, GREEN, "the second draw keeps the second data");
+    probe(t, STEP * 2 + MID, MID, BLUE, "the third draw: new colours, kept positions");
+    counter(t, "last.buffer_renames", 2);
+}
+
 static bool test_buffer_rename(gfx_test *t) {
-    return gt_todo(t, "DYNAMIC buffer of 4 vertices; frame: write a red quad at x=0, draw; "
-                      "write green at x=100, draw; write blue at x=200 with KEEP over only "
-                      "the colours, draw; read: red, green, blue quads at their places; "
-                      "buffer_renames == 2 (the first write is in place); same with "
-                      "STATIC; then DISCARD");
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    rename_run(t, CLOVE_GFX_USAGE_DYNAMIC);
+    gt_png(t, "dynamic");
+    rename_run(t, CLOVE_GFX_USAGE_STATIC);
+    gt_png(t, "static");
+    rename_run(t, CLOVE_GFX_USAGE_STREAM);
+    return true;
 }
 
-/* Ring regions are reused after CLOVE_GFX_FRAMES_IN_FLIGHT frames, and a
- * buffer left unwritten survives the rewind (evacuated, not recycled). */
+/* ring_reuse: six frames, each read back. X is renamed into the ring in
+ * frame 1 and drawn every frame; Z likewise but drawn again only in frame 5
+ * (evacuated at frame 4's rewind of frame 1's slot); Y is rewritten every
+ * frame; a stream quad every frame. */
+enum { REUSE_FRAMES = 6, REUSE_SIDE = 60, REUSE_STEP = 100, REUSE_MID = 30, REUSE_Z_FRAME = 5 };
+
+typedef struct {
+    clove_gfx_buffer *x;
+    clove_gfx_buffer *y;
+    clove_gfx_buffer *z;
+} reuse_buffers;
+
+static const float *reuse_colour(int frame) {
+    static const float *const COLOURS[] = {RED, GREEN, BLUE, YELLOW, MAGENTA, WHITE};
+    return COLOURS[frame % REUSE_FRAMES];
+}
+
+/* Draws `b` (dedicated, idle), then rewrites it with `rgba`: busy, so it is
+ * renamed into this frame's ring. */
+static void reuse_into_ring(gfx_test *t, clove_gfx_buffer *b, const float rgba[GT_RGBA]) {
+    clove_gfx_vertex_2d v[QUAD];
+    draw_buffer(t, b, 0, 0, 0);
+    quad(v, 0, 0, REUSE_SIDE, REUSE_SIDE, rgba);
+    t->gfx->buffer_write(b, 0, v, sizeof v, CLOVE_GFX_WRITE_DISCARD);
+}
+
+static void reuse_frame(gfx_test *t, const reuse_buffers *r, int frame) {
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_buffer *stream = NULL;
+    size_t offset = 0;
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    if (frame == 1) {
+        reuse_into_ring(t, r->x, MAGENTA);
+        reuse_into_ring(t, r->z, YELLOW);
+    }
+    draw_buffer(t, r->x, 0, 0, REUSE_STEP);
+    quad(v, 0, 0, REUSE_SIDE, REUSE_SIDE, reuse_colour(frame));
+    t->gfx->buffer_write(r->y, 0, v, sizeof v, CLOVE_GFX_WRITE_KEEP);
+    draw_buffer(t, r->y, 0, REUSE_STEP, REUSE_STEP);
+    void *memory = t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, sizeof v, &stream, &offset);
+    if (gt_check(t, memory != NULL, "stream_alloc")) {
+        memcpy(memory, v, sizeof v);
+        draw_buffer(t, stream, offset, REUSE_STEP * 2, REUSE_STEP);
+    }
+    if (frame == REUSE_Z_FRAME) {
+        draw_buffer(t, r->z, 0, REUSE_STEP * GT_RGBA, REUSE_STEP);
+    }
+    frame_read(t);
+}
+
+static void reuse_probe(gfx_test *t, int frame, int64_t *evacuations) {
+    enum { Y = REUSE_STEP + REUSE_MID, AFTER_RING_FILLS = 3 };
+    probe(t, REUSE_MID, Y, MAGENTA, "X keeps frame 1's data");
+    probe(t, REUSE_STEP + REUSE_MID, Y, reuse_colour(frame), "Y shows this frame's data");
+    probe(t, REUSE_STEP * 2 + REUSE_MID, Y, reuse_colour(frame), "the stream quad, this frame's");
+    if (frame == REUSE_Z_FRAME) {
+        probe(t, REUSE_STEP * GT_RGBA + REUSE_MID, Y, YELLOW, "Z, evacuated, keeps frame 1's");
+    }
+    if (frame > AFTER_RING_FILLS) {
+        counter(t, "last.ring_grows", 0);
+    }
+    *evacuations += clove_gfx_metal_stat("last.buffer_evacuations");
+}
+
 static bool test_ring_reuse(gfx_test *t) {
-    return gt_todo(t, "6 frames; buffer X written in frame 1 only, drawn every frame; buffer Y "
-                      "rewritten every frame with that frame's colour; stream_alloc quads "
-                      "every frame; read each frame: X keeps frame 1's data in frames 4-6 "
-                      "(buffer_evacuations >= 1), Y and the stream quads show this frame's; "
-                      "ring_grows is 0 after frame 3 with a 1 MiB ring");
+    enum { REWIND_FRAME = 4, MOVES = 3 };
+    clove_gfx_vertex_2d v[QUAD];
+    reuse_buffers r;
+    int64_t evacuations = 0;
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    quad(v, 0, 0, REUSE_SIDE, REUSE_SIDE, BLACK);
+    r.x = t->gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, CLOVE_GFX_USAGE_DYNAMIC, sizeof v, v);
+    r.y = t->gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, CLOVE_GFX_USAGE_DYNAMIC, sizeof v, v);
+    r.z = t->gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, CLOVE_GFX_USAGE_DYNAMIC, sizeof v, v);
+    if (!gt_check(t, r.x && r.y && r.z, "three buffers")) {
+        return false;
+    }
+    for (int frame = 1; frame <= REUSE_FRAMES; frame++) {
+        reuse_frame(t, &r, frame);
+        reuse_probe(t, frame, &evacuations);
+        if (frame == REWIND_FRAME) {
+            gt_check(t, clove_gfx_metal_stat("last.buffer_evacuations") >= 1,
+                     "frame 4's rewind evacuates Z");
+        }
+    }
+    gt_png(t, NULL);
+    gt_check(t, evacuations >= MOVES, "X moved twice (forward, dedicated), Z evacuated");
+    t->gfx->buffer_free(r.x);
+    t->gfx->buffer_free(r.y);
+    t->gfx->buffer_free(r.z);
+    return true;
 }
 
-/* stream_alloc: 256-aligned offsets, valid until end_frame, big requests. */
+/* buffer_across_frames: a buffer renamed into frame F's ring region and
+ * drawn, not rewritten, in F+1 and F+2; F+3 and later fill the start of the
+ * ring with yellow quads, which reuses F's slot while F+1 and F+2 may still
+ * be on the GPU. Every frame runs a slow shader over a canvas, then draws the
+ * buffer into the same pass at a spot of its own; read once at the end. Had
+ * F+1 or F+2 bound F's region (the bug this guards), their quads could be
+ * yellow -- on an immediate-mode GPU. Apple's tile-based GPUs fetch a pass's
+ * vertices soon after commit, before the fill, so there the counters are
+ * what fails: F+1 must copy the buffer forward, F+2 move it to its own. */
+enum { ACROSS_FRAMES = 6, ACROSS_SIDE = 32, ACROSS_STEP = 40, ACROSS_HEAVY = 1024 };
+enum { ACROSS_FILL = 1 << 18, ACROSS_FIRST_FILL = 3, ACROSS_SLOW_TOP = 64 };
+
+static const char SLOW_EFFECT[] =
+    "vec4 effect(vec4 color, Image image, vec2 texture_coords, vec2 screen_cords ) {\n"
+    "  float a = texture_coords.x;\n"
+    "  for (int i = 0; i < 3000; i++) { a = sin(a * 1.0001 + texture_coords.y); }\n"
+    "  return vec4(a, a, a, 1.0);\n"
+    "}\n";
+
+typedef struct {
+    clove_gfx_buffer *b;
+    clove_gfx_shader *slow;
+    clove_gfx_texture *color;
+    clove_gfx_target *target;
+    int64_t evacuations[ACROSS_FRAMES];
+} across;
+
+static bool across_make(gfx_test *t, across *a) {
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_LOVE_2D, NULL, SLOW_EFFECT, NULL};
+    clove_gfx_reflection reflection;
+    memset(a, 0, sizeof *a);
+    quad(v, 0, 0, ACROSS_SIDE, ACROSS_SIDE, BLACK);
+    a->b = t->gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, CLOVE_GFX_USAGE_DYNAMIC, sizeof v, v);
+    a->slow = t->gfx->shader_new(&desc, &reflection, NULL);
+    a->target = canvas(t, ACROSS_HEAVY, NULL, &a->color);
+    return gt_check(t, a->b && a->slow && a->target, "a buffer, a slow shader, a canvas");
+}
+
+/* Overwrites the start of this frame's ring with yellow quads. */
+static void across_fill(gfx_test *t) {
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_buffer *buffer = NULL;
+    size_t offset = 0;
+    unsigned char *memory =
+        t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, ACROSS_FILL, &buffer, &offset);
+    if (!gt_check(t, memory != NULL, "stream_alloc of the fill")) {
+        return;
+    }
+    quad(v, 0, 0, ACROSS_SIDE, ACROSS_SIDE, YELLOW);
+    for (size_t at = 0; at + sizeof v <= ACROSS_FILL; at += sizeof v) {
+        memcpy(memory + at, v, sizeof v);
+    }
+}
+
+static void across_frame(gfx_test *t, across *a, int frame) {
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_builtins b;
+    t->gfx->begin_frame();
+    if (frame >= ACROSS_FIRST_FILL) {
+        across_fill(t);
+    }
+    gt_bind(t, a->target, ACROSS_HEAVY, ACROSS_HEAVY);
+    builtins(t, &b, 0, ACROSS_SLOW_TOP, ACROSS_HEAVY, ACROSS_HEAVY - ACROSS_SLOW_TOP, 1.0f);
+    quad(v, 0, 0, 1.0f, 1.0f, WHITE);
+    clove_gfx_buffer *unit = NULL;
+    size_t offset = 0;
+    void *memory = t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, sizeof v, &unit, &offset);
+    if (gt_check(t, memory != NULL, "stream_alloc of the slow quad")) {
+        memcpy(memory, v, sizeof v);
+        draw(t, a->slow, unit, offset, NULL, &b);
+    }
+    if (frame == 0) {
+        draw_buffer(t, a->b, 0, 0, ACROSS_SLOW_TOP);
+        quad(v, 0, 0, ACROSS_SIDE, ACROSS_SIDE, MAGENTA);
+        t->gfx->buffer_write(a->b, 0, v, sizeof v, CLOVE_GFX_WRITE_DISCARD);
+    }
+    draw_buffer(t, a->b, 0, (float)(frame * ACROSS_STEP), 0);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    a->evacuations[frame] = clove_gfx_metal_stat("last.buffer_evacuations");
+}
+
+static bool test_buffer_across_frames(gfx_test *t) {
+    enum { MID = ACROSS_SIDE / 2 };
+    char what[LINE];
+    across a;
+    if (!gt_shaders(t) || !across_make(t, &a)) {
+        return false;
+    }
+    for (int frame = 0; frame < ACROSS_FRAMES; frame++) {
+        across_frame(t, &a, frame);
+    }
+    gt_read(t, a.target, ACROSS_HEAVY, ACROSS_HEAVY);
+    for (int frame = 0; frame < ACROSS_FRAMES; frame++) {
+        snprintf(what, sizeof what, "frame F+%d draws the buffer's own data", frame);
+        probe(t, frame * ACROSS_STEP + MID, MID, MAGENTA, what);
+    }
+    gt_check(t, a.evacuations[1] == 1, "F+1 copies the buffer forward (1 evacuation)");
+    gt_check(t, a.evacuations[2] == 1, "F+2 moves it into dedicated storage (1 evacuation)");
+    t->gfx->target_free(a.target);
+    t->gfx->texture_free(a.color);
+    t->gfx->shader_free(a.slow);
+    t->gfx->buffer_free(a.b);
+    return true;
+}
+
+/* stream_alloc: aligned offsets, many odd sizes, one bigger than a chunk,
+ * NULL outside a frame. */
+enum { STREAM_COUNT = 100, STREAM_BASE = 129, STREAM_ODD = 37, STREAM_CELL = 16 };
+enum { STREAM_COLUMNS = 25, STREAM_BIG = 3 << 20, STREAM_BIG_Y = 200 };
+
+static bool stream_cells(gfx_test *t) {
+    bool aligned = true;
+    for (int i = 0; i < STREAM_COUNT; i++) {
+        clove_gfx_vertex_2d v[QUAD];
+        clove_gfx_buffer *buffer = NULL;
+        size_t offset = 1;
+        size_t size = STREAM_BASE + (size_t)i * STREAM_ODD;
+        void *memory = t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, size, &buffer, &offset);
+        if (!gt_check(t, memory != NULL, "stream_alloc of an odd size")) {
+            return false;
+        }
+        aligned = aligned && offset % CLOVE_GFX_RING_ALIGNMENT == 0;
+        float x = (float)(i % STREAM_COLUMNS * STREAM_CELL);
+        float y = (float)(i / STREAM_COLUMNS * STREAM_CELL);
+        quad(v, x, y, STREAM_CELL / 2, STREAM_CELL / 2, i % 2 ? GREEN : RED);
+        memcpy(memory, v, sizeof v);
+        draw_buffer(t, buffer, offset, 0, 0);
+    }
+    return gt_check(t, aligned, "every offset is a multiple of CLOVE_GFX_RING_ALIGNMENT");
+}
+
+/* One allocation bigger than the first chunk, its quad at its far end. */
+static void stream_big(gfx_test *t) {
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_buffer *buffer = NULL;
+    size_t offset = 1;
+    unsigned char *memory =
+        t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, STREAM_BIG, &buffer, &offset);
+    if (!gt_check(t, memory != NULL, "a 3 MiB stream_alloc")) {
+        return;
+    }
+    gt_check(t, offset % CLOVE_GFX_RING_ALIGNMENT == 0, "its offset is aligned");
+    gt_check(t, clove_gfx_metal_stat("ring_grows") >= 1, "it grew the ring");
+    quad(v, 0, STREAM_BIG_Y, STREAM_CELL, STREAM_CELL, BLUE);
+    memcpy(memory + STREAM_BIG - sizeof v, v, sizeof v);
+    draw_buffer(t, buffer, offset + STREAM_BIG - sizeof v, 0, 0);
+}
+
 static bool test_stream_alloc(gfx_test *t) {
-    return gt_todo(t, "offsets % CLOVE_GFX_RING_ALIGNMENT == 0; 100 allocations of odd sizes "
-                      "draw correct quads; one allocation of 3 MiB (> the first chunk) works "
-                      "and grows the ring; NULL outside a frame");
+    enum { LAST = STREAM_COUNT - 1, QUARTER = STREAM_CELL / GT_RGBA };
+    clove_gfx_buffer *buffer = NULL;
+    size_t offset = 0;
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    gt_check(t, !t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, STREAM_BASE, &buffer, &offset),
+             "NULL before the first frame");
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    stream_cells(t);
+    stream_big(t);
+    frame_read(t);
+    gt_png(t, NULL);
+    probe(t, QUARTER, QUARTER, RED, "cell 0");
+    probe(t, STREAM_CELL + QUARTER, QUARTER, GREEN, "cell 1");
+    probe(t, LAST % STREAM_COLUMNS * STREAM_CELL + QUARTER,
+          LAST / STREAM_COLUMNS * STREAM_CELL + QUARTER, GREEN, "cell 99");
+    probe(t, QUARTER, STREAM_BIG_Y + QUARTER, BLUE, "the end of the 3 MiB allocation");
+    gt_check(t, !t->gfx->stream_alloc(CLOVE_GFX_BUFFER_VERTEX, STREAM_BASE, &buffer, &offset),
+             "NULL after end_frame");
+    return true;
 }
 
-/* A texture written after a draw sampled it: the earlier draw keeps the old
- * texels (docs 5.6, goldens `fonts`, `images`). */
+/* ---- texture writes ------------------------------------------------------------ */
+
+enum { TEX = 4, TEX_DRAWN = 40, TEX_STEP = 100, TEX_IN = 5, TEX_OUT = 35, CORNER = 2 };
+
+/* side x side texels of one colour. */
+static void fill(unsigned char *pixels, int count, const unsigned char rgba[GT_RGBA]) {
+    for (int i = 0; i < count; i++) {
+        memcpy(pixels + (size_t)i * GT_RGBA, rgba, GT_RGBA);
+    }
+}
+
+/* INSTREAM: a write into texels an earlier draw of this frame sampled. */
+static void write_instream(gfx_test *t) {
+    unsigned char blue[TEX * TEX * GT_RGBA];
+    unsigned char white[CORNER * CORNER * GT_RGBA];
+    const clove_gfx_rect corner = {0, 0, CORNER, CORNER};
+    fill(blue, TEX * TEX, TEXEL_BLUE);
+    fill(white, CORNER * CORNER, TEXEL_WHITE);
+    clove_gfx_texture *tex = texture(t, TEX, TEX, CLOVE_GFX_FORMAT_RGBA8, blue, false);
+    sampler(t, tex, CLOVE_GFX_FILTER_NEAREST, CLOVE_GFX_MIP_NONE, CLOVE_GFX_WRAP_CLAMP);
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    draw_texture(t, tex, 0, 0, TEX_DRAWN, TEX_DRAWN, 1.0f);
+    t->gfx->texture_write(tex, &corner, white);
+    draw_texture(t, tex, TEX_STEP, 0, TEX_DRAWN, TEX_DRAWN, 1.0f);
+    t->gfx->texture_free(tex);
+    frame_read(t);
+    gt_png(t, "instream");
+    probe(t, TEX_IN, TEX_IN, BLUE, "the draw before the write: old texels");
+    probe(t, TEX_STEP + TEX_IN, TEX_IN, WHITE, "the draw after it: the new corner");
+    probe(t, TEX_STEP + TEX_OUT, TEX_OUT, BLUE, "the draw after it: the rest kept");
+    counter(t, "last.writes.direct", 1);
+    counter(t, "last.writes.instream", 1);
+    counter(t, "last.breaks", 1);
+}
+
+/* RENAME: whole rewrites of a texture a draw of this frame used, twice. */
+static void write_rename(gfx_test *t) {
+    unsigned char texels[TEX * TEX * GT_RGBA];
+    fill(texels, TEX * TEX, TEXEL_RED);
+    clove_gfx_texture *tex = texture(t, TEX, TEX, CLOVE_GFX_FORMAT_RGBA8, texels, false);
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    draw_texture(t, tex, 0, 0, TEX_DRAWN, TEX_DRAWN, 1.0f);
+    fill(texels, TEX * TEX, TEXEL_WHITE);
+    t->gfx->texture_write(tex, NULL, texels);
+    draw_texture(t, tex, TEX_STEP, 0, TEX_DRAWN, TEX_DRAWN, 1.0f);
+    fill(texels, TEX * TEX, TEXEL_BLUE);
+    t->gfx->texture_write(tex, NULL, texels);
+    draw_texture(t, tex, TEX_STEP * 2, 0, TEX_DRAWN, TEX_DRAWN, 1.0f);
+    t->gfx->texture_free(tex);
+    frame_read(t);
+    gt_png(t, "rename");
+    probe(t, TEX_IN, TEX_IN, RED, "first draw: the first texels");
+    probe(t, TEX_STEP + TEX_IN, TEX_IN, WHITE, "second draw: the second texels");
+    probe(t, TEX_STEP * 2 + TEX_IN, TEX_IN, BLUE, "third draw: the third texels");
+    counter(t, "last.writes.rename", 2);
+    counter(t, "last.writes.instream", 0);
+    counter(t, "last.breaks", 0);
+}
+
+/* UPLOAD: a canvas's texture (never written by the CPU) filled outside a
+ * frame, then written in a frame before any use: no break. */
+static void write_upload(gfx_test *t) {
+    enum { SIDE = 8 };
+    unsigned char blue[SIDE * SIDE * GT_RGBA];
+    unsigned char white[CORNER * CORNER * GT_RGBA];
+    const clove_gfx_rect corner = {0, 0, CORNER, CORNER};
+    clove_gfx_texture *color = NULL;
+    fill(blue, SIDE * SIDE, TEXEL_BLUE);
+    fill(white, CORNER * CORNER, TEXEL_WHITE);
+    clove_gfx_target *target = canvas(t, SIDE, blue, &color);
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->texture_write(color, &corner, white);
+    sampler(t, color, CLOVE_GFX_FILTER_NEAREST, CLOVE_GFX_MIP_NONE, CLOVE_GFX_WRAP_CLAMP);
+    draw_texture(t, color, 0, 0, TEX_DRAWN, TEX_DRAWN, 1.0f);
+    t->gfx->target_free(target);
+    t->gfx->texture_free(color);
+    frame_read(t);
+    probe(t, 1, 1, WHITE, "the uploaded corner");
+    probe(t, TEX_OUT, TEX_OUT, BLUE, "the texels uploaded outside the frame");
+    counter(t, "last.writes.upload", 2);
+    counter(t, "last.breaks", 0);
+}
+
+/* A write into a canvas right after its clear (still a pending load
+ * action): it goes in-stream after the clear. */
+static void write_after_clear(gfx_test *t) {
+    enum { SIDE = 8, FAR = SIDE - 1 };
+    unsigned char white[CORNER * CORNER * GT_RGBA];
+    const clove_gfx_rect corner = {0, 0, CORNER, CORNER};
+    clove_gfx_texture *color = NULL;
+    fill(white, CORNER * CORNER, TEXEL_WHITE);
+    clove_gfx_target *target = canvas(t, SIDE, NULL, &color);
+    t->gfx->begin_frame();
+    gt_bind(t, target, SIDE, SIDE);
+    t->gfx->clear(CLOVE_GFX_CLEAR_COLOR, RED, 1.0f);
+    t->gfx->texture_write(color, &corner, white);
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    counter(t, "last.writes.instream", 1);
+    gt_read(t, target, SIDE, SIDE);
+    probe(t, 0, 0, WHITE, "the write lands after the clear");
+    probe(t, FAR, FAR, RED, "the clear around it");
+    t->gfx->target_free(target);
+    t->gfx->texture_free(color);
+}
+
 static bool test_texture_write_after_use(gfx_test *t) {
-    return gt_todo(t, "4x4 blue texture; frame: draw it at A; write a 2x2 white corner; draw at "
-                      "B; read: A all blue, B white corner + blue rest (INSTREAM path); also "
-                      "a write to a rect not yet used this frame (UPLOAD, no break), a whole "
-                      "rewrite of a busy texture twice in a frame (RENAME), a write into a "
-                      "canvas right after its pending clear (in-stream, after the clear), "
-                      "and the writes.* counters match each case");
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    write_instream(t);
+    write_rename(t);
+    write_upload(t);
+    write_after_clear(t);
+    return true;
 }
 
-/* ALPHA8 samples (1, 1, 1, r); LUMINANCE_ALPHA8 samples (l, l, l, a). */
+/* ---- formats, mipmaps, samplers ------------------------------------------------ */
+
+enum { FMT_W = 2, FMT_DRAWN_W = 20, FMT_DRAWN_H = 10, FMT_STEP = 20, FMT_LEFT = 5, FMT_RIGHT = 15 };
+
+/* Draws an ALPHA8 and a LUMINANCE_ALPHA8 texture at row `row`. */
+static void formats_draw(gfx_test *t, clove_gfx_texture *alpha, clove_gfx_texture *la, int row) {
+    float y = (float)(row * FMT_STEP * 2);
+    draw_texture(t, alpha, 0, y, FMT_DRAWN_W, FMT_DRAWN_H, 1.0f);
+    draw_texture(t, la, 0, y + FMT_STEP, FMT_DRAWN_W, FMT_DRAWN_H, 1.0f);
+}
+
+static void formats_probe(gfx_test *t, int row, const unsigned char want[FMT_W * 2][GT_RGBA]) {
+    int y = row * FMT_STEP * 2 + FMT_LEFT;
+    gt_expect(t, FMT_LEFT, y, want[0], GT_EXACT, "ALPHA8 texel 0");
+    gt_expect(t, FMT_RIGHT, y, want[1], GT_EXACT, "ALPHA8 texel 1");
+    gt_expect(t, FMT_LEFT, y + FMT_STEP, want[2], GT_EXACT, "LUMINANCE_ALPHA8 texel 0");
+    gt_expect(t, FMT_RIGHT, y + FMT_STEP, want[FMT_W + 1], GT_EXACT, "LUMINANCE_ALPHA8 texel 1");
+}
+
 static bool test_texture_formats(gfx_test *t) {
-    return gt_todo(t, "ALPHA8 2x1 {0, 128} and LUMINANCE_ALPHA8 2x1 {(64,255), (200,128)}, "
-                      "drawn NEAREST with REPLACE onto black: (255,255,255,0) / "
-                      "(255,255,255,128) and (64,64,64,255) / (200,200,200,128); again "
-                      "with CLOVE_METAL_NO_SWIZZLE=1 (CPU expansion), same bytes; and a "
-                      "texture_write into each format");
+    static const unsigned char A8[FMT_W] = {0, 128};
+    static const unsigned char LA8[FMT_W * 2] = {64, 255, 200, 128};
+    static const unsigned char A8_NEW[FMT_W] = {255, 64};
+    static const unsigned char LA8_NEW[FMT_W * 2] = {10, 20, 30, 40};
+    static const unsigned char WANT[FMT_W * 2][GT_RGBA] = {
+        {255, 255, 255, 0}, {255, 255, 255, 128}, {64, 64, 64, 255}, {200, 200, 200, 128}};
+    static const unsigned char WANT_NEW[FMT_W * 2][GT_RGBA] = {
+        {255, 255, 255, 255}, {255, 255, 255, 64}, {10, 10, 10, 20}, {30, 30, 30, 40}};
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    clove_gfx_texture *alpha = texture(t, FMT_W, 1, CLOVE_GFX_FORMAT_ALPHA8, A8, false);
+    clove_gfx_texture *la = texture(t, FMT_W, 1, CLOVE_GFX_FORMAT_LUMINANCE_ALPHA8, LA8, false);
+    sampler(t, alpha, CLOVE_GFX_FILTER_NEAREST, CLOVE_GFX_MIP_NONE, CLOVE_GFX_WRAP_CLAMP);
+    sampler(t, la, CLOVE_GFX_FILTER_NEAREST, CLOVE_GFX_MIP_NONE, CLOVE_GFX_WRAP_CLAMP);
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->blend(CLOVE_GFX_BLEND_REPLACE);
+    formats_draw(t, alpha, la, 0);
+    t->gfx->texture_write(alpha, NULL, A8_NEW);
+    t->gfx->texture_write(la, NULL, LA8_NEW);
+    formats_draw(t, alpha, la, 1);
+    frame_read(t);
+    gt_png(t, NULL);
+    formats_probe(t, 0, WANT);
+    formats_probe(t, 1, WANT_NEW);
+    t->gfx->texture_free(alpha);
+    t->gfx->texture_free(la);
+    return true;
 }
 
-/* Mipmaps: texture_mipmaps after a write; samplers with mip filters. */
+/* mipmaps: a 64x64 checker of single texels drawn at 4x4. */
+enum { MIP_SIDE = 64, MIP_DRAWN = 4, MIP_STEP = 10, MIP_GREY = 128, MIP_TOLERANCE = 2 };
+
+static clove_gfx_texture *mip_checker(gfx_test *t) {
+    static unsigned char texels[MIP_SIDE * MIP_SIDE * GT_RGBA];
+    for (int y = 0; y < MIP_SIDE; y++) {
+        for (int x = 0; x < MIP_SIDE; x++) {
+            memcpy(texels + ((size_t)y * MIP_SIDE + (size_t)x) * GT_RGBA,
+                   (x + y) % 2 ? TEXEL_WHITE : TEXEL_BLACK, GT_RGBA);
+        }
+    }
+    return texture(t, MIP_SIDE, MIP_SIDE, CLOVE_GFX_FORMAT_RGBA8, texels, true);
+}
+
+/* Draws the checker three times: with mips (grey), without (black or white),
+ * and after a white rewrite + texture_mipmaps in the same frame (white). */
+static void mip_frame(gfx_test *t, clove_gfx_texture *tex) {
+    static unsigned char white[MIP_SIDE * MIP_SIDE * GT_RGBA];
+    fill(white, MIP_SIDE * MIP_SIDE, TEXEL_WHITE);
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    t->gfx->texture_mipmaps(tex);
+    sampler(t, tex, CLOVE_GFX_FILTER_LINEAR, CLOVE_GFX_MIP_LINEAR, CLOVE_GFX_WRAP_CLAMP);
+    draw_texture(t, tex, 0, 0, MIP_DRAWN, MIP_DRAWN, 1.0f);
+    sampler(t, tex, CLOVE_GFX_FILTER_NEAREST, CLOVE_GFX_MIP_NONE, CLOVE_GFX_WRAP_CLAMP);
+    draw_texture(t, tex, MIP_STEP, 0, MIP_DRAWN, MIP_DRAWN, 1.0f);
+    sampler(t, tex, CLOVE_GFX_FILTER_LINEAR, CLOVE_GFX_MIP_LINEAR, CLOVE_GFX_WRAP_CLAMP);
+    t->gfx->texture_write(tex, NULL, white);
+    t->gfx->texture_mipmaps(tex);
+    draw_texture(t, tex, MIP_STEP * 2, 0, MIP_DRAWN, MIP_DRAWN, 1.0f);
+    frame_read(t);
+}
+
 static bool test_mipmaps(gfx_test *t) {
-    return gt_todo(t, "64x64 checker 1-texel black/white with mipmaps; texture_mipmaps; draw "
-                      "it at 4x4 with LINEAR/LINEAR/MIP_LINEAR: grey (~128); without the "
-                      "mip filter: not grey; rewrite level 0 white mid-frame after a draw + "
-                      "texture_mipmaps: the next draw is white, the earlier one grey");
+    static const unsigned char GREY[GT_RGBA] = {MIP_GREY, MIP_GREY, MIP_GREY, 255};
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    clove_gfx_texture *tex = mip_checker(t);
+    if (!tex) {
+        return false;
+    }
+    mip_frame(t, tex);
+    gt_png(t, NULL);
+    gt_expect(t, 1, 1, GREY, MIP_TOLERANCE, "with mips: the average, grey");
+    const unsigned char *p = t->pixels + ((size_t)1 * (size_t)t->pixels_w + MIP_STEP + 1) * GT_RGBA;
+    gt_check(t, p[0] < MIP_GREY / 2 || p[0] > MIP_GREY + MIP_GREY / 2, "without mips: not grey");
+    gt_expect(t, MIP_STEP * 2 + 1, 1, TEXEL_WHITE, GT_EXACT, "after the rewrite: white");
+    counter(t, "last.writes.direct", 1);
+    counter(t, "last.writes.upload", 1);
+    counter(t, "last.writes.instream", 2);
+    t->gfx->texture_free(tex);
+    return true;
 }
 
-/* Samplers: filter and wrap from texture_sampler, cached. */
+/* samplers: a 2x1 {black, white} texture drawn 8 and 16 pixels wide. */
+enum { SMP_W = 8, SMP_H = 4, SMP_STEP = 10, SMP_RAMP_LO = 96, SMP_RAMP_HI = 159 };
+enum { SMP_TOLERANCE = 3, SMP_WRAPPED = 9, SMP_HALF = SMP_W / 2 };
+
+static void samplers_frame(gfx_test *t, clove_gfx_texture *tex) {
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    sampler(t, tex, CLOVE_GFX_FILTER_NEAREST, CLOVE_GFX_MIP_NONE, CLOVE_GFX_WRAP_CLAMP);
+    draw_texture(t, tex, 0, 0, SMP_W, SMP_H, 1.0f);
+    sampler(t, tex, CLOVE_GFX_FILTER_LINEAR, CLOVE_GFX_MIP_NONE, CLOVE_GFX_WRAP_CLAMP);
+    draw_texture(t, tex, 0, SMP_STEP, SMP_W, SMP_H, 1.0f);
+    sampler(t, tex, CLOVE_GFX_FILTER_NEAREST, CLOVE_GFX_MIP_NONE, CLOVE_GFX_WRAP_REPEAT);
+    draw_texture(t, tex, 0, SMP_STEP * 2, SMP_W * 2, SMP_H, 2.0f);
+    sampler(t, tex, CLOVE_GFX_FILTER_NEAREST, CLOVE_GFX_MIP_NONE, CLOVE_GFX_WRAP_CLAMP);
+    draw_texture(t, tex, 0, SMP_STEP * GT_RGBA, SMP_W * 2, SMP_H, 2.0f);
+    frame_read(t);
+}
+
+/* Two textures given an equal sampler share one MTLSamplerState. */
+static void samplers_shared(gfx_test *t, clove_gfx_texture *a, clove_gfx_texture *b) {
+    enum { ANISOTROPY = 4 };
+    clove_gfx_sampler s = {CLOVE_GFX_FILTER_LINEAR,
+                           CLOVE_GFX_FILTER_NEAREST,
+                           CLOVE_GFX_MIP_NEAREST,
+                           CLOVE_GFX_WRAP_REPEAT,
+                           CLOVE_GFX_WRAP_CLAMP,
+                           ANISOTROPY,
+                           0};
+    int64_t before = clove_gfx_metal_stat("samplers");
+    t->gfx->texture_sampler(a, &s);
+    t->gfx->texture_sampler(b, &s);
+    t->gfx->texture_sampler(a, &s);
+    gt_check(t, clove_gfx_metal_stat("samplers") == before + 1,
+             "an equal sampler on two textures is built once");
+}
+
 static bool test_samplers(gfx_test *t) {
-    return gt_todo(t, "2x1 texture {black, white} drawn 4x wider: NEAREST gives a hard edge, "
-                      "LINEAR a ramp; REPEAT vs CLAMP with uv 0..2 via textureRect; two "
-                      "textures with equal samplers share one MTLSamplerState");
+    static const unsigned char TEXELS[2 * GT_RGBA] = {0, 0, 0, 255, 255, 255, 255, 255};
+    static const unsigned char RAMP_LO[GT_RGBA] = {SMP_RAMP_LO, SMP_RAMP_LO, SMP_RAMP_LO, 255};
+    static const unsigned char RAMP_HI[GT_RGBA] = {SMP_RAMP_HI, SMP_RAMP_HI, SMP_RAMP_HI, 255};
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    clove_gfx_texture *tex = texture(t, 2, 1, CLOVE_GFX_FORMAT_RGBA8, TEXELS, false);
+    clove_gfx_texture *other = texture(t, 2, 1, CLOVE_GFX_FORMAT_RGBA8, TEXELS, false);
+    samplers_frame(t, tex);
+    gt_png(t, NULL);
+    gt_expect(t, SMP_HALF - 1, 1, TEXEL_BLACK, GT_EXACT, "NEAREST: black up to the edge");
+    gt_expect(t, SMP_HALF, 1, TEXEL_WHITE, GT_EXACT, "NEAREST: white after it");
+    gt_expect(t, SMP_HALF - 1, SMP_STEP + 1, RAMP_LO, SMP_TOLERANCE, "LINEAR: a ramp (3/8)");
+    gt_expect(t, SMP_HALF, SMP_STEP + 1, RAMP_HI, SMP_TOLERANCE, "LINEAR: a ramp (5/8)");
+    gt_expect(t, SMP_WRAPPED, SMP_STEP * 2 + 1, TEXEL_BLACK, GT_EXACT, "REPEAT: black again");
+    gt_expect(t, SMP_WRAPPED, SMP_STEP * GT_RGBA + 1, TEXEL_WHITE, GT_EXACT, "CLAMP: white");
+    samplers_shared(t, tex, other);
+    t->gfx->texture_free(tex);
+    t->gfx->texture_free(other);
+    return true;
 }
 
-/* Frees are deferred: freeing what a queued frame uses is safe. */
+/* ---- deferred frees ---------------------------------------------------------- */
+
+static const char SLOT_EFFECT[] =
+    "extern Image other;\n"
+    "vec4 effect(vec4 color, Image image, vec2 texture_coords, vec2 screen_cords ) {\n"
+    "  return Texel(other, texture_coords);\n"
+    "}\n";
+
+enum { FREE_SIDE = 16, FREE_DRAWN = 40, FREE_STEP = 50, FREE_MID = 20 };
+
+/* Draws with a new texture, buffer, canvas and shader, and frees all four
+ * before end_frame. */
+static void free_in_frame(gfx_test *t) {
+    unsigned char red[FREE_SIDE * FREE_SIDE * GT_RGBA];
+    clove_gfx_vertex_2d v[QUAD];
+    clove_gfx_texture *color = NULL;
+    clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_LOVE_2D, NULL, NULL, NULL};
+    clove_gfx_reflection reflection;
+    fill(red, FREE_SIDE * FREE_SIDE, TEXEL_RED);
+    quad(v, 0, 0, FREE_SIDE, FREE_SIDE, WHITE);
+    clove_gfx_texture *tex = texture(t, FREE_SIDE, FREE_SIDE, CLOVE_GFX_FORMAT_RGBA8, red, false);
+    clove_gfx_buffer *buffer =
+        t->gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, CLOVE_GFX_USAGE_STATIC, sizeof v, v);
+    clove_gfx_target *target = canvas(t, FREE_SIDE, NULL, &color);
+    clove_gfx_shader *shader = t->gfx->shader_new(&desc, &reflection, NULL);
+    gt_check(t, buffer && shader, "a buffer and a shader");
+    frame_begin(t, target, FREE_SIDE, FREE_SIDE);
+    clove_gfx_builtins b;
+    builtins(t, &b, 0, 0, 1.0f, 1.0f, 1.0f);
+    draw(t, shader, buffer, 0, tex, &b);
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    draw_texture(t, color, 0, 0, FREE_DRAWN, FREE_DRAWN, 1.0f);
+    t->gfx->texture_free(tex);
+    t->gfx->buffer_free(buffer);
+    t->gfx->target_free(target);
+    t->gfx->texture_free(color);
+    t->gfx->shader_free(shader);
+    gt_check(t, clove_gfx_metal_stat("deferred_pending") >= 1, "frees wait for the GPU");
+    frame_read(t);
+    probe(t, FREE_MID, FREE_MID, RED, "the frame drawn with what it freed");
+}
+
+/* A shader's extra slot samples a texture that is then freed: white. */
+static void free_slot_texture(gfx_test *t) {
+    unsigned char blue[FREE_SIDE * FREE_SIDE * GT_RGBA];
+    clove_gfx_shader_desc desc = {CLOVE_GFX_SHADER_LOVE_2D, NULL, SLOT_EFFECT, NULL};
+    clove_gfx_reflection reflection;
+    fill(blue, FREE_SIDE * FREE_SIDE, TEXEL_BLUE);
+    clove_gfx_texture *tex = texture(t, FREE_SIDE, FREE_SIDE, CLOVE_GFX_FORMAT_RGBA8, blue, false);
+    clove_gfx_shader_result result = {CLOVE_GFX_SHADER_OK, NULL};
+    clove_gfx_shader *shader = t->gfx->shader_new(&desc, &reflection, &result);
+    if (!gt_check(t, shader != NULL, "a shader with an extra sampler")) {
+        printf("  shader_new: %s\n", result.log ? result.log : "(no log)");
+        free(result.log);
+        return;
+    }
+    t->gfx->shader_texture(shader, 1, tex);
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    clove_gfx_shader *image = t->image;
+    t->image = shader;
+    draw_texture(t, NULL, 0, 0, FREE_DRAWN, FREE_DRAWN, 1.0f);
+    t->gfx->texture_free(tex);
+    draw_texture(t, NULL, FREE_STEP, 0, FREE_DRAWN, FREE_DRAWN, 1.0f);
+    t->image = image;
+    frame_read(t);
+    probe(t, FREE_MID, FREE_MID, BLUE, "the slot's texture before its free");
+    probe(t, FREE_STEP + FREE_MID, FREE_MID, WHITE, "after the free the slot samples white");
+    t->gfx->shader_free(shader);
+}
+
+/* target_free of the bound canvas binds the screen. */
+static void free_bound_canvas(gfx_test *t) {
+    clove_gfx_texture *color = NULL;
+    clove_gfx_target *target = canvas(t, FREE_SIDE, NULL, &color);
+    frame_begin(t, target, FREE_SIDE, FREE_SIDE);
+    t->gfx->target_free(target);
+    gt_bind(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    gt_rect(t, 0, FREE_STEP, FREE_DRAWN, FREE_DRAWN, GREEN);
+    t->gfx->texture_free(color);
+    frame_read(t);
+    probe(t, FREE_MID, FREE_STEP + FREE_MID, GREEN, "draws after it reach the screen");
+}
+
 static bool test_deferred_free(gfx_test *t) {
-    return gt_todo(t, "frame: draw with a texture, a buffer, a canvas and a shader, free all "
-                      "four before end_frame; next frames draw fine; stat deferred_pending "
-                      "drops to 0 once those frames complete; freeing a shader slot's texture "
-                      "makes the slot sample white; target_free of the bound canvas binds "
-                      "the screen");
+    if (!gt_shaders(t)) {
+        return false;
+    }
+    free_in_frame(t);
+    free_slot_texture(t);
+    free_bound_canvas(t);
+    t->gfx->begin_frame();
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    frame_begin(t, CLOVE_GFX_SCREEN, t->width, t->height);
+    counter(t, "deferred_pending", 0);
+    t->gfx->end_frame(CLOVE_GFX_OFFSCREEN);
+    return true;
 }
 
 const gt_case gt_cases_resources[] = {
     {"buffer_rename", "B", 0, test_buffer_rename},
     {"ring_reuse", "B", 0, test_ring_reuse},
+    {"buffer_across_frames", "B", 0, test_buffer_across_frames},
     {"stream_alloc", "B", 0, test_stream_alloc},
     {"texture_write_after_use", "B", 0, test_texture_write_after_use},
     {"texture_formats", "B", 0, test_texture_formats},
