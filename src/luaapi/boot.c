@@ -21,87 +21,86 @@
 #include "boot.h"
 #include "tools.h"
 
+static void setConfDefault(lua_State *state, love_Config *config) {
 
-static void setConfDefault(lua_State* state, love_Config* config) {
+    lua_pushstring(state, "window");
+    lua_rawget(state, -2);
 
-  lua_pushstring(state, "window");
-  lua_rawget(state, -2);
+    love_Version const *version = love_getVersion();
 
-  love_Version const* version = love_getVersion();
+    lua_pushstring(state, "version");
+    lua_rawget(state, -2);
+    config->window.version = luaL_optstring(state, -1, version->strVersion);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "version");
-  lua_rawget(state, -2);
-  config->window.version = luaL_optstring(state, -1, version->strVersion);
-  lua_pop(state, 1);
+    if (strncmp(version->strVersion, config->window.version, 5) != 0)
+        printf("Warning: This application is not built for version: %s %s %s \n",
+               version->strVersion, "but:", config->window.version);
 
-  if (strncmp(version->strVersion, config->window.version, 5) != 0)
-    printf("Warning: This application is not built for version: %s %s %s \n", version->strVersion, "but:", config->window.version);
+    lua_pushstring(state, "identity");
+    lua_rawget(state, -2);
+    config->window.identity = luaL_optstring(state, -1, ".");
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "identity");
-  lua_rawget(state, -2);
-  config->window.identity = luaL_optstring(state, -1, ".");
-  lua_pop(state, 1);
+    lua_pushstring(state, "width");
+    lua_rawget(state, -2);
+    config->window.width = l_tools_optInteger(state, -1, 800);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "width");
-  lua_rawget(state, -2);
-  config->window.width = luaL_optinteger(state, -1, 800);
-  lua_pop(state, 1);
+    lua_pushstring(state, "height");
+    lua_rawget(state, -2);
+    config->window.height = l_tools_optInteger(state, -1, 600);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "height");
-  lua_rawget(state, -2);
-  config->window.height = luaL_optinteger(state, -1, 600);
-  lua_pop(state, 1);
+    lua_pushstring(state, "title");
+    lua_rawget(state, -2);
+    config->window.title = luaL_optstring(state, -1, "Untitled CLove");
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "title");
-  lua_rawget(state, -2);
-  config->window.title = luaL_optstring(state, -1, "Untitled CLove");
-  lua_pop(state, 1);
+    lua_pushstring(state, "x");
+    lua_rawget(state, -2);
+    config->window.x = l_tools_optInteger(state, -1, -1);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "x");
-  lua_rawget(state, -2);
-  config->window.x = luaL_optinteger(state, -1, -1);
-  lua_pop(state, 1);
+    lua_pushstring(state, "y");
+    lua_rawget(state, -2);
+    config->window.y = l_tools_optInteger(state, -1, -1);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "y");
-  lua_rawget(state, -2);
-  config->window.y = luaL_optinteger(state, -1, -1);
-  lua_pop(state, 1);
+    lua_pushstring(state, "vsync");
+    lua_rawget(state, -2);
+    config->window.vsync = l_tools_optBoolean(state, -1, 1);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "vsync");
-  lua_rawget(state, -2);
-  config->window.vsync = l_tools_optBoolean(state, -1, 1);
-  lua_pop(state, 1);
+    lua_pushstring(state, "minheight");
+    lua_rawget(state, -2);
+    config->window.minheight = l_tools_optInteger(state, -1, 1);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "minheight");
-  lua_rawget(state, -2);
-  config->window.minheight = luaL_optinteger(state, -1, 1);
-  lua_pop(state, 1);
+    lua_pushstring(state, "minwidth");
+    lua_rawget(state, -2);
+    config->window.minwidth = l_tools_optInteger(state, -1, 1);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "minwidth");
-  lua_rawget(state, -2);
-  config->window.minwidth = luaL_optinteger(state, -1, 1);
-  lua_pop(state, 1);
+    lua_pushstring(state, "resizable");
+    lua_rawget(state, -2);
+    config->window.resizable = l_tools_optBoolean(state, -1, 1);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "resizable");
-  lua_rawget(state, -2);
-  config->window.resizable = l_tools_optBoolean(state, -1, 1);
-  lua_pop(state, 1);
+    lua_pushstring(state, "bordless");
+    lua_rawget(state, -2);
+    config->window.bordless = l_tools_optBoolean(state, -1, 1);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "bordless");
-  lua_rawget(state, -2);
-  config->window.bordless = l_tools_optBoolean(state, -1, 1);
-  lua_pop(state, 1);
+    lua_pushstring(state, "window");
+    lua_rawget(state, -2);
+    config->window.window = l_tools_optBoolean(state, -1, 1);
+    lua_pop(state, 1);
 
-  lua_pushstring(state, "window");
-  lua_rawget(state, -2);
-  config->window.window = l_tools_optBoolean(state, -1, 1);
-  lua_pop(state, 1);
-
-  lua_pushstring(state, "stats");
-  lua_rawget(state, -2);
-  config->window.stats = l_tools_optBoolean(state, -1, 0);
-  lua_pop(state, 1);
-
+    lua_pushstring(state, "stats");
+    lua_rawget(state, -2);
+    config->window.stats = l_tools_optBoolean(state, -1, 0);
+    lua_pop(state, 1);
 }
 
 static char const bootScript[] =

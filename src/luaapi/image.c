@@ -26,7 +26,7 @@ image_ImageData *l_image_getImageData() {
 }
 
 int l_image_newImageData(lua_State *state) {
-    moduleData.imageData = (image_ImageData *) lua_newuserdata(state, sizeof(image_ImageData));
+    moduleData.imageData = (image_ImageData *)lua_newuserdata(state, sizeof(image_ImageData));
     int s1type = lua_type(state, 1);
     if (s1type == LUA_TSTRING) {
         moduleData.imageData->path = lua_tostring(state, 1);
@@ -40,8 +40,8 @@ int l_image_newImageData(lua_State *state) {
             return lua_error(state);
         }
     } else if (s1type == LUA_TNUMBER && lua_type(state, 2) == LUA_TNUMBER) {
-        image_ImageData_new_with_size(moduleData.imageData, lua_tointeger(state, 1), lua_tointeger(state, 2),
-                                      luaL_optinteger(state, 2, 4));
+        image_ImageData_new_with_size(moduleData.imageData, l_tools_toInteger(state, 1),
+                                      l_tools_toInteger(state, 2), l_tools_optInteger(state, 2, 4));
     } else {
         lua_pushstring(state, "need filename or size for imagedata");
         return lua_error(state);
@@ -97,23 +97,23 @@ static int l_image_ImageData_encode(lua_State *state) {
 }
 
 static int l_image_ImageData_setPixel(lua_State *state) {
-    image_ImageData *imagedata = (image_ImageData *) lua_touserdata(state, 1);
-    int x = lua_tointeger(state, 2);
-    int y = lua_tointeger(state, 3);
+    image_ImageData *imagedata = (image_ImageData *)lua_touserdata(state, 1);
+    int x = l_tools_toInteger(state, 2);
+    int y = l_tools_toInteger(state, 3);
     pixel p;
-    p.r = lua_tointeger(state, 4);
-    p.g = lua_tointeger(state, 5);
-    p.b = lua_tointeger(state, 6);
-    p.a = lua_tointeger(state, 7);
+    p.r = l_tools_toInteger(state, 4);
+    p.g = l_tools_toInteger(state, 5);
+    p.b = l_tools_toInteger(state, 6);
+    p.a = l_tools_toInteger(state, 7);
 
     image_ImageData_setPixel(imagedata, x, y, p);
     return 1;
 }
 
 static int l_image_ImageData_getPixel(lua_State *state) {
-    image_ImageData *imagedata = (image_ImageData *) lua_touserdata(state, 1);
-    int x = lua_tointeger(state, 2);
-    int y = lua_tointeger(state, 3);
+    image_ImageData *imagedata = (image_ImageData *)lua_touserdata(state, 1);
+    int x = l_tools_toInteger(state, 2);
+    int y = l_tools_toInteger(state, 3);
     int w = image_ImageData_getWidth(imagedata);
 
     unsigned char *surface = image_ImageData_getSurface(imagedata);
@@ -123,8 +123,9 @@ static int l_image_ImageData_getPixel(lua_State *state) {
     int blue = 0;
     int alpha = 0;
 
-    //TODO check what happens when the image is RGB not RGBA
-    int index = (y * image_ImageData_getWidth(imagedata) + x) * image_ImageData_getChannels(imagedata) - 1;
+    // TODO check what happens when the image is RGB not RGBA
+    int index =
+        (y * image_ImageData_getWidth(imagedata) + x) * image_ImageData_getChannels(imagedata) - 1;
 
     int channels = image_ImageData_getChannels(imagedata);
     int return_no = 4;
@@ -139,7 +140,7 @@ static int l_image_ImageData_getPixel(lua_State *state) {
         lua_pushinteger(state, green);
         lua_pushinteger(state, blue);
         lua_pushinteger(state, alpha);
-        //TODO: lua_pushinteger(state, image_ImageData_getPixel(imagedata,x,y));
+        // TODO: lua_pushinteger(state, image_ImageData_getPixel(imagedata,x,y));
 
         return_no = 4;
     } else if (channels == 3) {
@@ -150,7 +151,7 @@ static int l_image_ImageData_getPixel(lua_State *state) {
         lua_pushinteger(state, red);
         lua_pushinteger(state, green);
         lua_pushinteger(state, blue);
-        //TODO: lua_pushinteger(state, image_ImageData_getPixel(imagedata,x,y));
+        // TODO: lua_pushinteger(state, image_ImageData_getPixel(imagedata,x,y));
 
         return_no = 3;
     } else if (channels == 2) {
@@ -159,14 +160,14 @@ static int l_image_ImageData_getPixel(lua_State *state) {
 
         lua_pushinteger(state, red);
         lua_pushinteger(state, green);
-        //TODO: lua_pushinteger(state, image_ImageData_getPixel(imagedata,x,y));
+        // TODO: lua_pushinteger(state, image_ImageData_getPixel(imagedata,x,y));
 
         return_no = 2;
     } else if (channels == 1) {
         red = surface[index] & 255;
 
         lua_pushinteger(state, red);
-        //TODO: lua_pushinteger(state, image_ImageData_getPixel(imagedata,x,y));
+        // TODO: lua_pushinteger(state, image_ImageData_getPixel(imagedata,x,y));
         return_no = 1;
     }
 
