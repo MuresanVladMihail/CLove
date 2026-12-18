@@ -80,9 +80,10 @@ static void graphics_GlyphMap_newTexture(graphics_GlyphMap *map) {
         graphics_Texture_getFilter(prevTex, &filter);
         filter.mipmapMode = graphics_FilterMode_none;
         filter.maxAnisotropy = 1.0f;
-        graphics_Texture_setFilter(newTex, &filter);
+        graphics_Texture_setFilter(newTex, &filter, map->textureWidth, map->textureHeight);
     }
     ++map->numTextures;
+    graphics_checkGLError("glyph page");
 }
 
 static graphics_Glyph const *graphics_Font_findGlyph(graphics_Font *font, unsigned unicode) {
@@ -215,6 +216,24 @@ int graphics_Font_new(graphics_Font *dst, char const *filename, int ptsize) {
 
     dst->glyphs.textureWidth = DEFAULT_TEXTURE_WIDTH;
     dst->glyphs.textureHeight = DEFAULT_TEXTURE_HEIGHT;
+
+    /* A page has to hold the biggest glyph the face draws at this size (its
+     * bounding box, scaled), or glTexSubImage2D refuses that glyph
+     * (GL_INVALID_VALUE) and it never appears: at 128 x 128 that happened
+     * from about 90 px up -- 30 points on a 3x phone. Pages grow in powers of
+     * two from 128, so smaller fonts keep the size they always had. */
+    {
+        FT_Size_Metrics const *m = &dst->face->size->metrics;
+        long w = (FT_MulFix(dst->face->bbox.xMax - dst->face->bbox.xMin, m->x_scale) >> 6) + 2;
+        long h = (FT_MulFix(dst->face->bbox.yMax - dst->face->bbox.yMin, m->y_scale) >> 6) + 2;
+        long need = (w > h ? w : h) + 2 * GlyphTexturePadding;
+        GLint maxSize = 0;
+        glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
+        while (dst->glyphs.textureWidth < need && dst->glyphs.textureWidth * 2 <= maxSize) {
+            dst->glyphs.textureWidth *= 2;
+            dst->glyphs.textureHeight *= 2;
+        }
+    }
 
     // create a new texture with no data in it.
     graphics_GlyphMap_newTexture(&dst->glyphs);
@@ -438,7 +457,8 @@ int graphics_Font_getWidth(graphics_Font *font, char const *line) {
 
 void graphics_Font_setFilter(graphics_Font *font, graphics_Filter const *filter) {
     for (int i = 0; i < font->glyphs.numTextures; i++) {
-        graphics_Texture_setFilter(font->glyphs.textures[i], filter);
+        graphics_Texture_setFilter(font->glyphs.textures[i], filter,
+                                   font->glyphs.textureWidth, font->glyphs.textureHeight);
     }
 }
 

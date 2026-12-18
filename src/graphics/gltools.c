@@ -44,14 +44,7 @@ static bool hasAnisotropy(void) {
 }
 #endif
 
-static inline void glCheckError(const char *where) {
-	GLenum err = glGetError();
-	if (err != GL_NO_ERROR) {
-		printf("[GL ERROR] %s: 0x%X\n", where, err);
-	}
-}
-
-void graphics_Texture_setFilter(const GLuint texID, const graphics_Filter *filter) {
+void graphics_Texture_setFilter(const GLuint texID, const graphics_Filter *filter, int width, int height) {
 	glBindTexture(GL_TEXTURE_2D, texID);
 
 	// Keep textures "complete" on strict drivers (macOS core profile).
@@ -66,13 +59,13 @@ void graphics_Texture_setFilter(const GLuint texID, const graphics_Filter *filte
 	GLint level0w = 0;
 	GLint level0h = 0;
 #ifdef CLOVE_ES
-	/* glGetTexLevelParameteriv is OpenGL ES 3.1; ES 3.0 cannot ask. Every
-	 * caller (image.c, font.c) sets the filter after uploading level 0, so
-	 * take it as present. The max level computed below then comes out at 30,
-	 * above any real mip chain; GL only uses the levels glGenerateMipmap
-	 * actually built (the effective maximum is the chain's own length). */
-	level0w = level0h = 1 << 30;
+	/* glGetTexLevelParameteriv is OpenGL ES 3.1; ES 3.0 cannot ask, so the
+	 * caller says what it uploaded (0 x 0: nothing yet). */
+	level0w = width;
+	level0h = height;
 #else
+	(void) width;
+	(void) height;
 	glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &level0w);
 	glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &level0h);
 #endif
@@ -123,9 +116,11 @@ void graphics_Texture_setFilter(const GLuint texID, const graphics_Filter *filte
 			}
 		}
 
-		glGenerateMipmap(GL_TEXTURE_2D);
-
-		// Set a sane max mip level based on the current size.
+		// Set a sane max mip level based on the current size -- before the
+		// mipmaps are built: glGenerateMipmap only fills the levels up to
+		// GL_TEXTURE_MAX_LEVEL, and an image arrives here with 0 there (its
+		// first, mipmap-less filter), so building them first left levels
+		// 1..n undefined and the texture incomplete: it drew black.
 		GLint m = level0w > level0h ? level0w : level0h;
 		GLint maxLevel = 0;
 		while (m > 1) {
@@ -133,6 +128,8 @@ void graphics_Texture_setFilter(const GLuint texID, const graphics_Filter *filte
 			maxLevel++;
 		}
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, maxLevel);
+
+		glGenerateMipmap(GL_TEXTURE_2D);
 	}
 
 	int magFilter = (filter->magMode == graphics_FilterMode_linear) ? GL_LINEAR : GL_NEAREST;

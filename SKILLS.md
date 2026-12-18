@@ -251,14 +251,19 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
 
 ## Graphics — `src/fhapi/graphics*.c`
 
-- **Drawing & transforms** (`graphics.c`): `love.graphics.draw`,
-  `love.graphics.clear`, `love.graphics.push` / `love.graphics.pop`,
-  `love.graphics.translate` / `rotate` / `scale` / `shear` / `origin` / `reset`.
-- **Primitives** (`graphics_geometry.c`): `love.geometry.rectangle`, `circle`,
-  `line`, `polygon`, `points`.
-- **Images** (`image.c`): `love.graphics.newImage(path | imagedata [, scale])`,
-  `love.graphics.newImageData(w, h)`, `love.image.setPixel(d,x,y,r,g,b,a)`,
-  `love.image.getPixel(d,x,y) -> [r,g,b,a]`, width/height/filter/wrap getters.
+- **Drawing & transforms** (`graphics.c`): `love_graphics_draw`,
+  `love_graphics_clear`, `love_graphics_push` / `love_graphics_pop`,
+  `love_graphics_translate` / `rotate` / `scale` / `shear` / `origin` / `reset`.
+- **Primitives** (`graphics_geometry.c`): `love_geometry_rectangle`, `circle`,
+  `line`, `polygon`, `points`. `love_geometry_setLineWidth(w)` is in
+  framebuffer pixels whatever the transform (glLineWidth's meaning). On iOS
+  (OpenGL ES) a line wider than 1 is drawn as triangles with mitred joins;
+  desktop core-profile GL draws every line 1 pixel wide whatever the width.
+  Geometry always draws with its own plain-colour shader, not the one set
+  with `love_graphics_setShader`.
+- **Images** (`image.c`): `love_graphics_newImage(path | imagedata [, scale])`,
+  `love_graphics_newImageData(w, h)`, `love_image_setPixel(d,x,y,r,g,b,a)`,
+  `love_image_getPixel(d,x,y) -> [r,g,b,a]`, width/height/filter/wrap getters.
 - **Vector art** (`image.c`, `graphics/svg.c`): a `.svg` path given to
   `love.graphics.newImage()` is loaded as vector art - same function, same
   `love.graphics.draw()`, see the section below.
@@ -270,12 +275,22 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   `love.graphics.printf(text, x, y, limit [, align [, r, sx, sy, ...]])` wraps
   to `limit` pixels and aligns each line inside that width — `"left"`,
   `"center"`, `"right"`. It works with a bitmap font too.
-  Metrics work without a font of your own: `love.font.getWidth(text)` and
-  `love.font.getHeight()` measure with the default font, and
-  `love.graphics.print` loads it on demand. Pass a font first
-  (`love.font.getWidth(font, text)`) to measure with that one instead.
-- **Saving an image**: `love.image.save(imageData, "out.png")` writes a PNG.
-  `love.graphics.captureScreenshot(path)` writes the framebuffer instead.
+  Metrics work without a font of your own: `love_font_getWidth(text)` and
+  `love_font_getHeight()` measure with the default font, and
+  `love_graphics_print` loads it on demand. Pass a font first
+  (`love_font_getWidth(font, text)`) to measure with that one instead.
+- **Saving an image**: `love_image_save(imageData, "out.png")` writes a PNG.
+  `love_graphics_captureScreenshot(path)` writes the framebuffer instead --
+  call it in `love_draw`, after drawing: once a frame is presented its
+  contents are undefined (iOS discards them). On iOS a relative path is
+  written to the app's Documents folder (the bundle the game runs from is
+  read-only on a device), and `love_graphics_newImage` / `newImageData` with
+  a relative path look there when the game has no such file, so a capture
+  can be loaded back by the name it was taken with.
+- **Mipmaps**: `love_image_setMipmapFilter(img, "linear" | "nearest", sharpness)`
+  (or `null` to turn them off) builds the mip chain from the image as
+  uploaded. (It used to draw the image black: the chain was built before
+  its top level was set.)
 - **Sprite batches** (`graphics_batch.c`): `newSpriteBatch` + `batch_add` /
   `batch_set` / `batch_bind` / `batch_unbind` / `batch_flush` / `batch_clear`.
 - **Canvas / render-to-texture** (`graphics_canvas.c`): `love.graphics.newCanvas`,
@@ -285,12 +300,17 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   fragmentSrc)` — either argument may be GLSL source or a path to a file
   holding it, and a fragment shader may be passed on its own. Uniforms are
   declared with LOVE's `extern` (it maps to `uniform`) and set with
-  `love.shader.send(shader, name, value)`, which dispatches on the value:
-  a number, a bool, an image, a 2-4 element array (vec2/3/4) or a 4/9/16
-  element array (mat2/3/4). The typed forms — `love.shader.sendFloat`,
+  `love_shader_send(shader, name, value)`, which dispatches on the value:
+  a number, a bool, an image, or an array -- a vector or a matrix as the
+  uniform is declared (4 numbers are a `vec4` or a `mat2`; a uniform the
+  shader does not use falls back to guessing by length: 2-3 vector, 4/9/16
+  matrix). An integer uniform takes `love_shader_sendInteger`. The typed forms — `love_shader_sendFloat`,
   `sendInteger`, `sendBool`, `sendVector`, `sendMatrice`, `sendTexture` —
-  are still there when you want to be explicit. `love.graphics.setShader`
-  with `null` goes back to the default one.
+  are still there when you want to be explicit. `love_graphics_setShader`
+  with `null` goes back to the default one. On iOS shaders are GLSL ES 3.00
+  (float and int at highp in both stages): there is no implicit int -> float
+  conversion, so write `1.0`, not `1`, where a float is meant -- desktop GLSL
+  3.30 accepts both, ES refuses to compile the shader.
 - **Meshes** (`graphics_mesh.c`).
 - **Particle systems** (`graphics_particlesystem.c`) — see below.
 - **Window** (`graphics_window.c`): `love.window.getWidth` / `getHeight` /
@@ -298,8 +318,24 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   `love.window.getSafeArea()` -> `[x, y, w, h]`: the part of the window no
   system UI covers (a phone's notch / Dynamic Island and home indicator); the
   whole window on desktop. On iOS every size and pointer position is in
-  pixels and `love.graphics.getDPIScale()` is pixels per point -- see
-  `docs/IOS_PORT.md`.
+  pixels and `love_graphics_getDPIScale()` is pixels per point -- see
+  `docs/IOS_PORT.md`. On iOS:
+  - the window is the screen: `love_window_getDesktopDimension()` is the
+    window size in pixels (2868 x 1320 on an iPhone 17 Pro Max in
+    landscape), `setMode` / `setFullscreen` / `setPosition` change nothing;
+  - the safe area is the same in both landscape orientations (iOS reports
+    equal insets left and right, 62 points, wherever the Dynamic Island is),
+    so a layout made in it survives a rotation unchanged;
+  - `love_window_setVsync(true)` (the default) paces the loop to the
+    display, 60 frames a second on an iPhone (120 on a ProMotion iPad, or on
+    an iPhone whose Info.plist sets `CADisableMinimumFrameDurationOnPhone`);
+    `false` runs unpaced. `CLOVE_SCREENSHOT` runs turn vsync off;
+  - there is no MSAA (`CLOVE_IOS_MSAA=4` turns it on to try);
+  - `window_icon` / `icon.png` are ignored: an app's icon is in its bundle.
+
+  `CLOVE_GL_DEBUG=1` (any platform) prints the GL limits at start and every
+  OpenGL error, with where it was found, at the end of each frame and after
+  uploads. Off, nothing calls `glGetError`.
 
 All of the above need the GL context (i.e. a window) and so only run inside a
 real game, not headless.

@@ -1,0 +1,40 @@
+# Every size a script can ask for agrees with the others. On iOS that space is
+# pixels: the full-screen window is the display, so the desktop dimension is
+# the window size (in the current orientation), and the DPI scale is the
+# pixels per point (3 on a recent iPhone, 1 with CLOVE_IOS_LOW_DPI=1).
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn run() {
+    let w = love_graphics_getWidth();
+    let h = love_graphics_getHeight();
+    check(w > 0 && h > 0, "the window has a size");
+    check(love_window_getWidth() == w && love_window_getHeight() == h,
+          "love_window_ and love_graphics_ sizes agree");
+    let d = love_window_getDimensions();
+    check(d[0] == w && d[1] == h, "getDimensions agrees too");
+
+    let desk = love_window_getDesktopDimension();
+    check(desk[0] > 0 && desk[1] > 0, "the display has a size");
+
+    let dpi = love_graphics_getDPIScale();
+    check(dpi >= 1, "at least one pixel per point");
+
+    let a = love_window_getSafeArea();
+    check(a[0] >= 0 && a[1] >= 0 && a[0] + a[2] <= w && a[1] + a[3] <= h,
+          "the safe area is inside the window");
+
+    let os = love_system_getOS();
+    if (os == "iOS") {
+        check(desk[0] == w && desk[1] == h, "iOS: the display is the window, in pixels");
+        check(w > h, "iOS: the game runs in landscape");
+    }
+}
+
+fn love_load() {
+    run();
+    println("CLOVE_TEST_OK");
+    love_event_quit();
+}
+
+fn main() {}

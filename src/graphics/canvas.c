@@ -13,8 +13,15 @@ static graphics_Vertex const imageData[] = {
 
 static unsigned char const imageIndices[] = { 0, 1, 2, 3 };
 
-// This is the actual quad onto which we draw our texture.
+// This is the actual quad onto which we draw our texture. It gets a vertex
+// array of its own, like every graphics_Image: without one the attribute
+// setup below landed on whichever VAO happened to be bound (an error in a
+// core profile when none was), and drawing a canvas only worked because
+// graphics_drawArray() fell back to the default VAO when it found none.
 static void setup_quad(graphics_Canvas* c) {
+    glGenVertexArrays(1, &c->image.vao);
+    glBindVertexArray(c->image.vao);
+
     glGenBuffers(1, &c->image.vbo);
     glGenBuffers(1, &c->image.ibo);
 
@@ -30,6 +37,8 @@ static void setup_quad(graphics_Canvas* c) {
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(graphics_Vertex), (GLvoid const*)(2*sizeof(float)));
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(graphics_Vertex), (GLvoid const*)(4*sizeof(float)));
+
+    glBindVertexArray(0);
 }
 
 void graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
@@ -49,6 +58,7 @@ void graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
 	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
 		clove_error("%s\n", "ERROR::FRAMEBUFFER:: Framebuffer is not complete!");
 	glBindFramebuffer(GL_FRAMEBUFFER, graphics_getDefaultFramebuffer());
+	graphics_checkGLError("graphics_Canvas_new");
 
 	c->image.width = width;
 	c->image.height = height;

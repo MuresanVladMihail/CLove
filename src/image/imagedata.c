@@ -18,6 +18,54 @@
 #include "../include/imagedata.h"
 #include "../include/svg.h"
 
+#ifdef CLOVE_IOS
+#include <string.h>
+#include "../3rdparty/SDL3/include/SDL3/SDL.h"
+#endif
+
+/* iOS: a game's relative paths point into the app bundle, which a device
+ * keeps read-only. An image the engine writes under a relative name -- a
+ * screenshot, a saved ImageData -- goes to the app's Documents folder instead
+ * (on the simulator: `xcrun simctl get_app_container <udid> <bundle id>
+ * data`/Documents/), its folders created as needed. Elsewhere, and for an
+ * absolute path, the path is used as given. */
+const char *image_writePath(const char *path, char *buffer, size_t size) {
+#ifdef CLOVE_IOS
+  if (path && path[0] != '\0' && path[0] != '/') {
+    const char *documents = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+    if (documents && (size_t) snprintf(buffer, size, "%s%s", documents, path) < size) {
+      char *slash = strrchr(buffer, '/');
+      if (slash && slash > buffer + strlen(documents) - 1) {
+        *slash = '\0';
+        SDL_CreateDirectory(buffer);
+        *slash = '/';
+      }
+      return buffer;
+    }
+  }
+#else
+  (void) buffer;
+  (void) size;
+#endif
+  return path;
+}
+
+/* The other half of image_writePath(): on iOS an image the game does not
+ * ship, asked for by a relative name, is looked for in Documents -- so a
+ * screenshot can be loaded back under the name it was taken with. NULL when
+ * there is nothing else to try. */
+static const char *image_fallbackReadPath(const char *path, char *buffer, size_t size) {
+#ifdef CLOVE_IOS
+  const char *other = image_writePath(path, buffer, size);
+  return other != path ? other : NULL;
+#else
+  (void) path;
+  (void) buffer;
+  (void) size;
+  return NULL;
+#endif
+}
+
 void image_ImageData_new_with_filename(image_ImageData *dst, char const *filename) {
   dst->ownsPath = false;
   dst->svg = NULL;
@@ -29,8 +77,15 @@ void image_ImageData_new_with_filename(image_ImageData *dst, char const *filenam
     return;
   }
 
-  int n;
+  int n = 0;
   dst->surface = stbi_load(filename, &dst->w, &dst->h, &n, STBI_default);
+  if (!dst->surface) {
+    char other[4096];
+    const char *fallback = image_fallbackReadPath(filename, other, sizeof(other));
+    if (fallback) {
+      dst->surface = stbi_load(fallback, &dst->w, &dst->h, &n, STBI_default);
+    }
+  }
   dst->c = n;
   dst->path = filename;
 
@@ -164,6 +219,8 @@ int image_ImageData_setPixel(image_ImageData *dst, int x, int y, pixel p) {
 
 int image_ImageData_save(image_ImageData *dst, const char *format, const char *filename) {
   int succeded = 0;
+  char where[4096];
+  filename = image_writePath(filename, where, sizeof(where));
   if (strncmp(format, "png", 3) == 0)
     succeded = stbi_write_png(filename, dst->w, dst->h, dst->c, (const void *) dst->surface, 0);
   else if (strncmp(format, "bmp", 3) == 0)

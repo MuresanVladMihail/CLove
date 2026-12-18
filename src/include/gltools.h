@@ -27,4 +27,9 @@ typedef struct {
 
 float graphics_Texture_getMaxAnisotropy(void);
 void graphics_Texture_getFilter(GLuint texID, graphics_Filter *filter);
-void graphics_Texture_setFilter(GLuint texID, const graphics_Filter *filter);
+/* Sets the filter of a 2D texture. width x height is the size of its level 0
+ * as uploaded (0 x 0 if nothing is yet): mipmaps are only built over a real
+ * level 0, and the mip chain is sized from it. Desktop GL asks the texture
+ * itself; OpenGL ES 3.0 cannot (glGetTexLevelParameteriv is ES 3.1), so it
+ * goes by what the caller says. */
+void graphics_Texture_setFilter(GLuint texID, const graphics_Filter *filter, int width, int height);

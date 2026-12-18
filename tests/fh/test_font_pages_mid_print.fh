@@ -1,12 +1,13 @@
 # A TTF print that needs a new glyph page halfway through must not crash.
 #
-# Glyphs live on 128x128 texture pages, one draw batch per page. print()
+# Glyphs live on texture pages (128x128, or bigger for a font whose glyphs
+# would not fit), one draw batch per page. print()
 # sized its batches first and created missing glyphs while it drew; a glyph
 # that opened a new page was then added to a batch that did not exist yet
 # (moduleData.batches[textureIdx], past the end), and the process died in
 # m3x3_mulV2 -- or scribbled on the heap and died later inside the GL driver.
-# At 120 px one glyph fills most of a page, so a fresh alphabet opens a page
-# almost every character.
+# At 120 px a 256x256 page holds a handful of glyphs, so a fresh alphabet
+# opens a new page every few characters.
 #
 # Several fonts with different page counts also take turns, frame after
 # frame: the batch bookkeeping used to forget batches it had already made

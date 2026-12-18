@@ -467,6 +467,23 @@ static int fn_love_shader_send(struct fh_program *prog,
     if (fh_is_c_obj_of_type(&args[2], FH_IMAGE_TYPE))
         return fn_love_shader_sendTexture(prog, ret, args, n_args);
     if (fh_is_array(&args[2])) {
+        /* Four numbers are a vec4 or a mat2: the uniform's declared type
+         * says which, the way LOVE's Shader:send decides. Guessing from the
+         * length alone sent every vec4 as a mat2, which GL refuses
+         * (GL_INVALID_OPERATION), so the uniform kept its old value. */
+        fh_graphics_Shader *shader = fh_get_c_obj_value(&args[0]);
+        graphics_ShaderUniformInfo const *info =
+            graphics_Shader_getUniform(&shader->shader, fh_get_string(&args[1]));
+        if (info) {
+            switch (info->type) {
+                case GL_FLOAT_MAT2:
+                case GL_FLOAT_MAT3:
+                case GL_FLOAT_MAT4:
+                    return fn_love_shader_sendMatrice(prog, ret, args, n_args);
+                default:
+                    return fn_love_shader_sendVector(prog, ret, args, n_args);
+            }
+        }
         struct fh_array *arr = GET_VAL_ARRAY(&args[2]);
         if (arr->len == 4 || arr->len == 9 || arr->len == 16)
             return fn_love_shader_sendMatrice(prog, ret, args, n_args);

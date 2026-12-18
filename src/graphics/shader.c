@@ -15,6 +15,7 @@
 
 #include "../include/shader.h"
 #include "../include/gl.h"
+#include "../include/graphics.h"
 
 static struct {
     graphics_Shader *activeShader;
@@ -58,6 +59,11 @@ bool graphics_Shader_compileAndAttachShaderRaw(graphics_Shader *program, GLenum 
         clove_error("%s %s\n",
                     shaderType == GL_VERTEX_SHADER ? "vertex shader compile error" : "fragment shader compile error",
                     log ? log : "(no log)");
+#ifdef CLOVE_ES
+        /* What most often breaks a shader that compiles on desktop. */
+        clove_error("%s\n", "(GLSL ES 3.00 has no implicit int -> float conversion: "
+                    "write 1.0, not 1, where a float is meant)");
+#endif
         glDeleteShader(shader);
         return false;
     }
@@ -275,6 +281,7 @@ graphics_ShaderCompileStatus graphics_Shader_new(graphics_Shader *shader, char c
     readShaderUniforms(shader);
 
     allocateTextureUnits(shader);
+    graphics_checkGLError("graphics_Shader_new");
 
     shader->customShader = false;
 
@@ -297,10 +304,14 @@ void graphics_Shader_activate(mat4x4 const *projection, mat4x4 const *view, mat4
                               graphics_Quad const *textureRect, float const *useColor, float ws, float hs) {
     glUseProgram(moduleData.activeShader->program);
     float s[2] = {ws, hs};
-    GLint currentProg = 0;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &currentProg);
-    if (currentProg == 0) {
-        printf("NO CURRENT PROGRAM in graphics_Shader_activate!\n");
+    /* A glGet on every draw can stall a GL pipeline, so this check is for
+     * CLOVE_GL_DEBUG=1 only. */
+    if (graphics_isGLDebug()) {
+        GLint currentProg = 0;
+        glGetIntegerv(GL_CURRENT_PROGRAM, &currentProg);
+        if (currentProg == 0) {
+            printf("NO CURRENT PROGRAM in graphics_Shader_activate!\n");
+        }
     }
 
     glUniform1i(moduleData.activeShader->uniformLocations.tex, 0);
