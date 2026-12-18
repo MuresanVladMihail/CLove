@@ -6,6 +6,7 @@
 #   This project is free software; you can redistribute it and/or modify it
 #   under the terms of the MIT license. See LICENSE.md for details.
 */
+#include <limits.h>
 #include <math.h>
 #include <stdlib.h>
 
@@ -102,18 +103,21 @@ static clove_gfx_format graphics_Image_format(int channels) {
                            : CLOVE_GFX_FORMAT_RGBA8;
 }
 
+/* Bytes in a pixel of three channels, and of four. */
+enum { RGB_BYTES = 3, RGBA_BYTES = 4 };
+
 static unsigned char *graphics_Image_expandRgb(const unsigned char *rgb, int w, int h) {
     if (!rgb || w <= 0 || h <= 0) {
         return NULL;
     }
     size_t count = (size_t)w * (size_t)h;
-    unsigned char *rgba = malloc(count * 4);
+    unsigned char *rgba = malloc(count * RGBA_BYTES);
     if (!rgba) {
         return NULL;
     }
     for (size_t i = 0; i < count; i++) {
-        memcpy(rgba + i * 4, rgb + i * 3, 3);
-        rgba[i * 4 + 3] = 255;
+        memcpy(rgba + i * RGBA_BYTES, rgb + i * RGB_BYTES, RGB_BYTES);
+        rgba[i * RGBA_BYTES + RGB_BYTES] = UCHAR_MAX;
     }
     return rgba;
 }
@@ -149,6 +153,29 @@ static bool texture_matches(const graphics_Image *img, int w, int h, clove_gfx_f
     return img->texWidth == w && img->texHeight == h && img->format == (int)format;
 }
 
+/* A new texture in place of the image's: the new one first, so when it
+ * cannot be made the image keeps the one it has. The shared name follows. */
+static bool graphics_Image_replaceTexture(graphics_Image *img, int w, int h,
+                                          clove_gfx_format format, const void *pixels) {
+    const clove_gfx_texture_desc desc = {w, h, format, false, false, pixels};
+    clove_gfx_texture *made = clove_gfx->texture_new(&desc);
+    if (!made) {
+        return false;
+    }
+    graphics_TextureRef *ref = img->ref;
+    img->ref = NULL; /* freeTexture() would zero it */
+    graphics_Image_freeTexture(img);
+    img->ref = ref;
+    img->texture = made;
+    img->gfx = clove_gfx;
+    img->texID = clove_gfx_gl_texture_name(made); /* bridge: until 0c step 8 */
+    if (img->ref) {
+        img->ref->texID = img->texID;
+    }
+    img->format = (int)format;
+    return true;
+}
+
 /* Level 0 from `pixels`: written into the texture the image has when it is
  * of the same size and format (the texture keeps its sampler), else a new
  * texture in its place. *made is true for a new one. False, with no texture
@@ -160,7 +187,7 @@ static bool graphics_Image_upload(graphics_Image *img, int w, int h, int channel
         return false;
     }
     unsigned char *expanded = NULL;
-    if (channels == 3) {
+    if (channels == RGB_BYTES) {
         expanded = graphics_Image_expandRgb(pixels, w, h);
         if (!expanded) {
             clove_error("Error: no pixels, or out of memory, for a %dx%d image\n", w, h);
@@ -174,25 +201,8 @@ static bool graphics_Image_upload(graphics_Image *img, int w, int h, int channel
     if (texture && img->gfx == clove_gfx && texture_matches(img, w, h, format)) {
         clove_gfx->texture_write(texture, NULL, pixels);
     } else {
-        /* The new texture first: when it cannot be made, the image keeps the
-         * one it has. */
-        const clove_gfx_texture_desc desc = {w, h, format, false, false, pixels};
-        clove_gfx_texture *madeTexture = clove_gfx->texture_new(&desc);
-        ok = madeTexture != NULL;
-        if (ok) {
-            graphics_TextureRef *ref = img->ref;
-            img->ref = NULL; /* freeTexture() would zero it; the new name follows */
-            graphics_Image_freeTexture(img);
-            img->ref = ref;
-            img->texture = madeTexture;
-            img->gfx = clove_gfx;
-            img->texID = clove_gfx_gl_texture_name(madeTexture); /* bridge: until 0c step 8 */
-            if (img->ref) {
-                img->ref->texID = img->texID;
-            }
-            img->format = (int)format;
-            *made = true;
-        }
+        ok = graphics_Image_replaceTexture(img, w, h, format, pixels);
+        *made = ok;
     }
     free(expanded);
     return ok;
@@ -218,7 +228,7 @@ static int graphics_Image_rasterizeVector(graphics_Image *img, float scale) {
     }
 
     bool made = false;
-    bool uploaded = graphics_Image_upload(img, w, h, 4, pixels, &made);
+    bool uploaded = graphics_Image_upload(img, w, h, RGBA_BYTES, pixels, &made);
     free(pixels);
     if (!uploaded) {
         clove_error("Error: could not make a %dx%d texture for vector art\n", w, h);
@@ -418,8 +428,8 @@ void graphics_Image_draw(graphics_Image *image, graphics_Quad const *quadRect, f
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, image->texID);
 
-    graphics_drawArray(quadRect, &image->tr2d, quad.ibo, 4, GL_TRIANGLE_STRIP, GL_UNSIGNED_BYTE,
-                       graphics_getColor(), image->width * quadRect->w,
-                       image->height * quadRect->h);
+    graphics_drawArray(quadRect, &image->tr2d, quad.ibo, (GLuint)sizeof(imageIndices),
+                       GL_TRIANGLE_STRIP, GL_UNSIGNED_BYTE, graphics_getColor(),
+                       image->width * quadRect->w, image->height * quadRect->h);
     glBindVertexArray(0);
 }

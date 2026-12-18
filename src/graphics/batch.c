@@ -15,6 +15,14 @@
 #include "backend/backend.h"
 #include "backend/gl/gl_bridge.h" /* bridge: until 0c step 8 (the buffers' GL names) */
 
+/* A sprite is a quad: four vertices, two triangles of six indices; the
+ * shared index buffer grows in steps of INDEX_GRANULE quads. A vertex is a
+ * vec2 position, a vec2 uv and a vec4 colour. */
+enum { QUAD_VERTICES = 4, QUAD_INDICES = 6, INDEX_GRANULE = 128, COLOR_FLOATS = 4 };
+
+/* A quad's triangles: corners 0, 1, 2 and 2, 1, 3. */
+static const uint32_t QUAD_ORDER[QUAD_INDICES] = {0, 1, 2, 2, 1, 3};
+
 /* The vertex array of a batch reads `vbo` with the layout of graphics_Vertex
  * (the shaders' vPos, vUV and vColor). */
 static void graphics_Batch_attributes(GLuint vbo) {
@@ -26,7 +34,7 @@ static void graphics_Batch_attributes(GLuint vbo) {
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(graphics_Vertex),
                           (void *)offsetof(graphics_Vertex, uv));
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(graphics_Vertex),
+    glVertexAttribPointer(2, COLOR_FLOATS, GL_FLOAT, GL_FALSE, sizeof(graphics_Vertex),
                           (void *)offsetof(graphics_Vertex, color));
 }
 
@@ -48,13 +56,13 @@ static void graphics_batch_makeIndexBuffer(int quadCount) {
     }
 
     // Round up to multiple of 128
-    quadCount = (quadCount + 127) & ~127;
+    quadCount = (quadCount + INDEX_GRANULE - 1) / INDEX_GRANULE * INDEX_GRANULE;
 
     // 32-bit indices. They used to be uint16_t, and a quad's first vertex is
     // 4 * i -- so from quad 16384 on, the index wrapped and every sprite past
     // that drew another sprite's geometry. A batch simply could not hold more
     // than 16384 quads, silently.
-    size_t indexCount = (size_t)quadCount * 6;
+    size_t indexCount = (size_t)quadCount * QUAD_INDICES;
     size_t sizeBytes = indexCount * sizeof(uint32_t);
 
     uint32_t *newData = realloc(moduleData.sharedIndexBufferData, sizeBytes);
@@ -64,14 +72,11 @@ static void graphics_batch_makeIndexBuffer(int quadCount) {
 
     moduleData.sharedIndexBufferData = newData;
     for (int i = moduleData.indexBufferSize; i < quadCount; ++i) {
-        uint32_t base = (uint32_t)i * 4u;
-        size_t at = (size_t)i * 6u;
-        moduleData.sharedIndexBufferData[at] = base;
-        moduleData.sharedIndexBufferData[at + 1] = base + 1u;
-        moduleData.sharedIndexBufferData[at + 2] = base + 2u;
-        moduleData.sharedIndexBufferData[at + 3] = base + 2u;
-        moduleData.sharedIndexBufferData[at + 4] = base + 1u;
-        moduleData.sharedIndexBufferData[at + 5] = base + 3u;
+        uint32_t base = (uint32_t)i * QUAD_VERTICES;
+        size_t at = (size_t)i * QUAD_INDICES;
+        for (int k = 0; k < QUAD_INDICES; k++) {
+            moduleData.sharedIndexBufferData[at + k] = base + QUAD_ORDER[k];
+        }
     }
 
     /* Grown: a new buffer in place of the old one (the backend's index
@@ -98,7 +103,7 @@ static void graphics_batch_makeIndexBuffer(int quadCount) {
 /* Again after a shutdown: what an earlier start made is let go first. */
 void graphics_batch_init(void) {
     graphics_Batch_shutdown();
-    graphics_batch_makeIndexBuffer(128);
+    graphics_batch_makeIndexBuffer(INDEX_GRANULE);
 }
 
 /* A vertex buffer of `quads` quads, nothing in it yet; NULL without one
@@ -108,7 +113,7 @@ static struct clove_gfx_buffer *graphics_Batch_buffer(graphics_BatchUsage usage,
         return NULL;
     }
     return clove_gfx->buffer_new(CLOVE_GFX_BUFFER_VERTEX, (clove_gfx_usage)usage,
-                                 4 * quads * sizeof(graphics_Vertex), NULL);
+                                 QUAD_VERTICES * quads * sizeof(graphics_Vertex), NULL);
 }
 
 /* Grown or shrunk: a new buffer in place of the old one (master
@@ -120,7 +125,7 @@ void graphics_Batch_changeBufferSize(graphics_Batch *batch, int newSize) {
     if (newSize < 0) {
         return;
     }
-    graphics_Vertex *data = malloc(4 * (size_t)newSize * sizeof(graphics_Vertex) + 1);
+    graphics_Vertex *data = malloc(QUAD_VERTICES * (size_t)newSize * sizeof(graphics_Vertex) + 1);
     struct clove_gfx_buffer *vertices = graphics_Batch_buffer(batch->usage, (size_t)newSize);
     if (!data || (newSize > 0 && !vertices)) {
         clove_error("Error: could not resize a batch to %d sprites\n", newSize);
@@ -151,7 +156,7 @@ void graphics_Batch_new(graphics_Batch *batch, graphics_Image const *texture, si
     // Safety: make sure the shared index buffer is created before any batch VAO tries to reference
     // it (graphics_batch_makeIndexBuffer() below grows it to this batch's size).
     batch->texture = texture;
-    batch->vertexData = malloc(4 * maxSize * sizeof(graphics_Vertex));
+    batch->vertexData = malloc(QUAD_VERTICES * maxSize * sizeof(graphics_Vertex));
     batch->maxCount = maxSize;
     batch->insertPos = 0;
     batch->dirty = false;
@@ -175,7 +180,16 @@ void graphics_Batch_new(graphics_Batch *batch, graphics_Image const *texture, si
     batch->color.x = batch->color.y = batch->color.z = batch->color.w = 1.0f;
 }
 
-static const vec2 batchQuadPts[4] = {{0.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}};
+static const vec2 batchQuadPts[QUAD_VERTICES] = {
+    {0.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}};
+
+/* The quad's uv from its corner: q's x or x + w, y or y + h. */
+static void graphics_Batch_uv(graphics_Vertex *v, graphics_Quad const *q) {
+    for (int i = 0; i < QUAD_VERTICES; ++i) {
+        v[i].uv.x = batchQuadPts[i].x > 0.0f ? q->x + q->w : q->x;
+        v[i].uv.y = batchQuadPts[i].y > 0.0f ? q->y + q->h : q->y;
+    }
+}
 
 int graphics_Batch_add(graphics_Batch *batch, graphics_Quad const *q, float x, float y, float r,
                        float sx, float sy, float ox, float oy, float kx, float ky) {
@@ -187,23 +201,16 @@ int graphics_Batch_add(graphics_Batch *batch, graphics_Quad const *q, float x, f
     m3x3_newTransform2d(&moduleData.transform, x, y, r, sx, sy, ox, oy, kx, ky,
                         q->w * batch->texture->width, q->h * batch->texture->height);
 
-    graphics_Vertex *v = batch->vertexData + 4 * batch->insertPos;
+    graphics_Vertex *v = batch->vertexData + QUAD_VERTICES * batch->insertPos;
 
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < QUAD_VERTICES; ++i) {
         m3x3_mulV2(&v[i].pos, &moduleData.transform, batchQuadPts + i);
         v[i].color = batch->color;
     }
 
     batch->colorUsed |= batch->colorSet;
 
-    v[0].uv.x = q->x;
-    v[0].uv.y = q->y;
-    v[1].uv.x = q->x;
-    v[1].uv.y = q->y + q->h;
-    v[2].uv.x = q->x + q->w;
-    v[2].uv.y = q->y;
-    v[3].uv.x = q->x + q->w;
-    v[3].uv.y = q->y + q->h;
+    graphics_Batch_uv(v, q);
 
     batch->dirty = true;
 
@@ -219,30 +226,24 @@ void graphics_Batch_set(graphics_Batch *batch, int id, graphics_Quad const *q, f
     m3x3_newTransform2d(&transform, x, y, r, sx, sy, ox, oy, kx, ky, q->w * batch->texture->width,
                         q->h * batch->texture->height);
 
-    graphics_Vertex *v = batch->vertexData + 4 * id;
+    graphics_Vertex *v = batch->vertexData + QUAD_VERTICES * id;
 
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < QUAD_VERTICES; ++i) {
         m3x3_mulV2(&v[i].pos, &transform, batchQuadPts + i);
         float *c = (float *)(&v[i].color);
-        for (int j = 0; j < 4; ++j)
+        for (int j = 0; j < COLOR_FLOATS; ++j)
             c[j] = 1.0f;
     }
 
-    v[0].uv.x = q->x;
-    v[0].uv.y = q->y;
-    v[1].uv.x = q->x;
-    v[1].uv.y = q->y + q->h;
-    v[2].uv.x = q->x + q->w;
-    v[2].uv.y = q->y;
-    v[3].uv.x = q->x + q->w;
-    v[3].uv.y = q->y + q->h;
+    graphics_Batch_uv(v, q);
 
     if (batch->bound) {
         batch->dirty = true;
     } else {
         if (clove_gfx) {
-            clove_gfx->buffer_write(batch->vertices, (size_t)id * 4 * sizeof(graphics_Vertex), v,
-                                    4 * sizeof(graphics_Vertex), CLOVE_GFX_WRITE_KEEP);
+            clove_gfx->buffer_write(batch->vertices,
+                                    (size_t)id * QUAD_VERTICES * sizeof(graphics_Vertex), v,
+                                    QUAD_VERTICES * sizeof(graphics_Vertex), CLOVE_GFX_WRITE_KEEP);
         }
     }
 }
@@ -270,7 +271,7 @@ void graphics_Batch_draw(graphics_Batch *batch, float x, float y, float r, float
 
     m4x4_newTransform2d(&moduleData.tr2d, x, y, r, sx, sy, ox, oy, kx, ky);
 
-    graphics_drawBatch(&fullQuad, &moduleData.tr2d, batch->insertPos * 6, GL_TRIANGLES,
+    graphics_drawBatch(&fullQuad, &moduleData.tr2d, batch->insertPos * QUAD_INDICES, GL_TRIANGLES,
                        GL_UNSIGNED_INT, (float *)&batch->color, 1.0f, 1.0f);
 
     glBindVertexArray(0);
@@ -283,7 +284,7 @@ static void graphics_Batch_uploadIfDirty(graphics_Batch *batch) {
     /* DISCARD: fresh storage for the whole buffer, then the quads in use, so
      * no draw still queued on the old contents waits for this one (the
      * backend's orphaning; master's glBufferData(NULL) and SubData). */
-    const size_t usedBytes = 4 * (size_t)batch->insertPos * sizeof(graphics_Vertex);
+    const size_t usedBytes = QUAD_VERTICES * (size_t)batch->insertPos * sizeof(graphics_Vertex);
     if (clove_gfx) {
         clove_gfx->buffer_write(batch->vertices, 0, batch->vertexData, usedBytes,
                                 CLOVE_GFX_WRITE_DISCARD);

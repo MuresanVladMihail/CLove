@@ -450,7 +450,8 @@ static int fn_love_image_getFilter(struct fh_program *prog,
     struct fh_array *arr = fh_make_array(prog, true);
     // Three items: min, mag and the anisotropy. Grown to 2, the anisotropy
     // was written past the array's length and a script read null there.
-    if (!fh_grow_array_object(prog, arr, 3))
+    enum { FILTER_ITEMS = 3 };
+    if (!fh_grow_array_object(prog, arr, FILTER_ITEMS))
         return fh_set_error(prog, "out of memory");
 
     struct fh_value new_val = fh_new_array(prog);
