@@ -174,12 +174,13 @@ typedef struct {
     int clear_quads; /* clears done as quads (section 7) */
     int writes[METAL_WRITE_PATHS]; /* texture writes and mip builds by path (section 6) */
     int buffer_renames;            /* buffer_write() that moved storage (section 5) */
-    int buffer_evacuations; /* ring regions moved to dedicated storage at a rewind (section 5)
-                             */
-    int pipelines_built;    /* render pipeline states created (section 7) */
-    int present_skipped;    /* end_frame(PRESENT) without a drawable (section 4) */
-    size_t ring_bytes;      /* ring bytes used this frame (section 5) */
-    int ring_grows;         /* chunks added this frame (section 5) */
+    /* buffers moved out of an earlier frame's ring region: copied forward or
+     * into dedicated storage, at a draw or at a rewind (section 5) */
+    int buffer_evacuations;
+    int pipelines_built; /* render pipeline states created (section 7) */
+    int present_skipped; /* end_frame(PRESENT) without a drawable (section 4) */
+    size_t ring_bytes;   /* ring bytes used this frame (section 5) */
+    int ring_grows;      /* chunks added this frame (section 5) */
 } metal_frame_stats;
 
 typedef struct {
@@ -189,6 +190,7 @@ typedef struct {
     int shaders_translated;  /* shaderxc runs, cache misses (section 8) */
     int libraries_compiled;  /* newLibraryWithSource calls, cache misses (section 8) */
     int deferred_pending;    /* frees waiting for the GPU (section 5) */
+    int samplers;            /* MTLSamplerStates built, sampler cache misses (section 6) */
 } metal_stats;
 
 /* The one function besides the table that the file exports, for
@@ -198,7 +200,7 @@ typedef struct {
  * "buffer_renames", "buffer_evacuations", "pipelines_built",
  * "present_skipped", "ring_bytes", "ring_grows" of the frame being recorded;
  * the same with "last." in front for the last frame ended; and "frames",
- * "shaders_translated", "libraries_compiled", "deferred_pending". -1 for an
+ * "shaders_translated", "libraries_compiled", "deferred_pending", "samplers". -1 for an
  * unknown name or while the backend is down. Section 2. */
 int64_t clove_gfx_metal_stat(const char *name);
 
@@ -332,12 +334,13 @@ static void metal_deferred_collect(uint64_t completed);
 /* ---- the ring (section 5) -------------------------------------------- */
 
 /* Slot `slot` (serial % CLOVE_GFX_FRAMES_IN_FLIGHT) starts a frame. Its last
- * frame has completed (section 4 waited on the semaphore), so its
- * regions may be reused -- but first every buffer whose storage is still a
- * region of this slot (never rewritten since) is moved into dedicated
- * storage, so no draw ever reads a recycled region (docs 5.6; this replaces
- * the spec's copy-forward-at-draw with a move-at-rewind, see the plan). Then
- * the chunks are merged if the last frame grew, and the offset rewinds.
+ * frame has completed (section 4 waited on the semaphore), so its regions
+ * may be reused. Draws never bind an earlier frame's region:
+ * metal_buffer_binding moves such a buffer first (copied forward while it
+ * still changes, else into dedicated storage), and this rewind moves the
+ * residents no draw touched since, so no draw ever reads a recycled region
+ * (docs 5.6). Then the chunks are merged if the last frame grew, and the
+ * offset rewinds.
  * Called by metal_api_begin_frame() only. */
 static void metal_ring_begin_frame(int slot);
 
@@ -452,7 +455,9 @@ struct clove_gfx_buffer {
     /* Where the bytes are now: a ring region (storage.serial = its frame)
      * or a dedicated MTLBuffer (storage.serial = 0). */
     metal_region storage;
-    uint64_t last_used;    /* serial of the last frame whose draws read it */
+    /* serial of the last frame whose draws read the CURRENT storage; a
+     * rename or a move resets it to 0. Only section 5 reads it. */
+    uint64_t last_used;
     uint64_t last_written; /* serial of the last buffer_write */
     /* The ring slot list this buffer sits in while its storage is a ring
      * region (for metal_ring_begin_frame's evacuation), else unlinked. */
@@ -464,8 +469,10 @@ struct clove_gfx_buffer {
 };
 
 /* What a draw binds for a buffer: `buffer` at `offset` (add the draw's own
- * vertex_offset or index_offset). Marks it used by the current frame
- * (last_used = metal_frame_serial()). False for a NULL or empty buffer.
+ * vertex_offset or index_offset). May move the buffer's storage first, when
+ * it is a ring region of an earlier frame (see the ring). Marks it used by
+ * the current frame (last_used = metal_frame_serial()). False for a NULL or
+ * empty buffer.
  * Section 9 calls it once per buffer per draw. */
 typedef struct {
     __strong id<MTLBuffer> buffer;
@@ -839,6 +846,9 @@ int64_t clove_gfx_metal_stat(const char *name) {
     }
     if (strcmp(name, "deferred_pending") == 0) {
         return s->deferred_pending;
+    }
+    if (strcmp(name, "samplers") == 0) {
+        return s->samplers;
     }
     return metal_frame_stat(&s->frame, name);
 }
