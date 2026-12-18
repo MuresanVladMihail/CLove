@@ -12,7 +12,9 @@
 #   - as Objective-C with ARC, the header alone, with clang, as the Metal
 #     backend's one file, src/graphics/backend/metal/metal_backend.m,
 #     includes it (off macOS clang needs -fobjc-runtime=macosx to accept
-#     -fobjc-arc).
+#     -fobjc-arc);
+#   - and that shared code reaches the GPU only through backend.h: no file
+#     includes the gone gl_bridge.h, and CLOVE_ES is only where it must be.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 backend_dir=$(cd "$here/../../src/graphics/backend" && pwd)
@@ -72,3 +74,19 @@ for compiler in $(found clang); do
     header_only "$compiler" -x objective-c -fobjc-arc $runtime $strict
     echo "gfx_backend: backend.h is valid Objective-C with ARC ($compiler)"
 done
+
+# Shared code is the backends' only through backend.h (docs 7, phase 0c):
+# nothing includes the GL backend's phase-0b-c bridge, which is gone, and
+# only the files that must name the GL dialect do: utils.h, which defines
+# it, gl.h, the GL backend, and render.c, raw GL until W3 (docs 12).
+src=$(cd "$here/../../src" && pwd)
+if grep -rln 'gl_bridge\.h' "$src" --include='*.c' --include='*.h' --include='*.m' | grep -v '/3rdparty/'; then
+    echo "gfx_backend: gl_bridge.h is gone; nothing may include it" >&2
+    exit 1
+fi
+if grep -rln 'CLOVE_ES' "$src" --include='*.c' --include='*.h' | grep -v '/3rdparty/' |
+    grep -v -e '/include/utils\.h$' -e '/include/gl\.h$' -e '/graphics/backend/' -e '/scene3d/render\.c$'; then
+    echo "gfx_backend: shared code names CLOVE_ES (the files above); the backend decides" >&2
+    exit 1
+fi
+echo "gfx_backend: shared code reaches the GPU only through backend.h"
