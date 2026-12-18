@@ -28,10 +28,10 @@ int audio_vorbis_load(ALuint buffer, char const *filename, float *outSeconds) {
 
   /* -1 for a file that would not open, in stb_vorbis 1.04. Since 1.23 it is
      any error code, negated. */
-  if(len < 0) {
+  if (len < 0) {
       clove_error("%s %s \n", "Error in loading ", filename);
       return 0;
-    }
+  }
 
   //printf("%s %d %d %d %d \n", "Data: ", buffer, channels, len, samplingrate);
 
