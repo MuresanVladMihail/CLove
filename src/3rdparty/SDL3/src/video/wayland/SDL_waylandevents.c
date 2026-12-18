@@ -2036,6 +2036,8 @@ static void keyboard_handle_enter(void *data, struct wl_keyboard *keyboard,
         return;
     }
 
+    Wayland_UpdateImplicitGrabSerial(seat, serial);
+
     SDL_WindowData *window = Wayland_GetWindowDataForOwnedSurface(surface);
     if (!window) {
         // Not a surface owned by SDL.
@@ -2148,6 +2150,15 @@ static void keyboard_handle_leave(void *data, struct wl_keyboard *keyboard,
      */
     if (SDL_GetMouseFocus() == window->sdlwindow && !window->pointer_focus_count && !window->active_touch_count) {
         SDL_SetMouseFocus(NULL);
+    }
+
+    // The spec says that data offers are no longer valid when keyboard focus is lost.
+    if (seat->data_device->selection_offer) {
+        Wayland_data_offer_destroy(seat->data_device->selection_offer);
+        seat->data_device->selection_offer = NULL;
+        if (!seat->data_device->selection_source) {
+            Wayland_data_offer_notify_from_mimes(NULL, false);
+        }
     }
 }
 
@@ -2997,7 +3008,7 @@ static void data_device_handle_selection(void *data, struct wl_data_device *wl_d
     Wayland_data_offer_destroy(data_device->selection_offer);
     data_device->selection_offer = offer;
     if (notify) {
-        Wayland_data_offer_notify_from_mimes(offer, true);
+        Wayland_data_offer_notify_from_mimes(offer, data_device->selection_source != NULL);
     }
 }
 
@@ -3431,6 +3442,7 @@ static void tablet_tool_handle_frame(void *data, struct zwp_tablet_tool_v2 *tool
 
     const Uint64 timestamp = Wayland_AdjustEventTimestampBase(Wayland_EventTimestampMSToNS(time));
     SDL_Window *window = sdltool->focus ? sdltool->focus->sdlwindow : NULL;
+    const bool is_eraser = sdltool->info.subtype == SDL_PEN_TYPE_ERASER;
 
     if (sdltool->frame.have_proximity && sdltool->frame.in_proximity) {
         SDL_SendPenProximity(timestamp, instance_id, window, true, true);
@@ -3443,14 +3455,14 @@ static void tablet_tool_handle_frame(void *data, struct zwp_tablet_tool_v2 *tool
     if (sdltool->frame.have_motion && sdltool->frame.tool_state) {
         if (sdltool->frame.tool_state == WAYLAND_TABLET_TOOL_STATE_DOWN) {
             SDL_SendPenMotion(timestamp, instance_id, window, sdltool->frame.x, sdltool->frame.y);
-            SDL_SendPenTouch(timestamp, instance_id, window, false, true);  // !!! FIXME: how do we know what tip is in use?
+            SDL_SendPenTouch(timestamp, instance_id, window, is_eraser, true);
         } else {
-            SDL_SendPenTouch(timestamp, instance_id, window, false, false); // !!! FIXME: how do we know what tip is in use?
+            SDL_SendPenTouch(timestamp, instance_id, window, is_eraser, false);
             SDL_SendPenMotion(timestamp, instance_id, window, sdltool->frame.x, sdltool->frame.y);
         }
     } else {
         if (sdltool->frame.tool_state) {
-            SDL_SendPenTouch(timestamp, instance_id, window, false, sdltool->frame.tool_state == WAYLAND_TABLET_TOOL_STATE_DOWN);  // !!! FIXME: how do we know what tip is in use?
+            SDL_SendPenTouch(timestamp, instance_id, window, is_eraser, sdltool->frame.tool_state == WAYLAND_TABLET_TOOL_STATE_DOWN);
         }
 
         if (sdltool->frame.have_motion) {
@@ -3721,7 +3733,14 @@ static void Wayland_SeatUpdateRelativePointer(SDL_WaylandSeat *seat)
              */
             if (seat->pointer.focus->sdlwindow->flags & SDL_WINDOW_MOUSE_RELATIVE_MODE) {
                 if (seat->keyboard.wl_keyboard) {
-                    relative_focus = seat->keyboard.focus == seat->pointer.focus;
+                    SDL_WindowData *kb_focus = seat->keyboard.focus;
+                    if (kb_focus) {
+                        SDL_Window *sdl_focus = kb_focus->sdlwindow;
+                        if (sdl_focus->keyboard_focus) {
+                            kb_focus = sdl_focus->keyboard_focus->internal;
+                        }
+                    }
+                    relative_focus = kb_focus == seat->pointer.focus;
                 } else {
                     relative_focus = seat->pointer.focus->keyboard_focus_count != 0;
                 }
@@ -3926,8 +3945,6 @@ void Wayland_UpdateImplicitGrabSerial(SDL_WaylandSeat *seat, Uint32 serial)
     if (serial > seat->last_implicit_grab_serial) {
         seat->last_implicit_grab_serial = serial;
         seat->display->last_implicit_grab_seat = seat;
-        Wayland_data_device_set_serial(seat->data_device, serial);
-        Wayland_primary_selection_device_set_serial(seat->primary_selection_device, serial);
     }
 }
 

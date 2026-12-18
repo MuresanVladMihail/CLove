@@ -153,6 +153,45 @@ version 0.8.0 not yet released
 	A sensor raises no beginContact in Box2D 3; dispatching its overlap
 	events is separate work. tests/fh/test_physics_sensor.fh and
 	test_editor_sensors.fh.
+* changed: Orbit has its own repository, github.com/MuresanVladMihail/Orbit
+	(MIT). opt/packages/orbit is now a copy of it at the commit named in
+	opt/packages/orbit/SOURCE.json (v0.1.2; the library, examples, tests and
+	guide are the same bytes as before), so a plain clone or git archive of
+	the engine still runs Aurelia and the Orbit tests. Orbit is no longer
+	edited here: tools/sync_orbit.py copies a pinned commit in, and with
+	--check (run by CI on every push and pull request) fails on an edited,
+	added or missing file. The reference moved from the folder's README.md to
+	REFERENCE.md; README.md there says what the folder is.
+* fixed: SKILLS.md still called love.graphics.scale() and rotate() absolute
+	setters that throw an earlier translate() away. Since PR #27 they compose
+	into the current matrix, as in LÖVE, and so does shear(); the section is
+	now "Transforms and the scissor". The comments in the editor's camera and
+	in opt/examples/fh/physics said the same and are corrected too. The
+	scene package's README looped with `for (let e in ...)`, which FH does
+	not have; the example uses an index loop now.
+* changed: the vendored SDL is 3.4.22 (December 2026); it was 3.4.16. This is a
+	bug-fix update in the same series. src/3rdparty/SDL3 is again the release
+	tarball without its test/ and examples/ directories and its CLAUDE.md
+	and AGENTS.md. CLove's copy of 3.4.16 had no local changes, so none
+	had to be carried over. What it fixes on CLove's platforms:
+	- Linux: on Wayland with libdecor (GNOME), showing the window no longer
+	  waits in a blocking libdecor_dispatch() that could hang for good.
+	  Under a headless Weston, 3.4.16 hung at window creation in 5 of 650
+	  starts, 3.4.22 in none. Also clipboard, HiDPI scale and relative-mouse
+	  fixes; on X11, a crash at exit after the input method restarted,
+	  refresh rates reported as 0, and X errors at shutdown.
+	- Windows: the mouse wheel direction in relative mode, DPI handling,
+	  the IME window and text offsets, and a crash opening the clipboard
+	  while a window is being created.
+	- macOS: no relative motion from a pending mouse warp, modifier keys
+	  synchronised when a window gains focus, no spurious resizes between
+	  displays.
+	- iOS 27: window orientation and keyboard focus.
+	SDL_Quit() no longer shuts down the event subsystem before the others.
+	This does not fix the crash at start on Wayland: that one is GLEW's.
+	The SDL functions CLove routes mojoAL's calls to, and the two SDL
+	internals tests/input/events.c calls, kept their signatures; mojoal.c
+	is unchanged.
 * added: networking for games with friends. It is part of FH, not of the
 	engine (the vendored FH is re-synced for it): net_host(), net_client(),
 	net_poll(), net_send() ..., packets packed to the bit (net_packet_*) and

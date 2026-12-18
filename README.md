@@ -44,8 +44,10 @@ player. The three examples below are included in [`opt/examples/fh`](opt/example
 
 ### Orbit for FH
 
-[Orbit](opt/packages/orbit/README.md) brings sprites, animation, input, groups,
-fixed steps and 3D models into one FH package. The [offline guide](opt/packages/orbit/index.html)
+[Orbit](https://github.com/MuresanVladMihail/Orbit) brings sprites, animation, input, groups,
+fixed steps and 3D models into one FH package. It has its own repository; CLove carries
+[a copy](opt/packages/orbit/README.md) at a pinned commit, with [the reference](opt/packages/orbit/REFERENCE.md).
+The [offline guide](opt/packages/orbit/index.html)
 pairs each runnable example with a screenshot and a short code sample.
 The [scripting guide](SKILLS.md) covers the `love.*` API and native methods.
 Run `tools/check.sh` for the interpreter, rendering and game integration tests.
