@@ -1,5 +1,25 @@
 version 0.8.0 not yet released
 ========================
+* changed: sound on iOS plays in Silent mode by default; config.fh's
+	audio_category chooses. The audio session is now Playback mixed
+	with other audio: the game is heard with Silent mode on, and the
+	player's music plays on underneath at its own volume. It was Ambient,
+	which Silent mode mutes, so a phone in Silent mode played no sound at
+	all. SDL's own Playback session would lower that music for the whole
+	game (it always adds duck-others), so the device opens as Ambient and
+	the engine then makes the session Playback; SDL is not patched.
+	c.audio_category = "solo" (plays in Silent mode, other audio stops),
+	"ambient" (Silent mode mutes the game, other audio plays on) or
+	"soloambient" (muted too, other audio stops) chooses another; "mix"
+	is the default, and any other value is an error on every platform.
+	An SDL_AUDIO_CATEGORY environment variable still wins, and the
+	engine then leaves SDL's session alone. On iOS the audio device now
+	opens after config.fh, and the engine prints the session it ended
+	with ("CLove audio: iOS session playback, mix with others");
+	tests/fh/test_audio_session*.fh check it in the simulator
+	(run_tests_sim.sh's new "# ios-console:" lines, with SDL's CoreAudio
+	driver). Desktop sound is unchanged; the key only does something on
+	iOS.
 * added: the 3D scenes on iOS. platform/ios/build_ios.sh --3d builds the
 	app with CLOVE_3D (love.scene, love.model, GLB models, Box3D); the
 	scene shaders take the GLSL ES 3.00 version line and highp precision

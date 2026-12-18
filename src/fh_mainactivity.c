@@ -723,6 +723,19 @@ static void prepare_save_directory(void) {
 #endif
 }
 
+/* After config.fh, before main.fh, on iOS: the audio device. Opening it sets
+ * up the app's audio session, whose category config.fh's c.audio_category
+ * chooses (platform_setAudioCategory), so there the device waits for
+ * config.fh; a background event before then is queued and reaches
+ * audio_suspend() after this. Desktop opened the device with the rest of the
+ * engine, as it always has. */
+static void open_audio_after_config(void) {
+#ifdef CLOVE_IOS
+    audio_init(true);
+    platform_audioOpened(audio_isAvailable());
+#endif
+}
+
 int fh_main_activity_load(int argc, char *argv[]) {
     /* Before anything looks for main.fh or opens the window (iOS: SDL hints,
      * chdir into the bundled game). Nothing on desktop. */
@@ -757,8 +770,12 @@ int fh_main_activity_load(int argc, char *argv[]) {
 
     graphics_particlesystem_init();
 
-    audio_init(true);
     //filesystem_setIdentity("./");
+
+    /* iOS: after config.fh, open_audio_after_config(). */
+#ifndef CLOVE_IOS
+    audio_init(true);
+#endif
 
     printf("%s %s \n", "Platform:", filesystem_getOS());
 
@@ -844,6 +861,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
             return clove_fail();
         }
         prepare_save_directory();
+        open_audio_after_config();
         ret = fh_run_pack(loopData.prog, dump_bytecode, argv[1], "main.fh", "main", argv, argc, true);
     } else {
         ret = fh_run_script_file(loopData.prog, dump_bytecode, "config.fh", NULL, argv, argc, false);
@@ -851,6 +869,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
             return clove_fail();
         }
         prepare_save_directory();
+        open_audio_after_config();
         ret = fh_run_script_file(loopData.prog, dump_bytecode, "main.fh", "main", argv, argc, true);
     }
 

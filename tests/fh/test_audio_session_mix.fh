@@ -1,0 +1,16 @@
+# The iOS audio session config.fh chooses: the runners copy
+# tests/fh/configs/test_audio_session_mix.fh next to this test as config.fh,
+# with c.audio_category = "mix", the default named (plays in Silent mode,
+# other audio plays on at its own volume). Naming it must give the same
+# session as leaving it out (test_audio_session); platform/ios/run_tests_sim.sh
+# requires this line in the console:
+# ios-console: CLove audio: iOS session playback, mix with others
+#
+# Elsewhere config.fh accepts the name and nothing changes: the test only
+# runs.
+
+fn love_load() {
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}

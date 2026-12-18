@@ -22,21 +22,21 @@
 #endif
 
 #ifdef CLOVE_IOS
-/* Before SDL makes the window and opens the audio device. */
+/* Before SDL makes the window. */
 static void ios_setHints(void) {
     /* Must be set before the window exists. Info.plist says the same; the
      * hint is what SDL's view controller actually asks. */
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 
-    /* The audio session, before the audio device opens (audio_init). SDL's
-     * default on iOS is Playback + mix-with-others, which plays through the
-     * silent switch. A game is "ambient": the ring/silent switch and the
-     * screen lock mute it, and the music the player already has on keeps
-     * playing underneath. An environment variable still wins (SDL_SetHint
-     * has normal priority), e.g. SIMCTL_CHILD_SDL_AUDIO_CATEGORY=playback.
-     * Interruptions (a call, an alarm) are handled by SDL's CoreAudio
-     * backend: it pauses the device and restarts it afterwards. */
-    SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "ambient");
+    /* The audio session config.fh does not choose: "mix", Playback mixed
+     * with other audio, so the game is heard with Silent mode on and the
+     * player's own music plays on underneath at its own volume. config.fh's
+     * c.audio_category can choose another (platform_setAudioCategory), and
+     * the device opens after config.fh for that. It used to be "ambient",
+     * which Silent mode mutes: on a phone in Silent mode a game made no
+     * sound at all. Interruptions (a call, an alarm) are handled by SDL's
+     * CoreAudio backend: it pauses the device and restarts it afterwards. */
+    platform_setAudioCategory("mix");
 }
 
 /* The app bundle is read-only and the process starts in "/". A game is
@@ -76,5 +76,75 @@ void platform_init(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     ios_setHints();
     ios_enterGame();
+#endif
+}
+
+/* Each name config.fh's c.audio_category may take: the value of
+ * SDL_HINT_AUDIO_CATEGORY the audio device opens with (SDL_coreaudio.m,
+ * UpdateAudioSession), and whether CLove then makes the session Playback.
+ *
+ * SDL cannot set up a Playback session that leaves the player's music at
+ * its own volume: it adds duck-others to every Playback session, and iOS
+ * lowers the music for as long as the session is active, which is the whole
+ * game (the device opens at start and closes at quit). Only deactivating the
+ * session undoes that. So "mix" and "solo" open the device with the category
+ * that treats other audio the way they want and ducks nothing: Ambient
+ * mixes, SoloAmbient stops other audio. Right after the device opens,
+ * platform_audioOpened() makes the active session Playback with the same
+ * options, which Silent mode does not mute. SDL sets the session again only
+ * when a device opens or closes, so that holds for the run. With an
+ * SDL_AUDIO_CATEGORY environment variable, SDL's session stays as it is. */
+static const struct {
+    const char *name;
+    const char *hint;
+    bool playback;
+} audio_categories[] = {
+    {"mix", "ambient", true},
+    {"solo", "AVAudioSessionCategorySoloAmbient", true},
+    {"ambient", "ambient", false},
+    {"soloambient", "AVAudioSessionCategorySoloAmbient", false},
+};
+
+#ifdef CLOVE_IOS
+/* The chosen entry's playback flag: "mix" until config.fh says otherwise. */
+static bool audio_playback;
+#endif
+
+bool platform_setAudioCategory(const char *name) {
+    for (size_t i = 0; i < SDL_arraysize(audio_categories); i++) {
+        if (SDL_strcmp(name, audio_categories[i].name) != 0) {
+            continue;
+        }
+#ifdef CLOVE_IOS
+        /* Normal priority: an SDL_AUDIO_CATEGORY environment variable wins,
+         * which is how a test or a developer overrides a game's choice. */
+        SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, audio_categories[i].hint);
+        audio_playback = audio_categories[i].playback;
+#endif
+        return true;
+    }
+    return false;
+}
+
+void platform_audioOpened(bool device_open) {
+#ifdef CLOVE_IOS
+    /* With another audio driver (SDL_AUDIO_DRIVER=dummy) SDL never sets the
+     * session up, and what it says is iOS's default, not the game's. */
+    const char *driver = SDL_GetCurrentAudioDriver();
+    bool coreaudio = driver && SDL_strcmp(driver, "coreaudio") == 0;
+    if (audio_playback && device_open && coreaudio && !SDL_getenv(SDL_HINT_AUDIO_CATEGORY)) {
+        platform_iosAudioSessionToPlayback();
+    }
+
+    char session[256];
+    platform_iosAudioSession(session, sizeof(session));
+    if (coreaudio) {
+        printf("CLove audio: iOS session %s\n", session);
+    } else {
+        printf("CLove audio: iOS session %s (audio driver %s: SDL did not set it up)\n", session,
+               driver ? driver : "none");
+    }
+#else
+    (void)device_open;
 #endif
 }

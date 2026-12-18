@@ -507,6 +507,17 @@
       "details": "string -- save directory parent folder"
     },
     {
+      "trigger": "audio_category",
+      "contents": "c.audio_category = \"${1:mix}\";$0",
+      "annotation": "config.fh",
+      "kind": [
+        "variable",
+        "k",
+        "CLove config"
+      ],
+      "details": "string -- iOS audio session: mix, solo, ambient or soloambient"
+    },
+    {
       "trigger": "clovegame",
       "contents": "fn love_load() {\n\tlet self = {};\n\t$0\n\treturn self;\n}\n\nfn love_update(dt, self) {\n}\n\nfn love_draw(self) {\n}\n\nfn main() {}\n",
       "annotation": "skeleton",

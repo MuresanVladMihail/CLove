@@ -186,6 +186,14 @@ target_sources(clove PRIVATE "${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOAR
 set_source_files_properties("${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOARD}"
     PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 
+# The engine's one Objective-C file: it makes the AVAudioSession Playback
+# and reads it back (platform_audioOpened, src/platform/platform.c).
+# SDL3-static links AVFoundation already; named here because this file uses
+# it too.
+find_library(CLOVE_IOS_AVFOUNDATION_LIB AVFoundation REQUIRED)
+target_sources(clove PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/audio_session.m")
+target_link_libraries(clove "${CLOVE_IOS_AVFOUNDATION_LIB}")
+
 # ----------------------------------------------------------------------------
 # Bundle properties
 # ----------------------------------------------------------------------------

@@ -26,6 +26,11 @@
 #    test_*   pass: CLOVE_TEST_OK printed and no "ERROR:" line
 #    xfail_*  pass: an "ERROR:" line (the script error under test) and no
 #             CLOVE_TEST_OK
+#  A test may also name lines its console must have, one per comment line
+#  "# ios-console: <the whole line>" in the test file: the engine's own iOS
+#  reports, such as the audio session it opened with (test_audio_session*).
+#  Those audio tests need SDL's CoreAudio driver, so leave them out of a run
+#  with SIMCTL_CHILD_SDL_AUDIO_DRIVER=dummy: there SDL sets no session up.
 #  The runner stops a test half a second after its first marker, when the app
 #  ends by itself (a crash, so no marker), or at the timeout.
 #
@@ -52,7 +57,7 @@ while [ $# -gt 0 ]; do
 		--build-dir) build_dir=$2; shift 2 ;;
 		--timeout)   timeout=$2; shift 2 ;;
 		--no-build)  build=0; shift ;;
-		-h|--help)   sed -n '3,34p' "$0" | sed 's/^#//'; exit 0 ;;
+		-h|--help)   sed -n '3,39p' "$0" | sed 's/^#//'; exit 0 ;;
 		-*)          echo "run_tests_sim.sh: unknown option '$1'" >&2; exit 2 ;;
 		*)           only+=("${1%.fh}"); shift ;;
 	esac
@@ -222,6 +227,15 @@ run_one() {
 		[ $ok_marker -eq 1 ] && [ $err_line -eq 0 ] && ok=1
 		[ $ok -eq 1 ] || [ -n "$why" ] || why="no CLOVE_TEST_OK"
 	fi
+	# "# ios-console: <line>" in the test: that whole line must be in the
+	# console too (the pty ends lines with \r\n).
+	local want
+	while [ $ok -eq 1 ] && IFS= read -r want; do
+		if ! tr -d '\r' < "$log" | grep -aqxF -- "$want"; then
+			ok=0
+			why="the console has no line \"$want\""
+		fi
+	done < <(sed -n 's/^# ios-console: //p' "$root/tests/fh/$name.fh")
 
 	if [ $ok -eq 1 ]; then
 		pass=$((pass + 1))
@@ -232,6 +246,11 @@ run_one() {
 		printf '  FAIL  %s (%s, %ds)%s\n' "$name" "$why" "$secs" "$note"
 		tr -d '\r' < "$log" | grep -aiE 'error|expected|should|assert' | grep -v 'Unbalanced calls' \
 			| head -8 | sed 's/^/        /'
+		# and what the console said instead of an "# ios-console:" line
+		sed -n 's/^# ios-console: \([^:]*:\).*/\1/p' "$root/tests/fh/$name.fh" | sort -u |
+			while IFS= read -r prefix; do
+				tr -d '\r' < "$log" | grep -aF -- "$prefix" | head -3 | sed 's/^/        /'
+			done
 	fi
 }
 
