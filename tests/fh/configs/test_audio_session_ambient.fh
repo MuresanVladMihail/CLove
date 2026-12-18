@@ -1,0 +1,5 @@
+# config.fh of tests/fh/test_audio_session_ambient.fh: the test runners copy
+# it next to the test as config.fh.
+fn love_config(c) {
+    c.audio_category = "ambient";
+}

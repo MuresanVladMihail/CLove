@@ -1270,6 +1270,7 @@ the window exists, and CLove reads whichever of the following keys are set on
 | `version` | string | Expected CLove version; if it doesn't match the running version, a warning is logged (the game still runs). |
 | `identity` | string | The save directory's folder name (one plain name, no `/`); see "The save directory". Also makes it the write directory. |
 | `organization` | string | Optional parent folder of `identity`, default `"CLove"`. |
+| `audio_category` | string | iOS: how the game's sound gets along with Silent mode and the player's own music. `"mix"` (default): plays in Silent mode, other audio plays on, lowered. `"ambient"`: Silent mode mutes the game, other audio plays on. `"soloambient"`: Silent mode mutes the game, other audio stops. Any other value is an error; elsewhere a valid one changes nothing. An `SDL_AUDIO_CATEGORY` environment variable wins. See docs/IOS_PORT.md 2.8. |
 
 There is no separate `config.fh`-level default object — any key you don't set
 is simply left at the engine's built-in default.

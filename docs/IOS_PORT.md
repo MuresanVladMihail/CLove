@@ -194,12 +194,43 @@ those.
 ### 2.8 Audio
 
 mojoAL on SDL3's CoreAudio backend works unchanged (29/29 game sounds
-load). SDL's iOS default session category is *Playback + mix with others*,
-which ignores the silent switch, so `platform_init` sets **Ambient**
-(`SDL_HINT_AUDIO_CATEGORY=ambient`; an environment variable still wins).
+load). The audio session is **SDL's own default**: *Playback*, with *mix
+with others* and *duck others*. The game is heard with Silent mode on, and
+music the player already has playing goes on underneath, lowered (iOS ducks
+it while the game's session is active, and SDL keeps it active while the
+device is open). `config.fh` can choose another with `c.audio_category`:
+
+| `c.audio_category` | Session (SDL hint) | Silent mode | Other audio |
+|---|---|---|---|
+| `"mix"` (default) | Playback, mix with others, duck others (no hint) | plays | plays on, lowered |
+| `"ambient"` | Ambient, mix with others (`ambient`) | mutes the game | plays on |
+| `"soloambient"` | SoloAmbient (`AVAudioSessionCategorySoloAmbient`) | mutes the game | stops |
+
+Any other value is a script error, on desktop too, where a valid one
+changes nothing. An `SDL_AUDIO_CATEGORY` environment variable still wins
+(`SIMCTL_CHILD_SDL_AUDIO_CATEGORY=...`). The session's category is set when
+the audio device opens, so on iOS the engine opens it after `config.fh`
+(`open_audio_after_config()` in `fh_mainactivity.c`; desktop keeps its
+order), and then prints the session it got, read back from
+`AVAudioSession` (`src/platform/audio_session.m`), once:
+
+    CLove audio: iOS session playback, mix with others, duck others
+
+`tests/fh/test_audio_session*.fh` require that line through
+`run_tests_sim.sh`'s `# ios-console:` check. There is no *Playback that
+stops other audio*: SDL's `playback` value asks for Playback with *duck
+others* alone, iOS adds *mix with others* to *duck others*, and the session
+read back is the default's (iOS 26.2 simulator). Getting it would take a
+change to SDL.
+
+Before this, `platform_init` set **Ambient**, which Silent mode mutes: on a
+phone in Silent mode a game made no sound at all (Stuck in the Box on the
+owner's iPhone; `SDL_AUDIO_CATEGORY=playback` brought it back).
 Interruptions (a call) are SDL's, background pause/resume is the
-lifecycle's (2.6), and with no device at all the game runs silent (see
-"Review fixes" under Integration).
+lifecycle's (2.6): the lock screen sends the app to the background, which
+suspends the mixer as before (the app has no background audio mode). With
+no device at all the game runs silent (see "Review fixes" under
+Integration).
 
 ### 2.9 Frame pacing
 
@@ -226,6 +257,7 @@ gone. FH's networking (ENet) compiles for iOS too.
 | `love.window.getSafeArea()` -> `[x, y, w, h]` | **done** | area no system UI covers, pixels on iOS; whole window on desktop |
 | `love.graphics.getDPIScale()` | **fixed for iOS** | pixels per point (3) |
 | `love.system.getOS()` | works | `"iOS"` (SDL_GetPlatform) |
+| config.fh `c.audio_category` | **done** | `"mix"` (default), `"ambient"`, `"soloambient"`: the audio session, section 2.8 |
 | `love.filesystem.getSaveDirectory([org, app])` | **done** | writable dir, trailing `/`; no arguments: the game's own (config.fh `c.identity`, `c.organization`) |
 | `love_touchpressed/moved/released(t)` | **done** | section 2.7 |
 | `love.touch.getTouches()`, `love.touch.getPosition(id)` | **done** | polling, section 2.7 |
@@ -1041,10 +1073,12 @@ What is in the engine:
   `love_focus` is called only when the focus actually changes, so a script
   hears each change once. The first simulator run, before this, logged
   `love_visible(false)` twice.
-- **Audio session:** `platform_init` sets `SDL_HINT_AUDIO_CATEGORY=ambient`
-  before the device opens: the silent switch mutes the game and it mixes with
-  the player's music. An environment variable still wins
-  (`SIMCTL_CHILD_SDL_AUDIO_CATEGORY=playback`). Interruptions (a call, an
+- **Audio session:** SDL's default, Playback mixed with (and ducking) the
+  player's music, which Silent mode does not mute; `config.fh`'s
+  `c.audio_category` chooses another before the device opens (2.8). It was
+  `SDL_HINT_AUDIO_CATEGORY=ambient` here, and Silent mode muted every game.
+  An environment variable still wins
+  (`SIMCTL_CHILD_SDL_AUDIO_CATEGORY=ambient`). Interruptions (a call, an
   alarm) are SDL's: `SDL_coreaudio.m` pauses the AudioQueue when the
   interruption begins and restarts it when it ends or the app becomes
   active. The simulator cannot simulate a call, so that path is read from

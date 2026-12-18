@@ -1,0 +1,4 @@
+# config.fh of tests/fh/xfail_config_audio_category.fh: not a category.
+fn love_config(c) {
+    c.audio_category = "loud";
+}

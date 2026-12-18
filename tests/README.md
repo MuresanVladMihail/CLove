@@ -47,6 +47,10 @@ Audio goes to SDL's dummy driver, which mixes without playing, unless
 - `fh/configs/<test>.fh` — the `config.fh` of a test that needs one; the
   runner (and `platform/ios/run_tests_sim.sh`) copies it next to that test
   as `config.fh`.
+- `# ios-console: <line>` — a comment line in a test names a whole line its
+  console must have on iOS, besides the marker: `platform/ios/run_tests_sim.sh`
+  checks it (the desktop runner does not). The engine's own iOS reports are
+  seen that way, such as the audio session it opened with.
 
 The runner copies each test to a scratch dir as `main.fh` (CLove loads
 `main.fh` from the current directory) and runs the engine there.
@@ -90,6 +94,8 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_lifecycle_background` | lifecycle callbacks change nothing on desktop; with `CLOVE_TEST_INPUT=lifecycle`, background and back are each reported once, nothing runs while away, the first `dt` back is one frame |
 | `test_lifecycle_terminate` | with `CLOVE_TEST_INPUT=terminate`, `love_quit` is told once and cannot veto the OS |
 | `test_save_directory` | `getSaveDirectory()` with no arguments, a save round trip, and a missing save read as a catchable error |
+| `test_audio_session`, `test_audio_session_ambient`, `test_audio_session_soloambient` | on iOS, the audio session the device opened with, read back from `AVAudioSession`: with no `config.fh` choice it is Playback mixed with other audio, which Silent mode does not mute (it was Ambient: no sound at all in Silent mode); `c.audio_category` `"ambient"` and `"soloambient"` get theirs. On desktop they only run |
+| `xfail_config_audio_category` | a `c.audio_category` that is not `"mix"`, `"ambient"` or `"soloambient"` is a script error, on every platform |
 | `test_save_identity` | with a `config.fh` naming `c.organization` / `c.identity`, `getSaveDirectory()` with no arguments is that directory, where `love.filesystem.write()` puts the file |
 | `test_window_safearea` | `love.window.getSafeArea()` is inside the window, and the whole window on desktop |
 | `xfail_setpixel_argcount` | `setPixel` with missing channels must error |
