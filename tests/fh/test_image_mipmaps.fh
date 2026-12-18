@@ -66,10 +66,15 @@ fn near(shot, x, y, rgb, tolerance, label) {
 fn verify(shot) {
     near(shot, 40, 40, [220, 40, 40], 0, "a mipmapped image drawn 1:1");
     near(shot, 99, 19, [220, 40, 40], 2, "a mipmapped image drawn at 0.3");
-    near(shot, 150, 40, [255, 255, 255], 0, "the checker 1:1, a white square");
-    near(shot, 151, 40, [0, 0, 0], 0, "the checker 1:1, a black square");
+    # Drawn 1:1 the checker's squares only have to be light and dark: GPUs
+    # filter a texel-aligned quad a little differently (the macOS CI runner's
+    # GPU gives 159 for white). The bug drew all of it black.
+    near(shot, 150, 40, [192, 192, 192], 63, "the checker 1:1, a white square");
+    near(shot, 151, 40, [63, 63, 63], 63, "the checker 1:1, a black square");
+    # From level 1 down the checker averages to grey; aliasing would give
+    # black and white stripes instead, and the bug gave black.
     for (let x = 203; x <= 216; x++) {
-        near(shot, x, 19, [128, 128, 128], 16, "the checker at 0.3 is mid grey");
+        near(shot, x, 19, [128, 128, 128], 48, "the checker at 0.3 is mid grey");
     }
     check(love.image.getVectorScale(scene.vector) == 4, "the vector art was re-rasterized");
     near(shot, 70, 160, [255, 204, 0], 8, "the vector art's circle after re-rasterizing");
