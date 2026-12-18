@@ -15,6 +15,8 @@
 #include "harness.h"
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_video.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -423,12 +425,8 @@ static bool test_present_hidden(gfx_test *t) {
     return true;
 }
 
-/* Stops the backend and starts it again, hidden, with the test-only layer
- * switch on or off (section 3: CLOVE_METAL_TEST_LAYER). */
-static bool restart(gfx_test *t, bool layer) {
-    clove_gfx_init_desc desc = {"gfx_metal_test",        GT_WIDTH,      GT_HEIGHT,
-                                CLOVE_GFX_WINDOW_HIDDEN, t->test->msaa, 0};
-    struct SDL_Window *window = NULL;
+/* Frees the test's shaders and stops the backend. */
+static void backend_stop(gfx_test *t) {
     if (t->plain) {
         t->gfx->shader_free(t->plain);
     }
@@ -438,6 +436,17 @@ static bool restart(gfx_test *t, bool layer) {
     t->plain = NULL;
     t->image = NULL;
     t->gfx->shutdown();
+}
+
+/* Stops the backend and starts it again, hidden, with the test-only layer
+ * switch on or off (section 3: CLOVE_METAL_TEST_LAYER). */
+static bool restart(gfx_test *t, bool layer) {
+    clove_gfx_init_desc desc = {"gfx_metal_test",        GT_WIDTH,      GT_HEIGHT,
+                                CLOVE_GFX_WINDOW_HIDDEN, t->test->msaa, 0};
+    struct SDL_Window *window = NULL;
+    backend_stop(t);
+    t->width = GT_WIDTH;
+    t->height = GT_HEIGHT;
     if (layer) {
         setenv("CLOVE_METAL_TEST_LAYER", "1", 1);
     } else {
@@ -466,6 +475,73 @@ static bool test_present_layer(gfx_test *t) {
     if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
         expect(t, FLIGHT_BOX + 1, FLIGHT_BOX + 1, RED, "the screen still reads back");
     }
+    restart(t, false);
+    return true;
+}
+
+/* ---- present_window (CI only) -------------------------------------------------------- */
+
+enum { WINDOW_FRAMES = 30 };
+
+/* Stops the hidden backend, starts SDL's video and the backend with a shown
+ * window (SDL_WINDOW_METAL and its view's CAMetalLayer, vsync on); the
+ * screen is the window's size in pixels. */
+static bool window_start(gfx_test *t, struct SDL_Window **window) {
+    clove_gfx_init_desc desc = {
+        "gfx_metal_test present_window", GT_WIDTH, GT_HEIGHT, 0, t->test->msaa, 1};
+    char line[LINE_LEN];
+    backend_stop(t);
+    bool video = SDL_InitSubSystem(SDL_INIT_VIDEO);
+    bool up = video && t->gfx->init(&desc, window) && *window;
+    snprintf(line, sizeof line, "a shown Metal window and the backend start (%s)",
+             up      ? "yes"
+             : video ? "init failed, see the metal: lines"
+                     : SDL_GetError());
+    if (!gt_check(t, up, line) ||
+        !gt_check(t, SDL_GetWindowSizeInPixels(*window, &t->width, &t->height),
+                  "the window's size in pixels")) {
+        return false;
+    }
+    clove_gfx_caps caps;
+    t->gfx->caps(&caps);
+    gt_check(t, (caps.flags & CLOVE_GFX_CAP_PRESENT_PACES) != 0, "caps: PRESENT_PACES");
+    return gt_shaders(t);
+}
+
+/* 30 frames presented to the window, then read back. */
+static void window_frames(gfx_test *t) {
+    int64_t skipped = 0;
+    for (int i = 0; i < WINDOW_FRAMES; i++) {
+        SDL_PumpEvents();
+        present_frame(t, CLOVE_GFX_PRESENT);
+        skipped += stat("last.present_skipped");
+    }
+    gt_check(t, skipped == 0, "every frame got a drawable from the window's layer");
+    check_stat(t, "last.passes", 2);
+    if (gt_read(t, CLOVE_GFX_SCREEN, t->width, t->height)) {
+        gt_png(t, NULL);
+        expect(t, FLIGHT_BOX + 1, FLIGHT_BOX + 1, RED, "the box, read from the screen");
+        expect(t, t->width - 1, t->height - 1, CLEAR_RGBA, "the clear, bottom right");
+    }
+}
+
+/* The windowed present, the one path the hidden cases cannot reach: a real,
+ * visible window, nextDrawable from its layer, the PRESENT pass and
+ * presentDrawable. It opens a window, so it runs only with
+ * GFX_METAL_TEST_WINDOW=1 (CI's GUI sessions), never on a developer's
+ * screen by accident. */
+static bool test_present_window(gfx_test *t) {
+    struct SDL_Window *window = NULL;
+    const char *on = getenv("GFX_METAL_TEST_WINDOW");
+    if (!on || on[0] != '1') {
+        printf("  skipped: it opens a window; GFX_METAL_TEST_WINDOW=1 runs it\n");
+        return true;
+    }
+    if (window_start(t, &window)) {
+        window_frames(t);
+    }
+    backend_stop(t);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
     restart(t, false);
     return true;
 }
@@ -640,6 +716,7 @@ const gt_case gt_cases_frame[] = {
     {"frames_in_flight", "A", 0, test_frames_in_flight},
     {"present_hidden", "A", 0, test_present_hidden},
     {"present_layer", "A", GT_MSAA, test_present_layer},
+    {"present_window", "A", GT_MSAA, test_present_window},
     {"dropped_frame", "A", 0, test_dropped_frame},
     {"background", "A", 0, test_background},
     {"outside_frame", "A", 0, test_outside_frame},
