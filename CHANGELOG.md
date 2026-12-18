@@ -1,5 +1,12 @@
 version 0.8.0 not yet released
 ========================
+* fixed: on iOS, a signed device build that only changed the game's files
+	(an incremental build) left the app with a broken signature ("a sealed
+	resource is missing or invalid"), and the phone refused to launch it.
+	Xcode signs the bundle once and does not sign it again when only the
+	game copied in afterwards changed; platform/ios/bundle_game.sh now
+	signs it again, with its own identity and entitlements, whenever the
+	copy changed something.
 * changed: a window on the desktop appears with the game's first frame. It
 	used to be shown when it was made, before config.fh and love_load ran,
 	and stood empty all that time: on Windows black, at the size it had
