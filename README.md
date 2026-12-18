@@ -144,9 +144,12 @@ Features
 - UI module.
 - Filesystem functions.
 - OpenGL 3.3 core (OpenGL ES 2.0 on the web build).
-- Networking: BSD-socket helpers in `src/net/net.c` (unix only, TCP over IPv4
-  or IPv6). Not yet reachable from a script — there are no bindings for it, and
-  the calls block, so they would stall the frame as written.
+- Networking for games with a few friends, on every desktop system: one
+  player hosts, the others join (UDP, IPv4 and IPv6, on ENet). It is part of
+  the FH language (`net_host`, `net_client`, packets packed to the bit, lists
+  sent as changes only), and the engine keeps the connections alive every
+  frame. See `opt/examples/fh/net`. (The older `src/net/net.c`, blocking TCP
+  for the Lua backend, is unchanged.)
 - Powerful font loading and drawing using batch system.
 - Support for image fonts.
 - Keyboard, mouse and joystick support.

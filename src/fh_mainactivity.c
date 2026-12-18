@@ -612,6 +612,14 @@ void fh_main_loop(int argc, char **argv) {
         return;
     }
 
+    /* FH's networking (net_host(), net_client(), ...). Right after the update,
+     * so what the script just sent leaves now and not a frame later, after the
+     * draw and the wait for the display. It also answers for a script that is
+     * busy and does not call net_poll() for a while: the other side would
+     * otherwise take the game for gone after its timeout. Costs nothing when
+     * no session is open. */
+    fh_net_service();
+
 #ifdef USE_NATIVE
     game_update((float) timer_getDelta());
 #endif

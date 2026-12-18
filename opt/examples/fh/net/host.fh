@@ -1,0 +1,67 @@
+# The host: knows every square, tells everybody.
+
+fn Host(world) {
+	let host = {};
+	let session = net_host({"port": NET_PORT, "players": 4, "protocol": PROTOCOL});
+	let fields = square_fields();
+	let squares = {};                    # id -> {id, x, y}: what is sent
+	let friends = {};                    # peer -> {history, confirmed}
+	let out = net_packet_new();
+	squares[0] = world.mine;             # the host's own square is number 0
+
+	let report = fn(peer, p) {
+		let confirmed = p:read_bits(32);
+		let x = p:read_number(11, 4);
+		let y = p:read_number(11, 4);
+		if (p:is_bad() || !contains_key(friends, peer)) { return; }
+		friends[peer].confirmed = confirmed;
+		squares[peer].x = x;
+		squares[peer].y = y;
+		world.seen(peer, x, y);
+	};
+
+	host.receive = fn() {
+		let e = session:poll();
+		while (e != null) {
+			if (e.type == "connect") {
+				friends[e.peer] = {"history": net_history_new(fields), "confirmed": 0};
+				squares[e.peer] = {"id": e.peer, "x": 0.0, "y": 0.0};
+			} elif (e.type == "disconnect") {
+				delete(friends, e.peer);
+				delete(squares, e.peer);
+				world.gone(e.peer);
+			} elif (e.channel == CH_MINE) {
+				report(e.peer, e.packet);
+			}
+			e = session:poll();
+		}
+	};
+
+	host.send = fn(tick) {
+		if (tick % 3 != 0) { return; }       # 20 snapshots per second
+		let peer = next_key(friends, null);
+		while (peer != null) {
+			out:reset();
+			friends[peer].history:write(out, squares, tick, friends[peer].confirmed);
+			session:send(peer, CH_WORLD, out);
+			peer = next_key(friends, peer);
+		}
+	};
+
+	host.bad_network = fn(on) {
+		if (on) { session:simulate({"delay": 80, "jitter": 20, "loss": 0.1}); }
+		else { session:simulate({}); }
+	};
+
+	host.status = fn() {
+		let text = "friends: " + len(friends);
+		let peer = next_key(friends, null);
+		while (peer != null) {
+			text = text + "   ping " + tointeger(session:stats(peer).ping) + " ms";
+			peer = next_key(friends, peer);
+		}
+		return text;
+	};
+
+	return host;
+}

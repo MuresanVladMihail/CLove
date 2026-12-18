@@ -1,0 +1,87 @@
+# FH's networking inside the engine: a host and a client in one program, on
+# this machine only.
+#
+# The part that is CLove's: the main loop serves the connections once per
+# frame. The client below stops calling net_poll() for a while, as a game does
+# while it loads a level. With a timeout of one second the host would give
+# it up, if the engine did not answer for it.
+#
+# The sessions are opened after a few frames: the first ones can take long
+# (a software renderer on a CI machine), and a slow frame is a silent one.
+#
+# It counts frames, not seconds, and sleeps 20 ms in each: CI runs the tests
+# without vsync and stops every test after 600 frames (tools/check.sh), which
+# can be a fraction of a second. About 200 frames are needed here.
+
+let FRAME_MS = 20;
+let BUSY_FRAMES = 150;    # three seconds without net_poll(): three timeouts
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn number(n) {
+    let p = net_packet_new();
+    p:write_bits(n, 16);
+    return p;
+}
+
+fn love_load() {
+    check(net_is_supported(), "this build has networking");
+    check(net.host == net_host && net.packet.new == net_packet_new, "the dotted names are there");
+    return {"host": null, "client": null, "phase": "warm up", "peer": null,
+            "frames": 0, "busy": 0, "sent": 0, "got": 0};
+}
+
+fn love_update(dt, self) {
+    self.frames = self.frames + 1;
+    check(self.frames < 500, "still in phase '" + self.phase + "' after 500 frames");
+
+    if (self.phase == "warm up") {
+        if (self.frames < 20) { return; }
+        self.host = net_host({"port": 0, "address": "127.0.0.1", "players": 2, "timeout": 1});
+        self.client = net_client({"address": "127.0.0.1", "port": self.host:port(), "timeout": 1});
+        self.phase = "connect";
+    }
+    love.timer.sleep(FRAME_MS);
+
+    let e = self.host:poll();
+    while (e != null) {
+        check(e.type != "disconnect", "the host lost the client: " + e.reason);
+        if (e.type == "connect") { self.peer = e.peer; }
+        e = self.host:poll();
+    }
+
+    if (self.phase == "connect") {
+        e = self.client:poll();
+        if (e != null) {
+            check(e.type == "connect", "the client connects");
+            self.phase = "busy";
+        }
+    } elif (self.phase == "busy") {
+        # No net_poll() on the client for three timeouts; the host keeps talking.
+        if (self.peer != null && self.sent < 30) {
+            self.host:send(self.peer, 0, number(self.sent), true);
+            self.sent = self.sent + 1;
+        }
+        self.busy = self.busy + 1;
+        if (self.busy >= BUSY_FRAMES && self.sent == 30) { self.phase = "catch up"; }
+    } elif (self.phase == "catch up") {
+        e = self.client:poll();
+        while (e != null) {
+            check(e.type == "data", "the client is still connected: " + e.type);
+            check(e.packet:read_bits(16) == self.got, "everything arrives, in order");
+            self.got = self.got + 1;
+            e = self.client:poll();
+        }
+        if (self.got == 30) {
+            check(len(self.host:peers()) == 1, "and the host still has it");
+            self.client:close();
+            self.host:close();
+            println("CLOVE_TEST_OK");
+            love.event.quit();
+        }
+    }
+}
+
+fn love_draw(self) {}
+
+fn main() {}

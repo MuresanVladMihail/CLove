@@ -1,5 +1,17 @@
 version 0.8.0 not yet released
 ========================
+* added: networking for games with friends. It is part of FH, not of the
+	engine (the vendored FH is re-synced for it): net_host(), net_client(),
+	net_poll(), net_send() ..., packets packed to the bit (net_packet_*) and
+	lists sent as the changes since the last snapshot (net_schema_new(),
+	net_history_*), over UDP on ENet (zpl-c/enet v2.7.3, MIT,
+	licenses/enet). Works over IPv4 and IPv6, never blocks, and bad data
+	from the network never raises a script error. What the engine adds: it
+	serves every open connection once per frame, right after love_update(),
+	so what a script sent leaves at once and a game that is busy loading is
+	not taken for gone; and clove.exe links winmm. SKILLS.md "Networking",
+	opt/examples/fh/net (two windows, two squares), tests/fh/test_net.fh.
+	The Lua backend's src/net/net.c (blocking TCP) is left as it was.
 * changed: the engine API has one spelling, love.area.name. The flat
 	love_area_name that the binding tables register internally is no longer
 	reachable from a script: src/fhapi/namespace.c takes it out of FH's

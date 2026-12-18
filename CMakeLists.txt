@@ -136,7 +136,8 @@ if(WIN32)
     # looks for __imp_alcOpenDevice and the rest in an OpenAL DLL.
     add_compile_definitions(AL_LIBTYPE_STATIC)
 
-    set(OS_SPECIFIC_LIBRARIES ws2_32)
+    # ws2_32 and winmm: Winsock and timeGetTime(), for FH's networking (ENet).
+    set(OS_SPECIFIC_LIBRARIES ws2_32 winmm)
 
     file(GLOB SOURCE_PHYSFS_FILES CONFIGURE_DEPENDS
         src/3rdparty/physfs/*.c
@@ -260,7 +261,11 @@ if(USE_FH)
         src/3rdparty/FH/src/map/*.c    src/3rdparty/FH/src/map/*.h
         src/3rdparty/FH/src/vec/*.c    src/3rdparty/FH/src/vec/*.h
         src/3rdparty/FH/src/regex/*.c  src/3rdparty/FH/src/regex/*.h
-        src/3rdparty/FH/src/crypto/*.c src/3rdparty/FH/src/crypto/*.h)
+        src/3rdparty/FH/src/crypto/*.c src/3rdparty/FH/src/crypto/*.h
+        # FH's networking (the net_* functions) and the ENet it is built on.
+        # ENet is one header, included by FH/src/net/transport.c alone.
+        src/3rdparty/FH/src/net/*.c    src/3rdparty/FH/src/net/*.h
+        src/3rdparty/FH/src/enet/*.h)
 endif()
 
 if(USE_LUA)
