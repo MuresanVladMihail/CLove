@@ -288,6 +288,17 @@
       "details": "src/fhapi/audio.c"
     },
     {
+      "trigger": "love_audio_getPeaks",
+      "contents": "love_audio_getPeaks($0)",
+      "annotation": "audio",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/audio.c"
+    },
+    {
       "trigger": "love_audio_getPitch",
       "contents": "love_audio_getPitch($0)",
       "annotation": "audio",
@@ -312,6 +323,17 @@
     {
       "trigger": "love_audio_getVolume",
       "contents": "love_audio_getVolume($0)",
+      "annotation": "audio",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/audio.c"
+    },
+    {
+      "trigger": "love_audio_isLimiterEnabled",
+      "contents": "love_audio_isLimiterEnabled($0)",
       "annotation": "audio",
       "kind": [
         "function",
@@ -422,6 +444,17 @@
     {
       "trigger": "love_audio_setGlobalVolume",
       "contents": "love_audio_setGlobalVolume($0)",
+      "annotation": "audio",
+      "kind": [
+        "function",
+        "f",
+        "CLove API"
+      ],
+      "details": "src/fhapi/audio.c"
+    },
+    {
+      "trigger": "love_audio_setLimiterEnabled",
+      "contents": "love_audio_setLimiterEnabled($0)",
       "annotation": "audio",
       "kind": [
         "function",
@@ -6938,6 +6971,11 @@
       "annotation": "CLove"
     },
     {
+      "trigger": "love.audio.getPeaks",
+      "contents": "love.audio.getPeaks($0)",
+      "annotation": "CLove"
+    },
+    {
       "trigger": "love.audio.getPitch",
       "contents": "love.audio.getPitch($0)",
       "annotation": "CLove"
@@ -6950,6 +6988,11 @@
     {
       "trigger": "love.audio.getVolume",
       "contents": "love.audio.getVolume($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.isLimiterEnabled",
+      "contents": "love.audio.isLimiterEnabled($0)",
       "annotation": "CLove"
     },
     {
@@ -7000,6 +7043,11 @@
     {
       "trigger": "love.audio.setGlobalVolume",
       "contents": "love.audio.setGlobalVolume($0)",
+      "annotation": "CLove"
+    },
+    {
+      "trigger": "love.audio.setLimiterEnabled",
+      "contents": "love.audio.setLimiterEnabled($0)",
       "annotation": "CLove"
     },
     {
