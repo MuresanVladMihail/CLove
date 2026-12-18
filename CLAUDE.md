@@ -200,6 +200,33 @@ LÖVE's API needs on top of Box2D:
 The API's differences from LÖVE 11 (no gear/pulley joints, callbacks by name,
 number/string user data) are listed in SKILLS.md.
 
+## The vendored SDL3
+
+`src/3rdparty/SDL3` is an SDL 3 release tarball (`SDL3-x.y.z.tar.gz` from
+https://github.com/libsdl-org/SDL/releases), **unpatched**. Leave out every
+directory named `test` or `examples` (`test/`, `src/test/`, `cmake/test/`,
+`src/hidapi/windows/test/`, `VisualC/examples/`), along with SDL's own `CLAUDE.md`
+and `AGENTS.md`, which would otherwise be read as instructions for this
+repository:
+
+```sh
+rsync -a --delete --exclude=/CLAUDE.md --exclude=/AGENTS.md --exclude=test/ \
+      --exclude=examples/ --exclude='*.hlsl' .../SDL3-x.y.z/ src/3rdparty/SDL3/
+```
+
+SDL's own `src/render/gpu/shaders/.gitignore` ignores the `*.hlsl` files.
+About three dozen files ship with CRLF line endings, most of them Visual
+Studio projects and `.bat` files. They are committed with LF, which is what
+`core.autocrlf=input` does; with CRLF they would show up as changed. After the copy,
+`diff -rq --strip-trailing-cr -x test -x examples -x CLAUDE.md -x AGENTS.md
+-x '*.hlsl' .../SDL3-x.y.z src/3rdparty/SDL3` should list only
+`VisualC/VisualC`, which holds nothing but an `examples` directory.
+`REVISION.txt` names the tag's commit. CLove calls two SDL internals,
+`SDL_AudioDeviceFormatChanged()` and `SDL_FindPhysicalAudioDeviceByHandle()`,
+from `tests/input/events.c`. Those only link from the static build, so check
+`src/audio/SDL_sysaudio.h` after an upgrade. Also check the SDL functions CMake
+renames in `mojoal.c` (see below).
+
 ## Audio: mojoAL and what CLove adds
 
 `src/3rdparty/mojoAL/mojoal.c` is upstream (https://github.com/icculus/mojoAL),
