@@ -1,0 +1,98 @@
+{
+  "id": "moth",
+  "title": "Luna moth",
+  "lidPitch": 0.9,
+  "wood": [
+    54,
+    51,
+    61
+  ],
+  "engraving": "moth",
+  "slots": [
+    {
+      "shape": "leaf",
+      "x": -86,
+      "y": -93,
+      "turn": 7,
+      "sample": 4
+    },
+    {
+      "shape": "leaf",
+      "x": 86,
+      "y": -93,
+      "turn": 1,
+      "sample": 4
+    },
+    {
+      "shape": "leaf",
+      "x": -77,
+      "y": 73,
+      "turn": 5,
+      "sample": 6
+    },
+    {
+      "shape": "leaf",
+      "x": 77,
+      "y": 73,
+      "turn": 3,
+      "sample": 6
+    },
+    {
+      "shape": "kite",
+      "x": -155,
+      "y": -20,
+      "turn": 6,
+      "sample": 0
+    },
+    {
+      "shape": "kite",
+      "x": 155,
+      "y": -20,
+      "turn": 2,
+      "sample": 0
+    },
+    {
+      "shape": "kite",
+      "x": -181,
+      "y": 106,
+      "turn": 0,
+      "sample": 5
+    },
+    {
+      "shape": "kite",
+      "x": 181,
+      "y": 106,
+      "turn": 0,
+      "sample": 5
+    },
+    {
+      "shape": "gem",
+      "x": -44,
+      "y": -182,
+      "turn": 7,
+      "sample": 1
+    },
+    {
+      "shape": "gem",
+      "x": 44,
+      "y": -182,
+      "turn": 1,
+      "sample": 1
+    },
+    {
+      "shape": "gem",
+      "x": -76,
+      "y": 173,
+      "turn": 0,
+      "sample": 0
+    },
+    {
+      "shape": "gem",
+      "x": 76,
+      "y": 173,
+      "turn": 0,
+      "sample": 0
+    }
+  ],
+  "ro": "Fluture de lună"
+}

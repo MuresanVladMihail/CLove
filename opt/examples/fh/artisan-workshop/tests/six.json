@@ -1,0 +1,15 @@
+{
+  "id": "bud",
+  "title": "Bud",
+  "ro": "Mugur",
+  "wood": [72, 49, 39],
+  "engraving": "plain",
+  "slots": [
+    {"shape": "kite", "x": 0, "y": -104, "turn": 0, "sample": 7},
+    {"shape": "gem", "x": -110, "y": -124, "turn": 7, "sample": 0},
+    {"shape": "leaf", "x": -89, "y": 17, "turn": 7, "sample": 4},
+    {"shape": "gem", "x": 110, "y": -124, "turn": 1, "sample": 0},
+    {"shape": "leaf", "x": 89, "y": 17, "turn": 1, "sample": 6},
+    {"shape": "kite", "x": 0, "y": 116, "turn": 0, "sample": 5}
+  ]
+}

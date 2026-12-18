@@ -1,0 +1,774 @@
+{
+ "brand": [
+  510,
+  290
+ ],
+ "full": [
+  422,
+  123
+ ],
+ "creative": [
+  422,
+  123
+ ],
+ "shade": [
+  1280,
+  800
+ ],
+ "back": [
+  148,
+  86
+ ],
+ "turn": [
+  195,
+  86
+ ],
+ "undo": [
+  151,
+  86
+ ],
+ "prep": [
+  148,
+  86
+ ],
+ "skip": [
+  196,
+  86
+ ],
+ "new": [
+  212,
+  86
+ ],
+ "edit": [
+  217,
+  86
+ ],
+ "oil": [
+  177,
+  86
+ ],
+ "bare": [
+  224,
+  86
+ ],
+ "done": [
+  146,
+  86
+ ],
+ "resume": [
+  182,
+  86
+ ],
+ "restart": [
+  193,
+  86
+ ],
+ "gallery": [
+  200,
+  86
+ ],
+ "continueWork": [
+  227,
+  86
+ ],
+ "openWork": [
+  177,
+  86
+ ],
+ "returnHome": [
+  148,
+  86
+ ],
+ "remove": [
+  170,
+  86
+ ],
+ "redo": [
+  140,
+  86
+ ],
+ "removeYes": [
+  183,
+  86
+ ],
+ "cancel": [
+  162,
+  86
+ ],
+ "mix": [
+  124,
+  86
+ ],
+ "photo": [
+  184,
+  86
+ ],
+ "again": [
+  192,
+  86
+ ],
+ "finish": [
+  177,
+  86
+ ],
+ "sound": [
+  92,
+  92
+ ],
+ "sort": [
+  610,
+  93
+ ],
+ "sand": [
+  610,
+  93
+ ],
+ "controls": [
+  610,
+  93
+ ],
+ "collection": [
+  610,
+  93
+ ],
+ "deleteTitle": [
+  610,
+  93
+ ],
+ "audio": [
+  610,
+  93
+ ],
+ "mixTitle": [
+  610,
+  93
+ ],
+ "paused": [
+  610,
+  93
+ ],
+ "sorted": [
+  610,
+  93
+ ],
+ "drag": [
+  436,
+  66
+ ],
+ "rotate": [
+  466,
+  66
+ ],
+ "selected": [
+  547,
+  66
+ ],
+ "wrong": [
+  355,
+  66
+ ],
+ "occupied": [
+  427,
+  66
+ ],
+ "placed": [
+  449,
+  66
+ ],
+ "sortedHint": [
+  560,
+  66
+ ],
+ "drop": [
+  523,
+  66
+ ],
+ "sandHint": [
+  639,
+  66
+ ],
+ "finishHint": [
+  587,
+  66
+ ],
+ "wetHint": [
+  623,
+  66
+ ],
+ "coatHint": [
+  610,
+  66
+ ],
+ "ready": [
+  486,
+  66
+ ],
+ "end": [
+  422,
+  66
+ ],
+ "warning": [
+  437,
+  66
+ ],
+ "wrongBin": [
+  377,
+  66
+ ],
+ "savedHint": [
+  370,
+  66
+ ],
+ "failed": [
+  457,
+  66
+ ],
+ "helpSelect": [
+  373,
+  66
+ ],
+ "guidance": [
+  501,
+  66
+ ],
+ "unsaved": [
+  206,
+  66
+ ],
+ "turnHint": [
+  391,
+  66
+ ],
+ "easyFit": [
+  344,
+  66
+ ],
+ "emptyHint": [
+  268,
+  66
+ ],
+ "viewOnly": [
+  449,
+  66
+ ],
+ "photoSaved": [
+  268,
+  66
+ ],
+ "photoError": [
+  498,
+  66
+ ],
+ "target": [
+  326,
+  66
+ ],
+ "customHint": [
+  526,
+  66
+ ],
+ "startHint": [
+  390,
+  66
+ ],
+ "fx": [
+  180,
+  46
+ ],
+ "ambient": [
+  180,
+  46
+ ],
+ "music": [
+  180,
+  46
+ ],
+ "sheet": [
+  622,
+  464
+ ],
+ "short": [
+  600,
+  318
+ ],
+ "boxshade": [
+  650,
+  650
+ ],
+ "gloss": [
+  528,
+  528
+ ],
+ "swatchRing": [
+  80,
+  80
+ ],
+ "swatch": [
+  72,
+  72
+ ],
+ "spectrum": [
+  468,
+  184
+ ],
+ "sv": [
+  468,
+  184
+ ],
+ "reticle": [
+  104,
+  104
+ ],
+ "title_atelier": [
+  610,
+  93
+ ],
+ "title_atelierTag": [
+  232,
+  68
+ ],
+ "title_moth": [
+  610,
+  93
+ ],
+ "title_mothTag": [
+  232,
+  68
+ ],
+ "title_grove": [
+  610,
+  93
+ ],
+ "title_groveTag": [
+  232,
+  68
+ ],
+ "prev": [
+  74,
+  74
+ ],
+ "next": [
+  74,
+  74
+ ],
+ "draft": [
+  250,
+  40
+ ],
+ "final": [
+  250,
+  40
+ ],
+ "recentLabel": [
+  250,
+  40
+ ],
+ "sample": [
+  250,
+  40
+ ],
+ "pauseNote": [
+  480,
+  52
+ ],
+ "shelve": [
+  480,
+  52
+ ],
+ "muteMusic": [
+  182,
+  86
+ ],
+ "unmuteMusic": [
+  182,
+  86
+ ],
+ "rewind": [
+  182,
+  86
+ ],
+ "score": [
+  510,
+  46
+ ],
+ "musicOn": [
+  83,
+  83
+ ],
+ "musicOff": [
+  83,
+  83
+ ],
+ "RO": [
+  83,
+  83
+ ],
+ "EN": [
+  83,
+  83
+ ],
+ "guide": [
+  83,
+  83
+ ],
+ "quick": [
+  538,
+  277
+ ],
+ "inspect": [
+  84,
+  84
+ ],
+ "ro_brand": [
+  510,
+  290
+ ],
+ "ro_full": [
+  422,
+  123
+ ],
+ "ro_creative": [
+  422,
+  123
+ ],
+ "ro_back": [
+  148,
+  86
+ ],
+ "ro_turn": [
+  195,
+  86
+ ],
+ "ro_undo": [
+  151,
+  86
+ ],
+ "ro_prep": [
+  148,
+  86
+ ],
+ "ro_skip": [
+  196,
+  86
+ ],
+ "ro_new": [
+  212,
+  86
+ ],
+ "ro_edit": [
+  217,
+  86
+ ],
+ "ro_oil": [
+  177,
+  86
+ ],
+ "ro_bare": [
+  224,
+  86
+ ],
+ "ro_done": [
+  146,
+  86
+ ],
+ "ro_resume": [
+  182,
+  86
+ ],
+ "ro_restart": [
+  193,
+  86
+ ],
+ "ro_gallery": [
+  200,
+  86
+ ],
+ "ro_continueWork": [
+  227,
+  86
+ ],
+ "ro_openWork": [
+  177,
+  86
+ ],
+ "ro_returnHome": [
+  148,
+  86
+ ],
+ "ro_remove": [
+  170,
+  86
+ ],
+ "ro_redo": [
+  140,
+  86
+ ],
+ "ro_removeYes": [
+  183,
+  86
+ ],
+ "ro_cancel": [
+  162,
+  86
+ ],
+ "ro_mix": [
+  124,
+  86
+ ],
+ "ro_photo": [
+  184,
+  86
+ ],
+ "ro_again": [
+  192,
+  86
+ ],
+ "ro_finish": [
+  177,
+  86
+ ],
+ "ro_sort": [
+  610,
+  93
+ ],
+ "ro_sand": [
+  610,
+  93
+ ],
+ "ro_controls": [
+  610,
+  93
+ ],
+ "ro_collection": [
+  610,
+  93
+ ],
+ "ro_deleteTitle": [
+  610,
+  93
+ ],
+ "ro_audio": [
+  610,
+  93
+ ],
+ "ro_mixTitle": [
+  610,
+  93
+ ],
+ "ro_paused": [
+  610,
+  93
+ ],
+ "ro_sorted": [
+  610,
+  93
+ ],
+ "ro_drag": [
+  489,
+  66
+ ],
+ "ro_rotate": [
+  411,
+  66
+ ],
+ "ro_selected": [
+  640,
+  66
+ ],
+ "ro_wrong": [
+  362,
+  66
+ ],
+ "ro_occupied": [
+  431,
+  66
+ ],
+ "ro_placed": [
+  493,
+  66
+ ],
+ "ro_sortedHint": [
+  449,
+  66
+ ],
+ "ro_drop": [
+  431,
+  66
+ ],
+ "ro_sandHint": [
+  635,
+  66
+ ],
+ "ro_finishHint": [
+  647,
+  66
+ ],
+ "ro_wetHint": [
+  626,
+  66
+ ],
+ "ro_coatHint": [
+  671,
+  66
+ ],
+ "ro_ready": [
+  631,
+  66
+ ],
+ "ro_end": [
+  380,
+  66
+ ],
+ "ro_warning": [
+  350,
+  66
+ ],
+ "ro_wrongBin": [
+  323,
+  66
+ ],
+ "ro_failed": [
+  502,
+  66
+ ],
+ "ro_helpSelect": [
+  464,
+  66
+ ],
+ "ro_guidance": [
+  558,
+  66
+ ],
+ "ro_unsaved": [
+  288,
+  66
+ ],
+ "ro_turnHint": [
+  505,
+  66
+ ],
+ "ro_easyFit": [
+  339,
+  66
+ ],
+ "ro_viewOnly": [
+  585,
+  66
+ ],
+ "ro_photoSaved": [
+  419,
+  66
+ ],
+ "ro_photoError": [
+  605,
+  66
+ ],
+ "ro_target": [
+  398,
+  66
+ ],
+ "ro_customHint": [
+  521,
+  66
+ ],
+ "ro_startHint": [
+  432,
+  66
+ ],
+ "ro_fx": [
+  180,
+  46
+ ],
+ "ro_ambient": [
+  180,
+  46
+ ],
+ "ro_music": [
+  180,
+  46
+ ],
+ "ro_title_atelier": [
+  610,
+  93
+ ],
+ "ro_title_atelierTag": [
+  232,
+  68
+ ],
+ "ro_title_moth": [
+  610,
+  93
+ ],
+ "ro_title_mothTag": [
+  232,
+  68
+ ],
+ "ro_title_grove": [
+  610,
+  93
+ ],
+ "ro_title_groveTag": [
+  232,
+  68
+ ],
+ "ro_draft": [
+  250,
+  40
+ ],
+ "ro_final": [
+  250,
+  40
+ ],
+ "ro_recentLabel": [
+  250,
+  40
+ ],
+ "ro_pauseNote": [
+  480,
+  52
+ ],
+ "ro_muteMusic": [
+  182,
+  86
+ ],
+ "ro_unmuteMusic": [
+  182,
+  86
+ ],
+ "ro_rewind": [
+  182,
+  86
+ ],
+ "ro_score": [
+  510,
+  46
+ ],
+ "ro_quick": [
+  538,
+  277
+ ],
+ "face0": [
+  200,
+  200
+ ],
+ "ring0": [
+  200,
+  200
+ ],
+ "face1": [
+  200,
+  200
+ ],
+ "ring1": [
+  200,
+  200
+ ],
+ "face2": [
+  200,
+  200
+ ],
+ "ring2": [
+  200,
+  200
+ ]
+}

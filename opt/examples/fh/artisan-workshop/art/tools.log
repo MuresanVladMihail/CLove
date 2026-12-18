@@ -1,0 +1,218 @@
+OK parts=108
+- brush__100: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=5.49e-8 bbox=[-0.03,-0.03,0.00]..[0.03,-0.03,0.00] size=[0.07,0.00,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__101: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=5.49e-8 bbox=[-0.03,-0.04,0.00]..[0.03,-0.03,0.00] size=[0.07,0.00,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__102: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=5.49e-8 bbox=[-0.03,-0.05,0.00]..[0.03,-0.05,0.00] size=[0.07,0.00,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__103: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=5.98e-6 bbox=[-0.03,-0.07,-0.01]..[0.03,-0.05,0.00] size=[0.07,0.02,0.01]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__104: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=1.10e-5 bbox=[-0.01,-0.14,-0.01]..[0.01,-0.06,0.00] size=[0.02,0.08,0.01]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__105: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.16e-8 bbox=[-0.01,-0.07,0.00]..[0.01,-0.07,0.00] size=[0.02,0.00,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__106: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.16e-8 bbox=[-0.01,-0.08,0.00]..[0.01,-0.07,0.00] size=[0.02,0.00,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__107: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.16e-8 bbox=[-0.01,-0.13,0.00]..[0.01,-0.13,0.00] size=[0.02,0.00,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__62: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.32e-7 bbox=[-0.03,-0.03,-0.00]..[-0.03,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__63: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.18e-7 bbox=[-0.03,-0.03,-0.00]..[-0.03,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__64: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.30e-7 bbox=[-0.03,-0.03,-0.00]..[-0.03,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__65: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.16e-7 bbox=[-0.03,-0.03,-0.00]..[-0.03,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__66: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.27e-7 bbox=[-0.03,-0.03,-0.00]..[-0.02,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__67: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.39e-7 bbox=[-0.02,-0.03,-0.00]..[-0.02,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__68: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.25e-7 bbox=[-0.02,-0.03,-0.00]..[-0.02,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__69: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.36e-7 bbox=[-0.02,-0.03,-0.00]..[-0.02,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__70: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.23e-7 bbox=[-0.02,-0.03,-0.00]..[-0.02,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__71: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.34e-7 bbox=[-0.02,-0.03,-0.00]..[-0.02,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__72: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.46e-7 bbox=[-0.02,-0.03,-0.00]..[-0.01,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__73: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.32e-7 bbox=[-0.01,-0.03,-0.00]..[-0.01,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__74: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.43e-7 bbox=[-0.01,-0.03,-0.00]..[-0.01,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__75: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.29e-7 bbox=[-0.01,-0.03,-0.00]..[-0.01,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__76: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.41e-7 bbox=[-0.01,-0.03,-0.00]..[-0.01,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__77: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.53e-7 bbox=[-0.01,-0.03,-0.00]..[-0.00,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__78: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.39e-7 bbox=[-0.00,-0.03,-0.00]..[-0.00,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__79: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.50e-7 bbox=[-0.00,-0.03,-0.00]..[-0.00,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__80: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.36e-7 bbox=[-0.00,-0.03,-0.00]..[0.00,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__81: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.45e-7 bbox=[0.00,-0.03,-0.00]..[0.00,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__82: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.54e-7 bbox=[0.00,-0.03,-0.00]..[0.00,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__83: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.37e-7 bbox=[0.00,-0.03,-0.00]..[0.01,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__84: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.46e-7 bbox=[0.01,-0.03,-0.00]..[0.01,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__85: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.29e-7 bbox=[0.01,-0.03,-0.00]..[0.01,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__86: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.38e-7 bbox=[0.01,-0.03,-0.00]..[0.01,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__87: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.47e-7 bbox=[0.01,-0.03,-0.00]..[0.01,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__88: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.30e-7 bbox=[0.01,-0.03,-0.00]..[0.02,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__89: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.39e-7 bbox=[0.02,-0.03,-0.00]..[0.02,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__90: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.23e-7 bbox=[0.02,-0.03,-0.00]..[0.02,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__91: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.31e-7 bbox=[0.02,-0.03,-0.00]..[0.02,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__92: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.40e-7 bbox=[0.02,-0.03,-0.00]..[0.02,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__93: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.24e-7 bbox=[0.02,-0.03,-0.00]..[0.02,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__94: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.32e-7 bbox=[0.02,-0.03,-0.00]..[0.03,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__95: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.16e-7 bbox=[0.03,-0.03,-0.00]..[0.03,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__96: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.25e-7 bbox=[0.03,-0.03,-0.00]..[0.03,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__97: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.33e-7 bbox=[0.03,-0.03,-0.00]..[0.03,-0.00,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__98: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.17e-7 bbox=[0.03,-0.03,-0.00]..[0.03,-0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- brush__99: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=1.13e-5 bbox=[-0.04,-0.05,-0.01]..[0.04,-0.03,0.00] size=[0.07,0.02,0.01]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- loose__36: V=40 F=76 WT=ok NM=0 B=0 g=0 vol=6.38e-4 bbox=[-0.16,-0.15,-0.02]..[0.16,0.15,0.00] size=[0.32,0.29,0.02]
+  tags: back(2) bevel(46) bevel_corner(8) bottom(8) front(2) left(2) right(2) side(16)
+- loose__37: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=1.95e-4 bbox=[-0.15,-0.14,-0.01]..[0.15,0.14,-0.01] size=[0.30,0.27,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- loose__38: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.43e-7 bbox=[-0.15,0.14,-0.00]..[0.15,0.14,0.00] size=[0.31,0.00,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- loose__39: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.32e-7 bbox=[-0.15,-0.14,-0.00]..[-0.15,0.14,0.00] size=[0.00,0.28,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- loose__40: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[-0.15,0.14,-0.00]..[-0.15,0.14,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- loose__41: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[-0.15,-0.14,-0.00]..[-0.15,-0.14,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- loose__42: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.43e-7 bbox=[-0.15,-0.14,-0.00]..[0.15,-0.14,0.00] size=[0.31,0.00,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- loose__43: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.32e-7 bbox=[0.15,-0.14,-0.00]..[0.15,0.14,0.00] size=[0.00,0.28,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- loose__44: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[0.15,0.14,-0.00]..[0.15,0.14,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- loose__45: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[0.15,-0.14,-0.00]..[0.15,-0.14,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- pad__46: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=1.15e-5 bbox=[-0.03,-0.02,-0.01]..[0.03,0.02,-0.01] size=[0.07,0.04,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__47: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.68e-5 bbox=[-0.03,-0.02,-0.01]..[0.03,0.02,0.00] size=[0.07,0.04,0.01]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__48: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=6.36e-6 bbox=[-0.03,-0.02,0.00]..[0.03,0.02,0.00] size=[0.06,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__49: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=3.56e-8 bbox=[-0.02,-0.01,0.00]..[-0.02,0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__50: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=3.56e-8 bbox=[0.02,-0.01,0.00]..[0.02,0.01,0.00] size=[0.00,0.03,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__51: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[-0.02,-0.01,0.00]..[-0.02,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__52: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[-0.02,-0.01,0.00]..[-0.01,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__53: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[-0.01,-0.01,0.00]..[-0.01,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__54: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[-0.01,-0.01,0.00]..[-0.01,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__55: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[-0.00,-0.01,0.00]..[-0.00,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__56: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[-0.00,-0.01,0.00]..[0.00,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__57: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[0.00,-0.01,0.00]..[0.00,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__58: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[0.01,-0.01,0.00]..[0.01,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__59: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[0.01,-0.01,0.00]..[0.01,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__60: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[0.01,-0.01,0.00]..[0.02,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- pad__61: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=2.75e-8 bbox=[0.02,-0.01,0.00]..[0.02,0.01,0.00] size=[0.00,0.02,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- rack__0: V=72 F=140 WT=ok NM=0 B=0 g=0 vol=4.51e-4 bbox=[-0.12,-0.12,-0.02]..[0.12,0.12,0.00] size=[0.25,0.23,0.02]
+  tags: back(2) bevel(90) bevel_corner(8) bottom(20) front(2) left(2) right(2) side(48)
+- rack__1: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=3.58e-5 bbox=[-0.11,0.04,-0.01]..[0.11,0.11,-0.01] size=[0.23,0.07,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- rack__10: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[0.12,0.11,-0.00]..[0.12,0.11,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- rack__11: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[0.12,-0.11,-0.00]..[0.12,-0.11,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- rack__2: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=3.58e-5 bbox=[-0.11,-0.03,-0.01]..[0.11,0.03,-0.01] size=[0.23,0.07,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- rack__3: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=3.58e-5 bbox=[-0.11,-0.11,-0.01]..[0.11,-0.04,-0.01] size=[0.23,0.07,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- rack__4: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.11e-7 bbox=[-0.12,0.11,-0.00]..[0.12,0.11,0.00] size=[0.24,0.00,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- rack__5: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.05e-7 bbox=[-0.12,-0.11,-0.00]..[-0.12,0.11,0.00] size=[0.00,0.22,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- rack__6: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[-0.12,0.11,-0.00]..[-0.12,0.11,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- rack__7: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[-0.12,-0.11,-0.00]..[-0.12,-0.11,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- rack__8: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.11e-7 bbox=[-0.12,-0.11,-0.00]..[0.12,-0.11,0.00] size=[0.24,0.00,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- rack__9: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.05e-7 bbox=[0.12,-0.11,-0.00]..[0.12,0.11,0.00] size=[0.00,0.22,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- sanding__24: V=72 F=140 WT=ok NM=0 B=0 g=0 vol=6.40e-4 bbox=[-0.16,-0.13,-0.02]..[0.16,0.13,0.00] size=[0.32,0.27,0.02]
+  tags: back(2) bevel(90) bevel_corner(8) bottom(20) front(2) left(2) right(2) side(48)
+- sanding__25: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=5.49e-5 bbox=[-0.15,0.05,-0.01]..[0.15,0.13,-0.01] size=[0.30,0.08,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- sanding__26: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=5.49e-5 bbox=[-0.15,-0.04,-0.01]..[0.15,0.04,-0.01] size=[0.30,0.08,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- sanding__27: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=5.49e-5 bbox=[-0.15,-0.13,-0.01]..[0.15,-0.05,-0.01] size=[0.30,0.08,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- sanding__28: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.43e-7 bbox=[-0.15,0.13,-0.00]..[0.15,0.13,0.00] size=[0.31,0.00,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- sanding__29: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.21e-7 bbox=[-0.15,-0.13,-0.00]..[-0.15,0.13,0.00] size=[0.00,0.26,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- sanding__30: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[-0.15,0.13,-0.00]..[-0.15,0.13,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- sanding__31: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[-0.15,-0.13,-0.00]..[-0.15,-0.13,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- sanding__32: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.43e-7 bbox=[-0.15,-0.13,-0.00]..[0.15,-0.13,0.00] size=[0.31,0.00,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- sanding__33: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.21e-7 bbox=[0.15,-0.13,-0.00]..[0.15,0.13,0.00] size=[0.00,0.26,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- sanding__34: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[0.15,0.13,-0.00]..[0.15,0.13,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- sanding__35: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[0.15,-0.13,-0.00]..[0.15,-0.13,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- sorting__12: V=72 F=140 WT=ok NM=0 B=0 g=0 vol=5.07e-4 bbox=[-0.12,-0.13,-0.02]..[0.12,0.13,0.00] size=[0.25,0.27,0.02]
+  tags: back(2) bevel(90) bevel_corner(8) bottom(20) front(2) left(2) right(2) side(48)
+- sorting__13: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=4.21e-5 bbox=[-0.11,0.05,-0.01]..[0.11,0.13,-0.01] size=[0.23,0.08,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- sorting__14: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=4.21e-5 bbox=[-0.11,-0.04,-0.01]..[0.11,0.04,-0.01] size=[0.23,0.08,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- sorting__15: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=4.21e-5 bbox=[-0.11,-0.13,-0.01]..[0.11,-0.05,-0.01] size=[0.23,0.08,0.00]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- sorting__16: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.11e-7 bbox=[-0.12,0.13,-0.00]..[0.12,0.13,0.00] size=[0.24,0.00,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- sorting__17: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.21e-7 bbox=[-0.12,-0.13,-0.00]..[-0.12,0.13,0.00] size=[0.00,0.26,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- sorting__18: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[-0.12,0.13,-0.00]..[-0.12,0.13,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- sorting__19: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[-0.12,-0.13,-0.00]..[-0.12,-0.13,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- sorting__20: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.11e-7 bbox=[-0.12,-0.13,-0.00]..[0.12,-0.13,0.00] size=[0.24,0.00,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- sorting__21: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.21e-7 bbox=[0.12,-0.13,-0.00]..[0.12,0.13,0.00] size=[0.00,0.26,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- sorting__22: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[0.12,0.13,-0.00]..[0.12,0.13,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+- sorting__23: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=5.26e-9 bbox=[0.12,-0.13,-0.00]..[0.12,-0.13,0.00] size=[0.00,0.00,0.00]
+  tags: bottom(1) side(12) top(1)
+diff: +brush__100 (vol=5.49e-8); +brush__101 (vol=5.49e-8); +brush__102 (vol=5.49e-8); +brush__103 (vol=5.98e-6); +brush__104 (vol=1.10e-5); +brush__105 (vol=2.16e-8); +brush__106 (vol=2.16e-8); +brush__107 (vol=2.16e-8); +brush__62 (vol=2.32e-7); +brush__63 (vol=2.18e-7); +brush__64 (vol=2.30e-7); +brush__65 (vol=2.16e-7); +brush__66 (vol=2.27e-7); +brush__67 (vol=2.39e-7); +brush__68 (vol=2.25e-7); +brush__69 (vol=2.36e-7); +brush__70 (vol=2.23e-7); +brush__71 (vol=2.34e-7); +brush__72 (vol=2.46e-7); +brush__73 (vol=2.32e-7); +brush__74 (vol=2.43e-7); +brush__75 (vol=2.29e-7); +brush__76 (vol=2.41e-7); +brush__77 (vol=2.53e-7); +brush__78 (vol=2.39e-7); +brush__79 (vol=2.50e-7); +brush__80 (vol=2.36e-7); +brush__81 (vol=2.45e-7); +brush__82 (vol=2.54e-7); +brush__83 (vol=2.37e-7); +brush__84 (vol=2.46e-7); +brush__85 (vol=2.29e-7); +brush__86 (vol=2.38e-7); +brush__87 (vol=2.47e-7); +brush__88 (vol=2.30e-7); +brush__89 (vol=2.39e-7); +brush__90 (vol=2.23e-7); +brush__91 (vol=2.31e-7); +brush__92 (vol=2.40e-7); +brush__93 (vol=2.24e-7); +brush__94 (vol=2.32e-7); +brush__95 (vol=2.16e-7); +brush__96 (vol=2.25e-7); +brush__97 (vol=2.33e-7); +brush__98 (vol=2.17e-7); +brush__99 (vol=1.13e-5); +loose__36 (vol=6.38e-4); +loose__37 (vol=1.95e-4); +loose__38 (vol=1.43e-7); +loose__39 (vol=1.32e-7); +loose__40 (vol=5.26e-9); +loose__41 (vol=5.26e-9); +loose__42 (vol=1.43e-7); +loose__43 (vol=1.32e-7); +loose__44 (vol=5.26e-9); +loose__45 (vol=5.26e-9); +pad__46 (vol=1.15e-5); +pad__47 (vol=2.68e-5); +pad__48 (vol=6.36e-6); +pad__49 (vol=3.56e-8); +pad__50 (vol=3.56e-8); +pad__51 (vol=2.75e-8); +pad__52 (vol=2.75e-8); +pad__53 (vol=2.75e-8); +pad__54 (vol=2.75e-8); +pad__55 (vol=2.75e-8); +pad__56 (vol=2.75e-8); +pad__57 (vol=2.75e-8); +pad__58 (vol=2.75e-8); +pad__59 (vol=2.75e-8); +pad__60 (vol=2.75e-8); +pad__61 (vol=2.75e-8); +rack__0 (vol=4.51e-4); +rack__1 (vol=3.58e-5); +rack__10 (vol=5.26e-9); +rack__11 (vol=5.26e-9); +rack__2 (vol=3.58e-5); +rack__3 (vol=3.58e-5); +rack__4 (vol=1.11e-7); +rack__5 (vol=1.05e-7); +rack__6 (vol=5.26e-9); +rack__7 (vol=5.26e-9); +rack__8 (vol=1.11e-7); +rack__9 (vol=1.05e-7); +sanding__24 (vol=6.40e-4); +sanding__25 (vol=5.49e-5); +sanding__26 (vol=5.49e-5); +sanding__27 (vol=5.49e-5); +sanding__28 (vol=1.43e-7); +sanding__29 (vol=1.21e-7); +sanding__30 (vol=5.26e-9); +sanding__31 (vol=5.26e-9); +sanding__32 (vol=1.43e-7); +sanding__33 (vol=1.21e-7); +sanding__34 (vol=5.26e-9); +sanding__35 (vol=5.26e-9); +sorting__12 (vol=5.07e-4); +sorting__13 (vol=4.21e-5); +sorting__14 (vol=4.21e-5); +sorting__15 (vol=4.21e-5); +sorting__16 (vol=1.11e-7); +sorting__17 (vol=1.21e-7); +sorting__18 (vol=5.26e-9); +sorting__19 (vol=5.26e-9); +sorting__20 (vol=1.11e-7); +sorting__21 (vol=1.21e-7); +sorting__22 (vol=5.26e-9); +sorting__23 (vol=5.26e-9)

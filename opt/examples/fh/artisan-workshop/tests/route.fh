@@ -1,0 +1,160 @@
+fn down(x,y) { love_mousepressed([game.ox+x*game.zoom,game.oy+y*game.zoom,"l"]); }
+fn up(x,y) { love_mousereleased([game.ox+x*game.zoom,game.oy+y*game.zoom,"l"]); }
+fn tap(x,y) { down(x,y);up(x,y); }
+fn checkRoute(g,mode) {
+    for (let i=0;i<4;i++) {
+        assert(g.voices["light"+i]:getDuration()>0 && g.voices["medium"+i]:getDuration()>0,"Wood audio");
+    }
+    assert(g.loops[0]:isPlaying() && g.loops[1]:isPlaying(),"Ambience and music");
+    if (mode=="catalog") { exerciseCatalog(g);return; }
+    if (mode=="romanian") { tap(1016,697);return; }
+    if (mode=="guide") { tap(1137,63);return; }
+    if (mode=="hint") { tap(350,596);tap(800,193);love_keypressed(["h",0,false]);return; }
+    for (let i=0;i<8;i++) {
+        chooseTone(g,stains[i]);
+        let tone=mixed(g);
+        for (let channel=0;channel<3;channel++) { assert(tone[channel]==stains[i][channel],"Mixer round trip"); }
+    }
+    tap(1212,63);
+    assert(g.overlay=="audio","Sound button");
+    tap(582,319);assert(g.vol[0]==0,"Silent effects");
+    tap(788,319);tap(683,388);tap(685,457);
+    assert(g.vol[0]>g.vol[1] && g.vol[2]>0,"Independent levels");
+    if (mode=="audio") { return; }
+    tap(640,550);
+    tap(350,485);
+    assert(g.stage=="sort","Full craft");
+    let pt=loose(g,0);
+    down(pt[0],pt[1]);up(845,394);
+    assert(!g.doc_data.pieces[0].sorted && g.fly.returning && len(g.undo)==0,"Wrong bin");
+    g.clock=g.clock+0.3;updateDetails(g,0.3);
+    assert(g.fly==null && g.lastStrike==g.clock,"Soft landing on miss");
+    for (let i=0;i<12;i++) {
+        let q=loose(g,i);
+        down(q[0],q[1]);up(840,sortY(designs[g.design][i].kind));
+        assert(g.doc_data.pieces[i].sorted,"Sort "+i);
+        g.clock=g.clock+0.32;updateDetails(g,0.32);
+        assert(g.fly==null && g.lastStrike==g.clock,"Tray landing");
+    }
+    tap(420,686);assert(!complete(g),"Undo final sort");
+    pt=loose(g,11);
+    tap(pt[0],pt[1]);tap(800,538);
+    assert(complete(g),"Tap sorting");
+    if (mode=="sorted") { return; }
+    tap(1000,686);
+    assert(g.stage=="sand","Prepare");
+    if (mode=="sander") {
+        down(205,250);up(624,250);down(230,394);return;
+    }
+    for (let i=0;i<3;i++) {
+        down(205,sortY(i));up(624,sortY(i));
+        assert(g.doc_data.sanded[i]==1,"Sanding");
+    }
+    if (mode=="sand") { return; }
+    tap(640,686);
+    assert(g.stage=="fit","Fit after sanding");
+    tap(800,193);tap(420,270);
+    assert(g.notice=="rotate" && g.doc_data.pieces[0].slot==-1,"Wrong angle");
+    tap(420+78,386-78);
+    assert(g.notice=="wrong","Wrong shape");
+    tap(503,686);assert(g.doc_data.pieces[0].turn==2,"Turn");
+    tap(342,686);assert(g.doc_data.pieces[0].turn==1,"Undo turn");
+    tap(800,193);tap(1137,588);
+    assert(g.overlay=="color","Mix");
+    tap(662,296);tap(764,365);
+    if (mode=="mix") { return; }
+    tap(805,543);
+    let col=g.doc_data.pieces[0].tone;
+    assert(col[2]>col[0],"Custom blue stain");
+    for (let i=0;i<12;i++) {
+        let p=g.doc_data.pieces[i];
+        let q=pieceXY(g,i);
+        if (g.selected!=i) { tap(q[0],q[1]); }
+        for (let n=0;n<4 && (p.turn-designs[g.design][i].turn)%4!=0;n++) { tap(503,686); }
+        if (i%2==1) { tap(725+(i%8)*47,588); }
+        let t=target(designs[g.design][i]);
+        if (i%2==0) { down(q[0],q[1]); }
+        else { down(t[0],t[1]); }
+        up(t[0],t[1]);
+        assert(p.slot==i,"Fit "+i);
+        if (mode=="progress" && i==6) { return; }
+    }
+    assert(complete(g),"All slots");
+    down(420,270);up(940,195);assert(!complete(g),"Lift");
+    tap(342,686);assert(complete(g),"Undo lift");
+    tap(1128,686);assert(g.stage=="finish","Finish");
+    if (mode=="coat") {
+        down(390,168);up(894,168);down(902,271);up(380,271);
+        down(390,370);return;
+    }
+    tap(834,708);assert(g.stage=="end" && !g.doc_data.varnish,"Bare wood");
+    tap(532,708);tap(1128,686);
+    down(389,211);up(900,211);
+    assert(g.strokes!=null,"Manual finish");
+    tap(834,708);assert(g.doc_data.varnish,"Finish manual coat");
+    tap(532,708);tap(1128,686);tap(641,708);assert(!g.doc_data.varnish,"Restore natural");
+    tap(641,708);
+    assert(g.doc_data.varnish,"Varnish");
+    tap(834,708);
+    if (mode=="finished") { return; }
+    tap(748,708);tap(350,596);
+    assert(g.stage=="fit" && g.doc_data.sanded[0]==1,"Creative");
+    tap(800,193);
+    for (let i=0;i<8;i++) {
+        tap(725+i*47,588);
+        let c=g.doc_data.pieces[0].tone;
+        assert(c[0]==stains[i][0] && c[1]==stains[i][1] && c[2]==stains[i][2],"Swatch "+i);
+    }
+    tap(203,686);tap(640,686);
+    assert(g.stage=="fit","Optional preparation");
+    down(800,193);love_focus(false);up(420,270);love_focus(true);
+    assert(g.drag==null && g.doc_data.pieces[0].slot==-1,"Focus loss");
+    tap(95,63);tap(545,464);
+    assert(g.overlay=="","Resume");
+    tap(95,63);tap(735,464);
+    assert(g.stage=="home","Reset");
+    gc();
+    println("ATELIER_ROUTE_OK");
+}
+
+# Complete each entry twice through the normal controls, including mixed piece order.
+fn exerciseCatalog(g) {
+    for (let d=0;d<len(designs);d++) {
+        assert(g.design==d,"Browse sequence");
+        let slots=designs[d];
+        for (let mode=0;mode<2;mode++) {
+            if (mode==0) {
+                tap(350,485);
+                for (let i=0;i<len(slots);i++) {
+                    let pt=loose(g,i);
+                    down(pt[0],pt[1]);up(840,sortY(slots[i].kind));
+                }
+                assert(complete(g),"Sort "+designIDs[d]);
+                tap(1000,686);tap(640,686);
+            } else { tap(350,596); }
+            assert(g.stage=="fit","Ready for inlay");
+            for (let j=0;j<len(slots);j++) {
+                let s=slots[j];
+                let i=len(slots)-1;
+                while (i>=0 && (slots[i].kind!=s.kind || g.doc_data.pieces[i].slot>=0)) { i--; }
+                assert(i>=0,"Interchangeable pieces");
+                let p=g.doc_data.pieces[i];let q=pieceXY(g,i);
+                tap(q[0],q[1]);
+                tap(swatchX((i+mode)%8),588);
+                for (let t=0;t<4 && (s.turn-p.turn)%4!=0;t++) { love_keypressed(["r",0,false]); }
+                let dest=target(s);
+                tap(dest[0],dest[1]);assert(p.slot==j,"Fit "+designIDs[d]+" slot "+j);
+            }
+            tap(1128,686);
+            if (mode==1) { tap(641,708); }
+            tap(834,708);
+            assert(g.stage=="end" && g.doc_data.varnish==(mode==1),"Finish");
+            tap(748,708);
+        }
+        println("Both modes passed "+designIDs[d]);
+        tap(1016,697);
+    }
+    assert(g.design==0,"Wrap around");
+    tap(460,697);assert(g.stage=="gallery","All works accessible");
+    println("ATELIER_ROUTE_OK");
+}

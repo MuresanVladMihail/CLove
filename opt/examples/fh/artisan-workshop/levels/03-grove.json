@@ -1,0 +1,98 @@
+{
+  "id": "grove",
+  "title": "Olive grove",
+  "lidPitch": 1.08,
+  "wood": [
+    97,
+    52,
+    33
+  ],
+  "engraving": "grove",
+  "slots": [
+    {
+      "shape": "leaf",
+      "x": -76,
+      "y": -48,
+      "turn": 7,
+      "sample": 6
+    },
+    {
+      "shape": "leaf",
+      "x": 76,
+      "y": -48,
+      "turn": 1,
+      "sample": 6
+    },
+    {
+      "shape": "leaf",
+      "x": -79,
+      "y": 83,
+      "turn": 7,
+      "sample": 4
+    },
+    {
+      "shape": "leaf",
+      "x": 79,
+      "y": 83,
+      "turn": 1,
+      "sample": 4
+    },
+    {
+      "shape": "kite",
+      "x": -158,
+      "y": -166,
+      "turn": 5,
+      "sample": 2
+    },
+    {
+      "shape": "kite",
+      "x": 158,
+      "y": -166,
+      "turn": 3,
+      "sample": 2
+    },
+    {
+      "shape": "kite",
+      "x": -146,
+      "y": 180,
+      "turn": 6,
+      "sample": 0
+    },
+    {
+      "shape": "kite",
+      "x": 146,
+      "y": 180,
+      "turn": 2,
+      "sample": 0
+    },
+    {
+      "shape": "gem",
+      "x": -38,
+      "y": -161,
+      "turn": 0,
+      "sample": 1
+    },
+    {
+      "shape": "gem",
+      "x": 38,
+      "y": -161,
+      "turn": 0,
+      "sample": 1
+    },
+    {
+      "shape": "gem",
+      "x": -181,
+      "y": 14,
+      "turn": 0,
+      "sample": 1
+    },
+    {
+      "shape": "gem",
+      "x": 181,
+      "y": 14,
+      "turn": 0,
+      "sample": 1
+    }
+  ],
+  "ro": "Ramuri de măslin"
+}

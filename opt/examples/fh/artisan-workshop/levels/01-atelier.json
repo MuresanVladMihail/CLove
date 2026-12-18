@@ -1,0 +1,98 @@
+{
+  "id": "atelier",
+  "title": "Rosette",
+  "lidPitch": 1.0,
+  "wood": [
+    111,
+    61,
+    37
+  ],
+  "engraving": "rosette",
+  "slots": [
+    {
+      "shape": "leaf",
+      "x": 0.0,
+      "y": -116.0,
+      "turn": 0,
+      "sample": 0
+    },
+    {
+      "shape": "leaf",
+      "x": 116.0,
+      "y": -0.0,
+      "turn": 2,
+      "sample": 0
+    },
+    {
+      "shape": "leaf",
+      "x": 0.0,
+      "y": 116.0,
+      "turn": 4,
+      "sample": 0
+    },
+    {
+      "shape": "leaf",
+      "x": -116.0,
+      "y": 0.0,
+      "turn": 6,
+      "sample": 0
+    },
+    {
+      "shape": "kite",
+      "x": 77.78175,
+      "y": -77.78175,
+      "turn": 1,
+      "sample": 4
+    },
+    {
+      "shape": "kite",
+      "x": 77.78175,
+      "y": 77.78175,
+      "turn": 3,
+      "sample": 4
+    },
+    {
+      "shape": "kite",
+      "x": -77.78175,
+      "y": 77.78175,
+      "turn": 5,
+      "sample": 4
+    },
+    {
+      "shape": "kite",
+      "x": -77.78175,
+      "y": -77.78175,
+      "turn": 7,
+      "sample": 4
+    },
+    {
+      "shape": "gem",
+      "x": 173.24116,
+      "y": -173.24116,
+      "turn": 1,
+      "sample": 2
+    },
+    {
+      "shape": "gem",
+      "x": 173.24116,
+      "y": 173.24116,
+      "turn": 3,
+      "sample": 2
+    },
+    {
+      "shape": "gem",
+      "x": -173.24116,
+      "y": 173.24116,
+      "turn": 5,
+      "sample": 2
+    },
+    {
+      "shape": "gem",
+      "x": -173.24116,
+      "y": -173.24116,
+      "turn": 7,
+      "sample": 2
+    }
+  ],
+  "ro": "Rozetă"
+}

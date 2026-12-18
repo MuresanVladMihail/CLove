@@ -1,0 +1,127 @@
+include "orbit/core.fh"
+include "orbit/space.fh"
+include "orbit/history.fh"
+include "pattern.fh"
+include "audio.fh"
+include "library.fh"
+include "craft.fh"
+include "controls.fh"
+include "tactile.fh"
+include "render.fh"
+include "views.fh"
+
+let game={};
+fn viewport(g) {
+    g.w=love.graphics.getWidth(); g.h=love.graphics.getHeight();
+    g.zoom=math_max(0.001,math_min(g.w/1280.0,g.h/800.0));
+    g.ox=(g.w-1280*g.zoom)*0.5;g.oy=(g.h-800*g.zoom)*0.5;
+    g.eye=0.0006*0.8*g.h/g.zoom;
+}
+fn love_load() {
+    let g=game;
+    viewport(g);
+    g.photoUntil=0;g.photoRequested=false;g.photoNumber=1;
+    g.images={};g.x=0;g.y=0;g.hue=0.46;g.sat=0.75;g.value=0.85;
+    g.sizes=json_parse(love.filesystem.read("sizes.json"));g.fullscreen=false;loadCatalog();prepareLibrary(g);g.wheelDelay=0;g.clock=0;g.transition=0;g.dust=[];
+    loadSound(g);
+    love.scene.load("models/"+designIDs[0]+".glb");
+    g.meshes={};
+    for (let i=0;i<len(models);i++) { g.meshes[models[i]]=OrbitModel(models[i]); }
+    let equipmentNames=["rack","loose","sanding","sorting","pad","brush"];
+    for (let i=0;i<len(equipmentNames);i++) {
+        let key=equipmentNames[i];
+        g.meshes[key]=love.model.new("models/tools.glb",key);
+    }
+    g.bench=love.model.new("models/bench.glb","bench");
+    start(g,"home");g.stage="home";
+    let viewName=os_getenv("ATELIER_VIEW");
+    if (viewName=="fit") { start(g,"creative"); }
+    if (viewName=="sort") { start(g,"full"); }
+    for (let i=0;i<len(designs);i++) {
+        if (viewName==designIDs[i]) { g.design=i; }
+    }
+    return g;
+}
+fn love_draw(g) {
+    viewport(g);
+    love.graphics.push();
+    love.graphics.translate(g.ox,g.oy);
+    love.graphics.scale(g.zoom,g.zoom);
+    view(g);
+    love.graphics.pop();
+}
+fn love_update(dt,g) {
+    g.clock=g.clock+dt;updateDetails(g,dt);
+    g.wheelDelay=g.wheelDelay-dt;
+    g.transition=math_max(0,g.transition-dt);
+    g.noticeTime=g.noticeTime-dt;
+    g.pulse=g.pulse-dt;
+    g.spin=g.spin-dt;
+    g.x=(love.mouse.getX()-g.ox)/g.zoom;
+    g.y=(love.mouse.getY()-g.oy)/g.zoom;
+    if (g.hold!="") { adjust(g,g.x,g.y); }
+    updateMix(g,dt);
+}
+fn love_mousepressed(m) {
+    let g=game;
+    if (m[2]=="l") { press(g,(m[0]-g.ox)/g.zoom,(m[1]-g.oy)/g.zoom); }
+}
+fn love_mousereleased(m) {
+    let g=game;
+    if (m[2]=="l") { release(g,(m[0]-g.ox)/g.zoom,(m[1]-g.oy)/g.zoom); }
+}
+fn love_focus(active) {
+    if (!active) { saveNow(game);game.drag=null;game.hold="";love.audio.setGlobalVolume(0); }
+    else {
+        game.fade=0;
+        for (let i=0;i<2;i++) {
+            game.bedVolume[i]=0;game.loops[i]:setVolume(0);
+            game.rubLevel[i]=0;game.rub[i]:setVolume(0);
+        }
+        love.audio.setGlobalVolume(0.7);
+    }
+}
+fn love_keypressed(k) {
+    let g=game;
+    if (k[2]) { return; }
+    if (k[0]=="m") { toggleMusic(g);saveNow(g);return; }
+    if (k[0]=="p" && g.overlay=="inspect") { g.photoRequested=true;return; }
+    if (k[0]=="f") {
+        g.fullscreen=!g.fullscreen;
+        love.window.setFullscreen(g.fullscreen,"desktop");
+        return;
+    }
+    if (k[0]=="escape" || k[0]=="esc") {
+        g.drag=null;g.hold="";g.photoRequested=false;g.photoUntil=0;
+        if (g.overlay!="") { g.overlay=""; }
+        elif (g.stage=="gallery") { home(g); }
+        elif (g.stage=="home") { love.event.quit(); }
+        else { g.overlay="menu"; }
+    } elif (g.overlay=="") {
+        if (g.stage=="home" || g.stage=="gallery") {
+            if (k[0]=="left") { browse(g,-1); }
+            if (k[0]=="right") { browse(g,1); }
+        }
+        if (k[0]=="h" && g.stage=="fit") {
+            if (g.selected>=0) { g.guideUntil=g.clock+4;tell(g,"guidance"); }
+            else { tell(g,"helpSelect"); }
+        }
+        if (k[0]=="r" && g.stage=="fit") { rotatePiece(g); }
+        if (g.drag==null && (g.stage=="fit" || g.stage=="sort")) {
+            if (k[0]=="z") { undoMove(g); }
+            if (k[0]=="y") { undoMove(g,true); }
+        }
+        saveNow(g);
+    }
+}
+fn love_wheelmoved(y) {
+    let g=game;
+    if (g.overlay!="" || g.wheelDelay>0 || y==0) { return; }
+    let d=1;
+    if (y>0) { d=-1; }
+    if (g.stage=="fit" && g.selected>=0) { rotatePiece(g,d);saveNow(g); }
+    elif (g.stage=="gallery" || g.stage=="home") { browse(g,d); }
+    g.wheelDelay=0.15;
+}
+fn love_quit() { commitCoat(game);saveNow(game);return false; }
+fn main() {}

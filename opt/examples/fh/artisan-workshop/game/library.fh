@@ -1,0 +1,152 @@
+# The packaged seed is read-only. CLove mounts the user's writable copy above it.
+let libraryPath="library.json";
+let designs=[];
+let designNames=[];
+let boxKeys=[];
+let designIDs=[];
+let demo=[];
+let lidPitch=[];
+let pieceColumns=[];
+fn loadCatalog() {
+    let list=json_parse(love.filesystem.read("patterns.json"));
+    assert(len(list)>0,"No patterns");
+    for (let i=0;i<len(list);i++) {
+        let d=list[i];
+        let counts=[0,0,0];let order=[];
+        for (let j=0;j<len(d.slots);j++) {
+            let k=d.slots[j].kind;
+            append(order,counts[k]);
+            counts[k]=counts[k]+1;
+        }
+        append(lidPitch,d.lidPitch);
+        append(designs,d.slots);append(designIDs,d.id);append(demo,d.preview);
+        append(boxKeys,"lid_"+d.id);append(designNames,"title_"+d.id);
+        append(pieceColumns,order);
+    }
+}
+fn resolveDesign(w) {
+    if (w.id==null) {
+        let legacy=["atelier","moth","grove"];
+        assert(validIndex(w.design,3),"Unknown legacy pattern");
+        w.id=legacy[w.design];
+    }
+    for (let i=0;i<len(designIDs);i++) {
+        if (w.id==designIDs[i]) { w.design=i;return; }
+    }
+    error("Missing pattern "+w.id);
+}
+
+fn validIndex(v,n) {
+    return type(v)=="integer" && v>=0 && v<n;
+}
+fn checkTriplet(a,isRGB) {
+    assert(type(a)=="array" && len(a)==3,"Missing channels");
+    for (let k=0;k<3;k++) {
+        let v=a[k];
+        if (isRGB) { assert(validIndex(v,256),"Colour out of bounds"); }
+        else { assert((type(v)=="integer" || type(v)=="number") && v>=0 && v<=1,"Invalid level"); }
+    }
+}
+fn checkWork(w) {
+    resolveDesign(w);
+    let n=len(designs[w.design]);
+    assert(validIndex(w.design,len(designs)) && (w.mode=="full" || w.mode=="creative"),"Unknown design");
+    let stage=w.stage;
+    assert(stage=="sort" || stage=="sand" || stage=="fit" || stage=="finish" || stage=="end","Invalid session");
+    let doc=w.doc;
+    checkTriplet(doc.sanded,false);
+    assert(doc.varnish==true || doc.varnish==false,"Invalid finish");
+    assert(type(doc.pieces)=="array" && len(doc.pieces)==n && type(w.order)=="array" && len(w.order)==n,"Incomplete set");
+    let used={}; let cells={};
+    for (let i=0;i<n;i++) {
+        let p=doc.pieces[i];let j=p.slot;let cell=w.order[i];
+        assert(validIndex(cell,12) && cells["c"+cell]==null,"Tray order");
+        cells["c"+cell]=true;
+        assert(validIndex(p.kind,3) && p.kind==designs[w.design][i].kind && validIndex(p.turn,8),"Invalid piece");
+        assert(p.sorted==true || (p.sorted==false && stage=="sort"),"Unsorted piece");
+        checkTriplet(p.tone,true);
+        if (j==-1) { assert(stage!="finish" && stage!="end","Unfinished");continue; }
+        assert(validIndex(j,n) && used["s"+j]==null && stage!="sort","Duplicate slot");
+        used["s"+j]=true;
+        let s=designs[w.design][j];
+        assert(s.kind==p.kind && (s.turn-p.turn)%4==0,"Invalid fit");
+    }
+}
+fn parseLibrary(raw) {
+    let a=json_parse(raw);
+    assert(a.version==1 && type(a.works)=="array" && type(a.colours)=="array","Incompatible library");
+    checkTriplet(a.vol,false);
+    for (let i=0;i<len(a.colours);i++) { checkTriplet(a.colours[i],true); }
+    for (let i=0;i<len(a.works);i++) { checkWork(a.works[i]); }
+    return a;
+}
+fn prepareLibrary(g) {
+    g.ro=true;g.index=-1;g.design=0;g.cursor=0;g.dirty=false;g.readOnly=false;
+    g.works=[];g.colours=[];g.errorSaving=false;g.vol=[0.65,0.15,musicDefault];g.musicRecall=musicDefault;
+    if (os_getenv("CLOVE_SCREENSHOT")!=null && os_getenv("ATELIER_TEST_SAVE")!="yes") {
+        g.readOnly=true;return;
+    }
+    let fs=love.filesystem;
+    if (os_getenv("CLOVE_SCREENSHOT")==null && !fs.setIdentity("Artisan Workshop","CLove")) {
+        g.readOnly=true;g.errorSaving=true;return;
+    }
+    let source=pcall(fs.read,libraryPath);
+    let parsed=pcall(parseLibrary,source.value);
+    if (!source.ok || !parsed.ok) {
+        g.readOnly=true;g.errorSaving=true;
+        println("Library retained without modification");
+        return;
+    }
+    g.bytes=source.value;
+    let a=parsed.value;
+    g.works=a.works;g.colours=a.colours;g.vol=a.vol;g.ro=a.ro==true;
+    if (g.vol[2]>0) { g.musicRecall=g.vol[2]; }
+    elif ((type(a.musicRecall)=="integer" || type(a.musicRecall)=="number") && a.musicRecall>0 && a.musicRecall<=1) {
+        g.musicRecall=a.musicRecall;
+    }
+    if (len(g.works)>0) { g.design=g.works[len(g.works)-1].design; }
+}
+fn saveNow(g) {
+    if (!g.dirty || g.readOnly) { return; }
+    let bytes=json_stringify({"version":1,"ro":g.ro,"works":g.works,"vol":g.vol,"musicRecall":g.musicRecall,"colours":g.colours});
+    let ok=pcall(love.filesystem.saveDocument,libraryPath,g.bytes,bytes);
+    g.errorSaving=!ok.ok;
+    if (ok.ok) { g.bytes=bytes;g.dirty=false; }
+    else { println("Save failed, keeping work in memory ",ok.error); }
+}
+fn updated(g) {
+    if (g.stage=="home" || g.stage=="gallery") { return; }
+    let w={"id":designIDs[g.design],"design":g.design,"mode":g.mode,"order":g.order,"stage":g.stage,"doc":g.doc_data};
+    if (g.index<0) { g.index=len(g.works);append(g.works,w); }
+    else { g.works[g.index]=w; }
+    g.dirty=true;
+}
+fn home(g) {
+    saveNow(g);
+    start(g,"home");g.stage="home";
+}
+fn browse(g,delta) {
+    if (g.stage=="home") { g.design=(g.design+delta+len(designs))%len(designs); }
+    else { g.cursor=(g.cursor+delta+len(g.works))%len(g.works); }
+    foley(g,"light",0.26);
+}
+fn resumeWork(g,i) {
+    let w=g.works[i];g.design=w.design;start(g,w.mode);
+    delete(g.works,i);append(g.works,w);g.dirty=true;
+    g.index=len(g.works)-1;g.order=w.order;g.doc_data=w.doc;g.stage=w.stage;
+    g.fromFit=true;foley(g,"light");
+}
+fn removeWork(g) {
+    delete(g.works,g.cursor);g.overlay="";g.dirty=true;
+    if (g.cursor>=len(g.works)) { g.cursor=len(g.works)-1; }
+    if (len(g.works)==0) { home(g); }
+}
+fn rememberColour(g,c) {
+    for (let i=len(g.colours)-1;i>=0;i=i-1) {
+        let v=g.colours[i];
+        if (v[0]==c[0] && v[1]==c[1] && v[2]==c[2]) { delete(g.colours,i); }
+    }
+    append(g.colours,c);
+    if (len(g.colours)>5) { delete(g.colours,0); }
+    g.dirty=true;
+}

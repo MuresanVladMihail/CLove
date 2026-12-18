@@ -1,0 +1,102 @@
+fn assembleTest(g,pattern,count) {
+    for (let i=0;i<len(designs[pattern]);i++) {
+        let q=pieceXY(g,i);tap(q[0],q[1]);
+        let s=designs[pattern][i];let t=target(s);
+        let p=g.doc_data.pieces[i];
+        for (let n=0;n<4 && (p.turn-s.turn)%4!=0;n++) { tap(503,686); }
+        let col=demo[pattern][i];
+        if (pattern==1 && i<2) { col=7; }
+        if (pattern==1 && (i==6 || i==7)) { col=2; }
+        tap(swatchX(col),588);
+        if (i<count) {
+            tap(t[0],t[1]);
+            assert(p.slot==i,"Pattern fit "+pattern+" / "+i);
+        }
+    }
+}
+fn testSaves(g,phase) {
+    if (phase=="extension") {
+        assert(len(g.works)==3 && !g.errorSaving,"Load after catalog changed");
+        assert(designIDs[g.works[0].design]=="atelier" && designIDs[g.works[1].design]=="moth" && designIDs[g.works[2].design]=="grove","Stable IDs");
+        tap(255,697);assert(g.doc_data.pieces[6].slot==6,"Restored partial work");
+        tap(95,63);tap(735,464);
+        while (g.design>0) { tap(716,697); }
+        assert(designIDs[0]=="bud","New design");
+        tap(350,485);
+        for (let i=0;i<6;i++) {
+            let at=loose(g,i);
+            down(at[0],at[1]);up(840,sortY(designs[0][i].kind));
+        }
+        assert(complete(g),"Six sorted");
+        tap(1000,686);tap(640,686);
+        assembleTest(g,0,6);assert(complete(g),"New shape layout");
+        tap(1128,686);tap(834,708);
+        assert(g.stage=="end" && len(g.works)==4 && !g.errorSaving,"New work");
+        println("LIBRARY_OK");return;
+    }
+    if (phase=="reopen") {
+        assert(g.ro && len(g.works)==4 && g.design==0,"Language and extra work");
+        tap(255,697);assert(g.stage=="end" && len(g.doc_data.pieces)==6 && complete(g),"New pattern restored");
+        tap(748,708);tap(460,697);
+        println("LIBRARY_OK");return;
+    }
+    if (phase=="legacyMute" || phase=="recall") {
+        assert(!g.errorSaving && len(g.works)==2 && g.vol[2]==0,"Keep saved silence and work");
+        tap(989,63);
+        if (phase=="legacyMute") {
+            assert(g.vol[2]==musicDefault && !g.musicStart,"First press starts music");
+            tap(1212,63);tap(651,457);tap(463,550);
+            assert(g.vol[2]==0 && g.musicRecall>0.25,"Mute without losing custom volume");
+        } else {
+            assert(math_abs(g.vol[2]-69.0/269)<0.0001,"Restore exact level after restart");
+        }
+        println("LIBRARY_OK");return;
+    }
+    if (phase=="corrupt") {
+        assert(g.errorSaving && g.readOnly,"Do not overwrite a damaged collection");
+        tap(350,596);tap(800,193);tap(503,686);
+        println("LIBRARY_OK");return;
+    }
+    if (phase=="write") {
+        assert(!g.errorSaving && len(g.works)==0,"Seed");
+        for (let k=0;k<3;k++) {
+            if (k>0) { tap(1016,697); }
+            assert(g.design==k,"Choose pattern");
+            tap(350,596);
+            if (k==2) {
+                tap(800,193);tap(1137,588);tap(411,299);tap(703,351);tap(805,543);
+                assert(len(g.colours)==1,"Custom stain");
+                assembleTest(g,k,7);
+                tap(342,686);assert(len(g.redo)>0,"Undo");
+                tap(656,686);assert(len(g.redo)==0,"Redo");
+                tap(95,63);tap(735,464);
+            } else {
+                assembleTest(g,k,12);
+                tap(1128,686);if (k==1) { tap(641,708); }
+                tap(834,708);tap(748,708);
+            }
+            assert(!g.errorSaving && g.stage=="home","Project saved");
+        }
+        tap(1063,63);tap(1063,63);tap(1212,63);tap(602,457);tap(640,550);
+    } else {
+        assert(!g.errorSaving && len(g.works)==3,"Reload three works");
+        assert(g.vol[2]>0 && len(g.colours)==1,"Reload settings");
+        tap(460,697);assert(g.stage=="gallery","Open shelf");
+        tap(326,381);assert(g.cursor==1 && g.works[1].doc.varnish,"Lacquered moth");
+        if (phase=="gallery") { println("LIBRARY_OK");return; }
+        tap(640,376);
+        assert(g.overlay=="inspect","Close view");
+        if (phase=="photo") { tap(1100,382);println("LIBRARY_OK");return; }
+        if (phase=="detail") { println("LIBRARY_OK");return; }
+        tap(640,386);tap(954,381);tap(550,716);
+        assert(g.design==2 && g.doc_data.pieces[6].slot==6 && g.doc_data.pieces[7].slot<0,"Restore exact slots");
+        tap(1076,317);
+        if (phase=="bench") { println("LIBRARY_OK");return; }
+        tap(855,655);assert(g.doc_data.pieces[7].tone[0]==g.colours[0][0],"Reuse stain");
+        tap(95,63);tap(735,464);tap(460,697);
+        tap(730,716);tap(545,464);assert(len(g.works)==3,"Keep");
+        tap(730,716);tap(735,464);assert(len(g.works)==2,"Remove");
+        tap(95,63);tap(255,697);assert(g.stage=="end" && g.design==1,"Continue last");
+    }
+    println("LIBRARY_OK");
+}

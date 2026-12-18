@@ -1,0 +1,113 @@
+# Slider values are preferences. The audible mix responds independently to touch.
+let musicDefault=0.16;
+fn bed(path) {
+    let v=love.audio.newSource("sound/"+path+".wav","static");
+    v:setVolume(0);
+    v:setLooping(true);
+    v:play();
+    return v;
+}
+fn loadSound(g) {
+    love.audio.setGlobalVolume(0.7);
+    g.lastFoley={};g.lastStrike=-1;
+    g.voices={};
+    for (let i=0;i<4;i++) {
+        g.voices["light"+i]=love.audio.newSource("sound/light"+i+".ogg","static");
+        g.voices["medium"+i]=love.audio.newSource("sound/medium"+i+".ogg","static");
+        if (i<3) {
+            g.voices["sand"+i]=love.audio.newSource("sound/sand"+i+".wav","static");
+            g.voices["brush"+i]=love.audio.newSource("sound/brush"+i+".wav","static");
+        }
+    }
+    g.lid=love.audio.newSource("sound/lid.wav","static");
+    g.loops=[bed("air"),bed("atelier")];
+    g.rub=[bed("sandLoop"),bed("brushLoop")];
+    g.rubLevel=[0.0,0.0];g.strokeDistance=0.0;
+    g.bedVolume=[0.0,0.0];g.duck=1.0;g.fade=0.0;
+    g.musicStart=g.vol[2]==0;
+}
+fn setTrack(g,i,gain) {
+    if (i==2 && gain>0) {
+        g.musicRecall=gain;
+        if (g.musicStart) { g.loops[1]:seek(0);g.musicStart=false; }
+    }
+    g.vol[i]=gain;g.dirty=true;
+}
+fn toggleMusic(g) {
+    if (g.vol[2]>0) { setTrack(g,2,0.0); }
+    else { setTrack(g,2,g.musicRecall); }
+}
+fn restartMusic(g) {
+    if (g.vol[2]==0) { toggleMusic(g); }
+    g.bedVolume[1]=0;g.loops[1]:setVolume(0);g.loops[1]:seek(0);
+}
+fn glide(level,targetLevel,dt,time) {
+    if (math_abs(level-targetLevel)<0.0001) { return targetLevel; }
+    return level+(targetLevel-level)*dt/(time+dt);
+}
+fn updateStroke(g,i,speed,dt) {
+    let level=g.rubLevel[i];
+    let time=0.068;
+    if (speed>level) { time=0.027; }
+    level=glide(level,speed,dt,time);
+    if (level>0 || g.rubLevel[i]>0) {
+        let amount=0.39;
+        if (i==1) { amount=0.38; }
+        g.rub[i]:setPosition((clamp01(g.x/1280.0)-0.5)*0.63,0,-0.94);
+        g.rub[i]:setVolume(amount*g.vol[0]*level);
+        g.rub[i]:setPitch(0.78+0.36*level);
+    }
+    g.rubLevel[i]=level;
+}
+fn updateMix(g,dt) {
+    if (dt<=0) { return; }
+    let speed=clamp01(math_sqrt(g.strokeDistance/(dt*860.0)));
+    g.strokeDistance=0;
+    let sand=0;let brush=0;
+    if (g.hold=="sand") { sand=speed; }
+    if (g.hold=="brush") { brush=speed; }
+    updateStroke(g,0,sand,dt);updateStroke(g,1,brush,dt);
+    # Keep sustained friction intelligible. One-off taps do not pump the music.
+    let pressure=math_max(g.rubLevel[0],g.rubLevel[1])*clamp01(g.vol[0]*2);
+    let time=0.68;
+    if (pressure>0.1) { time=0.13; }
+    g.duck=glide(g.duck,1-0.31*pressure,dt,time);
+    g.fade=math_min(1,g.fade+dt*1.6);
+    for (let i=0;i<2;i++) {
+        let want=g.vol[i+1]*g.fade;
+        if (i==1) { want=want*g.duck; }
+        let v=glide(g.bedVolume[i],want,dt,0.042);
+        if (v!=g.bedVolume[i]) { g.loops[i]:setVolume(v);g.bedVolume[i]=v; }
+    }
+}
+fn foley(g,kind,gain=0.6,pitch=1.0) {
+    if (g.vol[0]<=0) { return; }
+    let n=4;
+    if (kind=="sand" || kind=="brush") { n=3; }
+    let index=math_random(0,n-1);
+    if (g.lastFoley[kind]==index) { index=(index+1)%n; }
+    g.lastFoley[kind]=index;
+    let v=g.voices[kind+index];
+    gain=gain*(0.62+0.38*clamp01((g.clock-g.lastStrike)/0.11));
+    g.lastStrike=g.clock;
+    v:stop();
+    if (kind=="sand" || kind=="brush") {
+        v:setPosition((clamp01(g.x/1280.0)-0.5)*0.63,0,-0.94);
+        gain=gain*0.78;
+    }
+    v:setVolume(g.vol[0]*gain);
+    v:setPitch(pitch+0.01*math_random(-4,4));
+    v:play();
+}
+
+fn seatWood(g,p) {
+    if (g.vol[0]<=0) { return; }
+    let tone=lidPitch[g.design];
+    foley(g,"medium",0.46,tone*(0.95+0.075*p.kind));
+    let at=target(designs[g.design][p.slot]);
+    g.lid:stop();
+    g.lid:setPosition((at[0]-640)/1600.0,0,-0.96);
+    g.lid:setVolume(g.vol[0]*(0.39-0.045*p.kind));
+    g.lid:setPitch(tone*(0.98+0.025*p.kind));
+    g.lid:play();
+}

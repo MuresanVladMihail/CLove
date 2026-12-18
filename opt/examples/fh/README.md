@@ -47,6 +47,7 @@ Roughly in the order they are worth reading.
 | [`bounce`](bounce) | a hundred balls poured onto two ramps: `love.physics` in about 50 lines, with bodies, fixtures and the world called as methods |
 | [`joints`](joints) | every joint kind CLove has — revolute, prismatic, wheel, distance, rope, weld, friction, motor — each doing the thing it is for |
 | [`ui`](ui) | the microui widget set: windows, buttons, sliders, tree nodes, popups |
+| [`artisan-workshop/game`](artisan-workshop/game) | wood inlay on a fixed 3D workbench. Requires `CLOVE_3D=ON`. [Launch, controls and handoff](artisan-workshop/README.md) |
 | [`editor`](editor) | the 2D level editor built on `opt/packages/editor` — a real application, not a demo |
 | [`game`](game) | a game that embeds that editor behind F1 and reloads the level live |
 

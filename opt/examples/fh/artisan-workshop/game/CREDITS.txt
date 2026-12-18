@@ -1,0 +1,16 @@
+Artisan Workshop · wood inlay
+CLove, FH, Orbit and the shared document history from MuresanVladMihail/CLove
+https://github.com/MuresanVladMihail/CLove/tree/9e266b21
+Engine notices and dependencies are included under licenses in the application.
+
+Wood contact samples by Kenney, Impact Sounds, CC0
+https://kenney.nl/assets/impact-sounds
+https://cc0-sounds.exi.software/collection/kenney_impactsounds/
+impactWood_light_000 to 003 and impactWood_medium_000 to 003.
+Original score · Vals de arțar (Maple Waltz)
+Written for Artisan Workshop. 44 bars, 3/4, D major, stereo, 2:00.
+Felt piano, nylon strings and cello timbres synthesized from the original score.
+No outside music or instrument samples.
+Sanding, brush, room tone and lid resonances synthesized for this game.
+Workbench, tools and inlay lids built from original Sculta solids.
+Models authored in Sculta 0.4.7. Grain, inlay and overlay artwork generated locally.

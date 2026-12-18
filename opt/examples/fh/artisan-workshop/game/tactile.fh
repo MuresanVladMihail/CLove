@@ -1,0 +1,119 @@
+fn fits(g,p,j) {
+    let s=designs[g.design][j];
+    if (p.kind!=s.kind || (s.turn-p.turn)%4!=0) { return false; }
+    for (let i=0;i<len(designs[g.design]);i++) {
+        if (g.doc_data.pieces[i].slot==j) { return false; }
+    }
+    return true;
+}
+fn dustStroke(g,x,y,dist) {
+    let n=math_min(6,dist*0.4+1);
+    for (let i=0;i<n && len(g.dust)<64;i++) {
+        append(g.dust,{"x":x+math_random(-51,51),"y":y+math_random(-28,28),
+            "vx":math_random(-40,40),"vy":math_random(-53,2),"life":0.48,"r":math_random(1,2)});
+    }
+}
+fn updateDetails(g,dt) {
+    if (g.fly!=null && g.clock-g.fly.time>=g.fly.duration) {
+        let p=g.doc_data.pieces[g.fly.i];
+        if (g.fly.returning) { foley(g,"light",0.18); }
+        elif (g.stage=="sort") { foley(g,"medium",0.34,0.82+0.055*p.kind); }
+        elif (p.slot>=0) { seatWood(g,p); }
+        else { foley(g,"light",0.31); }
+        g.fly=null;
+    }
+    for (let i=len(g.dust)-1;i>=0;i=i-1) {
+        let d=g.dust[i];
+        d.x=d.x+dt*d.vx;d.y=d.y+dt*d.vy;d.vy=d.vy+dt*110;
+        d.life=d.life-dt;
+        if (d.life<=0) { delete(g.dust,i); }
+    }
+}
+fn airborne(g,i) { return g.fly!=null && g.fly.i==i; }
+fn flyingPiece(g) {
+    let f=g.fly;
+    if (f==null) { return; }
+    let p=g.doc_data.pieces[f.i];let dest=pieceXY(g,f.i);
+    let u=clamp01((g.clock-f.time)/f.duration);
+    let k=1-(1-u)*(1-u)*(1-u);
+    let arc=4*u*(1-u);
+    let x=f.x+(dest[0]-f.x)*k;
+    let y=f.y+(dest[1]-f.y)*k-f.raise*arc;
+    let a=p.turn*turnStep;
+    if (g.stage=="sort" && p.sorted) { a=a*(1-k); }
+    let scale=f.scale+(pieceScale(g,p)-f.scale)*k+0.07*arc;
+    loosePiece(g,f.i,x,y,scale,a,1-g.doc_data.sanded[p.kind]);
+}
+fn drawSander(g) {
+    for (let i=0;i<len(g.dust);i++) {
+        let d=g.dust[i];
+        tint(gold,tointeger(460*d.life));
+        love.geometry.circle("fill",d.x,d.y,d.r,7);
+    }
+    if (g.hold=="sand") { equipment(g,"pad",g.x,g.y,1,-0.09,0.009); }
+}
+
+fn equipment(g,key,x,y,s=1,a=0,lift=0) {
+    if (key=="pad") { art(g,"boxshade",x+5,y+6,0.22,a,white,158,0.14); }
+    elif (key=="brush") {
+        art(g,"boxshade",x+72,y+23,0.23,a+1.57,white,115,0.18);
+        art(g,"boxshade",x+162,y+42,0.26,a+1.57,white,119,0.06);
+    } else {
+        let w=410;let h=446;
+        if (key=="rack") { h=388; }
+        if (key=="sanding" || key=="loose") { w=525; }
+        if (key=="loose") { h=485; }
+        art(g,"boxshade",x+6,y+9,w/526.0,0,white,178,h/526.0);
+    }
+    begin3d(g);
+    solid(g,key,x,y,a,s,lift);
+    love.scene.finish();
+}
+
+# Keep a stroke preview in local lid coordinates. Varnish and Done both
+# complete a started coat. Leaving the lid bare is always reversible.
+fn brushStroke(g,x,y) {
+    x=math_min(910,math_max(370,x));
+    y=math_min(652,math_max(112,y));
+    let dist=math_abs(x-g.lastX)+math_abs(y-g.lastY);
+    let steps=math_max(1,math_floor(dist/10));
+    for (let n=1;n<=steps;n++) {
+        let u=g.lastX+(x-g.lastX)*n/steps;
+        let v=g.lastY+(y-g.lastY)*n/steps;
+        for (let i=0;i<60;i++) {
+            if (math_abs(116+i*9-v)>56) { continue; }
+            let row=g.strokes[i];
+            row[0]=math_min(row[0],math_max(371,u-20+i%5));
+            row[1]=math_max(row[1],math_min(909,u+20-i%4));
+        }
+    }
+    g.strokeDistance=g.strokeDistance+dist;
+    g.lastX=x;g.lastY=y;
+}
+fn startBrushing(g,x,y) {
+    if (g.strokes==null) {
+        g.strokes=[];
+        for (let i=0;i<60;i++) { append(g.strokes,[910,370]); }
+    }
+    g.lastX=x;g.lastY=y;g.hold="brush";
+    brushStroke(g,x,y);foley(g,"brush");
+}
+fn commitCoat(g) {
+    if (g.strokes!=null) {
+        g.doc_data.varnish=true;g.strokes=null;g.coat=g.clock-0.21;updated(g);
+    }
+}
+fn wetFinish(g) {
+    if (g.strokes==null) { return; }
+    for (let i=0;i<60;i++) {
+        let row=g.strokes[i];
+        if (row[0]>=row[1]) { continue; }
+        let x=tointeger(g.ox+g.zoom*row[0]);
+        let y=tointeger(g.h-g.oy-g.zoom*(121+i*9));
+        let top=tointeger(g.h-g.oy-g.zoom*(112+i*9));
+        love.graphics.setScissor(x,y,tointeger(g.ox+g.zoom*row[1])-x,top-y);
+        art(g,"gloss",640,382,1.02);
+    }
+    love.graphics.setScissor();
+    if (g.hold=="brush") { equipment(g,"brush",g.lastX,g.lastY,1,-1.34,0.008); }
+}

@@ -1,0 +1,65 @@
+fn musicTest(g) {
+    let v=g.loops[1];
+    assert(v:isLooping() && v:isPlaying() && math_abs(v:getDuration()-120)<0.001,"Stereo score loaded");
+    assert(g.vol[2]==musicDefault,"Music enabled by default");
+    tap(989,63);assert(g.vol[2]==0,"Music icon mutes");
+    love_keypressed(["m",0,false]);assert(g.vol[2]==musicDefault,"M restores volume");
+    tap(1212,63);tap(650,457);
+    let recall=g.vol[2];
+    tap(463,550);assert(g.vol[2]==0,"Mute via mixer");
+    tap(817,550);assert(g.vol[2]==recall && v:tell()<0.5,"Rewind restores level");
+    tap(640,550);
+    for (let i=0;i<80;i++) { updateMix(g,0.02); }
+    assert(math_abs(v:getVolume()-recall)<0.001,"Fade in");
+    g.hold="brush";
+    for (let i=0;i<30;i++) { g.strokeDistance=20;updateMix(g,0.02); }
+    assert(g.rub[1]:getVolume()>0.20 && v:getVolume()<recall*0.8,"Wet stroke has room");
+    g.hold="";
+    for (let i=0;i<180;i++) { updateMix(g,0.02); }
+    assert(g.rub[1]:getVolume()==0 && v:getVolume()>recall*0.99,"No lingering friction");
+    assert(g.vol[2]==recall && g.vol[1]==0.15 && g.vol[0]==0.65,"Preferences untouched");
+    g.vol[2]=musicDefault;g.fade=0;
+    for (let i=0;i<2;i++) { g.bedVolume[i]=0;g.loops[i]:setVolume(0); }
+    g.checkWrap=os_getenv("ATELIER_VIEW")=="wrap";
+    # This mojoAL build counts 16-bit offsets in float-sized frames.
+    # Nonzero seek is used only here. In the actual game the sole seek is to zero.
+    let scale=0.5;
+    if (g.checkWrap) {
+        v:seek(118.5*scale);
+        println("SEEK_AT ",v:tell());
+        assert(v:tell()>117*scale,"Seek near end");
+    } else { v:seek(9.0*scale); }
+    g.demoStep=0;
+}
+fn musicFrame(g) {
+    let t=g.clock;
+    if (g.checkWrap) {
+        if (t>3.0) {
+            let at=g.loops[1]:tell();
+            println("WRAPPED_AT ",at);
+            assert(at>0 && at<9 && g.loops[1]:isPlaying(),"Play through loop boundary");
+            println("MUSIC_OK");love.event.quit();
+        }
+        return;
+    }
+    let step=g.demoStep;
+    if (step==0 && t>1.8) { tap(350,596); }
+    elif (step==1 && t>3.3) { tap(892,193); }
+    elif (step==2 && t>4.5) { tap(913,588); }
+    elif (step==3 && t>5.6) { tap(420,270); }
+    elif (step==4 && t>7.5) { tap(800,193); }
+    elif (step==5 && t>8.3) { tap(503,686); }
+    elif (step==6 && t>9.6) { tap(536,386); }
+    elif (step==7 && t>11.2) { tap(203,686); }
+    elif (step==8 && t>12.5) { down(230,394); }
+    elif (step==9 && t>15.1) { up(g.x,394); }
+    elif (step==10 && t>16.5) { tap(640,686); }
+    elif (step==11 && t>20) {
+        assert(g.doc_data.pieces[0].slot==1 && g.doc_data.pieces[1].slot==0,"Actual game sequence");
+        println("MUSIC_OK");love.event.quit();
+    } else {
+        if (step==9) { g.x=420-190*math_cos(5*(t-12.5));g.y=394; }
+        return;
+    }
+    g.demoStep++;
+}

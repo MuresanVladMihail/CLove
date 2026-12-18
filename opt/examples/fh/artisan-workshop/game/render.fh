@@ -1,0 +1,138 @@
+let white=[255,255,255];
+let gold=[255,211,137];
+let models=["leaf","kite","gem"];
+fn tint(c,a=255) { love.graphics.setColor(c[0],c[1],c[2],a); }
+fn art(g,key,x,y,scale=1.0,angle=0,col=white,opacity=255,sy=null) {
+    if (g.ro && g.sizes["ro_"+key]!=null) { key="ro_"+key; }
+    if (g.images[key]==null) { g.images[key]=love.graphics.newImage("art/"+key+".png"); }
+    let img=g.images[key]; let size=g.sizes[key];
+    let w=img:getWidth();let h=img:getHeight();
+    if (sy==null) { sy=scale; }
+    tint(col,opacity);
+    love.graphics.draw(img,x,y,angle,scale*size[0]/w,sy*size[1]/h,w*0.5,h*0.5);
+}
+fn button(g,key,x,y) {
+    let size=1.0;
+    if ((key=="undo" && len(g.undo)==0) || (key=="redo" && len(g.redo)==0)) {
+        art(g,key,x,y,1,0,white,145);return;
+    }
+    if (hit(g,key,x,y) && g.drag==null) { size=1.025; }
+    art(g,key,x,y,size);
+}
+fn disk(x,y,r,c) {
+    tint(c);
+    love.geometry.circle("fill",x,y,r,48);
+}
+fn block(x,y,w,h,c,a=255) {
+    tint(c,a);
+    love.geometry.rectangle("fill",x,y,w,h);
+}
+# The CLove lens is 1.6. At y=0 screen height = 2*eyeY/1.6 metres.
+# Reproject raised models so that their pivots stay under the pointer.
+fn begin3d(g) {
+    love.scene.begin(0,g.eye,0,0,-1.570796327,0);
+}
+fn solid(g,name,x,y,a,scale,lift=0) {
+    let f=(1-lift/g.eye)*0.0006;
+    if (name!=models[0] && name!=models[1] && name!=models[2]) {
+        g.meshes[name]:setPosition((x-640)*f,lift,(y-400)*f):setRotation(0,a,0):setScale(scale*f/0.0006):draw();
+        return;
+    }
+    g.meshes[name].setPosition((x-640)*f,lift,(y-400)*f).setRotation(0,a,0).setScale(scale*f/0.0006).draw();
+}
+fn face(g,k,x,y,a,s,c,focus=false,rough=0) {
+    if (focus) { art(g,"ring"+k,x,y,s,a,gold); }
+    art(g,"face"+k,x,y,s,a,c);
+    if (rough>0) { art(g,"face"+k,x,y,s,a,[130,109,91],tointeger(rough*124)); }
+}
+fn pivot(x,y,a,s,p) {
+    return [x+s*(p.x*math_cos(a)-p.y*math_sin(a)),y+s*(p.x*math_sin(a)+p.y*math_cos(a))];
+}
+fn showBox(g,x,y,a,s,example,work=null) {
+    let doc=g.doc_data;let design=g.design;
+    if (work!=null) { doc=work.doc;design=work.design; }
+    let slots=designs[design];
+    if (g.meshes[boxKeys[design]]==null) {
+        g.meshes[boxKeys[design]]=love.model.new("models/"+designIDs[design]+".glb","box");
+    }
+    art(g,"boxshade",x+5,y+7,s,a);
+    begin3d(g);
+    solid(g,boxKeys[design],x,y,a,s);
+    for (let i=0;i<len(slots);i++) {
+        let j=i;
+        if (!example) { j=doc.pieces[i].slot; }
+        if (j>=0 && ((!moving(g,i) && !airborne(g,i)) || example)) {
+            let item=slots[j];
+            let pt=pivot(x,y,a,s,item);
+            solid(g,models[item.kind],pt[0],pt[1],a+item.turn*turnStep,s);
+        }
+    }
+    love.scene.finish();
+    for (let i=0;i<len(slots);i++) {
+        let j=i;let c=stains[demo[design][i]];let angle=slots[i].turn;
+        if (!example) {
+            let p=doc.pieces[i];
+            j=p.slot;c=p.tone;angle=p.turn;
+        }
+        if (j>=0 && ((!moving(g,i) && !airborne(g,i)) || example)) {
+            let item=slots[j];
+            let pt=pivot(x,y,a,s,item);
+            let settle=0.0;
+            if (g.recent==i && g.pulse>0.15) { settle=clamp01((g.pulse-0.15)/0.17); }
+            face(g,item.kind,pt[0],pt[1],a+angle*turnStep,s*(1+0.045*settle*settle),c,g.selected==i);
+            if (g.recent==i && g.pulse>0) {
+                art(g,"ring"+item.kind,pt[0],pt[1],s,angle*turnStep,gold,tointeger(192*clamp01(g.pulse/0.32)));
+            }
+        }
+    }
+    if (example || doc.varnish) {
+        let alpha=255;
+        if (!example && work==null) { alpha=tointeger(clamp01((g.clock-g.coat)/0.38)*255); }
+        art(g,"gloss",x,y,s,a,white,alpha);
+    }
+}
+fn moving(g,i) {
+    let d=g.drag;
+    return d!=null && d.i==i && !near(g.x,g.y,d.x,d.y,18,18);
+}
+fn loosePiece(g,i,x,y,s,angle,rough=0) {
+    let p=g.doc_data.pieces[i];
+    let drop=4;
+    if (moving(g,i)) { drop=13; }
+    art(g,"face"+p.kind,x+drop*0.6,y+drop,s,angle,[16,8,2],138);
+    begin3d(g);
+    solid(g,models[p.kind],x,y,angle,s,0.005);
+    love.scene.finish();
+    face(g,p.kind,x,y,angle,s,p.tone,g.selected==i,rough);
+}
+fn pieces(g) {
+    for (let i=0;i<len(g.doc_data.pieces);i++) {
+        let p=g.doc_data.pieces[i];
+        if (p.slot>=0 || moving(g,i) || airborne(g,i)) { continue; }
+        let pos=pieceXY(g,i);
+        let turn=p.turn;
+        if (g.turning==i && g.spin>0) {
+            let t=g.spin/0.15;
+            turn=turn-g.spinDir*t*t;
+        }
+        if (g.stage=="sort" && p.sorted) { turn=0; }
+        loosePiece(g,i,pos[0],pos[1],pieceScale(g,p),turn*turnStep,1-g.doc_data.sanded[p.kind]);
+    }
+}
+fn dragTop(g) {
+    if (g.drag==null || !moving(g,g.drag.i)) { return; }
+    let p=g.doc_data.pieces[g.drag.i];
+    let x=g.x;let y=g.y;let angle=p.turn;
+    if (g.stage=="fit") {
+        let slots=designs[g.design];let j=slotAt(g,g.x,g.y,18);
+        if (j>=0 && slots[j].kind==p.kind) {
+            let s=slots[j];
+            if (fits(g,p,j)) {
+                x=x+(bx+s.x-x)*0.68;y=y+(by+s.y-y)*0.68;
+                art(g,"ring"+s.kind,bx+s.x,by+s.y,1.08,s.turn*turnStep,white);
+            } else { art(g,"ring"+s.kind,bx+s.x,by+s.y,1,s.turn*turnStep,gold); }
+        }
+    }
+    if (g.turning==g.drag.i && g.spin>0) { angle=angle-g.spinDir*(g.spin/0.15)*(g.spin/0.15); }
+    loosePiece(g,g.drag.i,x,y,1,angle*turnStep,1-g.doc_data.sanded[p.kind]);
+}

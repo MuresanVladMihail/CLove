@@ -1,0 +1,192 @@
+# Drawing units correspond to 0.6 mm at the top plane of the lid.
+let turnStep=0.7853981633974483;
+let stains=[[255,219,154],[213,139,71],[174,75,45],[104,59,46],[67,151,143],[39,91,104],[151,169,100],[228,150,147]];
+let layout=[7,0,10,3,8,6,2,9,1,11,4,5];
+let bx=420;
+let by=386;
+
+fn start(g,mode) {
+    g.mode=mode;g.guideUntil=0;g.index=-1;g.fromFit=false;g.dust=[];g.fly=null;g.transition=0;g.coat=-10;g.strokes=null;
+    g.spin=0;g.turning=-1;
+    g.order=[];
+    for (let i=0;i<len(designs[g.design]);i++) { append(g.order,layout[i]); }
+    if (mode=="full") {
+        for (let i=len(g.order)-1;i>0;i=i-1) {
+            let j=math_random(0,i);
+            let tmp=g.order[i];g.order[i]=g.order[j];g.order[j]=tmp;
+        }
+    }
+    g.overlay="";
+    g.stage="fit";
+    let sanded=1.0;
+    if (mode=="full") { g.stage="sort"; sanded=0.0; }
+    let pieces=[];
+    for (let i=0;i<len(designs[g.design]);i++) {
+        let k=designs[g.design][i].kind;
+        let tone=[0,1,2,0,1,3,0,2,0,3,2,1][i];
+        let angle=[1,0,3,2,2,0,1,3,3,0,2,1][i];
+        append(pieces,{"kind":k,"tone":stains[tone],"turn":angle,"slot":-1,"sorted":mode!="full"});
+    }
+    g.doc_data={"pieces":pieces,"sanded":[sanded,sanded,sanded],"varnish":false};
+    g.undo=[]; g.redo=[];
+    g.selected=-1; g.drag=null; g.hold="";
+    g.notice="";g.noticeTime=0;
+    g.recent=-1;g.pulse=0;
+}
+fn tell(g,msg) { g.notice=msg; g.noticeTime=2.6; }
+fn complete(g) {
+    for (let i=0;i<len(designs[g.design]);i++) {
+        let p=g.doc_data.pieces[i];
+        if (g.stage=="sort") { if (!p.sorted) { return false; } }
+        elif (p.slot<0) { return false; }
+    }
+    return true;
+}
+fn near(x,y,a,b,w,h) { return math_abs(x-a)<=w*0.5 && math_abs(y-b)<=h*0.5; }
+fn rowY(k) { return 193+k*124; }
+fn sortY(k) { return 250+k*144; }
+fn swatchX(i) { return 725+47*i; }
+fn rackX(g,i) { return 800+92*pieceColumns[g.design][i]; }
+fn loose(g,i) {
+    let n=g.order[i];
+    return [238+121*(n%4),239+145*math_floor(n/4.0)];
+}
+fn target(s) { return [bx+s.x,by+s.y]; }
+fn pieceXY(g,i) {
+    let p=g.doc_data.pieces[i];
+    if (p.slot>=0) { return target(designs[g.design][p.slot]); }
+    if (!p.sorted) { return loose(g,i); }
+    if (g.stage=="sort") { return [833+73*pieceColumns[g.design][i],sortY(p.kind)]; }
+    return [rackX(g,i),rowY(p.kind)];
+}
+fn pieceScale(g,p) {
+    if (p.slot>=0) { return 1.0; }
+    if (!p.sorted) { return 0.72; }
+    if (g.stage=="sort") { return 0.58; }
+    if (p.kind==2) { return 0.83; }
+    return 0.57;
+}
+# Convex profiles from the Sculta cut paths, with a small touch allowance.
+fn inside(k,turn,x,y,pad) {
+    let a=turnStep*turn;
+    let u=x*math_cos(a)+y*math_sin(a);
+    let v=y*math_cos(a)-x*math_sin(a);
+    let path=profiles[k];
+    for (let j=0;j<len(path);j++) {
+        let p=path[j];
+        let q=path[(j+1)%len(path)];
+        let dx=q[0]-p[0]; let dy=q[1]-p[1];
+        if (dx*(v-p[1])-dy*(u-p[0]) < -pad*math_sqrt(dx*dx+dy*dy)) { return false; }
+    }
+    return true;
+}
+fn slotAt(g,x,y,pad) {
+    let found=-1; let best=99999;
+    for (let i=0;i<len(designs[g.design]);i++) {
+        let s=designs[g.design][i];let dx=x-bx-s.x;let dy=y-by-s.y;
+        let dist=dx*dx+dy*dy;
+        if (dist<best && inside(s.kind,s.turn,dx,dy,pad)) { best=dist;found=i; }
+    }
+    return found;
+}
+fn pieceAt(g,x,y) {
+    let hit=slotAt(g,x,y,5);
+    for (let i=0;i<len(designs[g.design]);i++) {
+        let p=g.doc_data.pieces[i];
+        if (p.slot>=0) {
+            if (hit==p.slot) { return i; }
+        } elif (g.stage!="sort" || !p.sorted) {
+            let at=pieceXY(g,i);
+            if (near(x,y,at[0],at[1],90,110)) { return i; }
+        }
+    }
+    return -1;
+}
+fn remember(g) { history_push(g,80);g.noticeTime=0;g.fly=null;updated(g); }
+fn undoMove(g,reverse=false) {
+    let src=g.undo;let dest=g.redo;
+    if (reverse) { src=g.redo;dest=g.undo; }
+    if (history_restore(g,src,dest)) {
+        updated(g);g.fly=null;
+        g.selected=-1;g.noticeTime=0;g.pulse=0;g.spin=0;foley(g,"light");
+    }
+}
+fn rotatePiece(g,d=1) {
+    if (g.selected<0) { tell(g,"helpSelect");return; }
+    let p=g.doc_data.pieces[g.selected];
+    if (p.slot>=0 && g.drag==null) { tell(g,"placed");return; }
+    remember(g);
+    p.slot=-1;
+    p.turn=(p.turn+d+8)%8;g.spinDir=d;
+    g.spin=0.15;g.turning=g.selected;
+    foley(g,"light",0.37);
+}
+fn paint(g,col) {
+    if (g.selected<0) { tell(g,"startHint");return; }
+    remember(g);
+    g.doc_data.pieces[g.selected].tone=col;
+    foley(g,"brush");
+}
+fn sortPiece(g,i,x,y) {
+    let p=g.doc_data.pieces[i];
+    if (!near(x,y,936,sortY(p.kind),410,128)) { tell(g,"wrongBin");return; }
+    let from=pieceXY(g,i);remember(g);p.sorted=true;travel(g,i,from,x,y);
+    g.selected=-1;
+}
+fn fitPiece(g,i,x,y) {
+    let p=g.doc_data.pieces[i];
+    if (p.slot>=0 && near(x,y,936,317,410,388)) {
+        let origin=pieceXY(g,i);remember(g);p.slot=-1;travel(g,i,origin,x,y);return;
+    }
+    let j=slotAt(g,x,y,18);
+    if (j<0) { return; }
+    let s=designs[g.design][j];
+    if (s.kind!=p.kind) { tell(g,"wrong");return; }
+    if ((s.turn-p.turn)%4!=0) { tell(g,"rotate");return; }
+    for (let n=0;n<len(designs[g.design]);n++) {
+        if (g.doc_data.pieces[n].slot==j) { tell(g,"occupied");return; }
+    }
+    let from=pieceXY(g,i);remember(g);p.slot=j;travel(g,i,from,x,y);
+    g.selected=-1;g.spin=0;g.recent=i;g.pulse=0.32+g.fly.duration;
+}
+fn finishDrag(g,x,y) {
+    let drag=g.drag;
+    g.drag=null;g.drop=drag!=null;
+    if (drag==null) { return; }
+    let p=g.doc_data.pieces[drag.i];
+    if (near(x,y,drag.x,drag.y,18,18)) {
+        if (drag.same && g.stage=="fit" && p.slot<0) { rotatePiece(g); }
+        return;
+    }
+    if (g.stage=="sort") { sortPiece(g,drag.i,x,y); }
+    else { fitPiece(g,drag.i,x,y); }
+    # On a miss, float back to the last valid position without creating history.
+    if (g.fly==null) {
+        travel(g,drag.i,[x,y],x,y);
+        g.fly.x=x;g.fly.y=y;g.fly.duration=0.235;g.fly.raise=19;g.fly.returning=true;
+    }
+}
+fn selectAt(g,x,y) {
+    g.drop=false;g.fly=null;let i=pieceAt(g,x,y);
+    g.noticeTime=0;
+    if (i>=0) {
+        if (g.selected!=i) { g.guideUntil=0; }
+        g.drag={"i":i,"x":x,"y":y,"same":g.selected==i};
+        g.selected=i;foley(g,"light",0.38);
+    } elif (g.selected>=0) {
+        if (g.stage=="sort") { sortPiece(g,g.selected,x,y); }
+        else { fitPiece(g,g.selected,x,y); }
+    } elif (g.stage=="fit" && slotAt(g,x,y,5)>=0) { tell(g,"target"); }
+}
+fn travel(g,i,from,x,y) {
+    let f={"i":i,"x":from[0],"y":from[1],"time":g.clock,"duration":0.26,"raise":34,"scale":0.62,"returning":false};
+    if (g.drop) {
+        f.x=x;f.y=y;f.duration=0.135;f.raise=5;f.scale=1;
+        let p=g.doc_data.pieces[i];
+        if (g.stage=="fit" && p.slot>=0) {
+            let at=pieceXY(g,i);
+            f.x=x+0.68*(at[0]-x);f.y=y+0.68*(at[1]-y);
+        }
+    }
+    g.fly=f;
+}

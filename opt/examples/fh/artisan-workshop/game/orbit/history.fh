@@ -1,0 +1,24 @@
+# The 2D and 3D editors store only JSON document data in history. Selection
+# stays outside snapshots and is resolved by ID on the restored document.
+fn doc_find(app, id) {
+    for (let i=0; i<len(app.doc_data.entities); i++) {
+        if (app.doc_data.entities[i].id == id) { return app.doc_data.entities[i]; }
+    }
+    return null;
+}
+
+fn history_push(app, limit) {
+    append(app.undo, json_stringify(app.doc_data));
+    if (len(app.undo) > limit) { delete(app.undo, 0); }
+    app.redo = [];
+}
+
+fn history_restore(app, source, destination) {
+    if (len(source) == 0) { return false; }
+    let last = len(source)-1;
+    let restored = json_parse(source[last]);
+    append(destination, json_stringify(app.doc_data));
+    delete(source, last);
+    app.doc_data = restored;
+    return true;
+}

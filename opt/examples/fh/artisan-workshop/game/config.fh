@@ -1,0 +1,9 @@
+fn love_config(c) {
+    c.window_title = "Artisan Workshop";
+    c.window_width = 1280;
+    c.window_height = 800;
+    c.window_x = -1;
+    c.window_y = -1;
+    c.window_vsync = true;
+    c.window_resizable = true;
+}

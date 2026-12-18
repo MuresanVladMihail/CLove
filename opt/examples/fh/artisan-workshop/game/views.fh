@@ -1,0 +1,229 @@
+fn caption(g,label) {
+    if (g.errorSaving || g.overlay!="") { return; }
+    if (g.noticeTime>0) { label=g.notice; }
+    art(g,label,640,760);
+}
+fn assembly(g) {
+    art(g,designNames[g.design],640,62);
+    showBox(g,bx,by,0,1.0,false);
+    equipment(g,"rack",936,317);
+    pieces(g);
+    if (g.guideUntil>g.clock && g.selected>=0) {
+        let p=g.doc_data.pieces[g.selected];
+        for (let j=0;j<len(designs[g.design]);j++) {
+            let item=designs[g.design][j];
+            if (p.kind!=item.kind) { continue; }
+            let t=target(item);
+            if (pieceAt(g,t[0],t[1])<0) {
+                art(g,"ring"+item.kind,t[0],t[1],1.02,item.turn*turnStep,white,tointeger(190+48*math_sin(g.clock*4)));
+            }
+        }
+    }
+    for (let i=0;i<8;i++) {
+        let x=swatchX(i);
+        art(g,"swatch",x,588,0.85,0,stains[i]);
+        if (g.selected>=0) {
+            let c=g.doc_data.pieces[g.selected].tone;
+            let col=stains[i];
+            if (c[0]==col[0] && c[1]==col[1] && c[2]==col[2]) { art(g,"swatchRing",x,588,0.95); }
+        }
+    }
+    button(g,"mix",1137,588);
+    if (len(g.colours)>0) { art(g,"recentLabel",773,655,0.78); }
+    for (let i=0;i<len(g.colours);i++) { art(g,"swatch",855+i*43,655,0.71,0,g.colours[i]); }
+    button(g,"redo",656,686);
+    button(g,"turn",503,686);button(g,"undo",342,686);button(g,"prep",203,686);
+    if (complete(g)) { button(g,"finish",1128,686); caption(g,"ready"); }
+    elif (g.drag!=null && moving(g,g.drag.i)) {
+        let j=slotAt(g,g.x,g.y,18);
+        let p=g.doc_data.pieces[g.selected];
+        if (j>=0 && fits(g,p,j)) { caption(g,"easyFit"); }
+        elif (j>=0 && designs[g.design][j].kind==p.kind) { caption(g,"rotate"); }
+        else { caption(g,"turnHint"); }
+    }
+    elif (g.selected<0) { caption(g,"drag"); }
+    elif (g.doc_data.pieces[g.selected].slot>=0) { caption(g,"placed"); }
+    else { caption(g,"selected"); }
+}
+fn sorting(g) {
+    equipment(g,"loose",420,386);
+    equipment(g,"sorting",936,394);
+    for (let i=0;i<3;i++) {
+        art(g,"ring"+i,771,sortY(i),0.50,0,gold);
+    }
+    pieces(g);
+    button(g,"undo",420,686);button(g,"redo",559,686);
+    if (complete(g)) {
+        art(g,"sorted",640,62);
+        button(g,"again",835,686);button(g,"prep",1000,686);
+        caption(g,"sortedHint");
+    } else { art(g,"sort",640,62);caption(g,"drop"); }
+}
+fn sanding(g) {
+    art(g,"sand",640,62);
+    equipment(g,"sanding",420,394);
+    showBox(g,931,395,0.055,0.73,false);
+    for (let i=0;i<len(designs[g.design]);i++) {
+        let p=g.doc_data.pieces[i];
+        if (p.slot<0) {
+            loosePiece(g,i,240+120*pieceColumns[g.design][i],sortY(p.kind),0.69,0,1-g.doc_data.sanded[p.kind]);
+        }
+    }
+    for (let k=0;k<3;k++) {
+        let y=sortY(k)+59;
+        block(188,y,464,3,[22,19,13]);
+        block(188,y,464*g.doc_data.sanded[k],3,gold);
+    }
+    drawSander(g);
+    button(g,"skip",640,686);caption(g,"sandHint");
+}
+fn finished(g) {
+    art(g,designNames[g.design],640,62);
+    showBox(g,640,382,0,1.02,false);
+    wetFinish(g);
+    button(g,"inspect",1081,395);
+    if (g.stage=="end") {
+        button(g,"new",748,708);button(g,"edit",532,708);caption(g,"end");
+    } else {
+        button(g,"edit",416,708);button(g,"done",834,708);
+        if (g.doc_data.varnish) { button(g,"bare",641,708); }
+        else { button(g,"oil",641,708); }
+        if (g.strokes!=null) { caption(g,"wetHint"); }
+        elif (g.doc_data.varnish) { caption(g,"coatHint"); }
+        else { caption(g,"finishHint"); }
+    }
+}
+fn sheets(g) {
+    block(-3000,-3000,7500,7500,[24,12,5],163);
+    if (g.overlay=="guide") {
+        art(g,"sheet",640,400,1,0,white,255,1.14);
+        art(g,"controls",640,220);
+        art(g,"quick",640,406);
+        button(g,"done",640,590);
+    } elif (g.overlay=="audio") {
+        art(g,"sheet",640,390,1,0,white,255,1.12);
+        art(g,"audio",640,208);art(g,"score",640,263);
+        let labels=["fx","ambient","music"];
+        for (let i=0;i<3;i++) {
+            let y=319+69*i;
+            art(g,labels[i],509,y);
+            block(582,y-2,269,5,[16,31,25]);
+            block(582,y-2,269*g.vol[i],5,gold);
+            disk(582+269*g.vol[i],y,12,white);
+        }
+        if (g.vol[2]>0) { button(g,"muteMusic",463,550); }
+        else { button(g,"unmuteMusic",463,550); }
+        button(g,"rewind",817,550);
+        button(g,"done",640,550);
+    } elif (g.overlay=="color") {
+        art(g,"sheet",640,400);art(g,"mixTitle",640,240);
+        art(g,"spectrum",640,299,1,0,white,255,0.19);
+        block(406,335,468,150,rgb(g.hue,1,1));
+        art(g,"sv",640,410,1,0,white,255,150.0/184);
+        art(g,"reticle",406+468*g.hue,299,0.31);
+        art(g,"reticle",406+468*g.sat,485-150*g.value,0.28);
+        art(g,"swatch",640,543,1.2,0,mixed(g));
+        button(g,"cancel",477,543);button(g,"done",805,543);
+        art(g,"customHint",640,664);
+    } else {
+        art(g,"short",640,399);
+        if (g.overlay=="menu") {
+            art(g,"paused",640,329);button(g,"resume",545,464);
+            if (g.index<0) { art(g,"unsaved",640,386); }
+            elif (!g.errorSaving) { art(g,"pauseNote",640,386); }
+            button(g,"restart",735,464);
+        } else {
+            art(g,"deleteTitle",640,320);art(g,"warning",640,383);
+            button(g,"cancel",545,464);button(g,"removeYes",735,464);
+        }
+    }
+}
+# Render before the inspection controls so exported images have no HUD.
+fn savePhoto(g,work) {
+    let dir=love.filesystem.getHomeDirectory();
+    if (dir==null) { return false; }
+    let id=g.design;
+    if (work!=null) { id=work.design; }
+    let base=dir+"/Pictures/Artisan Workshop - "+designIDs[id]+" - ";
+    let path=base+g.photoNumber+".png";
+    while (love.filesystem.state(path,"e")) {
+        g.photoNumber++;
+        path=base+g.photoNumber+".png";
+    }
+    g.photoNumber++;
+    return love.graphics.captureScreenshot(path);
+}
+fn view(g) {
+    tint(white);
+    let scale=math_max(g.w/1280.0,g.h/800.0)/g.zoom;
+    begin3d(g);
+    g.bench:draw();
+    love.scene.finish();
+    if (g.overlay=="inspect") {
+        block(-3000,-3000,7500,7500,[26,13,6],137);
+        let w=null;
+        if (g.stage=="gallery") { w=g.works[g.cursor]; }
+        showBox(g,640,400,0,1.26,false,w);
+        if (g.photoRequested) {
+            g.photoRequested=false;
+            g.photoText="photoError";
+            let result=pcall(savePhoto,g,w);
+            if (result.ok && result.value) { g.photoText="photoSaved"; }
+            g.photoUntil=g.clock+3;
+        }
+        button(g,"photo",1100,382);
+        if (g.photoUntil>g.clock) { art(g,g.photoText,640,762); }
+        else { art(g,"viewOnly",640,762); }
+        return;
+    }
+    if (g.stage=="home") {
+        art(g,"shade",640,400,scale);
+        art(g,"brand",350,263);
+        button(g,"full",350,485);button(g,"creative",350,596);
+        showBox(g,866,364,0.074,0.91,true);
+        art(g,designNames[g.design]+"Tag",866,697);
+        button(g,"prev",716,697);button(g,"next",1016,697);
+        if (len(g.works)>0) {
+            button(g,"continueWork",255,697);button(g,"gallery",460,697);
+        }
+    } elif (g.stage=="gallery") { gallery(g); } else {
+        block(-3000,-3000,7500,7500,[30,12,4],55);
+        button(g,"back",95,63);
+        if (g.stage=="fit") { assembly(g); }
+        elif (g.stage=="sort") { sorting(g); }
+        elif (g.stage=="sand") { sanding(g); }
+        else { finished(g); }
+    }
+    if (g.stage=="home") {
+        if (g.vol[2]>0) { button(g,"musicOn",989,63); }
+        else { button(g,"musicOff",989,63); }
+        if (g.ro) { button(g,"EN",1063,63); } else { button(g,"RO",1063,63); }
+    }
+    button(g,"guide",1137,63);
+    button(g,"sound",1212,63);
+    flyingPiece(g);dragTop(g);
+    if (g.transition>0) { block(-3000,-3000,7500,7500,[26,12,5],tointeger(370*g.transition)); }
+    if (g.overlay!="") { sheets(g); }
+    if (g.errorSaving) { art(g,"failed",640,758); }
+}
+
+
+fn gallery(g) {
+    block(-3000,-3000,7500,7500,[30,12,4],95);
+    button(g,"returnHome",95,63);art(g,"collection",640,62);
+    let count=len(g.works);let w=g.works[g.cursor];
+    if (count>1) {
+        let prev=g.works[(g.cursor+count-1)%count];
+        showBox(g,198,372,-0.085,0.46,false,prev);
+        if (count>2) {
+            showBox(g,1082,372,0.085,0.46,false,g.works[(g.cursor+1)%count]);
+        }
+        button(g,"prev",326,381);button(g,"next",954,381);
+    }
+    showBox(g,640,365,0,0.89,false,w);
+    art(g,designNames[w.design]+"Tag",563,641,0.88);
+    let state="draft";
+    if (w.stage=="end") { state="final"; }
+    art(g,state,741,641);
+    button(g,"openWork",550,716);button(g,"remove",730,716);
+}
