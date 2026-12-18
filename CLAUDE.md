@@ -78,8 +78,10 @@ src/
   nav/                 A* over grids and 3D graphs (love.nav), plain C99
   filesystem/, timer/, net/, tools/, ui/   supporting modules
   include/             CLove's own headers, plus vendored stb_image.c,
-                       stb_image_write.h and stb_vorbis.c (stb_vorbis.h is
-                       CLove's: it includes the .c's header part)
+                       stb_image_write.h and stb_vorbis.c, all upstream and
+                       unpatched (stb_image.c is upstream's stb_image.h; to
+                       upgrade, copy the new file over it). stb_vorbis.h is
+                       CLove's: it includes the .c's header part
   3rdparty/            vendored deps: FH, SDL3, box2d, mojoAL, microtar, slre,
                        microui, physfs, glew, noise, CMath
 ```
