@@ -1,5 +1,14 @@
 version 0.8.0 not yet released
 ========================
+* fixed: a crash at exit, "pointer being freed was not allocated" in
+	alcCloseDevice(), after the audio output changed under a running game:
+	a monitor or headphones unplugged, a Mac waking up with another display.
+	When the new device has more channels, mojoAL switched its mixing to them
+	but kept the old frame size, so every mix wrote past the end of its
+	buffer (four times its size from 2 to 8 channels) and the sound ran that
+	much too fast. CLove now keeps mojoAL mixing in the format it started
+	with, and SDL converts for the new device. mojoal.c is unchanged; see
+	CLAUDE.md. tests/audio_device, run by tools/check.sh.
 * changed: stb_vorbis, the Ogg Vorbis decoder, is v1.25 (November 2026); it was
 	v1.04, from 2014. It is vendored unmodified now: CLove's copy had one
 	local line, an alloca.h include that upstream has had since.

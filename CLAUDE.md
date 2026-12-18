@@ -354,6 +354,17 @@ on a 2.9 MB, 1029-path cairo drawing it is ~5% of the rasterization time.
 
 ## Platform gotchas
 
+- **The audio device changing format** (the player unplugs a monitor or
+  headphones, and the system moves the output elsewhere): mojoAL switches its
+  context to the new device's channel count but keeps the old frame size, so
+  with more channels than before every mix wrote past the end of its buffer.
+  The heap was corrupt from then on, and `alcCloseDevice()` aborted at exit
+  ("pointer being freed was not allocated"). CLove keeps mojoAL's context in
+  the format it was made with and lets SDL convert: CMake routes mojoal.c's
+  `SDL_GetAudioStreamDevice` and `SDL_GetAudioDeviceFormat` to
+  `src/audio/device.c`; mojoal.c is still upstream's. `tools/check.sh` runs
+  `tests/audio_device`, where a test-only hook (`CLOVE_TEST_INPUT=audio-format`
+  in `tests/input/events.c`) changes the dummy device to 8 channels at 48 kHz.
 - **macOS shutdown (fixed):** the bundled SDL 2.0.8 CoreAudio backend used to
   block ~15s closing the audio device at exit (`mojoAL alcCloseDevice` → SDL,
   and via `SDL_Quit`). This was fixed by upgrading the vendored SDL to
