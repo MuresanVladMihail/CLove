@@ -8,26 +8,27 @@
 */
 #pragma once
 
+#include <stdbool.h>
+
 #include "imagedata.h"
 #include "gl.h"
 #include "vector.h"
 #include "quad.h"
 #include "gltools.h"
 
-typedef enum {
-  graphics_WrapMode_clamp = GL_CLAMP_TO_EDGE,
-  graphics_WrapMode_repeat = GL_REPEAT
-} graphics_WrapMode;
-
+struct clove_gfx_backend;
+struct clove_gfx_texture;
 
 typedef struct {
-  graphics_WrapMode verMode;
-  graphics_WrapMode horMode;
-} graphics_Wrap;
-
-
-typedef struct {
+  //The graphics backend's texture, the backend that made it (an image freed
+  //after the graphics shut down still frees it), and its GL name for the
+  //raw-GL draws of phase 0c (bridge: until 0c step 8).
+  struct clove_gfx_texture *texture;
+  const struct clove_gfx_backend *gfx;
   unsigned int texID;
+  //What getFilter()/getWrap() read back (gltools.h).
+  graphics_Filter filter;
+  graphics_Wrap wrap;
   unsigned int vbo;
   unsigned int ibo;
   GLuint vao;
@@ -35,9 +36,10 @@ typedef struct {
   //was authored at, no matter how big the texture behind it currently is.
   int width;
   int height;
-  //Size of the texture actually held by the GPU.
+  //Size and clove_gfx_format of the texture actually held by the GPU.
   int texWidth;
   int texHeight;
+  int format;
   //Used to store the path to loaded image. May return null.
   const char *path;
   mat4x4 tr2d;
@@ -52,7 +54,9 @@ typedef struct {
 
 void graphics_image_init(void);
 
-void graphics_Image_new_with_ImageData(graphics_Image *dst, image_ImageData *data);
+//False, with no texture made, when the backend could not make it (bigger
+//than the GPU's largest texture, out of memory, no window).
+bool graphics_Image_new_with_ImageData(graphics_Image *dst, image_ImageData *data);
 
 void graphics_Image_free(graphics_Image *obj);
 
@@ -64,7 +68,9 @@ void graphics_Image_setWrap(graphics_Image *img, graphics_Wrap const *wrap);
 
 void graphics_Image_getWrap(graphics_Image *img, graphics_Wrap *wrap);
 
-void graphics_Image_refresh(graphics_Image *img, image_ImageData *data);
+//False when the backend could not make the new texture; the image then
+//has none.
+bool graphics_Image_refresh(graphics_Image *img, image_ImageData *data);
 
 //True when the image was loaded from vector art and can still be re-rasterized.
 int graphics_Image_isVector(graphics_Image const *img);

@@ -80,7 +80,15 @@ bool graphics_Canvas_new(graphics_Canvas *c, int width, int height) {
         return false;
     }
 
-    c->image.texID = clove_gfx_gl_texture_name(c->color); /* bridge: until 0c */
+    c->image.texID = clove_gfx_gl_texture_name(c->color); /* bridge: until 0c step 8 */
+    /* The canvas owns the texture (gfx stays NULL: graphics_Image_free()
+     * does not free it). It reads back as texture_new() made it: linear,
+     * and repeating, GL's own wrap, which no setFilter() ever clamped. */
+    c->image.texture = c->color;
+    c->image.gfx = NULL;
+    c->image.format = (int) CLOVE_GFX_FORMAT_RGBA8;
+    c->image.filter = graphics_Texture_newFilter;
+    c->image.wrap = (graphics_Wrap){graphics_WrapMode_repeat, graphics_WrapMode_repeat};
     c->image.width = width;
     c->image.height = height;
     c->image.texWidth = width;
@@ -112,6 +120,7 @@ void graphics_Canvas_free(graphics_Canvas *canvas) {
     canvas->target = NULL;
     canvas->color = NULL;
     canvas->image.texID = 0;
+    canvas->image.texture = NULL;
 }
 
 void graphics_Canvas_draw(graphics_Canvas *canvas, graphics_Quad const *quad, float x, float y,

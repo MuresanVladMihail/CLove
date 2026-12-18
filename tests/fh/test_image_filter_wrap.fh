@@ -1,0 +1,56 @@
+# What getFilter() and getWrap() read back for images. Master read these from
+# GL; the graphics backend keeps them on the CPU, and they read the same:
+# - a new image is linear and clamped;
+# - setWrap() reads back;
+# - setFilter() puts the wrap back to clamp (a quirk kept for parity);
+# - the anisotropy reads back clamped to [1, getMaxAnisotropy()].
+# Two things are new, and master fails them: getFilter() returns the
+# anisotropy as its third item (master wrote it past the array's end, so a
+# script read null), and an unknown wrap mode is a script error (master sent
+# an uninitialised value to GL). A font filtered before its glyphs are made
+# draws them.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_load() {
+    let data = love.graphics.newImageData(8, 8);
+    let img = love.graphics.newImage(data);
+
+    let w = love.image.getWrap(img);
+    check(w[0] == "clamp" && w[1] == "clamp", "a new image is clamped");
+    let f = love.image.getFilter(img);
+    check(f[0] == "linear" && f[1] == "linear", "and linear");
+
+    love.image.setWrap(img, "repeat", "clamp");
+    w = love.image.getWrap(img);
+    check(w[0] == "repeat" && w[1] == "clamp", "setWrap reads back");
+
+    love.image.setFilter(img, "nearest", "nearest");
+    w = love.image.getWrap(img);
+    check(w[0] == "clamp" && w[1] == "clamp", "setFilter puts the wrap back to clamp");
+    f = love.image.getFilter(img);
+    check(f[0] == "nearest" && f[1] == "nearest", "the filter reads back");
+
+    let most = love.graphics.getMaxAnisotropy();
+    check(most >= 1, "the largest anisotropy is at least 1");
+    love.image.setFilter(img, "linear", "linear", most * 4);
+    f = love.image.getFilter(img);
+    check(f[2] == most, "the anisotropy reads back clamped to the largest");
+    love.image.setFilter(img, "linear", "linear", 0);
+    f = love.image.getFilter(img);
+    check(f[2] == 1, "and to at least 1");
+
+    let bad = pcall(love.image.setWrap, img, "mirror", "clamp");
+    check(bad.ok == false, "an unknown wrap mode is an error");
+    w = love.image.getWrap(img);
+    check(w[0] == "clamp" && w[1] == "clamp", "and changes nothing");
+
+    let font = love.graphics.newFont(14);
+    love.font.setFilter(font, "nearest", "linear");
+    love.graphics.setFont(font);
+    love.graphics.print("glyphs after the filter", 0, 0);
+
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}

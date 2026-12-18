@@ -17,6 +17,10 @@
 #include "../include/matrixstack.h"
 #include "../include/svg.h"
 #include "../include/utils.h"
+#include "backend/backend.h"
+#include "backend/gl/gl_bridge.h" /* bridge: until 0c step 8 (the texture's GL name) */
+
+#include <string.h>
 
 /* Ceiling for automatic re-rasterization of vector art: a 4096x4096 RGBA
  * texture is already 64MB, and a game that really wants more can pin the scale
@@ -35,18 +39,92 @@ static unsigned char const imageIndices[] = {0, 1, 2, 3};
 void graphics_image_init(void) {
 }
 
+/* The GPU's largest texture side (caps), at most GRAPHICS_MAX_VECTOR_SIZE. */
 int graphics_Image_getMaxVectorSize(void) {
-    static int cached = 0;
-
-    if (cached == 0) {
-        GLint value = 0;
-        glGetIntegerv(GL_MAX_TEXTURE_SIZE, &value);
-        cached = value > 0 ? (int) value : GRAPHICS_MAX_VECTOR_SIZE;
-        if (cached > GRAPHICS_MAX_VECTOR_SIZE)
-            cached = GRAPHICS_MAX_VECTOR_SIZE;
+    int value = 0;
+    if (clove_gfx) {
+        clove_gfx_caps caps;
+        clove_gfx->caps(&caps);
+        value = caps.max_texture_size;
     }
+    if (value <= 0 || value > GRAPHICS_MAX_VECTOR_SIZE) {
+        value = GRAPHICS_MAX_VECTOR_SIZE;
+    }
+    return value;
+}
 
-    return cached;
+/* The backend's format for an image of `channels`: one channel is alpha
+ * (sampled 1, 1, 1, a), two are luminance and alpha, anything else RGBA.
+ * Three channels become RGBA with an opaque alpha (expand_rgb): the backend
+ * has no RGB format, and RGB8 sampled alpha 1, as 255 does. */
+static clove_gfx_format graphics_Image_format(int channels) {
+    return channels == 1   ? CLOVE_GFX_FORMAT_ALPHA8
+           : channels == 2 ? CLOVE_GFX_FORMAT_LUMINANCE_ALPHA8
+                           : CLOVE_GFX_FORMAT_RGBA8;
+}
+
+static unsigned char *graphics_Image_expandRgb(const unsigned char *rgb, int w, int h) {
+    size_t count = (size_t) w * (size_t) h;
+    unsigned char *rgba = malloc(count * 4);
+    if (!rgba) {
+        return NULL;
+    }
+    for (size_t i = 0; i < count; i++) {
+        memcpy(rgba + i * 4, rgb + i * 3, 3);
+        rgba[i * 4 + 3] = 255;
+    }
+    return rgba;
+}
+
+/* The texture goes back to the backend that made it, which frees it without
+ * GL after a shutdown (backend.h). */
+static void graphics_Image_freeTexture(graphics_Image *img) {
+    if (img->gfx && img->texture) {
+        img->gfx->texture_free(img->texture);
+    }
+    img->texture = NULL;
+    img->gfx = NULL;
+    img->texID = 0;
+}
+
+static bool texture_matches(const graphics_Image *img, int w, int h, clove_gfx_format format) {
+    return img->texWidth == w && img->texHeight == h && img->format == (int) format;
+}
+
+/* Level 0 from `pixels`: written into the texture the image has when it is
+ * of the same size and format (the texture keeps its sampler), else a new
+ * texture in its place. *made is true for a new one. False, with no texture
+ * left, when the backend could not make it. */
+static bool graphics_Image_upload(graphics_Image *img, int w, int h, int channels,
+                                  const void *pixels, bool *made) {
+    *made = false;
+    if (!clove_gfx) {
+        return false;
+    }
+    unsigned char *expanded = NULL;
+    if (channels == 3) {
+        expanded = graphics_Image_expandRgb(pixels, w, h);
+        if (!expanded) {
+            clove_error("Error: out of memory for a %dx%d image\n", w, h);
+            return false;
+        }
+        pixels = expanded;
+    }
+    clove_gfx_format format = graphics_Image_format(channels);
+    clove_gfx_texture *texture = img->texture;
+    if (texture && img->gfx == clove_gfx && texture_matches(img, w, h, format)) {
+        clove_gfx->texture_write(texture, NULL, pixels);
+    } else {
+        graphics_Image_freeTexture(img);
+        const clove_gfx_texture_desc desc = {w, h, format, false, false, pixels};
+        img->texture = clove_gfx->texture_new(&desc);
+        img->gfx = img->texture ? clove_gfx : NULL;
+        img->texID = clove_gfx_gl_texture_name(img->texture); /* bridge: until 0c step 8 */
+        img->format = (int) format;
+        *made = img->texture != NULL;
+    }
+    free(expanded);
+    return img->texture != NULL;
 }
 
 int graphics_Image_isVector(graphics_Image const *img) {
@@ -68,29 +146,22 @@ static int graphics_Image_rasterizeVector(graphics_Image *img, float scale) {
         return 0;
     }
 
-    if (img->texID == 0)
-        glGenTextures(1, &img->texID);
-
-    glBindTexture(GL_TEXTURE_2D, img->texID);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-#ifndef CLOVE_WEB
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-#else
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-#endif
+    bool made = false;
+    bool uploaded = graphics_Image_upload(img, w, h, 4, pixels, &made);
     free(pixels);
-
-    /* A new level 0 of another size strands a mip chain built for the old
-     * one (the texture is incomplete and draws black): rebuild it, keeping
-     * the wrap mode, which graphics_Texture_setFilter() resets. */
-    graphics_Filter filter;
-    graphics_Texture_getFilter(img->texID, &filter);
-    if (filter.mipmapMode != graphics_FilterMode_none) {
-        graphics_Wrap wrap;
-        graphics_Image_getWrap(img, &wrap);
-        graphics_Texture_setFilter(img->texID, &filter, w, h);
-        graphics_Image_setWrap(img, &wrap);
+    if (!uploaded) {
+        clove_error("Error: could not make a %dx%d texture for vector art\n", w, h);
+        img->texWidth = img->texHeight = 0;
+        return 0;
     }
+
+    /* The filter and wrap stay what the game set: master kept the texture
+     * object, a new texture is told them again. A new level 0 strands a
+     * mip chain built for the old one: it is built again. */
+    if (made) {
+        graphics_Texture_setWrap(img->texture, &img->filter, &img->wrap);
+    }
+    graphics_Texture_refreshMipmaps(img->texture, &img->filter);
     graphics_checkGLError("vector image upload");
 
     img->texWidth = w;
@@ -167,7 +238,12 @@ static const graphics_Filter defaultFilter = {
     .mipmapMode = graphics_FilterMode_none
 };
 
-void graphics_Image_new_with_ImageData(graphics_Image *dst, image_ImageData *data) {
+bool graphics_Image_new_with_ImageData(graphics_Image *dst, image_ImageData *data) {
+    dst->texture = NULL;
+    dst->gfx = NULL;
+    dst->format = -1;
+    dst->filter = graphics_Texture_newFilter;
+    dst->wrap = defaultWrap;
     dst->texID = 0;
     dst->path = NULL;
     dst->width = 0;
@@ -204,10 +280,10 @@ void graphics_Image_new_with_ImageData(graphics_Image *dst, image_ImageData *dat
 
     glBindVertexArray(0);
 
-    graphics_Image_refresh(dst, data);
+    return graphics_Image_refresh(dst, data);
 }
 
-void graphics_Image_refresh(graphics_Image *img, image_ImageData *data) {
+bool graphics_Image_refresh(graphics_Image *img, image_ImageData *data) {
     /* Vector art hands its drawing over to the image, which from here on owns
      * it and re-rasterizes it while drawing. Refreshing with plain pixels drops
      * the drawing again - the image is raster art from that point on. */
@@ -221,12 +297,16 @@ void graphics_Image_refresh(graphics_Image *img, image_ImageData *data) {
         img->svg = image_ImageData_releaseVector(data);
     }
 
-    if (img->texID == 0) glGenTextures(1, &img->texID);
-    glBindTexture(GL_TEXTURE_2D, img->texID);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    /* Level 0, then master's setFilter(defaultFilter) and setWrap(defaultWrap):
+     * a refresh starts the image over at linear filters and clamped edges.
+     * setFilter() clamps the wrap itself, which is defaultWrap. */
+    bool made = false;
+    bool uploaded = graphics_Image_upload(img, data->w, data->h,
+                                          image_ImageData_getChannels(data), data->surface, &made);
+    (void) made;
 
-    img->texWidth = data->w;
-    img->texHeight = data->h;
+    img->texWidth = uploaded ? data->w : 0;
+    img->texHeight = uploaded ? data->h : 0;
     img->width = data->w;
     img->height = data->h;
     img->path = data->path;
@@ -238,86 +318,9 @@ void graphics_Image_refresh(graphics_Image *img, image_ImageData *data) {
         img->height = (int) lroundf(svg_Document_getHeight(img->svg));
     }
 
-    GLenum format;
-    GLint internalFormat;
-
-#ifndef CLOVE_WEB
-    switch (image_ImageData_getChannels((image_ImageData *) data)) {
-        case 1: // alpha-only în engine
-            format = GL_RED;
-            internalFormat = GL_R8;
-
-            // RGB = 1, A = R
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_ONE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_G, GL_ONE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_ONE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_RED);
-            break;
-
-        case 2: // lum + alpha (R=lum, G=alpha)
-            format = GL_RG;
-            internalFormat = GL_RG8;
-
-            // RGB = R, A = G
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_RED);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_G, GL_RED);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_RED);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_GREEN);
-            break;
-
-        case 3:
-            format = GL_RGB;
-            internalFormat = GL_RGB8;
-
-            // default swizzle
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_RED);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_G, GL_GREEN);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_BLUE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_ONE);
-            break;
-
-        default: // 4
-            format = GL_RGBA;
-            internalFormat = GL_RGBA8;
-
-            // default swizzle
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_RED);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_G, GL_GREEN);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_BLUE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_ALPHA);
-            break;
-    }
-#else
-    switch (image_ImageData_getChannels((image_ImageData *) data)) {
-        case 1: // alpha only
-            format = GL_LUMINANCE;
-            internalFormat = GL_LUMINANCE;
-            break;
-        case 2: // greyscale
-            format = GL_LUMINANCE_ALPHA;
-            internalFormat = GL_LUMINANCE_ALPHA;
-            break;
-        case 3:
-            format = GL_RGB;
-            internalFormat = GL_RGB;
-            break;
-        case 4:
-            format = GL_RGBA;
-            internalFormat = GL_RGBA;
-            break;
-
-        default:
-            format = GL_RGBA;
-            internalFormat = GL_RGBA;
-            break;
-    }
-#endif
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, data->w, data->h, 0, format, GL_UNSIGNED_BYTE, data->surface);
-
-    graphics_Image_setFilter(img, &defaultFilter);
-    graphics_Image_setWrap(img, &defaultWrap);
+    graphics_Texture_setFilter(img->texture, &defaultFilter, &img->filter, &img->wrap);
     graphics_checkGLError("image upload");
+    return uploaded;
 }
 
 void graphics_Image_free(graphics_Image *obj) {
@@ -325,30 +328,30 @@ void graphics_Image_free(graphics_Image *obj) {
         svg_Document_free(obj->svg);
         obj->svg = NULL;
     }
-    glDeleteTextures(1, &obj->texID);
-    glDeleteBuffers(1, &obj->ibo);
-    glDeleteBuffers(1, &obj->vbo);
-    glDeleteVertexArrays(1, &obj->vao);
+    bool context = clove_gfx != NULL; /* after a shutdown there is no GL for the quad */
+    graphics_Image_freeTexture(obj);
+    if (context) {
+        glDeleteBuffers(1, &obj->ibo);
+        glDeleteBuffers(1, &obj->vbo);
+        glDeleteVertexArrays(1, &obj->vao);
+    }
 }
 
 void graphics_Image_setFilter(graphics_Image *img, graphics_Filter const *filter) {
-    graphics_Texture_setFilter(img->texID, filter, img->texWidth, img->texHeight);
+    graphics_Texture_setFilter(img->texture, filter, &img->filter, &img->wrap);
 }
 
 void graphics_Image_getFilter(graphics_Image *img, graphics_Filter *filter) {
-    graphics_Texture_getFilter(img->texID, filter);
+    *filter = img->filter;
 }
 
 void graphics_Image_setWrap(graphics_Image *img, graphics_Wrap const *wrap) {
-    glBindTexture(GL_TEXTURE_2D, img->texID);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap->horMode);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap->verMode);
+    img->wrap = *wrap;
+    graphics_Texture_setWrap(img->texture, &img->filter, &img->wrap);
 }
 
 void graphics_Image_getWrap(graphics_Image *img, graphics_Wrap *wrap) {
-    glBindTexture(GL_TEXTURE_2D, img->texID);
-    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, (int *) &wrap->horMode);
-    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, (int *) &wrap->verMode);
+    *wrap = img->wrap;
 }
 
 void graphics_Image_draw(graphics_Image *image, graphics_Quad const *quad,

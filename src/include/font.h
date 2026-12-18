@@ -33,8 +33,17 @@ typedef struct {
 
 } graphics_GlyphSet;
 
+struct clove_gfx_texture;
+struct clove_gfx_backend;
+
 typedef struct {
-    GLuint *textures;
+    /* The pages: the graphics backend's textures, the backend that made
+     * them, each page's filter as it reads back (gltools.h), and whether a
+     * page got glyphs since its mip chain was built. */
+    struct clove_gfx_texture **textures;
+    const struct clove_gfx_backend *gfx;
+    graphics_Filter *filters;
+    unsigned char *mipmapsStale;
 
     graphics_GlyphSet glyphs[256];
 
