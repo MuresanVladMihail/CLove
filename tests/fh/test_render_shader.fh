@@ -1,0 +1,67 @@
+# A LOVE-style shader draws what it says, on desktop GLSL 3.30 and on GLSL ES
+# 3.00 alike: `extern` uniforms of every kind, the same uniform declared in
+# both stages (ES links them only if their precisions match -- the preambles
+# give both stages highp), float literals written the portable way.
+
+let T = {"frame": 0, "shader": null, "white": null};
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn is(p, r, g, b) {
+    return math_abs(p[0] - r) <= 3 && math_abs(p[1] - g) <= 3 && math_abs(p[2] - b) <= 3;
+}
+
+fn vert() {
+    return "extern float gain;" +
+           "vec4 position(mat4 transform_projection, vec4 vertex_position) {" +
+           "  return transform_projection * vertex_position * gain;" +
+           "}";
+}
+
+fn frag() {
+    return "extern float gain;" +
+           "extern vec4 tint;" +
+           "extern int steps;" +
+           "extern bool flip;" +
+           "vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen) {" +
+           "  vec4 c = tint * gain / float(steps);" +
+           "  if (flip) { c = vec4(c.b, c.g, c.r, 1.0); }" +
+           "  return vec4(c.rgb, 1.0);" +
+           "}";
+}
+
+fn love_load() {
+    T.shader = love.graphics.newShader(vert(), frag());
+    check(T.shader != null, "the shader compiles");
+    love.shader.send(T.shader, "gain", 1.0);
+    love.shader.send(T.shader, "tint", [0.4, 0.8, 0.2, 1.0]);
+    love.shader.sendInteger(T.shader, "steps", 2);
+    love.shader.send(T.shader, "flip", true);
+    # Geometry always draws with its own plain-colour shader; a user shader
+    # applies to images, canvases, meshes, batches and text.
+    let d = love.graphics.newImageData(1, 1);
+    love.image.setPixel(d, 0, 0, 255, 255, 255, 255);
+    T.white = love.graphics.newImage(d);
+    return T;
+}
+
+fn love_draw(s) {
+    T.frame++;
+    love.graphics.setColor(255, 255, 255);
+    love.graphics.setShader(T.shader);
+    love.graphics.draw(T.white, 50, 50, 0, 60, 40);
+    love.graphics.setShader(null);
+    love.graphics.draw(T.white, 150, 50, 0, 60, 40);
+
+    if (T.frame == 2) {
+        love.graphics.captureScreenshot("render_shader.png");
+        let shot = love.graphics.newImage("render_shader.png");
+        # tint / 2 = (0.2, 0.4, 0.1), flipped to (0.1, 0.4, 0.2)
+        check(is(love.image.getPixel(shot, 80, 70), 26, 102, 51), "the shader's colour, from every uniform");
+        check(is(love.image.getPixel(shot, 180, 70), 255, 255, 255), "and back to the default shader");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

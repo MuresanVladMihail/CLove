@@ -25,6 +25,69 @@ option(USE_LUA     "Build CLove with Lua as the scripting language" OFF)
 option(STATIC_LIB  "Also build CLove as a static library"           ON)
 option(DYNAMIC_LIB "Also build CLove as a shared library"           OFF)
 
+# iOS (CMAKE_SYSTEM_NAME=iOS): the engine becomes an .app with one game inside.
+# See docs/IOS_PORT.md and platform/ios/build_ios.sh.
+if(IOS)
+    set(CLOVE_IOS_GAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/demo"
+        CACHE PATH "Game directory (main.fh, config.fh, assets) bundled into the iOS app")
+    set(CLOVE_IOS_APP_NAME "CLove" CACHE STRING
+        "iOS app name: bundle and executable, letters/digits/._- only (CFBundleName)")
+    set(CLOVE_IOS_DISPLAY_NAME "" CACHE STRING
+        "Name under the icon on the home screen, may contain spaces (CFBundleDisplayName); empty: CLOVE_IOS_APP_NAME")
+    set(CLOVE_IOS_BUNDLE_ID "org.clove.app" CACHE STRING "iOS bundle identifier")
+    set(CLOVE_IOS_VERSION "1.0" CACHE STRING "iOS CFBundleShortVersionString")
+    set(CLOVE_IOS_BUILD "1" CACHE STRING "iOS CFBundleVersion")
+    set(CLOVE_IOS_ICON "" CACHE FILEPATH
+        "App icon image, any size (pixel art is scaled up nearest-neighbour); empty: <game>/icon.png, else platform/ios/icon.png")
+    set(CLOVE_IOS_ICON_BACKGROUND "000000" CACHE STRING
+        "RRGGBB behind the icon's transparent pixels (an app icon has no alpha)")
+    set(CLOVE_IOS_LAUNCH_COLOR "000000" CACHE STRING
+        "RRGGBB of the launch screen iOS shows until the first frame")
+    set(CLOVE_IOS_TEAM_ID "" CACHE STRING
+        "Apple developer team ID (DEVELOPMENT_TEAM). Empty: no code signing (simulator, or a device build that only has to compile)")
+    set(CLOVE_IOS_CODE_SIGN_IDENTITY "Apple Development" CACHE STRING
+        "Code signing identity, used only with CLOVE_IOS_TEAM_ID")
+
+    if(NOT CLOVE_IOS_APP_NAME MATCHES "^[A-Za-z0-9._-]+$")
+        message(FATAL_ERROR "CLOVE_IOS_APP_NAME '${CLOVE_IOS_APP_NAME}' must be letters, digits, '.', '_' or '-' "
+                            "(it names the executable); put a name with spaces in CLOVE_IOS_DISPLAY_NAME")
+    endif()
+    if(NOT CLOVE_IOS_BUNDLE_ID MATCHES "^[A-Za-z0-9.-]+$")
+        message(FATAL_ERROR "CLOVE_IOS_BUNDLE_ID '${CLOVE_IOS_BUNDLE_ID}' may only hold letters, digits, '.' and '-'")
+    endif()
+    foreach(_clove_color CLOVE_IOS_ICON_BACKGROUND CLOVE_IOS_LAUNCH_COLOR)
+        string(REGEX REPLACE "^#" "" ${_clove_color} "${${_clove_color}}")
+        if(NOT ${_clove_color} MATCHES "^[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$")
+            message(FATAL_ERROR "${_clove_color} '${${_clove_color}}' is not a colour: use RRGGBB, e.g. 000000")
+        endif()
+    endforeach()
+
+    # Device builds, archives and TestFlight need the app target installed
+    # into the archive and everything else (SDL, freetype, box2d: static
+    # libraries) left out of it. Set before the vendored libraries are added.
+    # `xcodebuild archive` also needs a scheme to name.
+    set(CMAKE_XCODE_ATTRIBUTE_SKIP_INSTALL YES)
+    set(CMAKE_XCODE_GENERATE_SCHEME ON)
+
+    # SDL3's ~180 configure checks are one Xcode build each (~4 minutes); on
+    # iOS their answers are fixed by Apple's SDK, so they are recorded once
+    # (platform/ios/update_sdl_preseed.sh) and loaded here.
+    option(CLOVE_IOS_SDL_PRESEED "Load SDL3's iOS configure-check answers from platform/ios/sdl_preseed.cmake" ON)
+    if(CLOVE_IOS_SDL_PRESEED)
+        include(platform/ios/sdl_preseed.cmake)
+    endif()
+
+    # SDL3 subsystems CLove never uses on iOS. Fewer sources to build and less
+    # linked in; the engine needs video (OpenGL ES), audio, events, joystick/
+    # gamepad, haptic, sensor, power and HIDAPI, which all stay on.
+    set(SDL_CAMERA        OFF CACHE BOOL "" FORCE)
+    set(SDL_GPU           OFF CACHE BOOL "" FORCE)
+    set(SDL_RENDER        OFF CACHE BOOL "" FORCE)
+    set(SDL_VULKAN        OFF CACHE BOOL "" FORCE)
+    set(SDL_DIALOG        OFF CACHE BOOL "" FORCE)
+    set(SDL_TRAY          OFF CACHE BOOL "" FORCE)
+endif()
+
 if(USE_FH)
     message(STATUS "CLove scripting language: FH")
 endif()
@@ -80,6 +143,27 @@ if(WIN32)
     file(GLOB SOURCE_PHYSFS_FILES CONFIGURE_DEPENDS
         src/3rdparty/physfs/*.c
         src/3rdparty/physfs/*.h)
+
+elseif(IOS)
+    # iPhone / iPad (device or Simulator). OpenGL ES 3.0 through SDL3's UIKit
+    # backend: no GLEW, no desktop GL. SDL3-static brings its own frameworks
+    # (UIKit, AVFoundation, GameController, ...) through its link interface.
+    find_library(OPENGLES_LIB   OpenGLES   REQUIRED)
+    find_library(UIKIT_LIB      UIKit      REQUIRED)
+    find_library(FOUNDATION_LIB Foundation REQUIRED)
+    find_library(QUARTZCORE_LIB QuartzCore REQUIRED)
+
+    set(CMAKE_C_FLAGS         "${CMAKE_C_FLAGS} -Wall -Wvla -O3")
+    set(CMAKE_C_FLAGS_DEBUG   "${CMAKE_C_FLAGS_DEBUG} -D__Debug__ -g3")
+    set(CMAKE_CXX_FLAGS       "${CMAKE_CXX_FLAGS} -O3")
+    set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -D__Debug__")
+
+    set(OS_SPECIFIC_LIBRARIES ${OPENGLES_LIB} ${UIKIT_LIB} ${FOUNDATION_LIB} ${QUARTZCORE_LIB})
+
+    file(GLOB SOURCE_PHYSFS_FILES CONFIGURE_DEPENDS
+        src/3rdparty/physfs/*.c
+        src/3rdparty/physfs/*.h
+        src/3rdparty/physfs/*.m)
 
 elseif(APPLE)
     find_package(OpenGL REQUIRED)
@@ -157,6 +241,7 @@ file(GLOB SOURCE_FILES CONFIGURE_DEPENDS
     src/net/*.c           src/net/*.h
     src/physics/*.c       src/physics/*.h
     src/ui/*.c            src/ui/*.h
+    src/platform/*.c      src/platform/*.h
     src/include/*.c       src/include/*.h
 
     # custom native plugins
@@ -213,9 +298,11 @@ add_subdirectory(src/3rdparty/freetype)
 include_directories(src/3rdparty/freetype/include)
 set(FREETYPE_LIBRARIES freetype)
 
-# glew (static)
-add_subdirectory(src/3rdparty/glew/build/cmake)
-set(GLEW_LIBRARIES glew_s)
+# glew (static) -- desktop GL only; OpenGL ES (iOS) has nothing to load.
+if(NOT IOS)
+    add_subdirectory(src/3rdparty/glew/build/cmake)
+    set(GLEW_LIBRARIES glew_s)
+endif()
 
 # SDL3 — link statically; force the static target on and skip the shared lib,
 # the test library and the examples so SDL exposes just SDL3-static.
@@ -312,12 +399,22 @@ if(USE_LUA)
 endif()
 
 # The clove executable: engine + scripting bindings + PhysFS.
-add_executable(clove
+# On iOS it is an app bundle (MACOSX_BUNDLE) instead, set up below.
+if(IOS)
+    set(CLOVE_EXECUTABLE_KIND MACOSX_BUNDLE)
+endif()
+add_executable(clove ${CLOVE_EXECUTABLE_KIND}
     ${SOURCE_FILES}
     ${SOURCE_FH_FILES}
     ${SOURCE_LUA_FILES}
     ${SOURCE_PHYSFS_FILES})
 target_link_libraries(clove ${CLOVE_LINK_LIBRARIES})
+
+if(IOS)
+    # App bundle, Info.plist, icon and launch colour, signing, and the game
+    # copied into <App>.app/game/: see the file.
+    include(platform/ios/ios.cmake)
+endif()
 if(MINGW)
     # The MinGW runtime too (libgcc, libwinpthread with a posix-threads gcc),
     # so clove.exe runs without any DLL next to it.

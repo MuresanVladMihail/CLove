@@ -44,6 +44,9 @@ Audio goes to SDL's dummy driver, which mixes without playing, unless
 
 - `fh/assets/` — files the tests load from disk (an `.svg` for the vector art
   test, ...). The runner copies the whole directory next to each test.
+- `fh/configs/<test>.fh` — the `config.fh` of a test that needs one; the
+  runner (and `platform/ios/run_tests_sim.sh`) copies it next to that test
+  as `config.fh`.
 
 The runner copies each test to a scratch dir as `main.fh` (CLove loads
 `main.fh` from the current directory) and runs the engine there.
@@ -78,6 +81,17 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_nav_gc` | a pending query keeps the map only it references alive through forced collections; a dropped query leaves the shared queue |
 | `test_nav_errors`, `test_nav_bad_handles` | every love.nav binding refuses bad handles, cells and nodes off the map, non-finite or fractional numbers, invalid links and budgets below 1 with an error, never a crash |
 | `test_editor_nav` | the editor's Navigation tool: strokes, waypoints, the A* preview, solid and sensor tiles, nothing but authored data saved, and the scene package building the same grid |
+| `test_render_capture` | `captureScreenshot()` reads back what was drawn, the right way up, at the window's size; on iOS a relative path goes to Documents and loads back by its name |
+| `test_render_dimensions` | every size getter agrees (pixels on iOS, where the desktop dimension is the window) |
+| `test_render_lines` | `setLineWidth()` is in framebuffer pixels; on OpenGL ES wide lines are triangles with mitred joins |
+| `test_render_points` | `points()` draws one pixel per point (ES needs `gl_PointSize`); a mipmapped image drawn small keeps its colour |
+| `test_render_shader` | LOVE-style shaders with every kind of `extern` uniform, one uniform in both stages, on GLSL 3.30 and GLSL ES 3.00 |
+| `test_touch_events` | `love.touch` bindings with no touch screen; with `CLOVE_TEST_INPUT=touch`, finger ids, positions in pixels, cancel, polling and `istouch` on the mouse callbacks |
+| `test_lifecycle_background` | lifecycle callbacks change nothing on desktop; with `CLOVE_TEST_INPUT=lifecycle`, background and back are each reported once, nothing runs while away, the first `dt` back is one frame |
+| `test_lifecycle_terminate` | with `CLOVE_TEST_INPUT=terminate`, `love_quit` is told once and cannot veto the OS |
+| `test_save_directory` | `getSaveDirectory()` with no arguments, a save round trip, and a missing save read as a catchable error |
+| `test_save_identity` | with a `config.fh` naming `c.organization` / `c.identity`, `getSaveDirectory()` with no arguments is that directory, where `love.filesystem.write()` puts the file |
+| `test_window_safearea` | `love.window.getSafeArea()` is inside the window, and the whole window on desktop |
 | `xfail_setpixel_argcount` | `setPixel` with missing channels must error |
 | `xfail_getpixel_argcount` | `getPixel` without coords must error |
 | `xfail_setviewport_argcount` | `setViewport` with a missing component must error |
@@ -130,7 +144,10 @@ SDL's dummy audio device under a playing sound, as unplugging a monitor or
 headphones does, and the sound must carry on in time and the program exit
 cleanly. So is `tests/audio_free`, with `SDL_AUDIO_DUMMY_TIMESCALE=0`: the
 dummy device then mixes without pause, and sources are played and freed while
-the mixer is at work, which used to crash.
+the mixer is at work, which used to crash. And `tests/audio_none`, with
+`SDL_AUDIO_DRIVER=nosuchdriver`: with no audio device the game must run
+silent, every source loading and none playing, where a stream used to crash
+it.
 
 The A* core is plain C with no engine around it, so it has a test of its own:
 `sh tests/nav/run.sh` (`CC=clang` or `CC=gcc-14` to choose) builds

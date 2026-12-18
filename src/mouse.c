@@ -106,13 +106,19 @@ void mouse_mousemoved(int x, int y) {
     moduleData.y = y;
 }
 
-void mouse_mousepressed(int x, int y, int button) {
+void mouse_mousepressed(int x, int y, int button) { mouse_mousepressedFrom(x, y, button, false); }
+
+/* istouch: SDL made this press up from a finger (event.button.which ==
+ * SDL_TOUCH_MOUSEID). The FH callback passes it on as m[3], so a game that
+ * handles love_touchpressed itself can skip the mouse copy of the same tap. */
+void mouse_mousepressedFrom(int x, int y, int button, bool istouch) {
+    (void)istouch; /* only the FH callbacks carry it */
     if (button == SDL_EVENT_MOUSE_BUTTON_UP || button == SDL_EVENT_MOUSE_BUTTON_DOWN) {
 #ifdef USE_LUA
         l_mouse_pressed(moduleData.x, moduleData.y, button);
 #endif
 #ifdef USE_FH
-        fh_mouse_pressed(moduleData.x, moduleData.y, button);
+        fh_mouse_pressed(moduleData.x, moduleData.y, button, istouch);
 #endif
         mouse_mousemoved(moduleData.x, moduleData.y);
     } else {
@@ -120,19 +126,22 @@ void mouse_mousepressed(int x, int y, int button) {
         l_mouse_pressed(x, y, button);
 #endif
 #ifdef USE_FH
-        fh_mouse_pressed(x, y, button);
+        fh_mouse_pressed(x, y, button, istouch);
 #endif
         mouse_mousemoved(x, y);
     }
 }
 
-void mouse_mousereleased(int x, int y, int button) {
+void mouse_mousereleased(int x, int y, int button) { mouse_mousereleasedFrom(x, y, button, false); }
+
+void mouse_mousereleasedFrom(int x, int y, int button, bool istouch) {
+    (void)istouch; /* only the FH callbacks carry it */
     mouse_mousemoved(x, y);
 #ifdef USE_LUA
     l_mouse_released(x, y, button);
 #endif
 #ifdef USE_FH
-    fh_mouse_released(x, y, button);
+    fh_mouse_released(x, y, button, istouch);
 #endif
 }
 

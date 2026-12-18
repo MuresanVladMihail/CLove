@@ -26,6 +26,9 @@
 #define IN(x) ((x) / 255.0f)
 static const float BODY[3]  = { IN(227), IN(60),  IN(119) };   /* #E33C77 */
 static const float FRAME[3] = { IN(251), IN(120), IN(172) };   /* #FB78AC */
+/* The traceback's darker block, and the text in it. */
+#define PANEL_ALPHA 0.12f
+#define TRACEBACK_ALPHA 0.85f
 
 static bool enabled = true;
 
@@ -52,70 +55,170 @@ static void splitMessage(const char *message, char *headline, size_t headlineSiz
     }
 }
 
-static void draw(graphics_Font *big, graphics_Font *small, const char *headline,
-                 const char *rest, bool copied, int scroll) {
-    const int w = graphics_getWidth();
-    const int h = graphics_getHeight();
-    const int frame = 10;
-    const int margin = frame + 30;
-    const int limit = w - margin * 2;
+/* Everything the screen measures is multiplied by this: 1 on desktop. On a
+ * phone the window is in pixels at 3 per point, so the text and the frame
+ * grow with it, or the message would be a third of the size a player can
+ * read. */
+static float uiScale(void) {
+#ifdef CLOVE_MOBILE
+    double dpi = graphics_getDPIScale();
+    return dpi >= 1.0 ? (float)dpi : 1.0f;
+#else
+    return 1.0f;
+#endif
+}
 
-    graphics_setBackgroundColor(BODY[0], BODY[1], BODY[2], 1.0f);
-    graphics_clear();
+#define S(v) ((int)((v) * scale + 0.5f))
 
-    /* the lighter border the logo has */
+/* Where the screen's parts go, in pixels. The text keeps inside the part of
+ * the screen no notch, Dynamic Island or home indicator covers; the frame
+ * still runs round the whole of it. On desktop the safe area is the window. */
+typedef struct {
+    float scale;
+    int w, h;   /* the window */
+    int frame;  /* the width of the border */
+    int margin; /* from the safe area's edge to the text */
+    int left;   /* where the text starts */
+    int top;    /* where the headline starts */
+    int bottom; /* the safe area's bottom edge */
+    int limit;  /* how wide the text may be */
+} Layout;
+
+static Layout layoutFor(float scale) {
+    Layout l;
+    l.scale = scale;
+    l.w = graphics_getWidth();
+    l.h = graphics_getHeight();
+    int sx = 0, sy = 0, sw = l.w, sh = l.h;
+    graphics_getSafeArea(&sx, &sy, &sw, &sh);
+    l.frame = S(10);
+    l.margin = l.frame + S(30);
+    l.left = sx + l.margin;
+    l.top = sy + l.margin;
+    l.bottom = sy + sh;
+    l.limit = sw - l.margin * 2;
+    return l;
+}
+
+/* the lighter border the logo has */
+static void drawBorder(const Layout *l) {
+    const float w = (float)l->w, h = (float)l->h, frame = (float)l->frame;
     graphics_setColor(FRAME[0], FRAME[1], FRAME[2], 1.0f);
-    graphics_geometry_rectangle(true, 0, 0, (float) w, (float) frame, 0, 1, 1, 0, 0);
-    graphics_geometry_rectangle(true, 0, (float) (h - frame), (float) w, (float) frame, 0, 1, 1, 0, 0);
-    graphics_geometry_rectangle(true, 0, 0, (float) frame, (float) h, 0, 1, 1, 0, 0);
-    graphics_geometry_rectangle(true, (float) (w - frame), 0, (float) frame, (float) h, 0, 1, 1, 0, 0);
+    graphics_geometry_rectangle(true, 0, 0, w, frame, 0, 1, 1, 0, 0);
+    graphics_geometry_rectangle(true, 0, h - frame, w, frame, 0, 1, 1, 0, 0);
+    graphics_geometry_rectangle(true, 0, 0, frame, h, 0, 1, 1, 0, 0);
+    graphics_geometry_rectangle(true, w - frame, 0, frame, h, 0, 1, 1, 0, 0);
+}
 
-    int y = margin;
+/* "Something broke.", a rule, the first line of the message; returns where
+ * the traceback starts. */
+static int drawHeadline(const Layout *l, graphics_Font *big, const char *headline) {
+    const float scale = l->scale;
+    int y = l->top;
 
     graphics_setColor(1.0f, 1.0f, 1.0f, 1.0f);
-    graphics_Font_render(big, "Something broke.", margin, y, 0, 1, 1, 0, 0, 0, 0);
-    y += graphics_Font_getHeight(big) + 14;
+    graphics_Font_render(big, "Something broke.", l->left, y, 0, 1, 1, 0, 0, 0, 0);
+    y += graphics_Font_getHeight(big) + S(14);
 
     graphics_setColor(FRAME[0], FRAME[1], FRAME[2], 1.0f);
-    graphics_geometry_rectangle(true, (float) margin, (float) y, (float) limit, 2.0f, 0, 1, 1, 0, 0);
-    y += 22;
+    graphics_geometry_rectangle(true, (float)l->left, (float)y, (float)l->limit, (float)S(2), 0, 1,
+                                1, 0, 0);
+    y += S(22);
 
     graphics_setColor(1.0f, 1.0f, 1.0f, 1.0f);
-    graphics_Font_printf(big, headline, margin, y, limit, graphics_TextAlign_left,
-                         0, 1, 1, 0, 0, 0, 0);
-    y += graphics_Font_getHeight(big) * 2 + 26;
+    graphics_Font_printf(big, headline, l->left, y, l->limit, graphics_TextAlign_left, 0, 1, 1, 0,
+                         0, 0, 0);
+    return y + graphics_Font_getHeight(big) * 2 + S(26);
+}
 
-    /* The traceback sits in its own slightly darker block, so a wall of frames
-     * reads as one thing rather than as more of the message. */
-    const int footer = margin + graphics_Font_getHeight(small) + 12;
-    const int panelTop = y;
-    const int panelHeight = h - footer - panelTop;
-
-    if (rest && rest[0] != '\0' && panelHeight > 24) {
-        graphics_setColor(0.0f, 0.0f, 0.0f, 0.12f);
-        graphics_geometry_rectangle(true, (float) (margin - 14), (float) panelTop,
-                                    (float) (limit + 28), (float) panelHeight, 0, 1, 1, 0, 0);
-
-        /* clipped so a long traceback scrolls inside the block instead of
-         * running off the bottom of the window. glScissor measures from the
-         * bottom left, unlike everything else here. */
-        graphics_setScissor(margin - 14, h - panelTop - panelHeight, limit + 28, panelHeight);
-        graphics_setColor(1.0f, 1.0f, 1.0f, 0.85f);
-        graphics_Font_printf(small, rest, margin, panelTop + 12 - scroll, limit,
-                             graphics_TextAlign_left, 0, 1, 1, 0, 0, 0, 0);
-        graphics_clearScissor();
+/* The traceback sits in its own slightly darker block, so a wall of frames
+ * reads as one thing rather than as more of the message. It is clipped, so a
+ * long traceback scrolls inside the block instead of running off the bottom
+ * of the window. glScissor measures from the bottom left, unlike everything
+ * else here. */
+static void drawTraceback(const Layout *l, graphics_Font *small, const char *rest, int panelTop,
+                          int footer, int scroll) {
+    const float scale = l->scale;
+    const int panelHeight = l->bottom - footer - panelTop;
+    if (!rest || rest[0] == '\0' || panelHeight <= S(24)) {
+        return;
     }
+    graphics_setColor(0.0f, 0.0f, 0.0f, PANEL_ALPHA);
+    graphics_geometry_rectangle(true, (float)(l->left - S(14)), (float)panelTop,
+                                (float)(l->limit + S(28)), (float)panelHeight, 0, 1, 1, 0, 0);
 
+    graphics_setScissor(l->left - S(14), l->h - panelTop - panelHeight, l->limit + S(28),
+                        panelHeight);
+    graphics_setColor(1.0f, 1.0f, 1.0f, TRACEBACK_ALPHA);
+    graphics_Font_printf(small, rest, l->left, panelTop + S(12) - scroll, l->limit,
+                         graphics_TextAlign_left, 0, 1, 1, 0, 0, 0, 0);
+    graphics_clearScissor();
+}
+
+static void drawHint(const Layout *l, graphics_Font *small, bool copied, int footer) {
+    const float scale = l->scale;
     graphics_setColor(FRAME[0], FRAME[1], FRAME[2], 1.0f);
+#ifdef CLOVE_MOBILE
+    /* A phone has no keys to name and an app does not quit itself: the
+     * system's app switcher closes it. */
+    const char *hint = copied ? "copied \xe2\x80\x94 paste it wherever you report this"
+                              : "tap to copy the whole thing        drag to scroll";
+#else
     const char *hint = copied
         ? "copied \xe2\x80\x94 paste it wherever you report this        esc or Q to quit"
         : "C to copy the whole thing        up/down or the wheel to scroll        esc or Q to quit";
-    graphics_Font_render(small, hint, margin, h - footer + 6,
-                         0, 1, 1, 0, 0, 0, 0);
+#endif
+    graphics_Font_render(small, hint, l->left, l->bottom - footer + S(6), 0, 1, 1, 0, 0, 0, 0);
+}
+
+static void draw(graphics_Font *big, graphics_Font *small, const char *headline, const char *rest,
+                 bool copied, int scroll, float scale) {
+    const Layout l = layoutFor(scale);
+
+    graphics_setBackgroundColor(BODY[0], BODY[1], BODY[2], 1.0f);
+    graphics_clear();
+    drawBorder(&l);
+
+    const int panelTop = drawHeadline(&l, big, headline);
+    const int footer = l.margin + graphics_Font_getHeight(small) + S(12);
+    drawTraceback(&l, small, rest, panelTop, footer, scroll);
+    drawHint(&l, small, copied, footer);
 
     { const char *shot = SDL_getenv("CLOVE_ERROR_SCREENSHOT");
       if (shot) { graphics_captureScreenshot(shot); } }
     graphics_swap();
+}
+
+/* The app's lifecycle as the error screen needs it. SDL3 does not queue the
+ * background/foreground events -- they reach event watchers only, from the
+ * call that pumps events (on the thread that draws) -- so a watcher records
+ * them for the loop below. */
+typedef struct {
+    bool visible;
+    bool terminating;
+} Lifecycle;
+
+/* How long the loop sleeps between looks at the events while the app is in
+ * the background. */
+enum { BACKGROUND_WAIT_MS = 100 };
+
+static bool SDLCALL lifecycleWatch(void *userdata, SDL_Event *event) {
+    Lifecycle *life = (Lifecycle *)userdata;
+    switch (event->type) {
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+    case SDL_EVENT_DID_ENTER_BACKGROUND:
+        life->visible = false;
+        break;
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        life->visible = true;
+        break;
+    case SDL_EVENT_TERMINATING:
+        life->terminating = true;
+        break;
+    default:
+        break;
+    }
+    return true;
 }
 
 bool error_screen_show(const char *message) {
@@ -141,9 +244,10 @@ bool error_screen_show(const char *message) {
     graphics_setCanvas(NULL);
     graphics_reset();
 
+    const float scale = uiScale();
     graphics_Font big;
     graphics_Font small;
-    if (graphics_Font_new(&big, NULL, 20) != 0 || graphics_Font_new(&small, NULL, 13) != 0) {
+    if (graphics_Font_new(&big, NULL, S(20)) != 0 || graphics_Font_new(&small, NULL, S(13)) != 0) {
         return false;
     }
 
@@ -153,7 +257,18 @@ bool error_screen_show(const char *message) {
 
     bool copied = false;
     bool running = true;
+    /* A device kills an app that draws while it is in the background, so
+     * between WILL_ENTER_BACKGROUND and DID_ENTER_FOREGROUND this loop only
+     * waits for events. */
+    Lifecycle life = {true, false};
+    SDL_AddEventWatch(lifecycleWatch, &life);
     int scroll = 0;
+#ifdef CLOVE_MOBILE
+    /* one finger: a drag scrolls, a tap (it hardly moved) copies */
+    SDL_FingerID finger = 0;
+    bool fingerDown = false;
+    float travelled = 0.0f;
+#endif
 
     while (running) {
         SDL_Event event;
@@ -173,10 +288,10 @@ bool error_screen_show(const char *message) {
                     copied = true;
                     break;
                 case SDLK_DOWN:
-                    scroll += 24;
+                    scroll += S(24);
                     break;
                 case SDLK_UP:
-                    scroll -= 24;
+                    scroll -= S(24);
                     if (scroll < 0) { scroll = 0; }
                     break;
                 default:
@@ -184,9 +299,39 @@ bool error_screen_show(const char *message) {
                 }
                 break;
             case SDL_EVENT_MOUSE_WHEEL:
-                scroll -= event.wheel.y * 32;
+                scroll -= event.wheel.y * S(32);
                 if (scroll < 0) { scroll = 0; }
                 break;
+#ifdef CLOVE_MOBILE
+            case SDL_EVENT_FINGER_DOWN:
+                if (!fingerDown) {
+                    fingerDown = true;
+                    finger = event.tfinger.fingerID;
+                    travelled = 0.0f;
+                }
+                break;
+            case SDL_EVENT_FINGER_MOTION:
+                if (fingerDown && event.tfinger.fingerID == finger) {
+                    /* finger coordinates are fractions of the window */
+                    float dy = event.tfinger.dy * (float)graphics_getHeight();
+                    travelled +=
+                        SDL_fabsf(dy) + SDL_fabsf(event.tfinger.dx * (float)graphics_getWidth());
+                    scroll -= (int)dy;
+                    if (scroll < 0) {
+                        scroll = 0;
+                    }
+                }
+                break;
+            case SDL_EVENT_FINGER_UP:
+                if (fingerDown && event.tfinger.fingerID == finger) {
+                    fingerDown = false;
+                    if (travelled < 12.0f * scale) {
+                        system_setClipboardText(message);
+                        copied = true;
+                    }
+                }
+                break;
+#endif
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
                 running = false;
                 break;
@@ -195,11 +340,19 @@ bool error_screen_show(const char *message) {
             }
         }
 
-        draw(&big, &small, headline, rest, copied, scroll);
+        if (life.terminating) {
+            break;
+        }
+        if (!life.visible) {
+            SDL_Delay(BACKGROUND_WAIT_MS); /* nothing to draw, and no GL allowed */
+            continue;
+        }
+        draw(&big, &small, headline, rest, copied, scroll, scale);
         if (SDL_getenv("CLOVE_ERROR_SCREENSHOT")) { running = false; }
         SDL_Delay(16);   /* nothing here is animated; do not spin a core on it */
     }
 
+    SDL_RemoveEventWatch(lifecycleWatch, &life);
     graphics_Font_free(&big);
     graphics_Font_free(&small);
     return true;

@@ -167,14 +167,22 @@ fn love_config(c) {
 
 - `love_load()` / `love_update(dt, self)` / `love_draw(self)`
 - `love_focus(focused)` , `love_mousefocus(focused)` , `love_quit()`
+- `love_visible(visible)` , `love_lowmemory()` — the app left / came back to
+  the screen, memory is short (iOS; see "App lifecycle" below)
 - `love_keypressed(key)` , `love_keyreleased(key)` , `love_textinput(text)`
 - `love_resize(w, h)` — the window was resized; two real arguments
 - `love_mousepressed(m)` , `love_mousereleased(m)` , `love_wheelmoved(y)`
+- `love_touchpressed(t)` , `love_touchmoved(t)` , `love_touchreleased(t)` —
+  fingers on a touch screen (see "Touch" below)
 - `love_joystickpressed(...)` , `love_joystickreleased(...)`
 
-The two mouse-button callbacks take **one** argument, an array `[x, y, button]`
-— not three — with `button` one of `"l"`, `"r"`, `"m"`, `"wu"`, `"wd"`.
-`love_resize` takes two, the way LÖVE's does.
+The two mouse-button callbacks take **one** argument, an array
+`[x, y, button, istouch]` — not separate arguments — with `button` one of
+`"l"`, `"r"`, `"m"`, `"wu"`, `"wd"`. `istouch` is `true` when SDL made the
+event up from a finger on a touch screen (it turns the first finger into the
+left button, which is how a mouse-driven game works on a phone unchanged); a
+game that handles `love_touch*` itself can skip those. `love_resize` takes
+two, the way LÖVE's does.
 
 `love_focus` and `love_mousefocus` come off the SDL window event, the way
 LÖVE dispatches `love.focus` and `love.mousefocus`. `love_focus` used to be
@@ -211,6 +219,63 @@ it with the event. Keep polling for what is genuinely held, like an arrow key
 panning a camera.
 
 `love.event.quit()` ends the game; `love.event.reload()` requests a reload.
+On iOS `love.event.quit()` ends the app process too (the tests rely on it),
+but a game shipped to the App Store must not offer a way to quit: Apple
+rejects apps that close themselves. Leave the quit button out of the iOS
+menu (`love.system.getOS() == "iOS"`).
+
+### Touch — `src/fhapi/touch.c`
+
+```php
+fn love_touchpressed(t)  { }   # t = [id, x, y, dx, dy, pressure]
+fn love_touchmoved(t)    { }
+fn love_touchreleased(t) { }
+
+let all = love.touch.getTouches();   # [[id, x, y, pressure], ...], lowest id first
+let p = love.touch.getPosition(1);   # [x, y], or null if finger 1 is not down
+```
+
+- `id` is a small integer: the lowest one no other finger holds, starting at
+  1, and the same for as long as that finger stays down. Two fingers are 1
+  and 2; if 1 lifts while 2 stays, the next finger down is 1 again.
+- `x`, `y`, `dx`, `dy` are in the pixels `love.graphics.getWidth()` /
+  `getHeight()` use — the same space as drawing and the mouse callbacks (on
+  iOS every one of those is in pixels, 2622 x 1206 on an iPhone 17).
+- `pressure` is 0..1, and 1 on screens that cannot measure it (most of them,
+  and the Simulator), LÖVE's rule. A released finger reports the pressure it
+  last had.
+- A finger the OS takes away (a system gesture, an alert, the app leaving
+  the screen) arrives as `love_touchreleased`.
+- Only touch screens count: a Mac trackpad's fingers are in trackpad space,
+  not the window's, and are left out.
+- SDL keeps turning the first finger into the mouse as well, so both
+  `love_mousepressed` (with `istouch` true) and `love_touchpressed` fire for
+  it. Handle one or the other.
+- Desktop, no touch screen: `CLOVE_MOUSE_TOUCH=1` in the environment makes
+  the mouse act as a finger too, to try touch code with a mouse.
+
+### App lifecycle — iOS (`src/platform/lifecycle.c`)
+
+A phone owns the app's life: the player switches away, the OS suspends the
+app, and may kill it while suspended without another word. CLove calls, all
+optional:
+
+| Callback | When |
+|---|---|
+| `love_focus(false)` | the app is no longer in front: a call, the control centre, the app switcher, or on its way out. It is still drawn; pause the game. |
+| `love_visible(false)` | it left the screen. **Save here** — it may never run again. |
+| `love_visible(true)` | it is back on screen |
+| `love_focus(true)` | and in front again |
+| `love_lowmemory()` | the OS is short of memory: drop what you can rebuild (FH's collector runs right after) |
+| `love_quit()` | the OS is ending the app (rare: iOS usually kills a suspended app without telling it). The return value is ignored — the app ends anyway. |
+
+Leaving reads `focus(false)` `visible(false)`; coming back `visible(true)`
+`focus(true)`; each change is reported once. Between `visible(false)` and
+`visible(true)` nothing runs — no `love_update`, no `love_draw`, no GL (a
+phone kills an app that draws in the background) — audio is paused where it
+was and resumes from the same sample, and fingers that were down are
+released. The first `dt` after coming back is one ordinary frame, not the
+time away. A desktop never calls `love_visible` or `love_lowmemory`.
 
 ## Surviving an error — `pcall`
 
@@ -281,7 +346,12 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   `love.graphics.clear`, `love.graphics.push` / `love.graphics.pop`,
   `love.graphics.translate` / `rotate` / `scale` / `shear` / `origin` / `reset`.
 - **Primitives** (`graphics_geometry.c`): `love.geometry.rectangle`, `circle`,
-  `line`, `polygon`, `points`.
+  `line`, `polygon`, `points`. `love.geometry.setLineWidth(w)` is in
+  framebuffer pixels whatever the transform (glLineWidth's meaning). On iOS
+  (OpenGL ES) a line wider than 1 is drawn as triangles with mitred joins;
+  desktop core-profile GL draws every line 1 pixel wide whatever the width.
+  Geometry always draws with its own plain-colour shader, not the one set
+  with `love.graphics.setShader`.
 - **Images** (`image.c`): `love.graphics.newImage(path | imagedata [, scale])`,
   `love.graphics.newImageData(w, h)`, `love.image.setPixel(d,x,y,r,g,b,a)`,
   `love.image.getPixel(d,x,y) -> [r,g,b,a]`, width/height/filter/wrap getters.
@@ -308,7 +378,17 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
 - **Saving an image**: `love.image.save(imageData, "out.png")` writes a PNG.
   `love.graphics.captureScreenshot(path)` writes the screen instead: what was
   last drawn on it, also while a canvas is bound, and in a hidden run
-  (`CLOVE_HIDDEN=1`) the frame the window would have shown.
+  (`CLOVE_HIDDEN=1`) the frame the window would have shown. Call it in
+  `love_draw`, after drawing: once a frame is presented its contents are
+  undefined (iOS discards them). On iOS a relative path is
+  written to the app's Documents folder (the bundle the game runs from is
+  read-only on a device), and `love.graphics.newImage` / `newImageData` with
+  a relative path look there when the game has no such file, so a capture
+  can be loaded back by the name it was taken with.
+- **Mipmaps**: `love.image.setMipmapFilter(img, "linear" | "nearest", sharpness)`
+  (or `null` to turn them off) builds the mip chain from the image as
+  uploaded. (It used to draw the image black: the chain was built before
+  its top level was set.)
 - **Sprite batches** (`graphics_batch.c`): `newSpriteBatch` + `batch_add` /
   `batch_set` / `batch_bind` / `batch_unbind` / `batch_flush` / `batch_clear`.
 - **Canvas / render-to-texture** (`graphics_canvas.c`): `love.graphics.newCanvas`,
@@ -319,18 +399,41 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   holding it, and a fragment shader may be passed on its own. Uniforms are
   declared with LOVE's `extern` (it maps to `uniform`) and set with
   `love.shader.send(shader, name, value)`, which dispatches on the value:
-  a number, a bool, an image, a 2-4 element array (vec2/3/4) or a 4/9/16
-  element array (mat2/3/4). The typed forms — `love.shader.sendFloat`,
+  a number, a bool, an image, or an array -- a vector or a matrix as the
+  uniform is declared (4 numbers are a `vec4` or a `mat2`; a uniform the
+  shader does not use falls back to guessing by length: 2-3 vector, 4/9/16
+  matrix). An integer uniform takes `love.shader.sendInteger`. The typed forms — `love.shader.sendFloat`,
   `sendInteger`, `sendBool`, `sendVector`, `sendMatrice`, `sendTexture` —
   are still there when you want to be explicit. `love.graphics.setShader`
-  with `null` goes back to the default one.
+  with `null` goes back to the default one. On iOS shaders are GLSL ES 3.00
+  (float and int at highp in both stages): there is no implicit int -> float
+  conversion, so write `1.0`, not `1`, where a float is meant -- desktop GLSL
+  3.30 accepts both, ES refuses to compile the shader.
 - **Meshes** (`graphics_mesh.c`).
 - **Particle systems** (`graphics_particlesystem.c`) — see below.
 - **Window** (`graphics_window.c`): `love.window.getWidth` / `getHeight` /
   `getDimensions`, `setTitle`, `setVsync`, `setIcon`, `getDisplayCount`, ...
   `love.window.getSafeArea()` -> `[x, y, w, h]`: the part of the window no
   system UI covers (a phone's notch / Dynamic Island and home indicator); the
-  whole window on desktop.
+  whole window on desktop. On iOS every size and pointer position is in
+  pixels and `love.graphics.getDPIScale()` is pixels per point -- see
+  `docs/IOS_PORT.md`. On iOS:
+  - the window is the screen: `love.window.getDesktopDimension()` is the
+    window size in pixels (2868 x 1320 on an iPhone 17 Pro Max in
+    landscape), `setMode` / `setFullscreen` / `setPosition` change nothing;
+  - the safe area is the same in both landscape orientations (iOS reports
+    equal insets left and right, 62 points, wherever the Dynamic Island is),
+    so a layout made in it survives a rotation unchanged;
+  - `love.window.setVsync(true)` (the default) paces the loop to the
+    display, 60 frames a second on an iPhone (120 on a ProMotion iPad, or on
+    an iPhone whose Info.plist sets `CADisableMinimumFrameDurationOnPhone`);
+    `false` runs unpaced. `CLOVE_SCREENSHOT` runs turn vsync off;
+  - there is no MSAA (`CLOVE_IOS_MSAA=4` turns it on to try);
+  - `window_icon` / `icon.png` are ignored: an app's icon is in its bundle.
+
+  `CLOVE_GL_DEBUG=1` (any platform) prints the GL limits at start and every
+  OpenGL error, with where it was found, at the end of each frame and after
+  uploads. Off, nothing calls `glGetError`.
 
 All of the above need the GL context (i.e. a window) and so only run inside a
 real game, not headless.
@@ -589,7 +692,9 @@ only their own arguments — so anything they touch has to live in a
 module-level map. See `opt/examples/fh/input`.
 
 Poll state with `love.keyboard.isDown(key)`, `love.mouse.getX/getY`,
-`love.mouse.isDown(button)`, `love.joystick.*`, or react via the callbacks above.
+`love.mouse.isDown(button)`, `love.touch.getTouches()`, `love.joystick.*`, or
+react via the callbacks above. On iOS a hardware keyboard (the Mac's, in the
+Simulator) reaches `love_keypressed` as on desktop; touches are above.
 
 ## Math — `src/fhapi/math.c`
 
@@ -831,7 +936,9 @@ save directory, writes go to the save directory only.
 
 - **Read/write:** `love.filesystem.read(name)`, `write(name, data)`,
   `append(name, data)`, `exists(name)`, `remove(name)`,
-  `rename(old, new)`.
+  `rename(old, new)`. `read` of a file that does not exist is an error that
+  names the file, which `pcall` catches; to load a save that may not be there
+  yet, ask `exists(name)` first.
 - **Directories:** `love.filesystem.mkDir(name)`, `isDir(name)`,
   `isSymLink(name)`, `enumerate(path) -> [names]` (list a directory's
   contents; requires `setIdentity` to have been called first).
@@ -851,6 +958,49 @@ save directory, writes go to the save directory only.
   which is where the executable lives. For the directory the game was launched
   from, and against which its relative paths resolve, use
   `love.filesystem.getWorkingDirectory()`.
+
+### The save directory
+
+Name it in `config.fh` and write with plain names; the files land in the
+platform's per-app data directory:
+
+```php
+fn love_config(c) {
+    c.identity = "stuckinthebox";      # the folder
+    c.organization = "MyStudio";       # optional, groups your games
+}
+
+# anywhere in the game:
+love.filesystem.write("save.json", json_stringify(state));
+if (love.filesystem.exists("save.json")) {      # not on the first run
+    let s = love.filesystem.read("save.json");
+}
+let dir = love.filesystem.getSaveDirectory();   # where that is, trailing /
+```
+
+`love.filesystem.getSaveDirectory()` with no arguments is
+`SDL_GetPrefPath(organization, identity)` — `"CLove"` and `"myGame"` when
+`config.fh` names neither, which is what it has always returned. With two
+arguments it is that path for any pair, as before. Setting `c.identity` or
+`c.organization` also makes that directory the one `love.filesystem.write`
+and friends write to and read from (ahead of the game's own files, so a saved
+file shadows a shipped default of the same name).
+
+| | Where saves go |
+|---|---|
+| macOS | `~/Library/Application Support/<organization>/<identity>/` |
+| Windows | `%APPDATA%\<organization>\<identity>\` |
+| Linux | `~/.local/share/<organization>/<identity>/` |
+| iOS | `<app container>/Library/Application Support/<organization>/<identity>/` |
+
+**iOS:** the game itself sits inside the app bundle, which a phone does not
+let the app write (the Simulator does, so a game that writes next to itself
+works there and fails on a device). So on iOS the engine sets up the save
+directory before `main.fh` runs whether or not `config.fh` names it, and
+`love.filesystem.setIdentity(name)` means `c.identity = name` there. Paths you
+open yourself with `io_open` must go under `love.filesystem.getSaveDirectory()`
+too. Without `c.identity` a desktop game still has no write directory until
+it calls `setIdentity`, exactly as before.
 
 ### Browsing outside PhysFS
 
@@ -1077,7 +1227,8 @@ the others a tenth of a second in the past.
 
 ## System — `src/fhapi/system.c`
 
-`love.system.getOS()`, `love.system.getProcessorCount()`,
+`love.system.getOS()` (`"macOS"`, `"Windows"`, `"Linux"`, `"iOS"`, ... —
+SDL's name), `love.system.getProcessorCount()`,
 `love.system.getClipboardText()` / `setClipboardText(text)`, and
 `love.system.getPowerInfo()` → `[state, seconds, percent]` (SDL's words;
 `seconds` and `percent` are `-1` when the platform will not say).
@@ -1117,6 +1268,8 @@ the window exists, and CLove reads whichever of the following keys are set on
 | `window_fullscreen` | bool | Toggles fullscreen (uses the `"fullscreen"` type when true). |
 | `window_fullscreentype` | string | Enables fullscreen with a specific type (passed through to the platform). |
 | `version` | string | Expected CLove version; if it doesn't match the running version, a warning is logged (the game still runs). |
+| `identity` | string | The save directory's folder name (one plain name, no `/`); see "The save directory". Also makes it the write directory. |
+| `organization` | string | Optional parent folder of `identity`, default `"CLove"`. |
 
 There is no separate `config.fh`-level default object — any key you don't set
 is simply left at the engine's built-in default.

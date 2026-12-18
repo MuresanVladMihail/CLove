@@ -18,9 +18,13 @@ static struct {
     struct fh_program *prog;
 } moduleData;
 
-void fh_mouse_pressed(int x, int y, int button) {
-    /* Optional callback: a game that doesn't handle the mouse isn't an error. */
-    if (!fh_function_exists(moduleData.prog, "love_mousepressed")) {
+/* The array a mouse button callback gets: m = [x, y, button, istouch]. */
+enum { MOUSE_X, MOUSE_Y, MOUSE_BUTTON, MOUSE_ISTOUCH, MOUSE_ARG_COUNT };
+
+/* love_mousepressed / love_mousereleased, both optional: a game that doesn't
+ * handle the mouse isn't an error. istouch: SDL made the event from a finger. */
+static void call_button(const char *name, int x, int y, int button, bool istouch) {
+    if (!fh_function_exists(moduleData.prog, name)) {
         return;
     }
     struct fh_value _x = fh_new_number(x);
@@ -28,37 +32,25 @@ void fh_mouse_pressed(int x, int y, int button) {
     struct fh_value _button = fh_new_string(moduleData.prog, mouse_button_to_str(button));
 
     struct fh_value args = fh_new_array(moduleData.prog);
-    fh_grow_array(moduleData.prog, &args, 3);
+    fh_grow_array(moduleData.prog, &args, MOUSE_ARG_COUNT);
 
-    struct fh_array *arr = (struct fh_array *) args.data.obj;
-    arr->items[0] = _x;
-    arr->items[1] = _y;
-    arr->items[2] = _button;
+    struct fh_array *arr = (struct fh_array *)args.data.obj;
+    arr->items[MOUSE_X] = _x;
+    arr->items[MOUSE_Y] = _y;
+    arr->items[MOUSE_BUTTON] = _button;
+    arr->items[MOUSE_ISTOUCH] = fh_new_bool(istouch);
 
-    if (fh_call_function(moduleData.prog, "love_mousepressed", &args, 1, NULL) < 0) {
-        fh_set_error(moduleData.prog, fh_get_error(moduleData.prog));
+    if (fh_call_function(moduleData.prog, name, &args, 1, NULL) < 0) {
+        fh_set_error(moduleData.prog, "%s", fh_get_error(moduleData.prog));
     }
 }
 
-void fh_mouse_released(int x, int y, int button) {
-    if (!fh_function_exists(moduleData.prog, "love_mousereleased")) {
-        return;
-    }
-    struct fh_value _x = fh_new_number(x);
-    struct fh_value _y = fh_new_number(y);
-    struct fh_value _button = fh_new_string(moduleData.prog, mouse_button_to_str(button));
+void fh_mouse_pressed(int x, int y, int button, bool istouch) {
+    call_button("love_mousepressed", x, y, button, istouch);
+}
 
-    struct fh_value args = fh_new_array(moduleData.prog);
-    fh_grow_array(moduleData.prog, &args, 3);
-
-    struct fh_array *arr = (struct fh_array *) args.data.obj;
-    arr->items[0] = _x;
-    arr->items[1] = _y;
-    arr->items[2] = _button;
-
-    if (fh_call_function(moduleData.prog, "love_mousereleased", &args, 1, NULL) < 0) {
-        fh_set_error(moduleData.prog, fh_get_error(moduleData.prog));
-    }
+void fh_mouse_released(int x, int y, int button, bool istouch) {
+    call_button("love_mousereleased", x, y, button, istouch);
 }
 
 void fh_mouse_wheelmoved(int y) {
@@ -68,7 +60,7 @@ void fh_mouse_wheelmoved(int y) {
     struct fh_value _y = fh_new_number(y);
 
     if (fh_call_function(moduleData.prog, "love_wheelmoved", &_y, 1, NULL) < 0) {
-        fh_set_error(moduleData.prog, fh_get_error(moduleData.prog));
+        fh_set_error(moduleData.prog, "%s", fh_get_error(moduleData.prog));
     }
 }
 

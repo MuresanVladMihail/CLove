@@ -1,0 +1,42 @@
+# The save directory a config.fh names (docs/IOS_PORT.md 2.5, SKILLS.md "The
+# save directory"). The runners copy tests/fh/configs/test_save_identity.fh
+# next to this test as config.fh: c.organization "CLoveTestOrg", c.identity
+# "SaveIdentity".
+#
+# love.filesystem.getSaveDirectory() with no arguments must be that pair's
+# directory, the one love.filesystem.write() writes to. It said "CLove" /
+# "myGame" whatever config.fh named, so a game that opened
+# getSaveDirectory() + name with io_open looked in another folder than the
+# one its saves were in.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn run() {
+    let save = love.filesystem.getSaveDirectory();
+    check(save == love.filesystem.getSaveDirectory("CLoveTestOrg", "SaveIdentity"),
+          "no arguments: the directory config.fh named, got " + save);
+
+    let name = "clove_save_identity_test.txt";
+    let text = "written by love.filesystem.write";
+    let path = save + name;
+    check(love.filesystem.write(name, text) > 0, "a save is written");
+    check(io_filetype(path) == "file", "it is in getSaveDirectory(): " + path);
+    let f = io_open(path, "r");
+    let back = io_read(f);
+    io_close(f);
+    check(back == text, "and io_read() reads it back there: " + back);
+    check(love.filesystem.remove(name), "it can be removed");
+    check(io_filetype(path) == null, "and is gone from there");
+
+    # Leave no folders behind; a platform that keeps them busy keeps them.
+    pcall(io_remove, save);
+    pcall(io_remove, string_substr(save, 0, string_find(save, "SaveIdentity")));
+}
+
+fn love_load() {
+    run();
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

@@ -1,0 +1,63 @@
+# A game with no audio device runs silent.
+#
+# tools/check.sh runs this with SDL_AUDIO_DRIVER=nosuchdriver, so OpenAL gets
+# no device and the engine says once that the game runs without sound. On
+# iOS that happens when the app starts during an audio interruption. Every
+# source still loads (a missing file is still an error) and reports its
+# length, and play() leaves it stopped. A stream used to queue into buffers
+# OpenAL never made: the counts it read back were garbage, and the next
+# update decoded past the end of the file and wrote outside the queue (a
+# segmentation fault in stb_vorbis, Stuck in the Box on the Simulator).
+#
+# tone_stereo.ogg plays as a looping stream and as a static source,
+# half_stereo.wav as a static one, for 30 frames, and all three are collected.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn exercise(s, name) {
+    check(s:getDuration() > 0.0, name + " knows its length");
+    s:setVolume(0.5);
+    s:setLooping(true);
+    s:play();
+    check(s:isStopped() && !s:isPlaying(), name + ": play() leaves a silent source stopped");
+    s:pause();
+    s:resume();
+    s:seek(0.25);
+    let at = s:tell();
+    check(at >= 0.0 && at <= s:getDuration(), name + ": tell() is in the sound, got " + at);
+    s:stop();
+    s:play();
+    return s;
+}
+
+fn love_load() {
+    let missing = pcall(love.audio.newSource, "no_such_sound.ogg", "stream");
+    check(!missing.ok, "a missing file is still an error");
+    love.audio.setGlobalVolume(0.5);
+    love.audio.getPeaks();
+    return {
+        "stream": exercise(love.audio.newSource("tone_stereo.ogg", "stream"), "stream"),
+        "ogg": exercise(love.audio.newSource("tone_stereo.ogg", "static"), "static ogg"),
+        "wav": exercise(love.audio.newSource("half_stereo.wav", "static"), "static wav"),
+        "frames": 0
+    };
+}
+
+fn love_update(dt, self) {
+    self.frames = self.frames + 1;
+    if (self.frames == 15) {
+        # sources made and dropped while the game runs
+        love.audio.newSource("tone_stereo.ogg", "stream"):play();
+        love.audio.newSource("half_stereo.wav", "static"):play();
+        gc();
+    }
+    if (self.frames < 30) { return; }
+    self.stream = null;
+    self.ogg = null;
+    self.wav = null;
+    gc();
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

@@ -36,7 +36,8 @@ void graphics_setHidden(bool hidden, bool offscreen);
 
 bool graphics_isHidden(void);
 
-/* Binds the framebuffer that is the screen: 0, the window's own, or the
+/* Binds the framebuffer that is the screen: the window's own -- 0 on desktop,
+ * on iOS the one SDL's UIKit backend renders into, which is never 0 -- or the
  * offscreen one a hidden window may draw into instead. Every "back to the
  * screen" goes through here; nothing else binds framebuffer 0. */
 void graphics_bindScreen(void);
@@ -69,6 +70,8 @@ float *graphics_getBackgroundColor(void);
 
 void graphics_clear(void);
 
+/* Presents the frame. On iOS, with vsync on, it first waits for the next
+ * display refresh (SDL cannot vsync there). */
 void graphics_swap(void);
 
 void graphics_drawArray(graphics_Quad const *quad, mat4x4 const *tr2d, GLuint ibo, GLuint count, GLenum type,
@@ -130,6 +133,8 @@ void graphics_setWindowSize(int width, int height);
 
 const char *graphics_getDisplayName(int indx);
 
+/* The primary display's size: in pixels on iOS (current orientation), in
+ * the display mode's own units elsewhere. */
 int *graphics_getDesktopDimension();
 
 void graphics_setVersion(const char *version);
@@ -164,6 +169,9 @@ void graphics_set_look_at(float px, float py, float pz, float tx, float ty, floa
 
 void graphics_set_camera_3d(float fov, float ratio, float zNear, float zFar);
 
+/* The depth range of every 2D projection: the window's and a canvas's. */
+#define GRAPHICS_2D_Z_NEAR 0.1f
+#define GRAPHICS_2D_Z_FAR 100.0f
 void graphics_set_camera_2d(float left, float right, float bottom, float top, float zNear, float zFar);
 
 void graphics_setColorMask(bool r, bool g, bool b, bool a);
@@ -194,8 +202,16 @@ void graphics_shear(float kx, float ky);
 
 /* Writes the screen as it currently stands to a .png -- the frame on screen,
  * or the offscreen one of a hidden window, whatever canvas is bound. Returns 0
- * if the file could not be written. */
+ * if the file could not be written. On iOS a relative path is written to the
+ * app's Documents folder (see image_writePath()). */
 int graphics_captureScreenshot(const char *path);
+
+/* CLOVE_GL_DEBUG=1 in the environment: glGetError is checked at the end of
+ * every frame and after uploads, and the GL limits are printed at start.
+ * graphics_checkGLError() prints what it finds, tagged with `where`, and
+ * returns how many errors; without CLOVE_GL_DEBUG it does nothing at all. */
+bool graphics_isGLDebug(void);
+int graphics_checkGLError(const char *where);
 
 /* Points the 2D projection and the GL viewport at a window of this size,
  * without touching the window itself. What a user-driven resize needs: SDL has

@@ -1,0 +1,58 @@
+# The save directory (docs/IOS_PORT.md 2.5).
+#
+# love.filesystem.getSaveDirectory() with no arguments reports the game's
+# save directory, named by config.fh's c.organization / c.identity. This test
+# has no config.fh, so it must be exactly what it always was: the "CLove" /
+# "myGame" pair. The two-argument form is SDL_GetPrefPath for any pair, as
+# before.
+#
+# love.filesystem.read() of a file that does not exist -- a save that was
+# never written, the first thing a game reads -- is a recoverable error that
+# names the file (pcall it, or ask love.filesystem.exists first). It used to
+# hand a NULL buffer to fh_new_string() and crash the engine.
+#
+# Then a save round trip through the PhysFS write directory, which on desktop
+# is still chosen by setIdentity() (on iOS the engine sets it up itself; see
+# the iOS check in docs/IOS_PORT.md).
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn ends_with_separator(path) {
+    return string_ends_with(path, "/") || string_ends_with(path, "\\");
+}
+
+fn run() {
+    let save = love.filesystem.getSaveDirectory();
+    check(save != null && len(save) > 0, "there is a save directory");
+    check(ends_with_separator(save), "and it ends in a separator: " + save);
+    check(save == love.filesystem.getSaveDirectory("CLove", "myGame"),
+          "without config.fh it is the CLove/myGame directory, as before");
+
+    let other = love.filesystem.getSaveDirectory("CLoveTest", "SaveDirectory");
+    check(string_find(other, "SaveDirectory") >= 0, "the two-argument form names its own folder");
+    check(ends_with_separator(other), "and also ends in a separator");
+
+    check(!love.filesystem.exists("clove_never_written.json"), "a save never written does not exist");
+    let missing = pcall(love.filesystem.read, "clove_never_written.json");
+    check(!missing.ok && string_find(missing.error, "clove_never_written.json") >= 0,
+          "and reading it is an error a game can catch, not a crash");
+
+    love.filesystem.setIdentity("clove_test_identity");
+    let text = json_stringify({ "level": 3, "best": 1250 });
+    check(love.filesystem.write("clove_save_test.json", text) > 0, "a save is written");
+    let back = love.filesystem.read("clove_save_test.json");
+    check(back == text, "and reads back the same: " + back);
+    let parsed = json_parse(back);
+    check(parsed.level == 3 && parsed.best == 1250, "and parses");
+    check(love.filesystem.remove("clove_save_test.json"), "and can be removed");
+    check(!love.filesystem.exists("clove_save_test.json"), "after which it is gone");
+    check(!pcall(love.filesystem.read, "clove_save_test.json").ok, "and cannot be read");
+}
+
+fn love_load() {
+    run();
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

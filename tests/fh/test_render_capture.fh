@@ -1,0 +1,52 @@
+# love.graphics.captureScreenshot() reads back exactly what was drawn: the
+# right way up, in the right colours, at the window's size in the units
+# love.graphics.getWidth() uses (pixels on iOS). On iOS a relative path is
+# written to the app's Documents folder -- the bundle the game runs from is
+# read-only on a device -- and loading it back by the same name finds it
+# there. The capture happens in love_draw, before the frame is presented:
+# after a swap the back buffer's contents are undefined (an iOS drawable is
+# discarded).
+
+let T = {"frame": 0};
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+# 0..255 per channel, with room for a GPU's rounding.
+fn is(p, r, g, b) {
+    return math_abs(p[0] - r) <= 2 && math_abs(p[1] - g) <= 2 && math_abs(p[2] - b) <= 2;
+}
+
+fn love_load() { return T; }
+
+fn love_draw(s) {
+    T.frame++;
+    let w = love.graphics.getWidth();
+    let h = love.graphics.getHeight();
+
+    love.graphics.setColor(255, 0, 0);
+    love.geometry.rectangle("fill", 10, 10, 40, 20);           # top left
+    love.graphics.setColor(0, 0, 255);
+    love.geometry.rectangle("fill", 10, h - 30, 40, 20);       # bottom left
+    love.graphics.setColor(0, 255, 0);
+    love.geometry.rectangle("fill", w - 50, 10, 40, 20);       # top right
+    love.graphics.setColor(200, 100, 50);
+    love.geometry.rectangle("fill", 100, 100, 1, 1);           # one pixel
+
+    if (T.frame == 2) {
+        check(love.graphics.captureScreenshot("render_capture.png"), "captureScreenshot() wrote the file");
+        let shot = love.graphics.newImage("render_capture.png");
+        check(love.image.getWidth(shot) == w && love.image.getHeight(shot) == h,
+              "the screenshot is the size of the window");
+        check(is(love.image.getPixel(shot, 20, 15), 255, 0, 0), "top left is red (not flipped)");
+        check(is(love.image.getPixel(shot, 20, h - 20), 0, 0, 255), "bottom left is blue");
+        check(is(love.image.getPixel(shot, w - 40, 15), 0, 255, 0), "top right is green (not mirrored)");
+        check(is(love.image.getPixel(shot, 100, 100), 200, 100, 50), "a single pixel lands on its pixel");
+        check(is(love.image.getPixel(shot, 101, 100), 0, 0, 0) && is(love.image.getPixel(shot, 100, 101), 0, 0, 0),
+              "and only on it");
+        check(is(love.image.getPixel(shot, w / 2, h / 2), 0, 0, 0), "the rest is the background");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

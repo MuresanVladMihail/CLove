@@ -1,0 +1,44 @@
+# The OS ending the app (iOS: applicationWillTerminate -> SDL_EVENT_TERMINATING).
+#
+# love_quit() is told, not asked: iOS ends the process when the callback
+# returns, so a true from love_quit (which on desktop cancels a quit) cannot
+# keep the app alive, and it is called once, not again at shutdown.
+#
+# In the plain suite nothing terminates the app, so this only checks that a
+# game with love_quit starts and quits normally. Built with
+# -DCLOVE_TEST_INPUT=ON and run with CLOVE_TEST_INPUT=terminate, the fixture
+# (tests/input/events.c) sends TERMINATING before the first frame: love_quit
+# must run before any love_update, its veto must be ignored, and the process
+# must exit cleanly. If the veto were honoured the game would keep running
+# and fail below.
+
+let FIXTURE = os_getenv("CLOVE_TEST_INPUT") == "terminate";
+let T = { "quits": 0, "updates": 0 };
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_quit() {
+    T.quits = T.quits + 1;
+    if (FIXTURE) {
+        check(T.quits == 1, "love_quit is called once");
+        check(T.updates == 0, "the terminating app runs no more frames");
+        println("CLOVE_TEST_OK");
+        return true;   # "don't quit" -- which the OS does not offer
+    }
+    return false;
+}
+
+fn love_load() {
+    if (!FIXTURE) {
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+    return {};
+}
+
+fn love_update(dt, state) {
+    T.updates = T.updates + 1;
+    check(!FIXTURE || T.updates < 5, "the app kept running after TERMINATING");
+}
+
+fn main() {}

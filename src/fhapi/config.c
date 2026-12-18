@@ -128,6 +128,37 @@ int fh_config(struct fh_program *prog) {
         graphics_setFullscreen(true, GET_VAL_STRING_DATA(&ret));
     }
 
+    /* Where the game saves: c.identity names it, c.organization (optional)
+     * groups it -- SDL_GetPrefPath(organization, identity), which
+     * love.filesystem.getSaveDirectory() with no arguments reports and
+     * love.filesystem.write/read then use. Unset, they stay "CLove" and
+     * "myGame". Setting either one also points the PhysFS write directory
+     * there; on desktop nothing else does that unless the game calls
+     * setIdentity(), so a config without these keys behaves as before. */
+    {
+        /* Each name is copied (setSaveIdentity) as soon as it is read: the
+         * next fh_new_string() may collect garbage. */
+        bool named = false;
+        static const char *const names[2] = {"organization", "identity"};
+        for (int i = 0; i < 2; i++) {
+            key = fh_new_string(prog, names[i]);
+            if (fh_get_map_object_value(map, &key, &ret) != 0)
+                continue;
+            if (!fh_is_string(&ret))
+                return fh_set_error(prog, "love_config: c.%s must be a string", names[i]);
+            const char *value = GET_VAL_STRING_DATA(&ret);
+            if (!filesystem_setSaveIdentity(i == 0 ? value : NULL, i == 1 ? value : NULL))
+                return fh_set_error(prog,
+                                    "love_config: c.%s must be one plain folder name "
+                                    "(no '/', not '.' or '..'), got '%s'",
+                                    names[i], value);
+            named = true;
+        }
+        if (named) {
+            filesystem_useSaveDirectory();
+        }
+    }
+
     key = fh_new_string(prog, "version");
     if (fh_get_map_object_value(map, &key, &ret) == 0) {
         const char* target_version = GET_VAL_STRING_DATA(&ret);

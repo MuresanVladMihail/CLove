@@ -33,8 +33,18 @@ extern bool clove_reload;
 #	define CLOVE_LINUX 1
 #endif
 
+/* __APPLE__ alone is every Apple OS. TargetConditionals.h tells an iPhone or
+ * iPad (device or Simulator) apart from a Mac: CLOVE_IOS is a phone/tablet
+ * build -- OpenGL ES 3.0, UIKit, a read-only app bundle -- and must not pick
+ * up CLOVE_MACOSX, which (through CLOVE_DESKTOP) means GLEW and desktop GL. */
 #if defined(__APPLE__)
-#	define CLOVE_MACOSX 2
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#define CLOVE_IOS 6
+#define CLOVE_ES 10
+#else
+#define CLOVE_MACOSX 2
+#endif
 #endif
 
 #if defined(WIN32) || defined(_WIN32)
@@ -51,8 +61,14 @@ extern bool clove_reload;
 #   define CLOVE_ES 10
 #endif
 
-#if defined(CLOVE_MACOSX) || defined(CLOVE_LINUX)
+#if defined(CLOVE_MACOSX) || defined(CLOVE_LINUX) || defined(CLOVE_IOS)
 #   define CLOVE_UNIX 20
+#endif
+
+/* A touch screen and an OS that owns the app's lifetime: no window to size,
+ * no quit button, saves outside the (read-only) game directory. */
+#if defined(CLOVE_IOS) || defined(CLOVE_ANDROID)
+#define CLOVE_MOBILE 30
 #endif
 
 #if defined(CLOVE_MACOSX) || defined(CLOVE_LINUX) || defined(CLOVE_WINDOWS)

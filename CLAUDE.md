@@ -519,6 +519,50 @@ The masks are 8-bit coverage buffers built per shape and only over that shape's
 device-space bounds, so the cost is proportional to what is actually clipped:
 on a 2.9 MB, 1029-path cairo drawing it is ~5% of the rasterization time.
 
+## iOS
+
+Work in progress; the plan, decisions and status are in `docs/IOS_PORT.md`.
+What every change has to respect:
+
+- `CLOVE_IOS` (from `TargetConditionals.h`, in `src/include/utils.h`) is an
+  iPhone/iPad build and does **not** define `CLOVE_MACOSX`/`CLOVE_DESKTOP`.
+  `CLOVE_ES` is the OpenGL ES 3.0 path, `CLOVE_MOBILE` touch + OS-owned
+  lifetime. Guard iOS-only code with these, never with `__APPLE__`.
+- On iOS the window's framebuffer is SDL's own FBO, not 0: go back to the
+  screen with `graphics_bindScreen()` (`graphics_screenFramebuffer()` knows
+  which framebuffer that is), never by binding 0. `CLOVE_HIDDEN` is ignored
+  on iOS.
+- On iOS sizes and pointer positions are pixels (high-density window).
+- The game lives in `<App>.app/game/` (read-only on a device; the simulator
+  does not enforce it). `platform_init()` chdirs there.
+- Build/run: `platform/ios/build_ios.sh` (CMake, Xcode generator;
+  `--sdk iphoneos` for an unsigned device build). The iOS half of the target
+  is `platform/ios/ios.cmake`: names (`CLOVE_IOS_APP_NAME` has no spaces,
+  `CLOVE_IOS_DISPLAY_NAME` may), icon (`CLOVE_IOS_ICON`, nearest-neighbour
+  for pixel art), launch colour (a generated storyboard), signing
+  (`CLOVE_IOS_TEAM_ID`, off when empty). A game's `.cloveignore` keeps files
+  out of the app (`platform/ios/bundle_game.sh`).
+- Tests on the simulator: `platform/ios/run_tests_sim.sh --device <UDID>`.
+  `main()` calls `exit()` on iOS when the game ends (SDL's UIKit glue
+  would keep an empty app alive), but simctl hides the exit code, so the
+  runner judges by the console (`CLOVE_TEST_OK`, `ERROR:`). CI:
+  `.github/workflows/ios.yml`.
+- The app lifecycle (`src/platform/lifecycle.c`): SDL3 gives background /
+  foreground / terminate / low-memory only to event watchers, twice each on
+  iOS. In the background nothing may touch GL (a device kills the app), so
+  the main loop polls the events ten times a second (not
+  `SDL_WaitEventTimeout`, which polls every millisecond on UIKit) and audio
+  is suspended with `alcSuspendContext` (mojoAL and `src/audio/device.c`
+  stay as they are). With no audio device at all (`audio_isAvailable()`
+  false) every source is silent: it loads and never plays.
+- Touch: `src/touch.c` turns SDL's fingers into `love_touchpressed/moved/
+  released` with small stable ids, in pixels; `love.touch.*` polls.
+- SDL3's configure checks are preseeded on iOS (`platform/ios/sdl_preseed.cmake`,
+  ~4 minutes -> seconds). After an Xcode/SDK upgrade, or when SDL is
+  re-vendored, run `platform/ios/update_sdl_preseed.sh` and review the diff.
+- FH compiles for iOS as vendored (FH PR #28: no `system()` there); there is
+  no shim any more.
+
 ## Graphics backends (in progress)
 
 The OpenGL code is moving behind a C backend interface so that a Metal

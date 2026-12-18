@@ -38,6 +38,27 @@ void filesystem_free(void);
 
 const char* filesystem_getOS(void);
 const char* filesystem_getSaveDirectory(const char* company, const char* projName);
+
+/*
+ * The game's own save directory: SDL_GetPrefPath(organization, identity).
+ *
+ * The two names come from config.fh (c.organization, c.identity) and default
+ * to "CLove" / "myGame", the pair love.filesystem.getSaveDirectory() has
+ * always used when called without arguments. setSaveIdentity() records them
+ * (NULL keeps a name as it is; each must be one plain folder name);
+ * useSaveDirectory() makes that directory PhysFS's write directory and mounts
+ * it for reading, so love.filesystem.write/append/read/exists/remove work in
+ * it. On iOS the engine does that before main.fh runs, whatever config.fh
+ * says, because nowhere else is writable; on desktop only when config.fh sets
+ * an identity or organization (opt-in -- the write directory used to stay
+ * unset until setIdentity()).
+ */
+bool filesystem_setSaveIdentity(const char *organization, const char *identity);
+bool filesystem_useSaveDirectory(void);
+const char *filesystem_getSaveOrganization(void);
+const char *filesystem_getSaveIdentity(void);
+/* whether anything has set PhysFS's write directory yet */
+bool filesystem_hasWriteDirectory(void);
 int filesystem_read(char const* filename, char** output);
 int filesystem_write(const char* name, const char* data);
 int filesystem_append(const char* name, const char* data);

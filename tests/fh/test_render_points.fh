@@ -1,0 +1,50 @@
+# love.geometry.points() draws one pixel per point. Desktop GL sizes a point
+# with glPointSize (1); OpenGL ES only with gl_PointSize written by the
+# vertex shader, and without it a point's size is undefined -- it can draw
+# nothing at all. Also: a mipmapped image drawn small comes out in its own
+# colour (OpenGL ES 3.0 cannot ask a texture its size, so the mip chain is
+# built from the size the image was uploaded at).
+
+let T = {"frame": 0, "img": null};
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn is(p, r, g, b) {
+    return math_abs(p[0] - r) <= 8 && math_abs(p[1] - g) <= 8 && math_abs(p[2] - b) <= 8;
+}
+
+fn love_load() {
+    let d = love.graphics.newImageData(64, 64);
+    for (let y = 0; y < 64; y++) {
+        for (let x = 0; x < 64; x++) {
+            love.image.setPixel(d, x, y, 255, 128, 0, 255);
+        }
+    }
+    T.img = love.graphics.newImage(d);
+    love.image.setFilter(T.img, "linear", "linear");
+    love.image.setMipmapFilter(T.img, "linear", 0);
+    return T;
+}
+
+fn love_draw(s) {
+    T.frame++;
+    love.graphics.setColor(255, 255, 255);
+    love.geometry.points([40.5, 40.5, 42.5, 40.5, 60.5, 70.5]);
+
+    # 64 x 64 drawn at 8 x 8: sampled from the third mip level
+    love.graphics.draw(T.img, 100, 100, 0, 0.125, 0.125);
+
+    if (T.frame == 2) {
+        love.graphics.captureScreenshot("render_points.png");
+        let shot = love.graphics.newImage("render_points.png");
+        check(is(love.image.getPixel(shot, 40, 40), 255, 255, 255), "a point at a pixel centre lights it");
+        check(is(love.image.getPixel(shot, 42, 40), 255, 255, 255), "every point is drawn");
+        check(is(love.image.getPixel(shot, 60, 70), 255, 255, 255), "the last point too");
+        check(is(love.image.getPixel(shot, 41, 40), 0, 0, 0), "a point is one pixel");
+        check(is(love.image.getPixel(shot, 104, 104), 255, 128, 0), "a mipmapped image keeps its colour");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

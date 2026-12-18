@@ -14,6 +14,21 @@
 # include <emscripten.h>
 #endif
 
+/* On iOS the process has to enter UIApplicationMain before anything can draw.
+ * SDL_main.h does that: it renames the main() below to SDL_main() and supplies
+ * the real main(), which starts UIKit and then calls SDL_main() from inside
+ * the app's launch callback. The game loop then runs there as usual; SDL
+ * keeps UIKit alive by spinning the run loop in SDL_PollEvent(). Desktop
+ * builds keep a plain main() and never include it. */
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#include <stdlib.h>
+#include <SDL3/SDL_main.h>
+#define CLOVE_MAIN_EXITS 1
+#endif
+#endif
+
 #ifdef USE_LUA
 #include "include/lua_mainactivity.h"
 #endif
@@ -41,6 +56,25 @@ static int ends_with(char const *s, char const *suffix) {
 #include <SDL3/SDL.h>
 #include <unistd.h>
 #endif
+
+/* What main() hands back. On iOS that is the end of the process: SDL3 calls
+ * main() from inside UIKit's launch callback and, when it returns, keeps the
+ * app running with nothing in it (its own exit() is commented out, so an app
+ * can set up in main and live on in the run loop). For CLove the game is
+ * over by then -- love.event.quit(), or an error after its screen -- and the
+ * window is gone, so a live app would be a black screen the player has to
+ * swipe away, and a test on the Simulator could never tell that it ended.
+ * So the process ends here, with the game's exit code. A shipped iOS game
+ * must not offer a way to quit (App Review), which leaves this to tests and
+ * to errors. Desktop: a plain return, as always. */
+static int finish(int code) {
+#ifdef CLOVE_MAIN_EXITS
+    fflush(stdout);
+    fflush(stderr);
+    exit(code);
+#endif
+    return code;
+}
 
 #include "include/graphics.h"
 
@@ -81,14 +115,14 @@ int main(int argc, char *argv[]) {
 
     if (wantLua) {
         lua_main_activity_load(argc, argv);
-        return 0;
+        return finish(0);
     }
-    return fh_main_activity_load(argc, argv);
+    return finish(fh_main_activity_load(argc, argv));
 #elif defined(USE_LUA)
     lua_main_activity_load(argc, argv);
-    return 0;
+    return finish(0);
 #elif defined(USE_FH)
-    return fh_main_activity_load(argc, argv);
+    return finish(fh_main_activity_load(argc, argv));
 #else
     (void) argc;
     (void) argv;

@@ -11,7 +11,9 @@
 #include "../3rdparty/FH/src/fh.h"
 
 void fh_mouse_register(struct fh_program* prog);
-void fh_mouse_pressed(int x, int y, int button);
-void fh_mouse_released(int x, int y, int button);
+/* m = [x, y, button, istouch]; istouch is true when SDL synthesized the
+ * event from a finger on a touch screen. */
+void fh_mouse_pressed(int x, int y, int button, bool istouch);
+void fh_mouse_released(int x, int y, int button, bool istouch);
 void fh_mouse_wheelmoved(int y);
 #endif

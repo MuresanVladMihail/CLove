@@ -59,12 +59,27 @@ sh tests/run_tests.sh "$bin"
 sh tests/hidden/run.sh "$bin"
 (cd tests/input && CLOVE_TEST_INPUT=buttons "$bin") > "$build/input.log"
 grep CLOVE_TEST_OK "$build/input.log"
+# Touch and the app lifecycle (iOS), driven by the same fixture. The plain
+# suite above runs these tests with no events; here they get them.
+for scenario in touch:test_touch_events lifecycle:test_lifecycle_background \
+                terminate:test_lifecycle_terminate; do
+    name=${scenario%%:*}
+    dir="$build/input-$name"
+    rm -rf "$dir" && mkdir -p "$dir"
+    cp "tests/fh/${scenario#*:}.fh" "$dir/main.fh"
+    (cd "$dir" && CLOVE_TEST_INPUT="$name" "$bin") > "$dir.log"
+    grep CLOVE_TEST_OK "$dir.log"
+done
 (cd tests/audio_device && SDL_AUDIO_DRIVER=dummy CLOVE_TEST_INPUT=audio-format "$bin") > "$build/audio_device.log"
 grep CLOVE_TEST_OK "$build/audio_device.log"
 # The dummy device mixes without pause here, so sources are freed while the
 # mixer is at work; see tests/audio_free/main.fh.
 (cd tests/audio_free && SDL_AUDIO_DRIVER=dummy SDL_AUDIO_DUMMY_TIMESCALE=0 "$bin") > "$build/audio_free.log"
 grep CLOVE_TEST_OK "$build/audio_free.log"
+# No audio device at all: the game runs silent; see tests/audio_none/main.fh.
+(cd tests/audio_none && SDL_AUDIO_DRIVER=nosuchdriver "$bin") > "$build/audio_none.log" 2>&1
+grep CLOVE_TEST_OK "$build/audio_none.log"
+grep "the game runs without sound" "$build/audio_none.log"
 if [ "$(uname -s)" = Linux ]; then
     # Under Wayland, or X11 with EGL, SDL's GL context is an EGL one with no
     # GLX display behind it; GLEW used to fail there and the game crashed.

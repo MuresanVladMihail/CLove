@@ -11,14 +11,16 @@
 # through glslang (to SPIR-V) and SPIRV-Cross (to Metal's MSL) when the game
 # calls newShader. Only a Metal build needs it, so it is on for Apple by
 # default; tools/check.sh turns it on everywhere so that CI tests it on Linux,
-# Windows and macOS alike.
+# Windows and macOS alike. Not on iOS: CLove renders there with OpenGL ES 3.0
+# (CLOVE_ES), which takes the game's GLSL as it is, and the app links nothing
+# from the translator; -DCLOVE_SHADERXC=ON still builds it there.
 #
 # Both libraries are vendored unmodified (glslang 16.7.0, SPIRV-Cross
 # vulkan-sdk-1.4.370.0), without their tests; licenses/glslang and
 # licenses/SPIRV-Cross carry their notices. They are C++ and are built here
 # with their own CMake, with everything CLove does not call switched off.
 
-if(APPLE)
+if(APPLE AND NOT IOS)
     set(CLOVE_SHADERXC_DEFAULT ON)
 else()
     set(CLOVE_SHADERXC_DEFAULT OFF)
