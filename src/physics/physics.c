@@ -158,7 +158,7 @@ physics_Shape *physics_Shape_newRectangle(float x, float y, float w, float h, fl
 }
 
 physics_Shape *physics_Shape_newPolygon(const float *points, int pointCount) {
-    if (pointCount < 3 || pointCount > PHYSICS_MAX_POLYGON_VERTICES)
+    if (pointCount < PHYSICS_MIN_POLYGON_VERTICES || pointCount > PHYSICS_MAX_POLYGON_VERTICES)
         return NULL;
 
     physics_Shape *shape = shape_alloc(physics_ShapeType_polygon);
@@ -172,7 +172,7 @@ physics_Shape *physics_Shape_newPolygon(const float *points, int pointCount) {
     /* Reject degenerate input here rather than at fixture creation time, so
      * the script gets the error where the bad vertices were passed. */
     b2Hull hull = b2ComputeHull(shape->points, shape->pointCount);
-    if (hull.count < 3) {
+    if (hull.count < PHYSICS_MIN_POLYGON_VERTICES) {
         physics_Shape_release(shape);
         return NULL;
     }
@@ -408,6 +408,55 @@ void physics_Body_release(physics_Body *body) {
 /* Fixture                                                             */
 /* ------------------------------------------------------------------ */
 
+/* Chains are their own Box2D object: they have no density and are only useful
+ * on static geometry, exactly as in LÖVE. */
+static void fixture_createChain(physics_Fixture *fixture, b2BodyId bodyId,
+                                const physics_Shape *shape) {
+    b2ChainDef def = b2DefaultChainDef();
+    def.points = shape->points;
+    def.count = shape->pointCount;
+    def.isLoop = shape->loop;
+    def.userData = fixture;
+
+    fixture->kind = physics_FixtureKind_chain;
+    fixture->chainId = b2CreateChain(bodyId, &def);
+    fixture->shapeId = b2_nullShapeId;
+}
+
+/* Every other kind is one b2Shape. False when a polygon has no usable hull. */
+static bool fixture_createShape(physics_Fixture *fixture, b2BodyId bodyId,
+                                const physics_Shape *shape, float density, bool sensor) {
+    b2ShapeDef def = b2DefaultShapeDef();
+    def.density = density;
+    def.userData = fixture;
+    def.enableContactEvents = true;
+    /* Fixed for the shape's lifetime in Box2D 3, which is why it is an
+     * argument here rather than a setter afterwards. */
+    def.isSensor = sensor;
+
+    fixture->kind = physics_FixtureKind_shape;
+    fixture->chainId = b2_nullChainId;
+
+    switch (shape->type) {
+    case physics_ShapeType_circle:
+        fixture->shapeId = b2CreateCircleShape(bodyId, &def, &shape->circle);
+        break;
+    case physics_ShapeType_edge:
+        fixture->shapeId = b2CreateSegmentShape(bodyId, &def, &shape->segment);
+        break;
+    case physics_ShapeType_polygon:
+    default: {
+        b2Hull hull = b2ComputeHull(shape->points, shape->pointCount);
+        if (hull.count < PHYSICS_MIN_POLYGON_VERTICES)
+            return false;
+        b2Polygon polygon = b2MakePolygon(&hull, 0.0f);
+        fixture->shapeId = b2CreatePolygonShape(bodyId, &def, &polygon);
+        break;
+    }
+    }
+    return true;
+}
+
 physics_Fixture *physics_Fixture_new(physics_Body *body, physics_Shape *shape, float density,
                                      bool sensor) {
     if (!physics_Body_isValid(body) || !shape)
@@ -422,48 +471,10 @@ physics_Fixture *physics_Fixture_new(physics_Body *body, physics_Shape *shape, f
     fixture->refcount = 1;
 
     if (shape->type == physics_ShapeType_chain) {
-        /* Chains are their own Box2D object: they have no density and are
-         * only useful on static geometry, exactly as in LÖVE. */
-        b2ChainDef def = b2DefaultChainDef();
-        def.points = shape->points;
-        def.count = shape->pointCount;
-        def.isLoop = shape->loop;
-        def.userData = fixture;
-
-        fixture->kind = physics_FixtureKind_chain;
-        fixture->chainId = b2CreateChain(body->id, &def);
-        fixture->shapeId = b2_nullShapeId;
-    } else {
-        b2ShapeDef def = b2DefaultShapeDef();
-        def.density = density;
-        def.userData = fixture;
-        def.enableContactEvents = true;
-        /* Fixed for the shape's lifetime in Box2D 3, which is why it is an
-         * argument here rather than a setter afterwards. */
-        def.isSensor = sensor;
-
-        fixture->kind = physics_FixtureKind_shape;
-        fixture->chainId = b2_nullChainId;
-
-        switch (shape->type) {
-        case physics_ShapeType_circle:
-            fixture->shapeId = b2CreateCircleShape(body->id, &def, &shape->circle);
-            break;
-        case physics_ShapeType_edge:
-            fixture->shapeId = b2CreateSegmentShape(body->id, &def, &shape->segment);
-            break;
-        case physics_ShapeType_polygon:
-        default: {
-            b2Hull hull = b2ComputeHull(shape->points, shape->pointCount);
-            if (hull.count < 3) {
-                free(fixture);
-                return NULL;
-            }
-            b2Polygon polygon = b2MakePolygon(&hull, 0.0f);
-            fixture->shapeId = b2CreatePolygonShape(body->id, &def, &polygon);
-            break;
-        }
-        }
+        fixture_createChain(fixture, body->id, shape);
+    } else if (!fixture_createShape(fixture, body->id, shape, density, sensor)) {
+        free(fixture);
+        return NULL;
     }
 
     fixture->body = body;

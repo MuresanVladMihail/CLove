@@ -493,11 +493,12 @@ static int fn_love_physics_newFixture(struct fh_program *prog,
     /* CLove's fourth argument: Box2D 3 decides whether a shape is a sensor
      * when it is created, so this is the only place it can be asked for --
      * fixture:setSensor() can only confirm what the fixture already is. */
+    enum { SENSOR_ARG = 3 };
     bool sensor = false;
-    if (n_args > 3 && !fh_is_null(&args[3])) {
-        if (!fh_is_bool(&args[3]))
-            return type_error(prog, 3, "boolean (sensor)");
-        sensor = fh_get_bool(&args[3]);
+    if (n_args > SENSOR_ARG && !fh_is_null(&args[SENSOR_ARG])) {
+        if (!fh_is_bool(&args[SENSOR_ARG]))
+            return type_error(prog, SENSOR_ARG, "boolean (sensor)");
+        sensor = fh_get_bool(&args[SENSOR_ARG]);
     }
     if (sensor && shape->type == physics_ShapeType_chain)
         return fh_set_error(prog, "A chain shape cannot be a sensor in Box2D 3");

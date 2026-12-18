@@ -78,6 +78,8 @@ typedef enum {
 /* Box2D's polygon vertex ceiling (B2_MAX_POLYGON_VERTICES), the same limit
  * LÖVE documents for love.physics.newPolygonShape. */
 #define PHYSICS_MAX_POLYGON_VERTICES B2_MAX_POLYGON_VERTICES
+/* A polygon needs three vertices that are not all on one line. */
+#define PHYSICS_MIN_POLYGON_VERTICES 3
 
 typedef struct physics_Shape {
     int refcount;
