@@ -69,10 +69,6 @@
 #include "../backend.h"
 #include "shaderxc.h"
 
-/* While sections are still stubs, some of their static functions have no
- * caller yet. The lead removes this once every section is in. */
-#pragma clang diagnostic ignored "-Wunused-function"
-
 /* ==== SECTION 1: declarations, shared by every section ======================================== */
 
 /* Owned by the lead. A worker who needs a change here asks for it. */
@@ -134,10 +130,6 @@ enum {
  * after the seven clove_gfx_blend values, so a blend fits in 3 bits. */
 #define METAL_BLEND_INITIAL 7
 #define METAL_BLEND_STATES 8
-
-/* metal_pipeline_key.layout: no vertex input (none used yet; reserved for an
- * internal full-screen pass that generates its vertices). */
-#define METAL_LAYOUT_NONE 2
 
 /* Colour formats a pipeline can target. */
 typedef enum {
@@ -218,7 +210,7 @@ int64_t clove_gfx_metal_stat(const char *name);
 /* ---- the pipeline key (section 7 builds and reads it) ------------------------ */
 
 typedef struct {
-    uint8_t layout;       /* clove_gfx_layout, or METAL_LAYOUT_NONE */
+    uint8_t layout;       /* clove_gfx_layout */
     uint8_t blend;        /* clove_gfx_blend, or METAL_BLEND_INITIAL */
     uint8_t color_mask;   /* bit 0 red, 1 green, 2 blue, 3 alpha */
     uint8_t color_format; /* metal_color_format */
@@ -241,10 +233,6 @@ static void metal_log(const char *fmt, ...)
 
 /* CLOVE_GFX_DEBUG=1: pipeline builds, cache misses, write paths are logged. */
 static bool metal_debug(void);
-
-/* The stubs' and unfinished paths' message: "metal: <what> is not
- * implemented", logged once per distinct `what` (a function name). */
-static void metal_not_implemented(const char *what);
 
 /* ---- the 33 table functions ---------------------------------------------- */
 /* Each is the backend.h entry of the same name, with that contract; the table
@@ -516,7 +504,6 @@ struct clove_gfx_texture {
     int mip_levels;              /* 1 without mipmaps */
     __strong id<MTLTexture> mtl; /* the current backing */
     __strong id<MTLSamplerState> sampler;
-    clove_gfx_sampler sampler_desc;
     uint64_t last_used;  /* serial of the last frame whose GPU work touched the backing */
     clove_gfx_rect used; /* texels touched this frame (valid while used_serial is current) */
     uint64_t used_serial;
@@ -685,7 +672,6 @@ typedef struct {
     clove_gfx_shader *shader;                      /* instead of the current shader */
     const metal_pipeline_key *key;                 /* instead of metal_state_pipeline_key() */
     __strong id<MTLDepthStencilState> depth_state; /* instead of the current one */
-    bool full_viewport; /* the whole target, as glClear ignores the viewport */
 } metal_draw_override;
 
 /* The one draw path (section 9): metal_api_draw is
@@ -777,9 +763,6 @@ static metal_globals metal_g;
 
 /* ---- logging and counters ------------------------------------------------- */
 
-/* Distinct "not implemented" messages remembered, so each is logged once. */
-#define METAL_NOT_IMPLEMENTED_MAX 64
-
 static void metal_log(const char *fmt, ...) {
     va_list args;
     va_start(args, fmt);
@@ -796,20 +779,6 @@ static bool metal_debug(void) {
         cached = v && v[0] == '1';
     }
     return cached == 1;
-}
-
-static void metal_not_implemented(const char *what) {
-    static const char *seen[METAL_NOT_IMPLEMENTED_MAX];
-    static int count;
-    for (int i = 0; i < count; i++) {
-        if (seen[i] == what || strcmp(seen[i], what) == 0) {
-            return;
-        }
-    }
-    if (count < METAL_NOT_IMPLEMENTED_MAX) {
-        seen[count++] = what;
-    }
-    metal_log("%s is not implemented", what);
 }
 
 /* One counter of clove_gfx_metal_stat(): its name and where it is. */
@@ -3558,7 +3527,7 @@ static void metal_clear_quad(uint32_t flags, const float rgba[4], float depth,
     key.color_mask = flags & CLOVE_GFX_CLEAR_COLOR ? metal_st.mask : 0;
     metal_draw_override o = {
         metal_shader_internal(METAL_SHADER_CLEAR), &key,
-        metal_depth_state_get(clear_depth, clear_depth, CLOVE_GFX_COMPARE_ALWAYS, t), true};
+        metal_depth_state_get(clear_depth, clear_depth, CLOVE_GFX_COMPARE_ALWAYS, t)};
     int draws = metal_g.stats.frame.draws;
     metal_st.clearing = true;
     metal_draw_encode(&draw, &o);
@@ -4183,8 +4152,8 @@ static void metal_api_shader_texture(clove_gfx_shader *shader, int slot,
  *      metal_state_pipeline_key(draw->layout, target)); nil: skipped.
  *   3. encoder = metal_pass_render(); nil: skipped.
  *   4. Viewport and scissor: metal_state_apply(); false (empty scissor or
- *      viewport): skipped. A clear's quad (override->full_viewport) gets the
- *      whole target as viewport from section 7, which draws it.
+ *      viewport): skipped. A clear's quad gets the whole target as viewport
+ *      from section 7, which draws it.
  *   5. Depth state: override's, else metal_state_depth_state(target).
  *   6. Vertices: metal_buffer_binding() at [[buffer(0)]], offset +
  *      draw->vertex_offset (setVertexBufferOffset when only the offset
