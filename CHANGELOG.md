@@ -1,5 +1,15 @@
 version 0.8.0 not yet released
 ========================
+* changed: stb_image, the image decoder, is v2.34 (November 2026), and
+	stb_image_write v1.19; they were v2.06 (2015) and v1.02 (2016). Both are
+	vendored unmodified, as stb_vorbis is: the old copies were upstream plus
+	a trailing blank line each. In between come many fixes for crafted or
+	broken files, overflow-checked allocations, "security errors" in 2.28
+	among them. stb_image keeps its error message per thread now, so
+	love.asset's worker threads, decoding at the same time, no longer all
+	write one global. Every image in the repository (91 PNG, 22 JPEG) decodes
+	to the same bytes as before. src/include/stb_image.c is upstream's
+	stb_image.h under the name CLove includes it by.
 * removed: src/3rdparty/Chipmunk2D (6.0.0) and src/3rdparty/zlib (1.2.10),
 	and their files in licenses/. Neither was built: CMakeLists.txt only
 	had them in a comment, "kept for reference", since Box2D replaced
