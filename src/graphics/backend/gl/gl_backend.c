@@ -255,6 +255,9 @@ typedef struct {
     clove_gfx_texture *white; /* 1x1 opaque white (section 7) */
     gl_stream stream[2];      /* by clove_gfx_buffer_kind (section 6) */
     clove_gfx_shader *shader; /* shader_use's (section 9) */
+    /* Between begin_frame() and end_frame(): section 5 sets and clears it,
+     * stream_alloc() (section 6) answers NULL outside a frame. */
+    bool in_frame;
 } gl_globals;
 
 static gl_globals gl;
@@ -447,6 +450,11 @@ static void gl_set_builtins(const clove_gfx_shader *shader, const clove_gfx_buil
  * white texture where nothing is set (spec 5.14), then slot 0 = the draw's
  * texture, and leaves GL_TEXTURE0 active. */
 static void gl_bind_slots(const clove_gfx_shader *shader, clove_gfx_texture *texture);
+/* texture_free() (section 7) calls it before it frees `texture`: every
+ * shader slot that holds it is cleared and samples the white texture from
+ * then on, as the Metal backend does (docs 5.14), so no slot ever points at
+ * a freed texture. Section 9. */
+static void gl_shader_forget_texture(const clove_gfx_texture *texture);
 
 /* ==== END SECTION 1 =========================================================================== */
 
