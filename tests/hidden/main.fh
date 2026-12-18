@@ -249,7 +249,11 @@ fn compare_shots() {
     }
     check(math.abs(areaA - areaB) <= 4 * 255, "the circle covers " + tostring(areaA / 255) +
           " pixels hidden and " + tostring(areaB / 255) + " on screen");
-    check((smoothed(a) > 0) == (smoothed(b) > 0), "one frame has smoothed edges and the other not");
+    # HIDDEN_B_UNRESOLVED: B is a visible frame from a driver that reports
+    # samples but never resolves them (WGL on Mesa), so only A may be smoothed.
+    if (os_getenv("HIDDEN_B_UNRESOLVED") == null) {
+        check((smoothed(a) > 0) == (smoothed(b) > 0), "one frame has smoothed edges and the other not");
+    }
     println("HIDDEN_COMPARE_OK " + tostring(edge));
     love.event.quit();
 }

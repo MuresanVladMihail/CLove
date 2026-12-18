@@ -79,8 +79,14 @@ screen_of() {
 
 # compare a b: two pictures of the scene that are not the same file; $edge is
 # how many pixels of a smoothed edge differ.
+# cmp is not everywhere (MSYS2 on the Windows runner has no diffutils);
+# cksum is in coreutils.
+same_file() {
+    [ "$(cksum < "$1")" = "$(cksum < "$2")" ]
+}
+
 compare() {
-    hidden 60 compare compare HIDDEN_OUT="$out" HIDDEN_A="$1" HIDDEN_B="$2" ||
+    hidden 60 compare compare HIDDEN_OUT="$out" HIDDEN_A="$1" HIDDEN_B="$2" ${3:+"$3"} ||
         fail "$1 and $2 are not the same scene" compare
     edge=$(sed -n 's/^HIDDEN_COMPARE_OK \([0-9]*\).*/\1/p' "$out/compare.log")
 }
@@ -112,7 +118,7 @@ fi
 hidden 60 verify verify HIDDEN_OUT="$out" HIDDEN_SAMPLES="$samples" || fail "the pictures are wrong" verify
 grep -q CLOVE_TEST_OK "$out/verify.log" || fail "verify did not finish" verify
 apart="byte for byte"
-if ! cmp -s "$out/scene.png" "$out/scene-offscreen.png"; then
+if ! same_file "$out/scene.png" "$out/scene-offscreen.png"; then
     compare scene.png scene-offscreen.png
     apart="but for $edge pixels of a smoothed edge"
 fi
@@ -154,12 +160,17 @@ fi
 if [ "${CLOVE_CHECK_VISIBLE:-0}" = 1 ] || [ "${GITHUB_ACTIONS:-}" = true ]; then
     bounded 60 env CLOVE_HIDDEN=0 HIDDEN_PHASE=scene CLOVE_SCREENSHOT="$out/visible.png" \
         CLOVE_SCREENSHOT_FRAME=5 "$bin" > "$out/visible.log" 2>&1 || fail "visible scene failed" visible
-    if cmp -s "$out/scene.png" "$out/visible.png"; then
+    if same_file "$out/scene.png" "$out/visible.png"; then
         echo "The hidden frame is the visible one, byte for byte"
     elif [ "$screen" = "$own" ] && { [ "$(uname -s)" = Darwin ] || [ "$(uname -s)" = Linux ]; }; then
         fail "drawn in the window's own framebuffer, the hidden frame must be the visible one" scene
     else
-        compare scene.png visible.png
+        # WGL with Mesa's llvmpipe (the Windows runner) reports the visible
+        # window's samples but never resolves them, so its edges are hard
+        # while the hidden frame, drawn offscreen with a resolve, is smoothed.
+        unresolved=
+        case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) unresolved=HIDDEN_B_UNRESOLVED=1 ;; esac
+        compare scene.png visible.png "$unresolved"
         echo "The hidden frame is the visible one, but for $edge pixels of a smoothed edge"
     fi
     if [ "$(uname -s)" = Darwin ]; then
