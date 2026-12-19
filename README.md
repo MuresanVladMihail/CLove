@@ -23,6 +23,26 @@ The optional desktop renderer loads GLB models and the C engine runs Box3D.
 [Follow a repair in pictures](docs/shift/README.md) ·
 [3D development guide](.agents/skills/clove-3d/SKILL.md)
 
+## Stuck in the Box
+
+<p align="center">
+  <img src="opt/data/stuck-in-the-box.gif?raw=true" width="640" alt="A courier fighting a crowd of zombies in box 12 of Stuck in the Box">
+</p>
+
+*Box 12, played by the game's own bot, captured in CLove on a Mac.* A
+single-screen arcade game in development: a courier sealed inside a shipping
+box full of zombies. Each box states a goal, and every run is drawn from its
+own seed. The whole game, its bot included, is written in FH; its menus and
+banners move on CLove's tweens, and it plays with keys, mouse, touch or a
+gamepad.
+
+<p align="center">
+  <img src="opt/data/stuck-in-the-box-desert.png?raw=true" width="32%" alt="Box 4 in the desert, on sandstone tiles">
+  <img src="opt/data/stuck-in-the-box-ship.png?raw=true" width="32%" alt="Box 8 on a ship that leans with the sea">
+  <img src="opt/data/stuck-in-the-box-space.png?raw=true" width="32%" alt="A box in deep space, with Earth below">
+</p>
+<p align="center"><sub>The desert, a ship at sea and deep space: each world has its own tile set.</sub></p>
+
 ## 2D examples and scripting
 
 The bundled FH interpreter (vendored under `src/3rdparty/FH`) ships with a
