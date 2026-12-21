@@ -1,5 +1,10 @@
 version 0.8.0 not yet released
 ========================
+* added: a game may stand upright on iOS. config.fh's c.orientation is
+	"landscape" (default, as before), "portrait" or "any"; build_ios.sh reads
+	it for the app's Info.plist, or takes --orientation. When the picture
+	turns, love_resize gets the new size and love.window.getSafeArea() the
+	new edges. No effect on desktop, where a wrong name is an error too.
 * added: love.system.share(path[, x, y, w, h]), the iOS share sheet for a
 	picture or a video the game wrote. The rectangle is the button it belongs
 	to, where an iPad's popover points. build_ios.sh --photos-text gives the

@@ -1,0 +1,4 @@
+# config.fh of tests/fh/xfail_config_orientation.fh: not an orientation.
+fn love_config(c) {
+    c.orientation = "upright";
+}

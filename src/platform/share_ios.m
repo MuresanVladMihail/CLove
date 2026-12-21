@@ -7,21 +7,13 @@
 #   under the terms of the MIT license. See LICENSE.md for details.
 */
 /* The share sheet on iOS (platform/ios/ios.cmake adds this file, with ARC). */
-#import <UIKit/UIKit.h>
+#import "ios_window.h"
 
 #include <stdio.h>
 
 #include "../3rdparty/SDL3/include/SDL3/SDL.h"
 #include "../include/graphics.h"
 #include "share.h"
-
-/* SDL's view controller, the one that shows the game. */
-static UIViewController *game_controller(void) {
-    SDL_PropertiesID properties = SDL_GetWindowProperties(graphics_getWindow());
-    UIWindow *window = (__bridge UIWindow *)SDL_GetPointerProperty(
-        properties, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, NULL);
-    return window.rootViewController;
-}
 
 /* On an iPad the sheet is a popover, which must know what it belongs to: iOS
  * ends the app otherwise. On an iPhone there is no popover to anchor (nil). */
@@ -52,16 +44,30 @@ static void leave_out_photos(UIActivityViewController *sheet) {
          "library (build_ios.sh --photos-text)");
 }
 
+/* The sheet that is up or on its way: UIKit shows it a moment after it is
+ * asked to, and says presentedViewController only then. Weak, so one that
+ * never came does not block the next. */
+static __weak UIActivityViewController *current;
+
 bool share_iosPresent(const char *file, const share_Anchor *anchor) {
     @autoreleasepool {
-        UIViewController *game = game_controller();
-        if (!game || game.presentedViewController) {
+        UIViewController *game = ios_gameController();
+        if (!game || current || game.presentedViewController) {
             return false;
         }
         NSURL *url = [NSURL fileURLWithPath:@(file)];
         UIActivityViewController *sheet =
             [[UIActivityViewController alloc] initWithActivityItems:@[ url ]
                                               applicationActivities:nil];
+        sheet.completionWithItemsHandler =
+            ^(UIActivityType type, BOOL completed, NSArray *items, NSError *error) {
+              (void)type;
+              (void)completed;
+              (void)items;
+              (void)error;
+              current = nil;
+            };
+        current = sheet;
         leave_out_photos(sheet);
         anchor_popover(sheet.popoverPresentationController, game.view, anchor);
         [game presentViewController:sheet animated:YES completion:nil];

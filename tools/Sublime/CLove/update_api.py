@@ -138,6 +138,7 @@ CONFIG_KEYS = [
     ('version', '"${1:0.0.0}"', 'string -- expected CLove version'),
     ('identity', '"${1:mygame}"', 'string -- save directory folder name'),
     ('organization', '"${1:MyStudio}"', 'string -- save directory parent folder'),
+    ('orientation', '"${1:landscape}"', 'string -- iOS: landscape, portrait or any'),
     ('audio_category', '"${1:mix}"', 'string -- iOS audio session: mix, solo, ambient or soloambient'),
 ]
 

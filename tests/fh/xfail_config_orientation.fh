@@ -1,0 +1,8 @@
+# config.fh's c.orientation takes "landscape", "portrait" or "any".
+# tests/fh/configs/xfail_config_orientation.fh names another: a script error
+# on every platform, so a typo shows up on desktop and not only on a phone.
+fn love_load() {
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}

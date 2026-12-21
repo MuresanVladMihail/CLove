@@ -79,6 +79,12 @@ jobs:
           tests/ios_3d/run.sh --device "${{ steps.sim.outputs.udid }}" \
               --build-dir build-ios-3d --out ios-artifacts/scene3d
 
+      # An upright app, one that turns, and the share sheet over both.
+      - name: Portrait, rotation and the share sheet on the simulator
+        run: |
+          tests/ios_mobile/run.sh --device "${{ steps.sim.outputs.udid }}" \
+              --build-dir build-ios-mobile --out ios-artifacts/mobile
+
       - name: Demo screenshot
         run: |
           platform/ios/build_ios.sh --device "${{ steps.sim.outputs.udid }}" --bundle-id org.clove.ci

@@ -507,6 +507,17 @@
       "details": "string -- save directory parent folder"
     },
     {
+      "trigger": "orientation",
+      "contents": "c.orientation = \"${1:landscape}\";$0",
+      "annotation": "config.fh",
+      "kind": [
+        "variable",
+        "k",
+        "CLove config"
+      ],
+      "details": "string -- iOS: landscape, portrait or any"
+    },
+    {
       "trigger": "audio_category",
       "contents": "c.audio_category = \"${1:mix}\";$0",
       "annotation": "config.fh",

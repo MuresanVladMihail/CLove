@@ -104,6 +104,8 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_lifecycle_terminate` | with `CLOVE_TEST_INPUT=terminate`, `love_quit` is told once and cannot veto the OS |
 | `test_save_directory` | `getSaveDirectory()` with no arguments, a save round trip, and a missing save read as a catchable error |
 | `test_audio_session`, `test_audio_session_mix`, `test_audio_session_solo`, `test_audio_session_ambient`, `test_audio_session_soloambient` | on iOS, the audio session the engine ended with, read back from `AVAudioSession`: with no `config.fh` choice, and with `"mix"` named, it is Playback mixed with other audio and not ducking it, which Silent mode does not mute (it was Ambient: no sound at all in Silent mode); `"solo"`, `"ambient"` and `"soloambient"` get theirs. `test_audio_session` also checks that the device plays on after the session changes. On desktop they only run |
+| `test_config_orientation` | `c.orientation = "portrait"` changes nothing on desktop, nor in an iOS app whose Info.plist allows landscape only, which says so on the console |
+| `xfail_config_orientation` | a `c.orientation` that is not `"landscape"`, `"portrait"` or `"any"` is a script error on every platform |
 | `xfail_config_audio_category` | a `c.audio_category` that is not `"mix"`, `"solo"`, `"ambient"` or `"soloambient"` is a script error, on every platform |
 | `test_save_identity` | with a `config.fh` naming `c.organization` / `c.identity`, `getSaveDirectory()` with no arguments is that directory, where `love.filesystem.write()` puts the file |
 | `test_window_safearea` | `love.window.getSafeArea()` is inside the window, and the whole window on desktop |

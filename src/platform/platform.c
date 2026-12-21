@@ -19,14 +19,20 @@
 /* The folder inside the .app that holds main.fh. CMake copies the game named
  * by CLOVE_IOS_GAME_DIR there (platform/ios/demo by default). */
 #define CLOVE_IOS_GAME_FOLDER "game"
+
+/* Room for all four of SDL_HINT_ORIENTATIONS' names. */
+enum { ORIENTATIONS_SIZE = 128 };
 #endif
 
 #ifdef CLOVE_IOS
 /* Before SDL makes the window. */
 static void ios_setHints(void) {
-    /* Must be set before the window exists. Info.plist says the same; the
-     * hint is what SDL's view controller actually asks. */
-    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    /* Must be set before the window exists, which SDL makes tall or wide by
+     * it. What the app was built to allow (build_ios.sh --orientation);
+     * config.fh's c.orientation may narrow it later. */
+    char orientations[ORIENTATIONS_SIZE];
+    platform_iosPlistOrientations(orientations, sizeof(orientations));
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, orientations);
 
     /* The audio session config.fh does not choose: "mix", Playback mixed
      * with other audio, so the game is heard with Silent mode on and the
@@ -77,6 +83,49 @@ void platform_init(int argc, char **argv) {
     ios_setHints();
     ios_enterGame();
 #endif
+}
+
+/* Each name config.fh's c.orientation may take, as SDL_HINT_ORIENTATIONS. SDL
+ * leaves PortraitUpsideDown out on an iPhone. */
+static const struct {
+    const char *name;
+    const char *hint;
+} orientations[] = {
+    {"landscape", "LandscapeLeft LandscapeRight"},
+    {"portrait", "Portrait PortraitUpsideDown"},
+    {"any", "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown"},
+};
+
+#ifdef CLOVE_IOS
+/* An app can only narrow what its Info.plist allows. */
+static void ios_checkOrientation(const char *name) {
+    char allowed[ORIENTATIONS_SIZE];
+    platform_iosPlistOrientations(allowed, sizeof(allowed));
+    bool landscape = SDL_strstr(allowed, "Landscape") != NULL;
+    bool portrait = SDL_strstr(allowed, "Portrait") != NULL;
+    bool wants_landscape = SDL_strcmp(name, "portrait") != 0;
+    bool wants_portrait = SDL_strcmp(name, "landscape") != 0;
+    if ((wants_landscape && !landscape) || (wants_portrait && !portrait)) {
+        printf("CLove: c.orientation is \"%s\", but the app's Info.plist allows only %s "
+               "(build_ios.sh --orientation)\n",
+               name, allowed);
+    }
+}
+#endif
+
+bool platform_setOrientation(const char *name) {
+    for (size_t i = 0; i < SDL_arraysize(orientations); i++) {
+        if (SDL_strcmp(name, orientations[i].name) != 0) {
+            continue;
+        }
+#ifdef CLOVE_IOS
+        ios_checkOrientation(name);
+        SDL_SetHint(SDL_HINT_ORIENTATIONS, orientations[i].hint);
+        platform_iosOrientationsChanged();
+#endif
+        return true;
+    }
+    return false;
 }
 
 /* Each name config.fh's c.audio_category may take: the value of

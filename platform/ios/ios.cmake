@@ -70,6 +70,31 @@ if(CLOVE_IOS_FILES)
 endif()
 
 # ----------------------------------------------------------------------------
+# The ways the picture may stand. An iPhone has no upside-down portrait: a
+# player answers a call with the phone the right way up (SDL says so too).
+# ----------------------------------------------------------------------------
+set(clove_landscape LandscapeLeft LandscapeRight)
+if(CLOVE_IOS_ORIENTATION STREQUAL "landscape")
+    set(clove_phone ${clove_landscape})
+    set(clove_pad ${clove_landscape})
+elseif(CLOVE_IOS_ORIENTATION STREQUAL "portrait")
+    set(clove_phone Portrait)
+    set(clove_pad Portrait PortraitUpsideDown)
+else() # any
+    set(clove_phone Portrait ${clove_landscape})
+    set(clove_pad Portrait PortraitUpsideDown ${clove_landscape})
+endif()
+function(clove_ios_orientations out)
+    set(entries "")
+    foreach(name ${ARGN})
+        string(APPEND entries "		<string>UIInterfaceOrientation${name}</string>\n")
+    endforeach()
+    set(${out} "<array>\n${entries}	</array>" PARENT_SCOPE)
+endfunction()
+clove_ios_orientations(CLOVE_IOS_PLIST_ORIENTATIONS_PHONE ${clove_phone})
+clove_ios_orientations(CLOVE_IOS_PLIST_ORIENTATIONS_PAD ${clove_pad})
+
+# ----------------------------------------------------------------------------
 # The photo library. "Save Image" in the share sheet (love.system.share())
 # asks the player once, with this text; iOS ends an app that has none, so
 # without it the sheet leaves the entry out (src/platform/share_ios.m).
@@ -207,13 +232,15 @@ set_source_files_properties("${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOARD
 #   (platform_audioOpened, platform.c);
 # - haptics_ios.m is love.haptics;
 # - motion_ios.m is the sensor of love.motion;
-# - share_ios.m is love.system.share().
+# - share_ios.m is love.system.share();
+# - ios_window.m is SDL's view controller and the ways it may turn.
 # SDL3-static links AVFoundation already; named here because CLove uses it too.
 # The files written for ARC say so; audio_session.m keeps nothing.
 set(CLOVE_IOS_ARC_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/haptics_ios.m"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/motion_ios.m"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/share_ios.m")
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/share_ios.m"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/ios_window.m")
 set_source_files_properties(${CLOVE_IOS_ARC_SOURCES} PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 target_sources(clove PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/audio_session.m" ${CLOVE_IOS_ARC_SOURCES})
