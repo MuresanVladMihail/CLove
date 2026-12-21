@@ -70,7 +70,7 @@ makes one.
 
 - The `clove` target becomes `MACOSX_BUNDLE`; `OUTPUT_NAME` is
   `CLOVE_IOS_APP_NAME` (default `CLove`).
-- `platform/ios/Info.plist.in`: landscape only, `UIRequiresFullScreen`,
+- `platform/ios/Info.plist.in`: landscape by default (2.15), `UIRequiresFullScreen`,
   status bar hidden, a generated `LaunchScreen.storyboard` in the launch
   colour (without a launch screen iOS runs the app letterboxed; the empty
   `UILaunchScreen` dict of the spike rendered black), device family iPhone +
@@ -302,8 +302,77 @@ gone. FH's networking (ENet) compiles for iOS too.
 | `love.touch.getTouches()`, `love.touch.getPosition(id)` | **done** | polling, section 2.7 |
 | mouse callbacks' `m[3]` = `istouch` | **done** | section 2.7 |
 | `love_visible(bool)`, `love_lowmemory()` | **done** | section 2.6 |
+| `love.haptics.*` | **done** | section 2.12 |
+| `love.motion.*` | **done** | section 2.13 |
+| `love.system.share(path[, x, y, w, h])` | **done** | section 2.14 |
+| config.fh `c.orientation` | **done** | section 2.15 |
 | `love.window.setMode/setFullscreen/setPosition/...` | done | harmless no-ops on iOS |
 | `love.event.quit()` | works | ends the app (tests use it); a shipped game must not offer "quit" on iOS (App Review) |
+
+### 2.12 Haptics
+
+`love.haptics` (`src/platform/haptics_ios.m`): single taps are UIKit's
+feedback generators, a rubbing texture is one looping 30 s Core Haptics event
+whose strength and sharpness are changed as it plays. A generator is made at
+its first use, prepared again after each tap and whenever a finger lands. The
+engine plays haptics only, so it stays out of the audio session, and is
+stopped on the way to the background. If Core Haptics stops it for another
+reason, `updateTexture()` answers false and `startTexture()` starts again.
+
+`isSupported()` is Core Haptics' `supportsHaptics`: false on every iPad and in
+the Simulator. `CLOVE_IOS_HAPTICS=1` says true, which runs the code there.
+
+iOS gives an app no way to read the *System Haptics* switch. The generators
+follow it by themselves; Apple does not document whether Core Haptics does.
+**Only an iPhone can say:** what each tap and the texture feel like, whether
+they come in time with the picture, and what the switch does to the texture.
+
+### 2.13 Tilt
+
+`love.motion` (`src/platform/motion_ios.m`, the arithmetic in `tilt.c`): Core
+Motion's `deviceMotion.gravity` at 60 Hz, turned into the picture's axes by the
+interface orientation, minus the resting pose, smoothed over 0.12 s. The sensor
+runs only between `start()` and `stop()` and not in the background.
+
+`CMMotionManager` shows no permission prompt and needs no
+`NSMotionUsageDescription`: that key belongs to the activity and step APIs
+(`CMMotionActivityManager`, `CMPedometer`), which CLove does not link to.
+
+The Simulator has no sensor. **Only an iPhone can say:** that right edge down
+is `x` above 0 in both landscapes and upright, and that the smoothing feels
+attached. `CLOVE_TILT=x,y` stands in for the sensor everywhere.
+
+### 2.14 Sharing a file
+
+`love.system.share(path[, x, y, w, h])` (`src/platform/share_ios.m`) presents
+`UIActivityViewController` over SDL's view controller. The file is looked for
+in the save directory, then in Documents. On an iPad the sheet is a popover:
+iOS ends an app that gives it no anchor, so without a rectangle it stands in
+the middle, without an arrow.
+
+"Save Image" needs `NSPhotoLibraryAddUsageDescription`, and iOS ends an app
+that lacks it when the player taps the entry. `build_ios.sh --photos-text`
+writes the key (in one language); without it the entry is left out.
+
+### 2.15 Upright games
+
+`c.orientation` in `config.fh` is `"landscape"` (default), `"portrait"` or
+`"any"`. iOS wants it in two places: the app's Info.plist, which
+`build_ios.sh` fills from the same line of `config.fh` (or `--orientation`),
+and SDL's hint, which `platform_init()` sets from the Info.plist before the
+window exists, so an upright app starts upright. `config.fh` runs after that
+and can only narrow what the Info.plist allows; asking for more prints a line
+on the console. When it turns the picture, `love_load` may still see the old
+size: the new one comes with `love_resize`, as for any turn. An iPhone has no
+upside-down portrait, an iPad has.
+
+`tests/ios_mobile/run.sh` checks an upright app, one that turns, and the share
+sheet over both, in the Simulator.
+
+On an iPad with windowed apps on (iPadOS 26.2, iPad Pro 11-inch Simulator)
+the app is not full screen in spite of `UIRequiresFullScreen`: the system
+shows it scaled in a window, and its window buttons lie over the top left
+corner, which `getSafeArea()` does not leave out. Keep that corner free.
 
 ---
 
