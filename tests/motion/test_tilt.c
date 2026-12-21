@@ -61,14 +61,17 @@ static void test_poses(void) {
 }
 
 static void test_smoothing(void) {
-    const double frame = 1.0 / 60.0;
+    enum { FRAMES = 60 }; /* a second of them */
+    const double frame = 1.0 / FRAMES;
+    const double nearly_there = 0.99;
+    const double halfway = 0.5;
     const tilt_Vec flat = {0, 0, -1};
     const tilt_Vec side = {1, 0, 0};
     tilt_Filter filter = {0};
     tilt_step(&filter, flat, 0.0);
 
     double before = 0.0;
-    for (int i = 0; i < 60; i++) {
+    for (int i = 0; i < FRAMES; i++) {
         tilt_step(&filter, side, frame);
         if (filter.x <= before || filter.x > 1.0) {
             printf("test_tilt: frame %d: %f after %f\n", i, filter.x, before);
@@ -76,7 +79,7 @@ static void test_smoothing(void) {
         }
         before = filter.x;
     }
-    if (before < 0.99) {
+    if (before < nearly_there) {
         printf("test_tilt: only %f of the way after a second\n", before);
         exit(EXIT_FAILURE);
     }
@@ -84,7 +87,7 @@ static void test_smoothing(void) {
     /* A new rest: the light eases back instead of jumping. */
     tilt_newRest(&filter);
     tilt_step(&filter, side, frame);
-    if (filter.x < 0.5 || filter.x >= before) {
+    if (filter.x < halfway || filter.x >= before) {
         printf("test_tilt: a new rest jumped from %f to %f\n", before, filter.x);
         exit(EXIT_FAILURE);
     }

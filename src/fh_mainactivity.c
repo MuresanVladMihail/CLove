@@ -189,6 +189,22 @@ static void lowmemory_callback(void) {
     fh_collect_garbage(loopData.prog);
 }
 
+/* Off the screen: everything that runs by itself rests until the return. */
+static void enter_background(void) {
+#ifdef CLOVE_ES
+    /* Drain what the last frame sent before iOS takes the GPU
+     * away: a device kills an app that has GL work in flight, or
+     * issues any, in the background. */
+    if (graphics_getWindow()) {
+        graphics_finish();
+    }
+#endif
+    audio_suspend();
+    motion_suspend();
+    touch_releaseAll();
+    visible_callback(false);
+}
+
 /* The app's lifecycle as the OS reports it (src/platform/lifecycle.c). On
  * iOS this runs inside the UIKit callback that announced the change, so the
  * game reacts in the time iOS allows for it. The order a script sees:
@@ -205,18 +221,7 @@ static void lifecycle_callback(lifecycle_Event event) {
         set_focus(false);
         break;
     case LIFECYCLE_DID_ENTER_BACKGROUND:
-#ifdef CLOVE_ES
-        /* Drain what the last frame sent before iOS takes the GPU
-         * away: a device kills an app that has GL work in flight, or
-         * issues any, in the background. */
-        if (graphics_getWindow()) {
-            graphics_finish();
-        }
-#endif
-        audio_suspend();
-        motion_suspend();
-        touch_releaseAll();
-        visible_callback(false);
+        enter_background();
         break;
     case LIFECYCLE_WILL_ENTER_FOREGROUND:
         audio_resume();
