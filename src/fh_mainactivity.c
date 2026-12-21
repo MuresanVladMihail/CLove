@@ -479,7 +479,8 @@ static void handle_mouse_button(const SDL_MouseButtonEvent *button, bool down) {
     int y = (int)(button->y * pointer_scale());
     int btn = button->button;
     int ui_btn = ui_button_map[btn & UI_MAP_MASK];
-    bool istouch = button->which == SDL_TOUCH_MOUSEID;
+    /* A pen is reported three times: as a pen, as a finger and as the mouse. */
+    bool istouch = button->which == SDL_TOUCH_MOUSEID || button->which == SDL_PEN_MOUSEID;
     mouse_updateButton(btn, down);
     if (down) {
         if (ui_btn) {

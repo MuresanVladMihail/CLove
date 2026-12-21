@@ -12,13 +12,13 @@
  * Callbacks, all optional -- a game that does not define them sees fingers
  * only as the mouse SDL synthesizes from the first one:
  *
- *     love_touchpressed(t)     t = [id, x, y, dx, dy, pressure]
+ *     love_touchpressed(t)     t = [id, x, y, dx, dy, pressure, pen]
  *     love_touchmoved(t)
  *     love_touchreleased(t)
  *
  * Polling:
  *
- *     love.touch.getTouches()     -> [[id, x, y, pressure], ...]  by id
+ *     love.touch.getTouches()     -> [[id, x, y, pressure, pen], ...]  by id
  *     love.touch.getPosition(id)  -> [x, y], or null if that finger is up
  */
 
@@ -35,15 +35,14 @@ static struct {
     struct fh_program *prog;
 } moduleData;
 
-/* The callbacks' t = [id, x, y, dx, dy, pressure]. */
-enum { TOUCH_ID, TOUCH_X, TOUCH_Y, TOUCH_DX, TOUCH_DY, TOUCH_PRESSURE, TOUCH_ARG_COUNT };
-/* One entry of getTouches(): [id, x, y, pressure]. */
-enum { POLL_ID, POLL_X, POLL_Y, POLL_PRESSURE, POLL_ARG_COUNT };
+/* The callbacks' t = [id, x, y, dx, dy, pressure, pen]. */
+enum { TOUCH_ID, TOUCH_X, TOUCH_Y, TOUCH_DX, TOUCH_DY, TOUCH_PRESSURE, TOUCH_PEN, TOUCH_ARG_COUNT };
+/* One entry of getTouches(): [id, x, y, pressure, pen]. */
+enum { POLL_ID, POLL_X, POLL_Y, POLL_PRESSURE, POLL_PEN, POLL_ARG_COUNT };
 
 /* id is an integer (it is a key, and "${id}" should print 1, not 1.0); the
  * rest are numbers in pixels, like the mouse. */
-static void call_touch(const char *name, int id, double x, double y, double dx, double dy,
-                       float pressure) {
+static void call_touch(const char *name, touch_Touch touch, double dx, double dy) {
     struct fh_program *prog = moduleData.prog;
     if (!fh_callback_wanted(prog, name)) {
         return;
@@ -54,28 +53,29 @@ static void call_touch(const char *name, int id, double x, double y, double dx, 
     if (!items) {
         return;
     }
-    items[TOUCH_ID] = fh_new_integer(id);
-    items[TOUCH_X] = fh_new_number(x);
-    items[TOUCH_Y] = fh_new_number(y);
+    items[TOUCH_ID] = fh_new_integer(touch.id);
+    items[TOUCH_X] = fh_new_number(touch.x);
+    items[TOUCH_Y] = fh_new_number(touch.y);
     items[TOUCH_DX] = fh_new_number(dx);
     items[TOUCH_DY] = fh_new_number(dy);
-    items[TOUCH_PRESSURE] = fh_new_number(pressure);
+    items[TOUCH_PRESSURE] = fh_new_number(touch.pressure);
+    items[TOUCH_PEN] = fh_new_bool(touch.pen);
     fh_callback_call(prog, name, &t, 1);
 }
 
-void fh_touch_pressed(int id, double x, double y, double dx, double dy, float pressure) {
-    call_touch("love_touchpressed", id, x, y, dx, dy, pressure);
+void fh_touch_pressed(touch_Touch touch, double dx, double dy) {
+    call_touch("love_touchpressed", touch, dx, dy);
 }
 
-void fh_touch_moved(int id, double x, double y, double dx, double dy, float pressure) {
-    call_touch("love_touchmoved", id, x, y, dx, dy, pressure);
+void fh_touch_moved(touch_Touch touch, double dx, double dy) {
+    call_touch("love_touchmoved", touch, dx, dy);
 }
 
-void fh_touch_released(int id, double x, double y, double dx, double dy, float pressure) {
-    call_touch("love_touchreleased", id, x, y, dx, dy, pressure);
+void fh_touch_released(touch_Touch touch, double dx, double dy) {
+    call_touch("love_touchreleased", touch, dx, dy);
 }
 
-/* love.touch.getTouches() -> [[id, x, y, pressure], ...], lowest id first;
+/* love.touch.getTouches() -> [[id, x, y, pressure, pen], ...], lowest id first;
  * [] when no finger is down (always, on a machine with no touch screen). */
 static int fn_love_touch_getTouches(struct fh_program *prog, struct fh_value *ret,
                                     struct fh_value *args, int n_args) {
@@ -101,6 +101,7 @@ static int fn_love_touch_getTouches(struct fh_program *prog, struct fh_value *re
         items[POLL_X] = fh_new_number(touches[i].x);
         items[POLL_Y] = fh_new_number(touches[i].y);
         items[POLL_PRESSURE] = fh_new_number(touches[i].pressure);
+        items[POLL_PEN] = fh_new_bool(touches[i].pen);
         GET_VAL_ARRAY(&list)->items[i] = t;
     }
 

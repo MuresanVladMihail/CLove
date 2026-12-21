@@ -168,7 +168,7 @@
     },
     {
       "trigger": "love_touchpressed",
-      "contents": "fn love_touchpressed(t) {\n\t# t = [id, x, y, dx, dy, pressure]\n\t$0\n}",
+      "contents": "fn love_touchpressed(t) {\n\t# t = [id, x, y, dx, dy, pressure, pen]\n\t$0\n}",
       "annotation": "callback",
       "kind": [
         "snippet",
@@ -179,7 +179,7 @@
     },
     {
       "trigger": "love_touchmoved",
-      "contents": "fn love_touchmoved(t) {\n\t# t = [id, x, y, dx, dy, pressure]\n\t$0\n}",
+      "contents": "fn love_touchmoved(t) {\n\t# t = [id, x, y, dx, dy, pressure, pen]\n\t$0\n}",
       "annotation": "callback",
       "kind": [
         "snippet",
@@ -190,7 +190,7 @@
     },
     {
       "trigger": "love_touchreleased",
-      "contents": "fn love_touchreleased(t) {\n\t# t = [id, x, y, dx, dy, pressure]\n\t$0\n}",
+      "contents": "fn love_touchreleased(t) {\n\t# t = [id, x, y, dx, dy, pressure, pen]\n\t$0\n}",
       "annotation": "callback",
       "kind": [
         "snippet",

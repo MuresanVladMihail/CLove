@@ -1,5 +1,11 @@
 version 0.8.0 not yet released
 ========================
+* added: a touch says whether it is a pen: t[6] of the love_touch* callbacks
+	and [4] of love.touch.getTouches() are true for an Apple Pencil's tip.
+	A pen's pressure is what it measured (its lightest touch read 1, the
+	value for a screen that cannot tell), and the mouse press SDL makes up
+	from a pen has istouch set, so a game that handles touches does not
+	take it for a mouse.
 * added: love.motion, how far the phone is tilted from its resting pose, for
 	light that moves over a surface. start(), stop(), recenter() and
 	getTilt() -> [x, y], smoothed, in the picture's own axes whichever way

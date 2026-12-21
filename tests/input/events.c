@@ -108,12 +108,12 @@ bool clove_test_input_at_start(void) {
  * as a screen. */
 #define TEST_TOUCH_DEVICE ((SDL_TouchID)0x7e57)
 
-static bool push_finger(Uint32 type, SDL_FingerID finger, float x, float y, float dx, float dy,
-                        float pressure) {
+static bool push_finger(Uint32 type, SDL_TouchID device, SDL_FingerID finger, float x, float y,
+                        float dx, float dy, float pressure) {
     SDL_Event e;
     SDL_zero(e);
     e.tfinger.type = type;
-    e.tfinger.touchID = TEST_TOUCH_DEVICE;
+    e.tfinger.touchID = device;
     e.tfinger.fingerID = finger;
     e.tfinger.x = x;
     e.tfinger.y = y;
@@ -145,6 +145,7 @@ static bool push_type(Uint32 type) {
 /* One finger event the fixture sends; x, y, dx, dy are 0..1 of the window. */
 typedef struct {
     Uint32 type;
+    SDL_TouchID device;
     SDL_FingerID finger;
     float x, y, dx, dy, pressure;
 } FingerStep;
@@ -161,30 +162,35 @@ typedef struct {
 /* Finger 100 down at (1/4, 1/2) and finger 200 at (3/4, 1/2): ids 1 and 2.
  * 200 moves up a quarter. 100 lifts, so the next finger, 300, gets id 1
  * again -- the lowest free one. 200 is cancelled, which releases id 2.
- * 300 stays down for the script to poll. tests/fh/test_touch_events.fh
- * checks each of these numbers. */
+ * 300 stays down for the script to poll. Then an Apple Pencil's tip, which SDL
+ * reports as finger 1 of SDL_PEN_TOUCHID, lands as id 2 without pressing and
+ * presses to 3/4. tests/fh/test_touch_events.fh checks each of these numbers. */
 static const FingerStep finger_steps[] = {
-    {SDL_EVENT_FINGER_DOWN, 100, 0.25f, 0.5f, 0.0f, 0.0f, 1.0f},
-    {SDL_EVENT_FINGER_DOWN, 200, 0.75f, 0.5f, 0.0f, 0.0f, 0.5f},
-    {SDL_EVENT_FINGER_MOTION, 200, 0.75f, 0.25f, 0.0f, -0.25f, 0.5f},
-    {SDL_EVENT_FINGER_UP, 100, 0.25f, 0.5f, 0.0f, 0.0f, 0.0f},
-    {SDL_EVENT_FINGER_DOWN, 300, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f},
-    {SDL_EVENT_FINGER_CANCELED, 200, 0.75f, 0.25f, 0.0f, 0.0f, 0.0f},
+    {SDL_EVENT_FINGER_DOWN, TEST_TOUCH_DEVICE, 100, 0.25f, 0.5f, 0.0f, 0.0f, 1.0f},
+    {SDL_EVENT_FINGER_DOWN, TEST_TOUCH_DEVICE, 200, 0.75f, 0.5f, 0.0f, 0.0f, 0.5f},
+    {SDL_EVENT_FINGER_MOTION, TEST_TOUCH_DEVICE, 200, 0.75f, 0.25f, 0.0f, -0.25f, 0.5f},
+    {SDL_EVENT_FINGER_UP, TEST_TOUCH_DEVICE, 100, 0.25f, 0.5f, 0.0f, 0.0f, 0.0f},
+    {SDL_EVENT_FINGER_DOWN, TEST_TOUCH_DEVICE, 300, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f},
+    {SDL_EVENT_FINGER_CANCELED, TEST_TOUCH_DEVICE, 200, 0.75f, 0.25f, 0.0f, 0.0f, 0.0f},
+    {SDL_EVENT_FINGER_DOWN, SDL_PEN_TOUCHID, 1, 0.25f, 0.25f, 0.0f, 0.0f, 0.0f},
+    {SDL_EVENT_FINGER_MOTION, SDL_PEN_TOUCHID, 1, 0.25f, 0.25f, 0.0f, 0.0f, 0.75f},
 };
 
 /* Then the mouse: a left press that SDL synthesized from a finger (istouch)
- * and a right press from a real mouse (not). */
+ * and a right press from a real mouse (not), and a left one from a pen. */
 static const ButtonStep button_steps[] = {
     {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_TOUCH_MOUSEID, SDL_BUTTON_LEFT, 10, 20},
     {SDL_EVENT_MOUSE_BUTTON_UP, SDL_TOUCH_MOUSEID, SDL_BUTTON_LEFT, 10, 20},
     {SDL_EVENT_MOUSE_BUTTON_DOWN, 1, SDL_BUTTON_RIGHT, 30, 40},
     {SDL_EVENT_MOUSE_BUTTON_UP, 1, SDL_BUTTON_RIGHT, 30, 40},
+    {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_PEN_MOUSEID, SDL_BUTTON_LEFT, 50, 60},
+    {SDL_EVENT_MOUSE_BUTTON_UP, SDL_PEN_MOUSEID, SDL_BUTTON_LEFT, 50, 60},
 };
 
 static bool push_touch(void) {
     for (size_t i = 0; i < SDL_arraysize(finger_steps); i++) {
         const FingerStep *f = &finger_steps[i];
-        if (!push_finger(f->type, f->finger, f->x, f->y, f->dx, f->dy, f->pressure)) {
+        if (!push_finger(f->type, f->device, f->finger, f->x, f->y, f->dx, f->dy, f->pressure)) {
             return false;
         }
     }

@@ -185,7 +185,7 @@ still does, to clean up.
 The two mouse-button callbacks take **one** argument, an array
 `[x, y, button, istouch]` — not separate arguments — with `button` one of
 `"l"`, `"r"`, `"m"`, `"wu"`, `"wd"`. `istouch` is `true` when SDL made the
-event up from a finger on a touch screen (it turns the first finger into the
+event up from a finger or a pen on a touch screen (it turns the first finger into the
 left button, which is how a mouse-driven game works on a phone unchanged); a
 game that handles `love_touch*` itself can skip those. `love_resize` takes
 two, the way LÖVE's does.
@@ -233,11 +233,11 @@ menu (`love.system.getOS() == "iOS"`).
 ### Touch — `src/fhapi/touch.c`
 
 ```php
-fn love_touchpressed(t)  { }   # t = [id, x, y, dx, dy, pressure]
+fn love_touchpressed(t)  { }   # t = [id, x, y, dx, dy, pressure, pen]
 fn love_touchmoved(t)    { }
 fn love_touchreleased(t) { }
 
-let all = love.touch.getTouches();   # [[id, x, y, pressure], ...], lowest id first
+let all = love.touch.getTouches();   # [[id, x, y, pressure, pen], ...], lowest id first
 let p = love.touch.getPosition(1);   # [x, y], or null if finger 1 is not down
 ```
 
@@ -248,15 +248,18 @@ let p = love.touch.getPosition(1);   # [x, y], or null if finger 1 is not down
   `getHeight()` use — the same space as drawing and the mouse callbacks (on
   iOS every one of those is in pixels, 2622 x 1206 on an iPhone 17).
 - `pressure` is 0..1, and 1 on screens that cannot measure it (most of them,
-  and the Simulator), LÖVE's rule. A released finger reports the pressure it
-  last had.
+  and the Simulator; every current iPhone), LÖVE's rule. A released finger
+  reports the pressure it last had.
+- `pen` is `true` for a pen's tip — an Apple Pencil on an iPad — and `false`
+  for a finger. A pen measures its pressure: 0 is the lightest touch, not
+  "unknown", and pressing harder without moving arrives as `love_touchmoved`.
 - A finger the OS takes away (a system gesture, an alert, the app leaving
   the screen) arrives as `love_touchreleased`.
 - Only touch screens count: a Mac trackpad's fingers are in trackpad space,
   not the window's, and are left out.
 - SDL keeps turning the first finger into the mouse as well, so both
   `love_mousepressed` (with `istouch` true) and `love_touchpressed` fire for
-  it. Handle one or the other.
+  it (a pen too). Handle one or the other.
 - Desktop, no touch screen: `CLOVE_MOUSE_TOUCH=1` in the environment makes
   the mouse act as a finger too, to try touch code with a mouse.
 

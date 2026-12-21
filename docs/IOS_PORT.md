@@ -203,7 +203,7 @@ defines only if it wants them -- so a game needs **no new engine symbol** to
 use them (an FH script that calls an unknown function fails to load, even
 in dead code):
 
-    love_touchpressed(t)    t = [id, x, y, dx, dy, pressure]
+    love_touchpressed(t)    t = [id, x, y, dx, dy, pressure, pen]
     love_touchmoved(t)
     love_touchreleased(t)
 
@@ -1077,12 +1077,12 @@ game worker codes against.
 What is in the engine:
 
 - **Touch** (`src/touch.c`, `src/include/touch.h`, `src/fhapi/touch.c`):
-  `love_touchpressed/moved/released(t)`, `t = [id, x, y, dx, dy, pressure]`.
+  `love_touchpressed/moved/released(t)`, `t = [id, x, y, dx, dy, pressure, pen]`.
   `id` is an integer, the lowest free one starting at 1, and stays the same
   while the finger is down. x/y/dx/dy are in the pixels of
   `love.graphics.getWidth/Height` (SDL's 0..1 times the window size, rounded
   to 1/100 px). A cancelled finger is released. Polling:
-  `love.touch.getTouches() -> [[id, x, y, pressure], ...]` and
+  `love.touch.getTouches() -> [[id, x, y, pressure, pen], ...]` and
   `love.touch.getPosition(id) -> [x, y] | null`. Mouse callbacks get
   `m[3] = istouch` (`which == SDL_TOUCH_MOUSEID`), and SDL still turns the
   first finger into the mouse. Trackpad fingers (SDL's indirect touch
