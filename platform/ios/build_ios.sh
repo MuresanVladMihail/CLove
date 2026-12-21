@@ -18,6 +18,8 @@
 #  --launch-color RRGGBB      launch screen colour             default 000000
 #  --files             the app's Documents folder shows in the Files app
 #                      (UIFileSharingEnabled): what the game writes there
+#  --photos-text STR   why the app adds pictures to the player's photos; the
+#                      share sheet (love.system.share) has "Save Image" with it
 #  --version X.Y       CFBundleShortVersionString              default 1.0
 #  --build-number N    CFBundleVersion                         default 1
 #
@@ -69,6 +71,7 @@ build_number="1"
 sdk="iphonesimulator"
 three_d="OFF"
 files="OFF"
+photos_text=""
 team=""
 build_dir=""
 config="Release"
@@ -93,6 +96,7 @@ while [ $# -gt 0 ]; do
 		--build-number)    build_number=$2; shift 2 ;;
 		--3d)              three_d="ON"; shift ;;
 		--files)           files="ON"; shift ;;
+		--photos-text)     photos_text=$2; shift 2 ;;
 		--sdk)             sdk=$2; shift 2 ;;
 		--team)            team=$2; shift 2 ;;
 		--build-dir)       build_dir=$2; shift 2 ;;
@@ -101,7 +105,7 @@ while [ $# -gt 0 ]; do
 		--no-run)          run=0; shift ;;
 		--console)         console=1; shift ;;
 		*=*)               envs+=("SIMCTL_CHILD_$1"); shift ;;
-		-h|--help)         sed -n '3,53p' "$0" | sed 's/^#//'; exit 0 ;;
+		-h|--help)         sed -n '3,55p' "$0" | sed 's/^#//'; exit 0 ;;
 		*)                 echo "build_ios.sh: unknown argument '$1'" >&2; exit 2 ;;
 	esac
 done
@@ -130,6 +134,7 @@ cmake -S "$root" -B "$build_dir" -G Xcode \
 	-DSTATIC_LIB=OFF \
 	-DCLOVE_3D="$three_d" \
 	-DCLOVE_IOS_FILES="$files" \
+	-DCLOVE_IOS_PHOTOS_TEXT="$photos_text" \
 	-DCLOVE_IOS_GAME_DIR="$game" \
 	-DCLOVE_IOS_APP_NAME="$name" \
 	-DCLOVE_IOS_DISPLAY_NAME="$display_name" \

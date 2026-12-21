@@ -1,5 +1,10 @@
 version 0.8.0 not yet released
 ========================
+* added: love.system.share(path[, x, y, w, h]), the iOS share sheet for a
+	picture or a video the game wrote. The rectangle is the button it belongs
+	to, where an iPad's popover points. build_ios.sh --photos-text gives the
+	reason iOS wants before "Save Image" may be in the sheet; without it the
+	entry is left out. Answers false on desktop.
 * added: a touch says whether it is a pen: t[6] of the love_touch* callbacks
 	and [4] of love.touch.getTouches() are true for an Apple Pencil's tip.
 	A pen's pressure is what it measured (its lightest touch read 1, the

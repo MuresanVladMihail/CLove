@@ -12,6 +12,7 @@
 
 #include "../include/system.h"
 #include "../include/utils.h"
+#include "../platform/share.h"
 
 #include "../3rdparty/FH/src/value.h"
 
@@ -97,6 +98,35 @@ static int fn_love_system_getPowerInfo(struct fh_program *prog,
     return 0;
 }
 
+/* love.system.share(path[, x, y, w, h]) -> bool, whether the share sheet is
+ * coming up (src/platform/share.h). x, y, w, h: the button it belongs to, in
+ * window pixels, where an iPad's popover points. */
+static int fn_love_system_share(struct fh_program *prog, struct fh_value *ret,
+                                struct fh_value *args, int n_args) {
+    enum { WITH_ANCHOR = 5 };
+    if (n_args != 1 && n_args != WITH_ANCHOR) {
+        return fh_set_error(prog,
+                            "love.system.share(): expected (path[, x, y, w, h]), got %d "
+                            "arguments",
+                            n_args);
+    }
+    if (!fh_is_string(&args[0]) || fh_get_string(&args[0])[0] == '\0') {
+        return fh_set_error(prog, "love.system.share(): the path must be a string, not empty");
+    }
+    for (int i = 1; i < n_args; i++) {
+        if (!fh_is_number(&args[i])) {
+            return fh_set_error(prog, "love.system.share(): x, y, w and h must be numbers");
+        }
+    }
+    share_Anchor anchor = {0};
+    if (n_args == WITH_ANCHOR) {
+        anchor = (share_Anchor){fh_get_number(&args[1]), fh_get_number(&args[2]),
+                                fh_get_number(&args[3]), fh_get_number(&args[4])};
+    }
+    *ret = fh_new_bool(share_file(fh_get_string(&args[0]), n_args == WITH_ANCHOR ? &anchor : NULL));
+    return 0;
+}
+
 #define DEF_FN(name) { #name, fn_##name }
 static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_system_getOS),
@@ -104,6 +134,7 @@ static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_system_getClipboardText),
     DEF_FN(love_system_setClipboardText),
     DEF_FN(love_system_getPowerInfo),
+    DEF_FN(love_system_share),
 };
 
 void fh_system_register(struct fh_program *prog) {

@@ -46,9 +46,13 @@ else()
     set(CLOVE_IOS_PLIST_DISPLAY_NAME "${CLOVE_IOS_DISPLAY_NAME}")
 endif()
 # The template is XML.
-string(REPLACE "&" "&amp;" CLOVE_IOS_PLIST_DISPLAY_NAME "${CLOVE_IOS_PLIST_DISPLAY_NAME}")
-string(REPLACE "<" "&lt;"  CLOVE_IOS_PLIST_DISPLAY_NAME "${CLOVE_IOS_PLIST_DISPLAY_NAME}")
-string(REPLACE ">" "&gt;"  CLOVE_IOS_PLIST_DISPLAY_NAME "${CLOVE_IOS_PLIST_DISPLAY_NAME}")
+function(clove_ios_xml text out)
+    string(REPLACE "&" "&amp;" text "${text}")
+    string(REPLACE "<" "&lt;"  text "${text}")
+    string(REPLACE ">" "&gt;"  text "${text}")
+    set(${out} "${text}" PARENT_SCOPE)
+endfunction()
+clove_ios_xml("${CLOVE_IOS_PLIST_DISPLAY_NAME}" CLOVE_IOS_PLIST_DISPLAY_NAME)
 
 # ----------------------------------------------------------------------------
 # The Files app. With CLOVE_IOS_FILES the app's Documents folder
@@ -63,6 +67,18 @@ if(CLOVE_IOS_FILES)
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>")
+endif()
+
+# ----------------------------------------------------------------------------
+# The photo library. "Save Image" in the share sheet (love.system.share())
+# asks the player once, with this text; iOS ends an app that has none, so
+# without it the sheet leaves the entry out (src/platform/share_ios.m).
+# ----------------------------------------------------------------------------
+set(CLOVE_IOS_PLIST_PHOTOS "")
+if(NOT CLOVE_IOS_PHOTOS_TEXT STREQUAL "")
+    clove_ios_xml("${CLOVE_IOS_PHOTOS_TEXT}" clove_photos_text)
+    set(CLOVE_IOS_PLIST_PHOTOS "<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>${clove_photos_text}</string>")
 endif()
 
 # ----------------------------------------------------------------------------
@@ -190,12 +206,14 @@ set_source_files_properties("${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOARD
 # - audio_session.m makes the AVAudioSession Playback and reads it back
 #   (platform_audioOpened, platform.c);
 # - haptics_ios.m is love.haptics;
-# - motion_ios.m is the sensor of love.motion.
+# - motion_ios.m is the sensor of love.motion;
+# - share_ios.m is love.system.share().
 # SDL3-static links AVFoundation already; named here because CLove uses it too.
 # The files written for ARC say so; audio_session.m keeps nothing.
 set(CLOVE_IOS_ARC_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/haptics_ios.m"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/motion_ios.m")
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/motion_ios.m"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/share_ios.m")
 set_source_files_properties(${CLOVE_IOS_ARC_SOURCES} PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 target_sources(clove PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/audio_session.m" ${CLOVE_IOS_ARC_SOURCES})

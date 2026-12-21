@@ -11,7 +11,8 @@
   size instead of in a letterboxed compatibility mode, and it is what shows
   until the game draws.
   CLOVE_IOS_PLIST_FILES: the Files app's keys, or nothing (ios.cmake,
-  CLOVE_IOS_FILES).
+  CLOVE_IOS_FILES). CLOVE_IOS_PLIST_PHOTOS: why the app adds to the player's
+  photos, or nothing (CLOVE_IOS_PHOTOS_TEXT).
   ITSAppUsesNonExemptEncryption: CLove uses no encryption beyond what iOS
   itself provides, so App Store Connect does not ask on every upload.
   UIDeviceFamily (iPhone + iPad) comes from TARGETED_DEVICE_FAMILY in
@@ -65,5 +66,6 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	${CLOVE_IOS_PLIST_FILES}
+	${CLOVE_IOS_PLIST_PHOTOS}
 </dict>
 </plist>

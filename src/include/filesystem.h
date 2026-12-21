@@ -37,6 +37,10 @@ void filesystem_init(char* argv0, bool stats);
 void filesystem_free(void);
 
 const char* filesystem_getOS(void);
+/* The path on disk of a file that love.filesystem finds under a relative name
+ * (the save directory, the game). False: none, or size is too small. A file
+ * inside a .zip gets a path that does not exist. */
+bool filesystem_getRealPath(const char *path, char *out, size_t size);
 const char* filesystem_getSaveDirectory(const char* company, const char* projName);
 
 /*

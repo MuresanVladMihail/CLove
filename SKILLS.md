@@ -1387,6 +1387,16 @@ SDL's name), `love.system.getProcessorCount()`,
 `love.system.getPowerInfo()` → `[state, seconds, percent]` (SDL's words;
 `seconds` and `percent` are `-1` when the platform will not say).
 
+`love.system.share(path[, x, y, w, h])` brings up the iOS share sheet for a
+file the game wrote, a PNG or an MP4, and is `true` when the sheet is coming.
+Desktop answers `false`: offer something else there, such as naming the folder.
+The path is one in the save directory, one `love.graphics.captureScreenshot()`
+wrote, or an absolute one. `x, y, w, h` is the button that was pressed, in
+window pixels: an iPad's popover points at it. The game goes on running behind
+the sheet, and what the player chose is not reported. `build_ios.sh
+--photos-text "Saves your finished work to your photos."` is needed for "Save
+Image" to be in the sheet.
+
 `src/system.c` was compiled behind `#ifdef USE_LUA`, so this module existed
 on the Lua side and simply was not built for FH.
 

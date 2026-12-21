@@ -111,6 +111,24 @@ const char* filesystem_getSaveDirectory(const char* company, const char* projNam
     return SDL_GetPrefPath(company, projName);
 }
 
+bool filesystem_getRealPath(const char *path, char *out, size_t size) {
+#ifdef USE_PHYSFS
+    const char *dir = PHYSFS_getRealDir(path);
+    if (dir == NULL) {
+        return false;
+    }
+    size_t length = strlen(dir);
+    const char *separator = length > 0 && dir[length - 1] == '/' ? "" : "/";
+    int written = snprintf(out, size, "%s%s%s", dir, separator, path);
+    return written > 0 && (size_t)written < size;
+#else
+    (void)path;
+    (void)out;
+    (void)size;
+    return false;
+#endif
+}
+
 static char *copy_string(const char *s) {
     if (s == NULL) {
         return NULL;
