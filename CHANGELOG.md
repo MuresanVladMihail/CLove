@@ -1,5 +1,13 @@
 version 0.8.0 not yet released
 ========================
+* added: love.haptics, what the player's hand feels on an iPhone.
+	impact(style[, intensity]) with light, medium, heavy, soft or rigid,
+	selection() and notify("success" | "warning" | "error") are UIKit's
+	feedback generators, kept ready as a finger lands;
+	startTexture(intensity, sharpness), updateTexture() and stopTexture()
+	are one continuous Core Haptics vibration for rubbing and dragging.
+	Everything stops when the app leaves the front. isSupported() and every
+	call answer false on desktop, iPad and the Simulator, and do nothing.
 * changed: sound on iOS plays in Silent mode by default; config.fh's
 	audio_category chooses. The audio session is now Playback mixed
 	with other audio: the game is heard with Silent mode on, and the

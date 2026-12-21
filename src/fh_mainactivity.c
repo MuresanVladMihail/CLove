@@ -24,6 +24,7 @@
 #include "fhapi/keyboard.h"
 #include "fhapi/mouse.h"
 #include "fhapi/touch.h"
+#include "fhapi/haptics.h"
 #include "fhapi/joystick.h"
 #include "fhapi/timer.h"
 #include "fhapi/graphics_geometry.h"
@@ -62,6 +63,7 @@
 #include "include/asyncload.h"
 #include "platform/platform.h"
 #include "platform/lifecycle.h"
+#include "platform/haptics.h"
 
 #include "../native/game.h"
 
@@ -197,6 +199,7 @@ static void lowmemory_callback(void) {
 static void lifecycle_callback(lifecycle_Event event) {
     switch (event) {
     case LIFECYCLE_WILL_ENTER_BACKGROUND:
+        haptics_suspend();
         set_focus(false);
         break;
     case LIFECYCLE_DID_ENTER_BACKGROUND:
@@ -806,6 +809,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     fh_keyboard_register(loopData.prog);
     fh_mouse_register(loopData.prog);
     fh_touch_register(loopData.prog);
+    fh_haptics_register(loopData.prog);
     fh_joystick_register(loopData.prog);
     fh_timer_register(loopData.prog);
     fh_graphics_geometry_register(loopData.prog);

@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "include/graphics.h"
+#include "platform/haptics.h"
 
 #ifdef USE_FH
 #include "fhapi/touch.h"
@@ -166,6 +167,7 @@ void touch_handleEvent(const SDL_Event *event) {
     int slot = find_slot(f->touchID, f->fingerID);
     if (event->type == SDL_EVENT_FINGER_DOWN ||
         (slot < 0 && event->type == SDL_EVENT_FINGER_MOTION)) {
+        haptics_prepare();
         finger_down(f, slot, &p);
     } else if (slot >= 0) {
         finger_update(event->type, slot, &p);

@@ -186,13 +186,21 @@ target_sources(clove PRIVATE "${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOAR
 set_source_files_properties("${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOARD}"
     PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 
-# The engine's one Objective-C file: it makes the AVAudioSession Playback
-# and reads it back (platform_audioOpened, src/platform/platform.c).
-# SDL3-static links AVFoundation already; named here because this file uses
-# it too.
-find_library(CLOVE_IOS_AVFOUNDATION_LIB AVFoundation REQUIRED)
-target_sources(clove PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/audio_session.m")
-target_link_libraries(clove "${CLOVE_IOS_AVFOUNDATION_LIB}")
+# The engine's Objective-C, the iOS halves of src/platform:
+# - audio_session.m makes the AVAudioSession Playback and reads it back
+#   (platform_audioOpened, platform.c);
+# - haptics_ios.m is love.haptics.
+# SDL3-static links AVFoundation already; named here because CLove uses it too.
+# The files written for ARC say so; audio_session.m keeps nothing.
+set(CLOVE_IOS_ARC_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/haptics_ios.m")
+set_source_files_properties(${CLOVE_IOS_ARC_SOURCES} PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+target_sources(clove PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/audio_session.m" ${CLOVE_IOS_ARC_SOURCES})
+foreach(framework AVFoundation CoreHaptics)
+    find_library(CLOVE_IOS_${framework}_LIB ${framework} REQUIRED)
+    target_link_libraries(clove "${CLOVE_IOS_${framework}_LIB}")
+endforeach()
 
 # ----------------------------------------------------------------------------
 # Bundle properties

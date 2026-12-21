@@ -308,6 +308,18 @@
      "translate": "src/fhapi/graphics.c"
     }
    },
+   "haptics": {
+    "areas": {},
+    "functions": {
+     "impact": "src/fhapi/haptics.c",
+     "isSupported": "src/fhapi/haptics.c",
+     "notify": "src/fhapi/haptics.c",
+     "selection": "src/fhapi/haptics.c",
+     "startTexture": "src/fhapi/haptics.c",
+     "stopTexture": "src/fhapi/haptics.c",
+     "updateTexture": "src/fhapi/haptics.c"
+    }
+   },
    "image": {
     "areas": {},
     "functions": {

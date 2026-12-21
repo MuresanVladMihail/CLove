@@ -260,6 +260,39 @@ let p = love.touch.getPosition(1);   # [x, y], or null if finger 1 is not down
 - Desktop, no touch screen: `CLOVE_MOUSE_TOUCH=1` in the environment makes
   the mouse act as a finger too, to try touch code with a mouse.
 
+### Haptics — `src/fhapi/haptics.c`
+
+```php
+love.haptics.impact("light");          # light, medium, heavy, soft or rigid
+love.haptics.impact("soft", 0.4);      # and how strong, 0..1 (1 if left out)
+love.haptics.selection();              # one step of a list or a dial
+love.haptics.notify("success");        # success, warning or error
+
+# a vibration that lasts as long as the finger rubs
+love.haptics.startTexture(0.3, 0.1);   # intensity, sharpness, both 0..1
+love.haptics.updateTexture(0.6, 0.1);  # as often as every frame
+love.haptics.stopTexture();
+```
+
+- An iPhone plays them. Everywhere else (desktop, iPad, the Simulator) each
+  call does nothing and returns `false`, so no `if` is needed around them.
+  `love.haptics.isSupported()` is for the options menu: hide the line that
+  would do nothing.
+- They return `true` when the system took the tap, not when it was felt: iOS
+  does not tell an app that the player has haptics off in the settings.
+- Offer a vibration option all the same. The single taps follow the system's
+  *System Haptics* switch by themselves; whether the texture does is not
+  documented by Apple.
+- One texture plays at a time; starting again changes the one that plays. It
+  ends when the app leaves the front (a call, the control centre, the home
+  screen) and does not come back by itself: `updateTexture` then returns
+  `false`, so call `startTexture` while the finger rubs and it restarts. Stop
+  it in `love_touchreleased`.
+- A name or a type that is wrong is an error on every platform; numbers
+  outside 0..1 are brought inside.
+- The motor's start-up delay is taken care of: a finger that lands wakes the
+  taps the game has used before.
+
 ### App lifecycle — iOS (`src/platform/lifecycle.c`)
 
 A phone owns the app's life: the player switches away, the OS suspends the
