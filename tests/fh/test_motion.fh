@@ -1,0 +1,36 @@
+# love.motion with no motion sensor: a desktop and the Simulator. start() says
+# so, the tilt stays 0 and nothing fails, so a light effect that adds the tilt
+# simply stands still. The tilt itself is tested without a phone in
+# tests/motion/test_tilt.c.
+#
+# With CLOVE_TILT=0.25,-0.5 (tools/check.sh runs it once more that way) there
+# is a sensor that always reads that, to look at an effect or photograph it.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+fn is_tilt(x, y) {
+    let t = love.motion.getTilt();
+    return len(t) == 2 && t[0] == x && t[1] == y;
+}
+
+fn love_load() {
+    let fixed = os_getenv("CLOVE_TILT") == "0.25,-0.5";
+    check(love.motion.isSupported() == fixed, "a sensor only with CLOVE_TILT");
+    check(is_tilt(0, 0), "no tilt before start");
+    check(love.motion.start() == fixed, "start says whether there is a sensor");
+    check(love.motion.start() == fixed, "a second start is fine");
+    if (fixed) { check(is_tilt(0.25, 0 - 0.5), "the tilt CLOVE_TILT names"); }
+    else { check(is_tilt(0, 0), "no sensor, no tilt"); }
+    love.motion.recenter();
+    love.motion.stop();
+    love.motion.stop();
+    check(is_tilt(0, 0), "no tilt after stop");
+
+    check(!pcall(love.motion.isSupported, 1).ok, "isSupported takes nothing");
+    check(!pcall(love.motion.start, 1).ok, "nor start");
+    check(!pcall(love.motion.getTilt, 1).ok, "nor getTilt");
+    check(!pcall(love.motion.recenter, 1).ok, "nor recenter");
+    check(!pcall(love.motion.stop, 1).ok, "nor stop");
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}

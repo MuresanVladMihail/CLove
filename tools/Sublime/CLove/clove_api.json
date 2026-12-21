@@ -415,6 +415,16 @@
      "setScale": "src/fhapi/../scene3d/model.c"
     }
    },
+   "motion": {
+    "areas": {},
+    "functions": {
+     "getTilt": "src/fhapi/motion.c",
+     "isSupported": "src/fhapi/motion.c",
+     "recenter": "src/fhapi/motion.c",
+     "start": "src/fhapi/motion.c",
+     "stop": "src/fhapi/motion.c"
+    }
+   },
    "motorjoint": {
     "areas": {},
     "functions": {

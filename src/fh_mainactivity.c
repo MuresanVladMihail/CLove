@@ -25,6 +25,7 @@
 #include "fhapi/mouse.h"
 #include "fhapi/touch.h"
 #include "fhapi/haptics.h"
+#include "fhapi/motion.h"
 #include "fhapi/joystick.h"
 #include "fhapi/timer.h"
 #include "fhapi/graphics_geometry.h"
@@ -64,6 +65,7 @@
 #include "platform/platform.h"
 #include "platform/lifecycle.h"
 #include "platform/haptics.h"
+#include "platform/motion.h"
 
 #include "../native/game.h"
 
@@ -212,11 +214,13 @@ static void lifecycle_callback(lifecycle_Event event) {
         }
 #endif
         audio_suspend();
+        motion_suspend();
         touch_releaseAll();
         visible_callback(false);
         break;
     case LIFECYCLE_WILL_ENTER_FOREGROUND:
         audio_resume();
+        motion_resume();
         visible_callback(true);
         break;
     case LIFECYCLE_DID_ENTER_FOREGROUND:
@@ -266,6 +270,7 @@ static int clove_finish(int exit_code) {
 #endif
 
     fh_deinit(loopData.prog);
+    motion_stop();
     joystick_close();
     ui_deinit();
     graphics_geometry_free();
@@ -810,6 +815,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     fh_mouse_register(loopData.prog);
     fh_touch_register(loopData.prog);
     fh_haptics_register(loopData.prog);
+    fh_motion_register(loopData.prog);
     fh_joystick_register(loopData.prog);
     fh_timer_register(loopData.prog);
     fh_graphics_geometry_register(loopData.prog);

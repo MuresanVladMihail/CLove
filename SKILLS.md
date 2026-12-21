@@ -293,6 +293,32 @@ love.haptics.stopTexture();
 - The motor's start-up delay is taken care of: a finger that lands wakes the
   taps the game has used before.
 
+### Tilt — `src/fhapi/motion.c`
+
+```php
+love.motion.start();                   # false where there is no sensor
+let t = love.motion.getTilt();         # [x, y], once a frame
+love.motion.recenter();                # from now on, this pose is [0, 0]
+love.motion.stop();
+```
+
+- For light that moves over gold, nacre or varnish as the phone turns in the
+  hand: `x` is above 0 with the right edge of the picture down, `y` with the
+  top edge leaned away. Each is the sine of the angle from the resting pose:
+  10 degrees read 0.17, 30 read 0.5; never beyond -1..1.
+- The resting pose is the one at `start()` or `recenter()`. Call `recenter()`
+  when a screen opens; the tilt eases to 0, nothing jumps. A turned screen
+  and the return from the background recenter by themselves.
+- Already smoothed (about an eighth of a second). It comes from gravity
+  alone, so turning on the spot with the phone upright changes nothing, and
+  iOS shows no permission prompt.
+- The sensor runs from `start()` to `stop()`, and not in the background. Stop
+  it on screens that do not use it: it costs battery.
+- Desktop and the Simulator have no sensor: `start()` and `isSupported()` are
+  `false`, the tilt stays `[0, 0]`. `CLOVE_TILT=0.3,-0.2` in the environment
+  stands in for one on any platform and always reads that tilt, for looking at
+  an effect or a screenshot.
+
 ### App lifecycle — iOS (`src/platform/lifecycle.c`)
 
 A phone owns the app's life: the player switches away, the OS suspends the

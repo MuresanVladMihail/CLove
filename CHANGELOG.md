@@ -1,5 +1,12 @@
 version 0.8.0 not yet released
 ========================
+* added: love.motion, how far the phone is tilted from its resting pose, for
+	light that moves over a surface. start(), stop(), recenter() and
+	getTilt() -> [x, y], smoothed, in the picture's own axes whichever way
+	it is turned. From Core Motion's gravity, which needs no permission; the
+	sensor runs only between start and stop and rests in the background.
+	[0, 0] on desktop and in the Simulator, where CLOVE_TILT=x,y stands in
+	for the sensor.
 * added: love.haptics, what the player's hand feels on an iPhone.
 	impact(style[, intensity]) with light, medium, heavy, soft or rigid,
 	selection() and notify("success" | "warning" | "error") are UIKit's
