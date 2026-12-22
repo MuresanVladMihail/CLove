@@ -1,0 +1,98 @@
+# love.video where every platform must agree: wrong arguments are script
+# errors, and newWriter() gives null where there is no encoder. Where there is
+# one, a small file is written, a second one is cancelled, and music that was
+# playing plays on. tests/video/ reads such files back.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn text(reason) {
+    if (reason == null) { return "no reason"; }
+    return reason;
+}
+
+fn refused(options, what) {
+    let r = pcall(love.video.newWriter, "never.mp4", options);
+    check(!r.ok, "newWriter() must refuse " + what);
+}
+
+fn check_arguments() {
+    refused({"height": 64}, "no width");
+    refused({"width": 63, "height": 64}, "an odd width");
+    refused({"width": 64, "height": 65}, "an odd height");
+    refused({"width": 8, "height": 64}, "a tiny one");
+    refused({"width": 8192, "height": 64}, "a huge one");
+    refused({"width": 64.5, "height": 64}, "half a pixel");
+    refused({"width": "64", "height": 64}, "text for a number");
+    refused({"width": 64, "height": 64, "fps": 0}, "no frames a second");
+    refused({"width": 64, "height": 64, "fps": 500}, "too many frames a second");
+    refused({"width": 64, "height": 64, "bitrate": 10}, "too low a bitrate");
+    refused({"width": 64, "height": 64, "frames": 30}, "an unknown option");
+    refused(64, "a number for the options");
+    check(!pcall(love.video.newWriter, "never.mp4").ok, "newWriter() needs options");
+    check(!pcall(love.video.isSupported, 1).ok, "isSupported() takes nothing");
+    check(!pcall(love.video.finish, "writer").ok, "finish(): not a writer");
+    check(!pcall(love.video.cancel, "writer").ok, "cancel(): not a writer");
+    check(!pcall(love.video.getState, "writer").ok, "getState(): not a writer");
+    check(!pcall(love.video.getError, "writer").ok, "getError(): not a writer");
+    check(!pcall(love.video.addFrame, "writer", null).ok, "addFrame(): not a writer");
+}
+
+fn love_load() {
+    check_arguments();
+    let folder = os_getenv("TMPDIR");
+    if (folder == null) { folder = "/tmp"; }
+    let self = {
+        "path": folder + "/clove_test_video.mp4",
+        "canvas": love.graphics.newCanvas(64, 48),
+        "frame": 0
+    };
+    if (!love.video.isSupported()) {
+        check(love.video.newWriter(self.path, {"width": 64, "height": 48}) == null, "no writer here");
+        check(love.video.getError() != null, "and a reason");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+        return self;
+    }
+    self.music = love.audio.newSource("assets/edge.ogg", "stream");
+    self.music:setLooping(true);
+    self.music:play();
+    self.v = love.video.newWriter(self.path, {"width": 64, "height": 48});
+    check(self.v != null, "newWriter: " + text(love.video.getError()));
+    check(self.music:isStopped(), "the music waits");
+    let wrong = love.graphics.newCanvas(32, 48);
+    check(!pcall(love.video.addFrame, self.v, wrong).ok, "a canvas of another size");
+    check(!pcall(love.video.addFrame, self.v, 1).ok, "no canvas at all");
+    return self;
+}
+
+# A few frames an update, as a game with a progress bar would.
+fn love_update(dt, self) {
+    if (!love.video.isSupported()) { return; }
+    let state = love.video.getState(self.v);
+    if (state == "writing") {
+        love.graphics.setCanvas(self.canvas);
+        love.graphics.setColor(200, self.frame * 8, 0, 255);
+        love.geometry.rectangle("fill", 0, 0, 64, 48);
+        love.graphics.setColor(255, 255, 255, 255);
+        love.graphics.setCanvas();
+        check(love.video.addFrame(self.v, self.canvas), "addFrame: " + text(love.video.getError(self.v)));
+        self.frame = self.frame + 1;
+        if (self.frame == 30) {
+            love.video.finish(self.v);
+            check(self.music:isPlaying(), "the music plays on after finish()");
+        }
+        return;
+    }
+    check(state != "failed", "failed: " + text(love.video.getError(self.v)));
+    if (state != "done") { return; }
+    let other = love.video.newWriter(self.path, {"width": 64, "height": 48, "fps": 7});
+    check(other != null, "a second video: " + text(love.video.getError()));
+    check(love.video.addFrame(other, self.canvas), "a frame at 7 a second");
+    love.video.cancel(other);
+    check(love.video.getState(other) == "failed", "cancelled");
+    check(self.music:isPlaying(), "the music plays on after cancel()");
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+
+fn main() {}

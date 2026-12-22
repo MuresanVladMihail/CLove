@@ -792,6 +792,18 @@
      "textbox": "src/fhapi/ui.c"
     }
    },
+   "video": {
+    "areas": {},
+    "functions": {
+     "addFrame": "src/fhapi/video.c",
+     "cancel": "src/fhapi/video.c",
+     "finish": "src/fhapi/video.c",
+     "getError": "src/fhapi/video.c",
+     "getState": "src/fhapi/video.c",
+     "isSupported": "src/fhapi/video.c",
+     "newWriter": "src/fhapi/video.c"
+    }
+   },
    "weldjoint": {
     "areas": {},
     "functions": {

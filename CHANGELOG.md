@@ -1,5 +1,14 @@
 version 0.8.0 not yet released
 ========================
+* added: love.video writes an .mp4 (H.264 and AAC) from the canvases a game
+	draws and the sounds it plays meanwhile, on iOS and macOS, for example to
+	share a finished piece. Not in real time: each frame gets exactly its own
+	sound. What was playing before stops while it is written and carries on
+	afterwards from the same place. isSupported() is false on Windows and
+	Linux. See docs/VIDEO_EXPORT.md.
+* fixed: seek() on a static source landed twice as far as asked, and tell()
+	ran at half speed; a static source stopped and played again within one
+	frame was not heard.
 * added: a game may stand upright on iOS. config.fh's c.orientation is
 	"landscape" (default, as before), "portrait" or "any"; build_ios.sh reads
 	it for the app's Info.plist, or takes --orientation. When the picture

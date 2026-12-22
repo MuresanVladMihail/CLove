@@ -1,0 +1,362 @@
+# love.video, end to end: writes short videos and leaves the files to
+# tests/video/check.m, which reads them back. tests/video/run.sh runs this
+# once for each VIDEO_CASE, with VIDEO_OUT naming the file.
+#
+# click.wav is 20 ms of a loud tone that starts at once. edge.ogg is 2.15 s:
+# loud up to 2.0 s, then silent.
+
+let W = 320;
+let H = 480;
+let FPS = 30;
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn text(reason) {
+    if (reason == null) { return "no reason"; }
+    return reason;
+}
+
+fn near(a, b, tolerance) {
+    return a - b <= tolerance && b - a <= tolerance;
+}
+
+fn music(kind, at) {
+    let s = love.audio.newSource("edge.ogg", kind);
+    s:setLooping(true);
+    s:setVolume(0.25);
+    s:seek(at);
+    s:play();
+    return s;
+}
+
+# Red, then white in the frame of the click, then green; a blue band on top.
+fn draw(canvas, r, g, b) {
+    love.graphics.setCanvas(canvas);
+    love.graphics.setColor(r, g, b, 255);
+    love.geometry.rectangle("fill", 0, 0, W, H);
+    love.graphics.setColor(0, 0, 255, 255);
+    love.geometry.rectangle("fill", 0, 0, W, H / 4);
+    love.graphics.setColor(255, 255, 255, 255);
+    love.graphics.setCanvas();
+}
+
+# self.opening is how long it took: the music plays until the writer is there.
+fn start(self) {
+    let begun = love.timer.getTime();
+    let v = love.video.newWriter(self.out, {"width": W, "height": H, "fps": FPS});
+    check(v != null, "newWriter: " + text(love.video.getError()));
+    check(love.video.getError() == null, "no error after a writer was made");
+    check(love.video.getState(v) == "writing", "a new writer is writing");
+    self.opening = love.timer.getTime() - begun;
+    return v;
+}
+
+# `count` frames, the click in number `at`.
+fn frames(self, count, at) {
+    for (let i = 0; i < count; i = i + 1) {
+        if (i == at) {
+            love.audio.play(self.click);
+            draw(self.canvas, 255, 255, 255);
+        } else if (i < at) {
+            draw(self.canvas, 255, 0, 0);
+        } else {
+            draw(self.canvas, 0, 255, 0);
+        }
+        check(love.video.addFrame(self.v, self.canvas),
+              "frame " + tostring(i) + ": " + text(love.video.getError(self.v)));
+    }
+}
+
+# Three sources in the middle of something, for a recording to interrupt.
+fn begin_sounding(self) {
+    self.stream = music("stream", 0.4);
+    self.static = music("static", 0.7);
+    self.paused = music("static", 1.2);
+    self.paused:pause();
+}
+
+fn note(self) {
+    self.streamAt = self.stream:tell();
+    self.staticAt = self.static:tell();
+    self.pausedAt = self.paused:tell();
+}
+
+fn check_silenced(self) {
+    check(self.stream:isStopped(), "the stream is set aside");
+    check(self.static:isStopped(), "the static source is set aside");
+}
+
+fn check_restored(self, what) {
+    check(self.stream:isPlaying(), what + ": the stream plays on");
+    check(self.static:isPlaying(), what + ": the static source plays on");
+    check(self.paused:isPaused(), what + ": the paused one is still paused");
+    let at = [self.stream:tell(), self.static:tell(), self.paused:tell()];
+    check(near(at[0], self.streamAt, 0.1 + self.opening), what + ": the stream was at " + self.streamAt + ", is at " + at[0]);
+    check(near(at[1], self.staticAt, 0.1 + self.opening), what + ": the static source was at " + self.staticAt + ", is at " + at[1]);
+    check(near(at[2], self.pausedAt, 0.01), what + ": the paused one was at " + self.pausedAt + ", is at " + at[2]);
+    check(near(self.stream:getVolume(), 0.25, 0.001), what + ": the volume is back");
+    check(self.stream:isLooping(), what + ": it loops again");
+    love.audio.getPeaks();
+    self.since = love.timer.getTime();
+}
+
+# Half a second later: heard on the device, and further on.
+fn check_heard(self, what) {
+    if (love.timer.getTime() - self.since < 0.5) { return false; }
+    check(love.audio.getPeaks()[0] > 0.1, what + ": the music is heard again");
+    check(self.stream:tell() > self.streamAt + 0.3, what + ": the stream moves on");
+    check(self.static:tell() > self.staticAt + 0.3, what + ": the static source moves on, from " + self.staticAt + " to " + self.static:tell());
+    check(near(self.paused:tell(), self.pausedAt, 0.01), what + ": the paused one does not");
+    self.paused:resume();
+    check(self.paused:isPlaying(), what + ": the paused one resumes");
+    return true;
+}
+
+fn wait_done(self) {
+    let state = love.video.getState(self.v);
+    check(state != "failed", "finishing: " + text(love.video.getError(self.v)));
+    return state == "done";
+}
+
+fn pass() {
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+    return true;
+}
+
+# One second with the click in frame 15, while other sounds are interrupted.
+fn case_click(self) {
+    if (self.step == 0) {
+        begin_sounding(self);
+        self.since = love.timer.getTime();
+    } else if (self.step == 1) {
+        if (love.timer.getTime() - self.since < 0.3) { return false; }
+        note(self);
+        self.v = start(self);
+        check_silenced(self);
+        check(love.video.newWriter(self.out + "2", {"width": W, "height": H}) == null, "one at a time");
+        check(love.video.getError() == "another video is being written", "and it says so");
+        self.stream:setVolume(0.0);
+        self.stream:setLooping(false);
+        frames(self, 30, 15);
+        love.video.finish(self.v);
+        check_restored(self, "finish");
+        check(!love.video.addFrame(self.v, self.canvas), "no frame after finish()");
+    } else if (self.step == 2) {
+        if (!wait_done(self)) { return false; }
+        check(love.video.getError(self.v) == null, "done without an error");
+        love.video.cancel(self.v);
+        check(love.video.getState(self.v) == "done", "cancel() leaves a finished file");
+    } else if (check_heard(self, "finish")) {
+        return pass();
+    } else {
+        return false;
+    }
+    return true;
+}
+
+# Five seconds of music from a stream, whose queue holds three: it is refilled.
+# The static source is stopped and played again within one frame.
+fn case_music(self) {
+    if (self.step == 0) {
+        self.v = start(self);
+        let s = love.audio.newSource("tone_stereo.ogg", "stream");
+        s:setLooping(true);
+        s:play();
+        self.stream = s;
+        frames(self, 150, 0);
+        check(s:isPlaying(), "still playing");
+        love.video.finish(self.v);
+        check(s:isStopped(), "what the video started ends with it");
+        return true;
+    }
+    return wait_done(self) && pass();
+}
+
+# A sound restarted from frame to frame is heard every time.
+fn case_restart(self) {
+    if (self.step == 0) {
+        self.v = start(self);
+        let s = love.audio.newSource("edge.ogg", "static");
+        for (let i = 0; i < 30; i = i + 1) {
+            if (i % 10 == 0) {
+                s:stop();
+                s:play();
+            }
+            draw(self.canvas, 255, 0, 0);
+            check(love.video.addFrame(self.v, self.canvas), "a frame");
+        }
+        love.video.finish(self.v);
+        return true;
+    }
+    return wait_done(self) && pass();
+}
+
+fn case_silent(self) {
+    if (self.step == 0) {
+        self.v = start(self);
+        frames(self, 30, 15);
+        love.video.finish(self.v);
+        return true;
+    }
+    return wait_done(self) && pass();
+}
+
+fn case_cancel(self) {
+    if (self.step == 0) {
+        begin_sounding(self);
+        self.since = love.timer.getTime();
+    } else if (self.step == 1) {
+        if (love.timer.getTime() - self.since < 0.3) { return false; }
+        note(self);
+        self.v = start(self);
+        frames(self, 10, 5);
+        love.video.cancel(self.v);
+        check_restored(self, "cancel");
+        check(love.video.getState(self.v) == "failed", "cancelled is failed");
+        check(love.video.getError(self.v) == "cancelled", "and says why");
+        check(!love.video.addFrame(self.v, self.canvas), "no frame after cancel()");
+        love.video.finish(self.v);
+        check(love.video.getState(self.v) == "failed", "finish() does not bring it back");
+    } else if (self.step == 2) {
+        if (!check_heard(self, "cancel")) { return false; }
+        self.paused:pause();
+        note(self);
+        # Dropped without a word: collected, so cancelled.
+        self.v = start(self);
+        frames(self, 3, 1);
+        self.v = null;
+        gc();
+        check_restored(self, "collected");
+        # Cancelled while the file is being completed.
+        self.v = start(self);
+        frames(self, 3, 1);
+        love.video.finish(self.v);
+        love.video.cancel(self.v);
+        # Finished with nothing in it.
+        self.v = start(self);
+        love.video.finish(self.v);
+        check(love.video.getState(self.v) == "failed", "an empty video fails");
+        check(love.video.getError(self.v) == "no frame was added", "and says why");
+    } else {
+        return pass();
+    }
+    return true;
+}
+
+fn case_quit(self) {
+    self.v = start(self);
+    frames(self, 10, 5);
+    return pass();
+}
+
+fn case_quit_finishing(self) {
+    self.v = start(self);
+    frames(self, 30, 15);
+    love.video.finish(self.v);
+    return pass();
+}
+
+fn case_unwritable(self) {
+    let v = love.video.newWriter(self.out, {"width": W, "height": H});
+    check(v == null, "no writer where nothing can be written");
+    println("reason: " + love.video.getError());
+    return pass();
+}
+
+# CLOVE_TEST_INPUT=lifecycle: the app is in the background before the first
+# love_update, with a video half written (love_load), and back after it.
+fn case_background(self) {
+    if (self.step == 0) {
+        check(love.video.getState(self.v) == "failed", "the background ends it");
+        check(love.video.getError(self.v) == "the app went to the background", "and it says why");
+        check_restored(self, "background");
+        return true;
+    }
+    return check_heard(self, "background") && pass();
+}
+
+# The same with a video that was being completed: the app waits for it.
+fn case_background_finishing(self) {
+    check(love.video.getState(self.v) == "done", "completed on the way out");
+    return pass();
+}
+
+# The disk fills up: run.sh gives it a small one.
+fn case_full(self) {
+    if (self.step == 0) {
+        begin_sounding(self);
+        self.since = love.timer.getTime();
+        return true;
+    } else if (self.step == 1) {
+        if (love.timer.getTime() - self.since < 0.3) { return false; }
+        note(self);
+        let begun = love.timer.getTime();
+        self.v = love.video.newWriter(self.out, {"width": W, "height": H, "bitrate": 20000000});
+        self.opening = love.timer.getTime() - begun;
+        check(self.v != null, "newWriter: " + text(love.video.getError()));
+        self.frame = 0;
+        return true;
+    } else if (self.step == 2) {
+        for (let i = 0; i < 20; i = i + 1) {
+            love.graphics.setCanvas(self.canvas);
+            for (let y = 0; y < H; y = y + 8) {
+                love.graphics.setColor(math_random(0, 255), math_random(0, 255), math_random(0, 255), 255);
+                love.geometry.rectangle("fill", math_random(0, W), y, W / 2, 8);
+            }
+            love.graphics.setCanvas();
+            self.frame = self.frame + 1;
+            if (!love.video.addFrame(self.v, self.canvas)) { return true; }
+        }
+        if (self.frame < 600) { return false; }
+        love.video.finish(self.v);
+        return true;
+    } else if (self.step == 3) {
+        let state = love.video.getState(self.v);
+        if (state == "finishing") { return false; }
+        check(state == "failed", "a full disk is a failure, not " + state);
+        println("reason: " + love.video.getError(self.v));
+        check_restored(self, "full disk");
+        return true;
+    }
+    return check_heard(self, "full disk") && pass();
+}
+
+let cases = {
+    "click": case_click, "music": case_music, "restart": case_restart, "silent": case_silent,
+    "cancel": case_cancel, "quit": case_quit, "quit_finishing": case_quit_finishing,
+    "unwritable": case_unwritable, "full": case_full, "background": case_background,
+    "background_finishing": case_background_finishing
+};
+
+fn love_load() {
+    check(love.video.isSupported(), "this platform writes videos");
+    let name = os_getenv("VIDEO_CASE");
+    let self = {
+        "run": cases[name],
+        "out": os_getenv("VIDEO_OUT"),
+        "canvas": love.graphics.newCanvas(W, H),
+        "click": love.audio.newSource("click.wav", "static"),
+        "step": 0,
+        "v": null
+    };
+    if (name == "background") {
+        begin_sounding(self);
+        note(self);
+        self.v = start(self);
+        frames(self, 10, 5);
+    } else if (name == "background_finishing") {
+        self.v = start(self);
+        frames(self, 30, 15);
+        love.video.finish(self.v);
+    }
+    return self;
+}
+
+fn love_update(dt, self) {
+    love.timer.sleep(5);
+    let run = self.run;
+    if (run(self)) { self.step = self.step + 1; }
+}
+
+fn main() {}

@@ -85,6 +85,11 @@ jobs:
           tests/ios_mobile/run.sh --device "${{ steps.sim.outputs.udid }}" \
               --build-dir build-ios-sim --out ios-artifacts/mobile
 
+      - name: A video written on the simulator, read back on the Mac
+        run: |
+          tests/video/run_ios.sh --device "${{ steps.sim.outputs.udid }}" \
+              --build-dir build-ios-sim --out ios-artifacts/video
+
       - name: Demo screenshot
         run: |
           platform/ios/build_ios.sh --device "${{ steps.sim.outputs.udid }}" --bundle-id org.clove.ci

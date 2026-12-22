@@ -140,6 +140,42 @@ static char *copy_string(const char *s) {
     return copy;
 }
 
+static bool goes_up(const char *path) {
+    for (const char *part = path; part != NULL; part = strchr(part, '/')) {
+        part += *part == '/' ? 1 : 0;
+        if (strncmp(part, "..", 2) == 0 && (part[2] == '/' || part[2] == '\0')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool filesystem_getWritePath(const char *path, char *out, size_t size) {
+    const size_t length = strlen(path);
+    if (length == 0 || path[length - 1] == '/' || goes_up(path)) {
+        return false;
+    }
+    if (path[0] == '/') {
+        return snprintf(out, size, "%s", path) < (int)size;
+    }
+    char *save = NULL;
+    const char *dir = NULL;
+#ifdef USE_PHYSFS
+    dir = PHYSFS_isInit() ? PHYSFS_getWriteDir() : NULL;
+#endif
+    if (dir == NULL) {
+        dir = save =
+            SDL_GetPrefPath(filesystem_getSaveOrganization(), filesystem_getSaveIdentity());
+    }
+    int written = 0;
+    if (dir != NULL && dir[0] != '\0') {
+        const char *separator = dir[strlen(dir) - 1] == '/' ? "" : "/";
+        written = snprintf(out, size, "%s%s%s", dir, separator, path);
+    }
+    SDL_free(save);
+    return written > 0 && (size_t)written < size;
+}
+
 const char *filesystem_getSaveOrganization(void) {
     return moduleData.saveOrganization ? moduleData.saveOrganization : SAVE_ORGANIZATION_DEFAULT;
 }

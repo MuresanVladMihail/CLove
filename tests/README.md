@@ -79,6 +79,7 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_audio_stream_replay` | a stream plays from the top after `stop()`, after `stop()` and `play()` in one frame, and after its end; pause and resume keep the place |
 | `test_audio_stream_tell_loop` | `tell()` on a looping stream matches what is heard, loop after loop |
 | `test_audio_stream_seek` | `seek()` on a stream lands on the sample: 30 ms before the end of a tone it is heard, 30 ms after it is not; out-of-range positions clamp |
+| `test_audio_static_seek` | `seek()` and `tell()` on a static source are in seconds of the sound (a seek landed twice as far, `tell()` ran at half speed), and `stop()` and `play()` at once are heard |
 | `test_audio_stream_underrun` | a stream that ran dry in a long hitch plays on |
 | `test_audio_limiter` | the limiter holds a mix over full scale, leaves one that fits alone, and can be switched off |
 | `test_audio_pan` | a centred mono source plays at 0.707 per speaker, a stereo one at 1 |
@@ -97,6 +98,7 @@ The runner copies each test to a scratch dir as `main.fh` (CLove loads
 | `test_haptics` | `love.haptics` with no motor: every call is harmless and answers false, wrong names and arguments are errors. In the Simulator, `SIMCTL_CHILD_CLOVE_IOS_HAPTICS=1` runs the UIKit and Core Haptics code too |
 | `test_motion` | `love.motion` with no sensor: harmless, the tilt stays 0; and with `CLOVE_TILT=0.25,-0.5`, which `tools/check.sh` adds. The tilt itself is `tests/motion/test_tilt.c`, plain C |
 | `test_share` | `love.system.share` with nothing to share or no share sheet answers false; wrong arguments are errors |
+| `test_video` | `love.video`: wrong sizes, options and handles are script errors everywhere; `null` and a reason where there is no encoder; on iOS and macOS a file is written, a second one cancelled, and the music that was playing plays on |
 | `test_touch_events` | `love.touch` bindings with no touch screen; with `CLOVE_TEST_INPUT=touch`, finger ids, positions in pixels, cancel, polling and `istouch` on the mouse callbacks |
 | `test_gamepad` | `love.joystick` with no pad: `getJoysticks()` agrees with `getCount()`, every binding refuses a missing pad, a number that is no id (-1, 1.5, 2^40, NaN) and bad arguments; with `CLOVE_TEST_INPUT=gamepad`, five virtual pads from SDL's virtual joystick driver (`tests/input/gamepad.c`), two of them there before the engine starts: `love_load` sees those two, `getJoysticks()` lists all five in the order they came (past the four the list starts with), `getGamepadType` ps5/xboxone/switchpro/unknown, `getButtonLabel` cross/a/A-on-east, presses by name from a gamepad and by number from a stick and never twice, `isDown` through the mapping of a pad in DirectInput's button order, rumble strengths reaching the motors, a 10 s rumble still going 0.3 s later, 0 seconds stopping it, a 0.1 s rumble lasting 0.1 s by SDL's clock, `false` from a pad with no motors even to a stop, a gamepad button released once by name, and the first pad in the list and one in the middle unplugged: they leave the list and release their buttons, the others still answer for themselves |
 | `test_timer_sleep` | `love.timer.sleep()` refuses no argument, an infinite or NaN count and one past 2^32 - 1 (a cast to `short` made -1 and 40000 about 49 days), sleeps 0 ms for a negative one as LOVE does, and still sleeps |
@@ -190,6 +192,17 @@ the mixer is at work, which used to crash. And `tests/audio_none`, with
 `SDL_AUDIO_DRIVER=nosuchdriver`: with no audio device the game must run
 silent, every source loading and none playing, where a stream used to crash
 it.
+
+`tests/video/run.sh` is run by `tools/check.sh` on macOS. `main.fh` there
+writes short videos, and `check.m` reads them back with AVFoundation: length,
+size, frame count and times, the colours of the first and last frame, which
+way up they are, and that a click is heard in the frame it was played in. It
+also cancels, quits, fills the disk (a small disk image) and has nowhere to
+write, and no partial file may be left; music that was playing must carry on;
+with no audio device the track is silent; and SDL's disk driver shows that the
+device plays nothing meanwhile. `tests/video/run_metal.sh` does the first part
+with frames read back from the Metal backend, which clove does not draw with
+yet, and `tests/video/run_ios.sh` in a booted iOS Simulator.
 
 `tests/callback_error/run.sh` is run by `tools/check.sh` as well. Its scripts
 fail in every input, window and lifecycle callback and in `love_config`, and

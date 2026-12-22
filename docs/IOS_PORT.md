@@ -305,6 +305,7 @@ gone. FH's networking (ENet) compiles for iOS too.
 | `love.haptics.*` | **done** | section 2.12 |
 | `love.motion.*` | **done** | section 2.13 |
 | `love.system.share(path[, x, y, w, h])` | **done** | section 2.14 |
+| `love.video.*` | **done** | `docs/VIDEO_EXPORT.md`; a file being written fails when the app goes to the background |
 | config.fh `c.orientation` | **done** | section 2.15 |
 | `love.window.setMode/setFullscreen/setPosition/...` | done | harmless no-ops on iOS |
 | `love.event.quit()` | works | ends the app (tests use it); a shipped game must not offer "quit" on iOS (App Review) |

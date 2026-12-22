@@ -25,6 +25,7 @@
 #include "fhapi/mouse.h"
 #include "fhapi/touch.h"
 #include "fhapi/haptics.h"
+#include "fhapi/video.h"
 #include "fhapi/motion.h"
 #include "fhapi/joystick.h"
 #include "fhapi/timer.h"
@@ -65,6 +66,7 @@
 #include "platform/platform.h"
 #include "platform/lifecycle.h"
 #include "platform/haptics.h"
+#include "platform/video.h"
 #include "platform/motion.h"
 
 #include "../native/game.h"
@@ -199,6 +201,7 @@ static void enter_background(void) {
         graphics_finish();
     }
 #endif
+    video_background(); /* gives the sound back, so before it is suspended */
     audio_suspend();
     motion_suspend();
     touch_releaseAll();
@@ -274,6 +277,7 @@ static int clove_finish(int exit_code) {
     scene_close();
 #endif
 
+    video_shutdown();
     fh_deinit(loopData.prog);
     motion_stop();
     joystick_close();
@@ -822,6 +826,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     fh_touch_register(loopData.prog);
     fh_haptics_register(loopData.prog);
     fh_motion_register(loopData.prog);
+    fh_video_register(loopData.prog);
     fh_joystick_register(loopData.prog);
     fh_timer_register(loopData.prog);
     fh_graphics_geometry_register(loopData.prog);

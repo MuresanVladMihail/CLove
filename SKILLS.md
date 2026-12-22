@@ -263,6 +263,42 @@ let p = love.touch.getPosition(1);   # [x, y], or null if finger 1 is not down
 - Desktop, no touch screen: `CLOVE_MOUSE_TOUCH=1` in the environment makes
   the mouse act as a finger too, to try touch code with a mouse.
 
+### Video files — `src/fhapi/video.c`
+
+An `.mp4` with sound from what the game draws and plays, for the player to
+share. iOS and macOS; details in `docs/VIDEO_EXPORT.md`.
+
+```php
+let v = love.video.newWriter("finished.mp4", {"width": 1080, "height": 1920, "fps": 30});
+if (v == null) { println(love.video.getError()); }   # Windows, Linux, no such folder, ...
+
+# In love_update, a few frames each time, with a progress bar drawn meanwhile:
+advance_replay(1.0 / 30);              # by the video's clock, never by dt
+if (hammer_falls) { love.audio.play(clink); }
+love.graphics.setCanvas(canvas);       # 1080 x 1920, like the video
+draw_replay();
+love.graphics.setCanvas();
+love.video.addFrame(v, canvas);        # false once it has failed
+
+love.video.finish(v);                  # after the last frame; does not wait
+# From then on, each update:
+if (love.video.getState(v) == "done") { love.system.share("finished.mp4"); }
+```
+
+- The sound of a frame is what `love.audio` plays in it: call `play` before
+  `addFrame`. The player hears nothing of it. Music that was playing stops in
+  `newWriter` (start it again if the video should have it) and carries on from
+  the same place, with the same volume, pitch and looping, on `finish`,
+  `cancel` or a failure; what the video started stops then.
+- `getState`: `"writing"`, `"finishing"`, `"done"` or `"failed"`, with the
+  reason in `getError(v)`. `cancel(v)`, dropping the writer and quitting give
+  it up; so does the home button, so offer to start again. Only a whole file
+  ever has the name you gave: until then it is `finished.mp4.part`.
+- `width` and `height` must be even and the canvas exactly as big. `fps` is 30
+  and `bitrate` fits the size if left out. One video at a time.
+- Clear the canvas to a solid colour first: a video has no transparency.
+- The path is in the save directory, or absolute.
+
 ### Haptics — `src/fhapi/haptics.c`
 
 ```php

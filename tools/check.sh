@@ -131,6 +131,8 @@ grep CLOVE_TEST_OK "$build/audio_free.log"
 (cd tests/audio_none && SDL_AUDIO_DRIVER=nosuchdriver "$bin") > "$build/audio_none.log" 2>&1
 grep CLOVE_TEST_OK "$build/audio_none.log"
 grep "the game runs without sound" "$build/audio_none.log"
+# love.video writes files that AVFoundation reads back; see tests/README.md.
+if [ "$(uname -s)" = Darwin ]; then sh tests/video/run.sh "$bin" "$build/video"; fi
 if [ "$(uname -s)" = Linux ]; then
     # Under Wayland, or X11 with EGL, SDL's GL context is an EGL one with no
     # GLX display behind it; GLEW used to fail there and the game crashed.

@@ -52,13 +52,19 @@ if(CLOVE_GFX_METAL)
         ${CLOVE_GFX_METAL_TEST_SOURCES})
     target_include_directories(gfx_metal_test PRIVATE tests/gfx_cases)
     target_link_libraries(gfx_metal_test clove_gfx_metal ${OS_SPECIFIC_LIBRARIES})
+
+    # love.video's encoder fed from this backend: tests/video/run_metal.sh.
+    add_executable(video_metal_test EXCLUDE_FROM_ALL tests/video/metal.c
+        src/platform/video_apple.m)
+    target_link_libraries(video_metal_test clove_gfx_metal ${OS_SPECIFIC_LIBRARIES}
+        "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo")
 else()
     # Off Apple the driver cannot run, but its own C sources are still
     # compiled (never linked), so that compile_commands.json has them and
     # CI's clang-tidy (tools/check_native.py) checks them with the right
     # flags. The shared cases are in cmake/gfx_gl.cmake's build already.
     add_library(gfx_metal_test_sources OBJECT EXCLUDE_FROM_ALL tests/gfx_metal/main.c
-        tests/gfx_metal/ios/main_ios.c)
+        tests/gfx_metal/ios/main_ios.c tests/video/metal.c)
     target_include_directories(gfx_metal_test_sources PRIVATE src/graphics/backend tests/gfx_cases)
     target_link_libraries(gfx_metal_test_sources PRIVATE ${SDL_LIBRARIES})
 endif()

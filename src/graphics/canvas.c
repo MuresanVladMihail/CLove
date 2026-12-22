@@ -101,3 +101,11 @@ int graphics_Canvas_getWidth(graphics_Canvas const *canvas) {
 int graphics_Canvas_getHeight(graphics_Canvas const *canvas) {
     return canvas ? canvas->image.height : 0;
 }
+
+bool graphics_Canvas_readPixels(graphics_Canvas const *canvas, unsigned char *rgba) {
+    if (!clove_gfx || canvas->gfx != clove_gfx) {
+        return false;
+    }
+    const clove_gfx_rect all = {0, 0, canvas->image.width, canvas->image.height};
+    return clove_gfx->read_pixels(canvas->target, &all, rgba);
+}

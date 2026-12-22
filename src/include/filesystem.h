@@ -41,6 +41,10 @@ const char* filesystem_getOS(void);
  * (the save directory, the game). False: none, or size is too small. A file
  * inside a .zip gets a path that does not exist. */
 bool filesystem_getRealPath(const char *path, char *out, size_t size);
+/* Where on disk a game writes the file it calls path: an absolute path stays
+ * as it is, any other is in the save directory (not made here). False: the
+ * path is no file name, goes up with "..", or size is too small. */
+bool filesystem_getWritePath(const char *path, char *out, size_t size);
 const char* filesystem_getSaveDirectory(const char* company, const char* projName);
 
 /*

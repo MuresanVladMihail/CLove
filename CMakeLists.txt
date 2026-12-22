@@ -467,6 +467,18 @@ add_executable(clove ${CLOVE_EXECUTABLE_KIND}
     ${SOURCE_PHYSFS_FILES})
 target_link_libraries(clove ${CLOVE_LINK_LIBRARIES})
 
+# love.video's encoder, AVFoundation, on iOS and macOS alike
+# (src/platform/video_encoder.h). Objective-C does not get the macOS minimum
+# from the C flags, so it is named here (empty on iOS, where CMake's own
+# deployment target applies).
+if(APPLE)
+    target_sources(clove PRIVATE src/platform/video_apple.m)
+    set_property(SOURCE src/platform/video_apple.m APPEND PROPERTY COMPILE_OPTIONS
+        -fobjc-arc -Wall -Wextra -Werror=unguarded-availability ${MTCL_BUILD_FLAGS})
+    target_link_libraries(clove "-framework AVFoundation" "-framework CoreMedia"
+        "-framework CoreVideo" "-framework Foundation")
+endif()
+
 if(IOS)
     # App bundle, Info.plist, icon and launch colour, signing, and the game
     # copied into <App>.app/game/: see the file.

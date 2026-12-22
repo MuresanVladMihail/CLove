@@ -38,6 +38,9 @@ void graphics_Canvas_free(graphics_Canvas *canvas);
  * caller should not have to know the layout to ask. */
 int graphics_Canvas_getWidth(graphics_Canvas const *canvas);
 int graphics_Canvas_getHeight(graphics_Canvas const *canvas);
+/* Everything drawn in it so far as RGBA, tightly packed, the top row first:
+ * width * height * 4 bytes. Waits for the GPU. False when it cannot. */
+bool graphics_Canvas_readPixels(graphics_Canvas const *canvas, unsigned char *rgba);
 void graphics_Canvas_draw(graphics_Canvas *canvas, graphics_Quad const* quad,
                          float x, float y, float r, float sx, float sy,
                          float ox, float oy, float kx, float ky);
