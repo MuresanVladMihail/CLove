@@ -29,10 +29,14 @@
 #include "vera_ttf.c"
 
 #include FT_GLYPH_H
+#include FT_MULTIPLE_MASTERS_H
+#include FT_OUTLINE_H
 
 static const int GlyphTexturePadding = 1;
 /* FreeType's 26.6 fixed point to whole pixels. */
 static const int FixedPointBits = 6;
+/* One, in the 16.16 fixed point of a variable font's axes. */
+static const double AxisUnit = 65536.0;
 
 /* One draw batch per glyph texture page, shared by every TTF font.
  * batchcapacity is how many batches have been created so far, batchcount how
@@ -222,7 +226,58 @@ static graphics_Glyph const *graphics_Font_findGlyph(graphics_Font *font, unsign
 static int const DEFAULT_TEXTURE_WIDTH = 128;
 static int const DEFAULT_TEXTURE_HEIGHT = 128;
 
+/* Put a variable font at the wanted place on its axes. False if the font
+ * stays as it is: it has no axes, or none of the wanted ones. To be called
+ * once per face: FreeType adds the metrics' changes to the face's own. */
+static bool setAxes(FT_Face face, graphics_FontAxis const *axes, int count) {
+    FT_MM_Var *font = NULL;
+    if (count <= 0 || FT_Get_MM_Var(face, &font) != 0) {
+        return false;
+    }
+    bool wanted = false;
+    FT_Fixed *coords = malloc(sizeof(*coords) * (font->num_axis > 0 ? font->num_axis : 1));
+    for (FT_UInt i = 0; coords && i < font->num_axis; i++) {
+        FT_Var_Axis const *axis = &font->axis[i];
+        coords[i] = axis->def;
+        for (int k = 0; k < count; k++) {
+            if (axes[k].tag == axis->tag) {
+                double value = axes[k].value * AxisUnit;
+                value = value > (double)axis->minimum ? value : (double)axis->minimum;
+                coords[i] = value < (double)axis->maximum ? (FT_Fixed)value : axis->maximum;
+                wanted = true;
+            }
+        }
+    }
+    wanted = wanted && FT_Set_Var_Design_Coordinates(face, font->num_axis, coords) == 0;
+    free(coords);
+    FT_Done_MM_Var(moduleData.ft, font);
+    return wanted;
+}
+
+/* The longer side of the face's biggest glyph, in pixels. The bounding box in
+ * the file is that of the default instance: a heavier or wider one can draw
+ * past it, so its glyphs are measured. */
+static long biggestGlyph(FT_Face face) {
+    const FT_Pos partPixel = (1 << FixedPointBits) - 1;
+    FT_Pos biggest = 0;
+    for (FT_Long i = 0; i < face->num_glyphs; i++) {
+        if (FT_Load_Glyph(face, (FT_UInt)i, FT_LOAD_NO_BITMAP) != 0 ||
+            face->glyph->format != FT_GLYPH_FORMAT_OUTLINE) {
+            continue;
+        }
+        FT_BBox box;
+        FT_Outline_Get_CBox(&face->glyph->outline, &box);
+        biggest = max(biggest, max(box.xMax - box.xMin, box.yMax - box.yMin));
+    }
+    return ((biggest + partPixel) >> FixedPointBits) + 2;
+}
+
 int graphics_Font_new(graphics_Font *dst, char const *filename, int ptsize) {
+    return graphics_Font_newWithAxes(dst, filename, ptsize, NULL, 0);
+}
+
+int graphics_Font_newWithAxes(graphics_Font *dst, char const *filename, int ptsize,
+                              graphics_FontAxis const *axes, int count) {
     int error;
     if (filename) {
         error = FT_New_Face(moduleData.ft, filename, 0, &dst->face);
@@ -238,6 +293,8 @@ int graphics_Font_new(graphics_Font *dst, char const *filename, int ptsize) {
         return error;
     }
 
+    /* Before the size: the size's metrics are made from the face's. */
+    bool varied = setAxes(dst->face, axes, count);
     FT_Set_Pixel_Sizes(dst->face, 0, ptsize);
     dst->ptsize = ptsize;
 
@@ -259,7 +316,12 @@ int graphics_Font_new(graphics_Font *dst, char const *filename, int ptsize) {
         long h =
             (FT_MulFix(dst->face->bbox.yMax - dst->face->bbox.yMin, m->y_scale) >> FixedPointBits) +
             2;
-        long need = (w > h ? w : h) + 2 * GlyphTexturePadding;
+        long glyph = w > h ? w : h;
+        if (varied) {
+            long measured = biggestGlyph(dst->face);
+            glyph = max(glyph, measured);
+        }
+        long need = glyph + 2 * GlyphTexturePadding;
         int maxSize = 0;
         if (clove_gfx) {
             clove_gfx_caps caps;
@@ -284,7 +346,6 @@ int graphics_Font_new(graphics_Font *dst, char const *filename, int ptsize) {
 
     return 0;
 }
-
 
 static int font_advance(void *ctx, uint32_t codepoint) {
     graphics_Glyph const *g = graphics_Font_findGlyph((graphics_Font *) ctx, codepoint);
@@ -497,6 +558,17 @@ int graphics_Font_getBaseline(graphics_Font const *font) {
 
 int graphics_Font_getHeight(graphics_Font const *font) {
     return font->height;
+}
+
+bool graphics_Font_hasGlyphs(graphics_Font const *font, char const *text) {
+    uint32_t cp;
+    while ((cp = utf8_scan(&text))) {
+        if (cp != '\n' && FT_Get_Char_Index(font->face, cp) == 0) {
+            return false;
+        }
+    }
+    /* utf8_scan() also gives 0 for a byte that starts no character. */
+    return text[-1] == '\0';
 }
 
 int graphics_Font_getWidth(graphics_Font *font, char const *line) {

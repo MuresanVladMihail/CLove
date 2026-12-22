@@ -1,0 +1,10 @@
+# love.graphics.newFont() with an option it does not have: "wgth" is a slip of
+# "wght", and a lower-case tag is never an axis of the font's own. Runner expects a non-zero exit.
+
+fn love_load() {
+    love.graphics.newFont("assets/variable.ttf", 20, {"wgth": 600});
+    println("CLOVE_TEST_OK"); # must NOT be reached
+    love.event.quit();
+}
+
+fn main() {}

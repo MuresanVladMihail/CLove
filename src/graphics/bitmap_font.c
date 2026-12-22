@@ -102,14 +102,27 @@ int graphics_BitmapFont_getWrap(graphics_BitmapFont *font, char const *line, int
     return graphics_wrapText(line, wraplimit, bitmap_advance, font, wrappedtext);
 }
 
-static glyph_t *find_glyph(graphics_BitmapFont *font, uint32_t what) {
-    for (uint16_t i = 0; i < font->indexer_map_size; i++) {
+static glyph_t *find_glyph(graphics_BitmapFont const *font, uint32_t what) {
+    /* The array has an entry per byte of the character list; only those of
+     * its characters are filled in. */
+    for (uint32_t i = 0; i < font->allocated_glyphs; i++) {
         uint32_t get_word = font->glyphs_t[i].word;
         if (get_word == what) {
             return &font->glyphs_t[i];
         }
     }
     return NULL;
+}
+
+bool graphics_BitmapFont_hasGlyphs(graphics_BitmapFont const *font, char const *text) {
+    uint32_t cp;
+    while ((cp = utf8_scan(&text))) {
+        if (!find_glyph(font, cp)) {
+            return false;
+        }
+    }
+    /* utf8_scan() also gives 0 for a byte that starts no character. */
+    return text[-1] == '\0';
 }
 
 void graphics_BitmapFont_render(graphics_BitmapFont *dst, char const *text,

@@ -1,0 +1,9 @@
+# love.graphics.newFont() with a weight that is not a number. Runner expects a non-zero exit.
+
+fn love_load() {
+    love.graphics.newFont("assets/variable.ttf", 20, {"weight": "bold"});
+    println("CLOVE_TEST_OK"); # must NOT be reached
+    love.event.quit();
+}
+
+fn main() {}

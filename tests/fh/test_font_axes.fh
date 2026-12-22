@@ -1,0 +1,133 @@
+# love.graphics.newFont(path, size, {"weight": 600}): a place on the axes of a
+# variable font. assets/variable.ttf is made by tests/make_variable_font.py,
+# which says what each of its characters does; at 100 px, ten of its units
+# are a pixel. Also love.font.hasGlyphs().
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+let PATH = "assets/variable.ttf";
+let SIZE = 100;
+let T = {"n": 0};
+
+fn font(options) { return love.graphics.newFont(PATH, SIZE, options); }
+
+fn check_width(options, text, expected) {
+    let w = love.font.getWidth(font(options), text);
+    check(w == expected, text + " is " + tostring(w) + " wide, not " + tostring(expected));
+}
+
+fn check_axes() {
+    check_width(null, "I", 20);
+    check_width({}, "I", 20);
+    check_width({"weight": 400}, "I", 20);
+    check_width({"weight": 900}, "I", 60);
+    check_width({"weight": 650}, "I", 40);
+    check_width({"weight": 100}, "I", 15);
+    check_width({"wght": 900}, "I", 60);
+
+    # past the end of the axis: its end
+    check_width({"weight": 5000}, "I", 60);
+    check_width({"weight": -1000}, "I", 15);
+
+    # the other axes, alone and together, leave each other's characters alone
+    check_width({"width": 125}, "W", 70);
+    check_width({"width": 75}, "W", 30);
+    check_width({"width": 125}, "I", 20);
+    check_width({"weight": 900, "width": 75, "opticalSize": 72, "HGHT": 100}, "IW", 90);
+
+    # an axis this font does not have
+    check_width({"italic": 1, "GRAD": 50}, "I", 20);
+}
+
+fn check_metrics() {
+    check(love.font.getAscent(font(null)) == 80, "the ascender at the default weight");
+    check(love.font.getAscent(font({"weight": 900})) == 100, "the ascender at the highest weight");
+    check(love.font.getHeight(font({"weight": 900})) == 120, "the height at the highest weight");
+}
+
+# A font without axes is the same font whatever it is asked for.
+fn check_no_axes() {
+    let text = "The quick brown fox";
+    let plain = love.graphics.newFont("assets/vera.ttf", 20);
+    let asked = love.graphics.newFont("assets/vera.ttf", 20, {"weight": 900, "width": 75});
+    check(love.font.getWidth(plain, text) == love.font.getWidth(asked, text), "no axes: width");
+    check(love.font.getHeight(plain) == love.font.getHeight(asked), "no axes: height");
+}
+
+fn check_glyphs() {
+    let f = font({"weight": 900});
+    check(love.font.hasGlyphs(f, "HI WOB"), "all of these are in the font");
+    check(love.font.hasGlyphs(f, "HI\nWOB"), "a line break needs no glyph");
+    check(love.font.hasGlyphs(f, ""), "nothing is missing from nothing");
+    check(!love.font.hasGlyphs(f, "HIx"), "x is not in the font");
+    let vera = love.graphics.newFont("assets/vera.ttf", 20);
+    check(love.font.hasGlyphs(vera, "déjà"), "accents are in Vera");
+    check(!love.font.hasGlyphs(vera, "Mureș"), "s with a comma below is not in Vera");
+    check(love.font.hasGlyphs("abc") && !love.font.hasGlyphs("日本"), "the default font");
+    let bitmap = love.graphics.newBitmapFont("assets/bitmapfont.png", " abcd", 9);
+    check(love.font.hasGlyphs(bitmap, "a bad cab"), "all of these are in the bitmap font");
+    check(!love.font.hasGlyphs(bitmap, "abe"), "e is not in the bitmap font");
+}
+
+fn love_load() {
+    check_axes();
+    check_metrics();
+    check_no_axes();
+    check_glyphs();
+    T.thin = font({"weight": 100});
+    T.heavy = font({"weight": 900});
+    T.high = font({"opticalSize": 72, "HGHT": 100});
+    T.plain = font(null);
+}
+
+# The window is 800 x 600; every character is a white rectangle on black.
+fn love_draw() {
+    love.graphics.setBackgroundColor(0, 0, 0);
+    love.graphics.setColor(255, 255, 255);
+    # the same character in two weights of one file, in turns
+    love.graphics.setFont(T.thin);
+    love.graphics.print("I", 0, 0);
+    love.graphics.setFont(T.heavy);
+    love.graphics.print("I", 100, 0);
+    love.graphics.setFont(T.thin);
+    love.graphics.print("I", 200, 0);
+    # 300 px wide, in a font whose bounding box says 60
+    love.graphics.setFont(T.heavy);
+    love.graphics.print("B", 0, 150);
+    love.graphics.setFont(T.high);
+    love.graphics.print("OH", 400, 0);
+    love.graphics.setFont(T.plain);
+    love.graphics.print("OH", 400, 150);
+}
+
+fn check_ink(shot, x, y, expected, what) {
+    let ink = love.image.getPixel(shot, x, y)[0] > 128;
+    check(ink == expected, what);
+}
+
+fn check_picture() {
+    let shot = love.graphics.newImage("font_axes_shot.png");
+    check_ink(shot, 7, 50, true, "the thin stem");
+    check_ink(shot, 15, 50, false, "the thin stem is 5 px wide");
+    check_ink(shot, 150, 50, true, "the heavy stem is 50 px wide");
+    check_ink(shot, 207, 50, true, "the thin stem again");
+    check_ink(shot, 215, 50, false, "the thin stem has not become the heavy one");
+    check_ink(shot, 10, 210, true, "the widest character starts");
+    check_ink(shot, 290, 210, true, "the widest character is drawn to its end");
+    check_ink(shot, 420, 20, true, "O is high at the largest optical size");
+    check_ink(shot, 470, 20, true, "H is high on the font's own axis");
+    check_ink(shot, 420, 170, false, "O is low by default");
+    check_ink(shot, 420, 220, true, "O is drawn by default");
+}
+
+fn love_update(dt) {
+    T.n++;
+    if (T.n == 5) { love.graphics.captureScreenshot("font_axes_shot.png"); }
+    if (T.n == 8) {
+        check_picture();
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

@@ -443,6 +443,15 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
   `love.font.getHeight()` measure with the default font, and
   `love.graphics.print` loads it on demand. Pass a font first
   (`love.font.getWidth(font, text)`) to measure with that one instead.
+  A **variable font** takes a place on its axes:
+  `love.graphics.newFont(path, size, {"weight": 600, "width": 90})`. The words
+  are `weight`, `width`, `opticalSize`, `slant` and `italic`; any axis also
+  goes by its OpenType tag (`"wght"`, or a font's own, in capitals: `"GRAD"`).
+  Values are clamped to the axis, axes not named stay at their defaults, and
+  an axis the font lacks is ignored; another key is a script error. One file
+  can be loaded at several weights, each a font of its own.
+  `love.font.hasGlyphs([font,] text)` is `true` when the font can draw every
+  character of `text` itself: check a translation with it.
 - **Saving an image**: `love.image.save(imageData, "out.png")` writes a PNG.
   `love.graphics.captureScreenshot(path)` writes the screen instead: what was
   last drawn on it, also while a canvas is bound, and in a hidden run

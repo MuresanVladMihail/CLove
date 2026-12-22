@@ -9,6 +9,7 @@
 #pragma once
 
 #include <math.h>
+#include <stdbool.h>
 #include "image.h"
 #include "quad.h"
 
@@ -72,6 +73,23 @@ int graphics_Font_getWrap(graphics_Font *font, char const* line, int wraplimit, 
 void graphics_font_init();
 
 int graphics_Font_new(graphics_Font *dst, char const* filename, int ptsize);
+
+/* An axis of a variable font (weight, width, ...) by its OpenType tag, and
+ * where on it to draw, in the axis's own units. */
+typedef struct {
+    FT_ULong tag;
+    double value;
+} graphics_FontAxis;
+
+/* graphics_Font_new() at a place on the font's axes, each value clamped to its
+ * axis. The axes not named stay at their defaults; one the font lacks is
+ * ignored, as is every one of them on a font without axes. */
+int graphics_Font_newWithAxes(graphics_Font *dst, char const *filename, int ptsize,
+                              graphics_FontAxis const *axes, int count);
+
+/* True when the font has a glyph of its own for every character of text (line
+ * breaks aside), so none of them is drawn as the "missing" box. */
+bool graphics_Font_hasGlyphs(graphics_Font const *font, char const *text);
 
 void graphics_Font_free(graphics_Font *obj);
 

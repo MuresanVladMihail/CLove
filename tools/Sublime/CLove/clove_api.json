@@ -215,6 +215,7 @@
      "getHeight": "src/fhapi/graphics_font.c",
      "getWidth": "src/fhapi/graphics_font.c",
      "getWrap": "src/fhapi/graphics_font.c",
+     "hasGlyphs": "src/fhapi/graphics_font.c",
      "setFilter": "src/fhapi/graphics_font.c"
     }
    },

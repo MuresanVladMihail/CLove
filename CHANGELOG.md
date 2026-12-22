@@ -1,5 +1,12 @@
 version 0.8.0 not yet released
 ========================
+* added: a variable font at any place on its axes:
+	love.graphics.newFont(path, size, {"weight": 600}). weight, width,
+	opticalSize, slant and italic, or an axis's OpenType tag; clamped to the
+	axis, ignored by a font without it. Fonts asked for without options draw
+	as before.
+* added: love.font.hasGlyphs([font,] text), whether a font can draw every
+	character of a text, for checking a game's translations.
 * added: a game may stand upright on iOS. config.fh's c.orientation is
 	"landscape" (default, as before), "portrait" or "any"; build_ios.sh reads
 	it for the app's Info.plist, or takes --orientation. When the picture

@@ -48,6 +48,9 @@ void graphics_BitmapFont_render(graphics_BitmapFont *font, char const* text,
                                 int x, int y, float r, float sx, float sy, float ox, float oy, float kx, float ky);
 void graphics_BitmapFont_setFilter(graphics_BitmapFont *font, graphics_Filter const* filter);
 void graphics_BitmapFont_getFilter(graphics_BitmapFont *font, graphics_Filter *filter);
+/* True when every character of text is in the font, a line break among them:
+ * render() breaks the line only at one the font was given. */
+bool graphics_BitmapFont_hasGlyphs(graphics_BitmapFont const *font, char const *text);
 int graphics_BitmapFont_getWidth(graphics_BitmapFont *font, char const* line);
 int graphics_BitmapFont_getWrap(graphics_BitmapFont *font, char const* line, int wraplimit, char **wrappedtext);
 void graphics_BitmapFont_free(graphics_BitmapFont* dst);

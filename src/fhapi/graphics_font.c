@@ -52,6 +52,76 @@ static void gcFont(void *data) {
     free(font);
 }
 
+/* What newFont()'s options may set: an axis by a word, or by its OpenType tag. */
+static const struct {
+    const char *word;
+    const char *tag;
+} axisNames[] = {
+    {"weight", "wght"}, {"width", "wdth"},  {"opticalSize", "opsz"},
+    {"slant", "slnt"},  {"italic", "ital"},
+};
+
+enum { AXIS_TAG_LENGTH = 4, MAX_FONT_AXES = 16 };
+
+/* A font's own axis: OpenType gives it a tag of capitals and digits, and keeps
+ * lower case for the axes it defines, so a misspelt option is no axis. */
+static bool isOwnAxisTag(const char *name) {
+    if (strlen(name) != AXIS_TAG_LENGTH || name[0] < 'A' || name[0] > 'Z') {
+        return false;
+    }
+    return strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == AXIS_TAG_LENGTH;
+}
+
+/* The axis an option names, or 0. */
+static FT_ULong axisTag(const char *name) {
+    const char *tag = isOwnAxisTag(name) ? name : NULL;
+    for (size_t i = 0; i < sizeof axisNames / sizeof axisNames[0]; i++) {
+        if (strcmp(name, axisNames[i].word) == 0 || strcmp(name, axisNames[i].tag) == 0) {
+            tag = axisNames[i].tag;
+        }
+    }
+    return tag ? FT_MAKE_TAG(tag[0], tag[1], tag[2], tag[3]) : 0;
+}
+
+/* newFont()'s {"weight": 600, ...} into axes[MAX_FONT_AXES]. How many there
+ * are, or -1 with the script error set. */
+static int readAxes(struct fh_program *prog, const struct fh_value *options,
+                    graphics_FontAxis *axes) {
+    struct fh_map *map = GET_VAL_MAP(options);
+    struct fh_value key = fh_new_null();
+    struct fh_value next;
+    struct fh_value value;
+    int count = 0;
+    while (fh_next_map_object_key(map, &key, &next) == 0 && !fh_is_null(&next)) {
+        key = next;
+        const char *name = fh_is_string(&key) ? fh_get_string(&key) : "";
+        const FT_ULong tag = axisTag(name);
+        if (tag == 0) {
+            return fh_set_error(prog,
+                                "love.graphics.newFont(): '%s' is not an option (\"weight\", "
+                                "\"width\", \"opticalSize\", \"slant\", \"italic\" or an "
+                                "axis's tag, such as \"wght\" or \"GRAD\")",
+                                name);
+        }
+        for (int i = 0; i < count; i++) {
+            if (axes[i].tag == tag) {
+                return fh_set_error(prog, "love.graphics.newFont(): '%s' is given twice", name);
+            }
+        }
+        if (fh_get_map_object_value(map, &key, &value) != 0 || !fh_is_number(&value) ||
+            !isfinite(fh_get_number(&value))) {
+            return fh_set_error(prog, "love.graphics.newFont(): '%s' must be a number", name);
+        }
+        if (count == MAX_FONT_AXES) {
+            return fh_set_error(prog, "love.graphics.newFont(): more than %d axes", MAX_FONT_AXES);
+        }
+        axes[count++] = (graphics_FontAxis){tag, fh_get_number(&value)};
+    }
+    return count;
+}
+
+/* love.graphics.newFont([size]) or (path [, size [, options]]): options is a
+ * map of a variable font's axes, by word or tag; see readAxes(). */
 static int fn_love_graphics_newFont(struct fh_program *prog,
                                     struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args < 1)
@@ -77,8 +147,20 @@ static int fn_love_graphics_newFont(struct fh_program *prog,
         }
     }
 
+    graphics_FontAxis axes[MAX_FONT_AXES];
+    int axisCount = 0;
+    if (n_args > 2 && !fh_is_null(&args[2])) {
+        if (!fh_is_map(&args[2]))
+            return fh_set_error(prog, "love.graphics.newFont(): the options must be a map, "
+                                      "such as {\"weight\": 600}");
+        axisCount = readAxes(prog, &args[2], axes);
+        if (axisCount < 0)
+            return -1;
+    }
+
     graphics_Font *font = malloc(sizeof(graphics_Font));
-    int err = graphics_Font_new(font, filename, moduleData.currentFontSize);
+    int err =
+        graphics_Font_newWithAxes(font, filename, moduleData.currentFontSize, axes, axisCount);
     if (err != 0) {
         free(font);
         return fh_set_error(prog, "Error loading font");
@@ -338,6 +420,27 @@ static int fn_love_font_getWidth(struct fh_program *prog,
     return 0;
 }
 
+/* love.font.hasGlyphs([font,] text): whether the font can draw every
+ * character of text itself, for a test of a game's translations. */
+static int fn_love_font_hasGlyphs(struct fh_program *prog, struct fh_value *ret,
+                                  struct fh_value *args, int n_args) {
+    const bool isFont = n_args > 0 && fh_is_c_obj_of_type(&args[0], FH_FONT_TYPE);
+    const bool isBitmap = n_args > 0 && fh_is_c_obj_of_type(&args[0], FH_BITMAP_FONT_TYPE);
+    const int textAt = isFont || isBitmap ? 1 : 0;
+    if (n_args != textAt + 1 || !fh_is_string(&args[textAt]))
+        return fh_set_error(prog, "love.font.hasGlyphs(): expected ([font,] text)");
+
+    const char *text = fh_get_string(&args[textAt]);
+    if (isBitmap) {
+        *ret = fh_new_bool(graphics_BitmapFont_hasGlyphs(fh_get_c_obj_value(&args[0]), text));
+    } else {
+        const graphics_Font *font =
+            isFont ? fh_get_c_obj_value(&args[0]) : graphics_measuringFont();
+        *ret = fh_new_bool(graphics_Font_hasGlyphs(font, text));
+    }
+    return 0;
+}
+
 static int fn_love_font_getDescent(struct fh_program *prog,
                                    struct fh_value *ret, struct fh_value *args, int n_args) {
     if (n_args != 1)
@@ -559,19 +662,11 @@ static int fn_love_font_getFilter(struct fh_program *prog,
 
 #define DEF_FN(name) { #name, fn_##name }
 static const struct fh_named_c_func c_funcs[] = {
-    DEF_FN(love_graphics_newFont),
-    DEF_FN(love_graphics_setFont),
-    DEF_FN(love_graphics_getFont),
-    DEF_FN(love_font_getHeight),
-    DEF_FN(love_font_getWidth),
-    DEF_FN(love_font_getBaseline),
-    DEF_FN(love_font_getAscent),
-    DEF_FN(love_font_getDescent),
-    DEF_FN(love_font_getWrap),
-    DEF_FN(love_font_setFilter),
-    DEF_FN(love_font_getFilter),
-    DEF_FN(love_graphics_print),
-    DEF_FN(love_graphics_printf),
+    DEF_FN(love_graphics_newFont), DEF_FN(love_graphics_setFont), DEF_FN(love_graphics_getFont),
+    DEF_FN(love_font_getHeight),   DEF_FN(love_font_getWidth),    DEF_FN(love_font_getBaseline),
+    DEF_FN(love_font_getAscent),   DEF_FN(love_font_getDescent),  DEF_FN(love_font_getWrap),
+    DEF_FN(love_font_hasGlyphs),   DEF_FN(love_font_setFilter),   DEF_FN(love_font_getFilter),
+    DEF_FN(love_graphics_print),   DEF_FN(love_graphics_printf),
 };
 
 void fh_graphics_font_register(struct fh_program *prog) {
