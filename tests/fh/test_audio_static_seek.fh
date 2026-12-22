@@ -1,0 +1,60 @@
+# love.audio.seek() and tell() on a "static" source are in seconds of the
+# sound. mojoAL counts frames of float32 and CLove's buffers are 16 bits, so a
+# seek landed twice as far as asked, and tell() ran at half speed.
+#
+# edge.ogg is 2.15 s: a loud tone up to 2.0 s, then silence. And a source that
+# is stopped and played again at once, before the mixer has run, is heard.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn near(a, b, tol) { return a - b <= tol && b - a <= tol; }
+
+fn love_load() {
+    let s = love.audio.newSource("assets/edge.ogg", "static");
+    s:seek(-1);
+    check(s:tell() == 0, "a negative position clamps to the start");
+    s:seek(60);
+    check(near(s:tell(), 2.15, 0.001), "one past the end clamps to it, tell() says " + tostring(s:tell()));
+    s:seek(1.2);
+    check(near(s:tell(), 1.2, 0.001), "seek(1.2) then tell() says " + tostring(s:tell()));
+    s:setLooping(true);
+    s:play();
+    return {"s": s, "step": 0, "since": love.timer.getTime()};
+}
+
+fn love_update(dt, self) {
+    love.timer.sleep(15);
+    let s = self.s;
+    let gone = love.timer.getTime() - self.since;
+    if (self.step == 0 && gone > 0.4) {
+        check(love.audio.getPeaks()[0] > 0.5, "1.2 s to 1.6 s is loud");
+        check(near(s:tell(), 1.2 + gone, 0.15), "after " + tostring(gone) + " s it is at " + tostring(s:tell()));
+        s:seek(2.02);
+        s:setLooping(false);
+        self.step = 1;
+        self.since = love.timer.getTime();
+    } else if (self.step == 1 && gone > 0.05) {
+        # What was mixed before the seek is behind; the rest is silence.
+        love.audio.getPeaks();
+        self.step = 2;
+    } else if (self.step == 2 && gone > 0.4) {
+        check(love.audio.getPeaks()[0] < 0.1, "after 2.02 s there is only silence");
+        s:stop();
+        s:play();
+        self.step = 3;
+        self.since = love.timer.getTime();
+    } else if (self.step == 3 && gone > 0.3) {
+        check(love.audio.getPeaks()[0] > 0.5, "played again after its end");
+        s:stop();
+        love.audio.getPeaks();
+        s:play();
+        self.step = 4;
+        self.since = love.timer.getTime();
+    } else if (self.step == 4 && gone > 0.3) {
+        check(love.audio.getPeaks()[0] > 0.5, "stop() and play() at once: heard");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn main() {}

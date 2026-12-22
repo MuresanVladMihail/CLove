@@ -9,11 +9,13 @@
 
 #include "../include/staticsource.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "../include/audio.h"
+#include "../include/audiooutput.h"
 #include "../include/utils.h"
 // loaders
 #include "../include/wav_decoder.h"
@@ -81,10 +83,22 @@ int audio_loadStatic(audio_StaticSource *source, char const *filename) {
     return loaded;
 }
 
+/* The buffer is put in place a second time, for a source that was stopped and
+ * is played again before the mixer has run: mojoAL then still has it in its
+ * playlist, does not load the buffer again, and nothing was heard. */
 void audio_StaticSource_play(audio_StaticSource *source) {
-	if(source->common.state != audio_SourceState_playing) {
-		audio_SourceCommon_play(&source->common);
-	}
+    if (source->common.state == audio_SourceState_playing) {
+        return;
+    }
+    const bool stopped = source->common.state == audio_SourceState_stopped;
+    ALint offset = 0;
+    alGetSourcei(source->common.source, AL_BYTE_OFFSET, &offset);
+    audio_lockMixer();
+    audio_SourceCommon_play(&source->common);
+    if (stopped && source->common.source != 0) {
+        alSourcei(source->common.source, AL_BYTE_OFFSET, offset);
+    }
+    audio_unlockMixer();
 }
 
 /* The decoder measured this at load time. Asking OpenAL instead does not
@@ -95,45 +109,53 @@ float audio_StaticSource_getDuration(audio_StaticSource *source) {
 	return source ? source->duration : 0.0f;
 }
 
+/* Bytes per second of the buffer, and per frame; 0 without one.
+ *
+ * Positions go to and come from mojoAL in bytes. Its AL_SAMPLE_OFFSET and
+ * AL_SEC_OFFSET take every frame for one of float32, and these buffers are 16
+ * bits: a seek landed twice as far as asked, and tell() ran at half speed. */
+static int bytesPerSecond(const audio_StaticSource *source, int *frameBytes) {
+    ALint rate = 0;
+    ALint channels = 0;
+    ALint bits = 0;
+    alGetBufferi(source->buffer, AL_FREQUENCY, &rate);
+    alGetBufferi(source->buffer, AL_CHANNELS, &channels);
+    alGetBufferi(source->buffer, AL_BITS, &bits);
+    *frameBytes = channels * bits / CHAR_BIT;
+    return rate * *frameBytes;
+}
+
 float audio_StaticSource_tell(audio_StaticSource *source) {
-	if (!source) {
-		return 0.0f;
-	}
-	ALfloat secs = 0.0f;
-	alGetSourcef(source->common.source, AL_SEC_OFFSET, &secs);
-	return secs;
+    if (!source) {
+        return 0.0f;
+    }
+    int frame;
+    const int rate = bytesPerSecond(source, &frame);
+    ALint offset = 0;
+    alGetSourcei(source->common.source, AL_BYTE_OFFSET, &offset);
+    return rate > 0 ? (float)((double)offset / rate) : 0.0f;
 }
 
 void audio_StaticSource_seek(audio_StaticSource *source, float seconds) {
-	if (!source) {
-		return;
-	}
+    if (!source) {
+        return;
+    }
 
-	/* OpenAL treats an out-of-range offset as an error; a game wants it
-	 * clamped, so the clamping happens here rather than in the AL layer. */
-	if (seconds < 0.0f) {
-		seconds = 0.0f;
-	}
-	if (source->duration > 0.0f && seconds > source->duration) {
-		seconds = source->duration;
-	}
+    /* OpenAL treats an out-of-range offset as an error; a game wants it
+     * clamped, so the clamping happens here rather than in the AL layer. */
+    if (seconds < 0.0f) {
+        seconds = 0.0f;
+    }
+    if (source->duration > 0.0f && seconds > source->duration) {
+        seconds = source->duration;
+    }
 
-	/* Seconds go in as a *sample* offset, not as AL_SEC_OFFSET.
-	 *
-	 * mojoAL's AL_SEC_OFFSET setter reads `((int) value) * freq * framesize`
-	 * -- it truncates the seconds to a whole number before scaling, so every
-	 * seek inside the first second lands on zero and 1.75s lands on 1s. That
-	 * is upstream's bug, not something CLove should patch its copy of mojoAL
-	 * for; samples are whole numbers, so AL_SAMPLE_OFFSET has no such
-	 * problem and is the more precise thing to ask for anyway. */
-	ALint freq = 0;
-	alGetBufferi(source->buffer, AL_FREQUENCY, &freq);
-	if (freq <= 0) {
-		alSourcef(source->common.source, AL_SEC_OFFSET, seconds);
-		return;
-	}
-
-	alSourcei(source->common.source, AL_SAMPLE_OFFSET, (ALint) (seconds * (float) freq));
+    int frame;
+    const int rate = bytesPerSecond(source, &frame);
+    if (rate > 0) {
+        const double frames = (double)seconds * rate / frame;
+        alSourcei(source->common.source, AL_BYTE_OFFSET, (ALint)frames * frame);
+    }
 }
 
 void audio_StaticSource_setLooping(audio_StaticSource *source, bool loop) {
