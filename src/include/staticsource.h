@@ -16,6 +16,7 @@ typedef struct {
   ALuint buffer;
   audio_Type audio_type;
     float duration;   /* seconds, from the decoder -- see audio_loadStatic */
+    audio_HeldSource held;
 } audio_StaticSource;
 
 

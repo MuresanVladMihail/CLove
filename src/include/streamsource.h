@@ -56,6 +56,8 @@ typedef struct {
 
     long long decoded; /* the decoder's position, in frames of the file */
     long long length;  /* frames in the file; 0 until a loop has reached its end */
+
+    audio_HeldSource held;
 } audio_StreamSource;
 
 void audio_updateStreams(void);

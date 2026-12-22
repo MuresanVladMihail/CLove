@@ -24,6 +24,15 @@ typedef struct {
     bool loop;
 } audio_SourceCommon;
 
+/* Where a source was when a recording set it aside (audiorecording.h). */
+typedef struct {
+    bool held;
+    bool paused;
+    bool loop;
+    float seconds;
+    float volume;
+    float pitch;
+} audio_HeldSource;
 
 void audio_SourceCommon_init(audio_SourceCommon *source);
 void audio_SourceCommon_play(audio_SourceCommon *source);

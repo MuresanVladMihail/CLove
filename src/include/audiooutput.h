@@ -43,3 +43,17 @@ void audio_takePeaks(float *mixed, float *output);
  * about a source as one. The audio device waits meanwhile, so be brief. */
 void audio_lockMixer(void);
 void audio_unlockMixer(void);
+
+/* For audiorecording.h, which says what a recording is. The format it gets: */
+#define AUDIO_RECORD_RATE 48000
+#define AUDIO_RECORD_CHANNELS 2
+
+/* true: the device plays silence, and the mix waits for audio_outputPull().
+ * false: back to the device. Either way the limiter starts afresh. */
+void audio_outputDivert(bool diverted);
+/* The next `frames` frames of the diverted mix. `samples` is left as it is
+ * where there is no more to be had: no device, or a suspended context. */
+void audio_outputPull(float *samples, int frames);
+/* Runs the mixer for a moment and throws the result away, so that it lets go
+ * of the sources that have stopped. Only while diverted. */
+void audio_outputFlush(void);

@@ -16,6 +16,7 @@
 
 #include "../include/audio.h"
 #include "../include/audiooutput.h"
+#include "../include/audiorecording.h"
 #include "../include/utils.h"
 // loaders
 #include "../include/wav_decoder.h"
@@ -52,6 +53,54 @@ static bool makeBuffer(audio_StaticSource *source) {
     return true;
 }
 
+/* OpenAL knows what the source is doing; common.state stays "playing" after a
+ * sound that has ended by itself. */
+static ALint soundingState(const audio_StaticSource *source) {
+    ALint state = AL_STOPPED;
+    alGetSourcei(source->common.source, AL_SOURCE_STATE, &state);
+    return state;
+}
+
+static void setAside(void *ptr) {
+    audio_StaticSource *source = ptr;
+    const ALint state = soundingState(source);
+    source->held.held = state == AL_PLAYING || state == AL_PAUSED;
+    if (source->held.held) {
+        source->held.paused = state == AL_PAUSED;
+        source->held.loop = audio_SourceCommon_isLooping(&source->common);
+        source->held.seconds = audio_StaticSource_tell(source);
+        source->held.volume = audio_SourceCommon_getVolume(&source->common);
+        source->held.pitch = audio_SourceCommon_getPitch(&source->common);
+        audio_StaticSource_stop(source);
+    }
+}
+
+static void silence(void *ptr) {
+    audio_StaticSource *source = ptr;
+    const ALint state = soundingState(source);
+    if (source->held.held || state == AL_PLAYING || state == AL_PAUSED) {
+        audio_StaticSource_stop(source);
+    }
+}
+
+static void bringBack(void *ptr) {
+    audio_StaticSource *source = ptr;
+    if (!source->held.held) {
+        return;
+    }
+    source->held.held = false;
+    audio_SourceCommon_setLooping(&source->common, source->held.loop);
+    audio_SourceCommon_setVolume(&source->common, source->held.volume);
+    audio_SourceCommon_setPitch(&source->common, source->held.pitch);
+    audio_StaticSource_seek(source, source->held.seconds);
+    audio_StaticSource_play(source);
+    if (source->held.paused) {
+        audio_StaticSource_pause(source);
+    }
+}
+
+static const audio_SourceKind staticKind = {setAside, silence, bringBack};
+
 int audio_loadStatic(audio_StaticSource *source, char const *filename) {
     audio_SourceCommon_init(&source->common);
     if (!makeBuffer(source)) {
@@ -79,6 +128,8 @@ int audio_loadStatic(audio_StaticSource *source, char const *filename) {
     }
 
     alSourcei(source->common.source, AL_BUFFER, source->buffer);
+    source->held.held = false;
+    audio_registerSource(source, &staticKind);
 
     return loaded;
 }
@@ -187,6 +238,7 @@ void audio_StaticSource_resume(audio_StaticSource *source) {
  * the source. Unqueueing from that source as well, as this used to, only left
  * an error behind for the next source made. */
 void audio_StaticSource_free(audio_StaticSource *source) {
+    audio_forgetSource(source);
     alDeleteBuffers(1, &source->buffer);
     //check_openal_error("alDeleteBuffers");
 }

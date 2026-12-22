@@ -19,6 +19,7 @@
 #include "../include/utils.h"
 #include "../include/audio.h"
 #include "../include/audiooutput.h"
+#include "../include/audiorecording.h"
 
 /* Decoded per stream and frame, ahead of the buffers that will need it: 4096
  * frames at 60 fps is several times what a stream plays. */
@@ -157,6 +158,39 @@ static bool makeOpenALSource(audio_StreamSource *source) {
     return true;
 }
 
+static void setAside(void *ptr) {
+    audio_StreamSource *source = ptr;
+    source->held.held = source->state != audio_SourceState_stopped;
+    if (source->held.held) {
+        source->held.paused = source->state == audio_SourceState_paused;
+        source->held.loop = source->loop;
+        source->held.seconds = audio_StreamSource_tell(source);
+        source->held.volume = audio_StreamSource_getVolume(source);
+        source->held.pitch = audio_StreamSource_getPitch(source);
+        audio_StreamSource_stop(source);
+    }
+}
+
+static void silence(void *ptr) { audio_StreamSource_stop(ptr); }
+
+static void bringBack(void *ptr) {
+    audio_StreamSource *source = ptr;
+    if (!source->held.held) {
+        return;
+    }
+    source->held.held = false;
+    audio_StreamSource_setLooping(source, source->held.loop);
+    audio_StreamSource_setVolume(source, source->held.volume);
+    audio_StreamSource_setPitch(source, source->held.pitch);
+    audio_StreamSource_seek(source, source->held.seconds);
+    audio_StreamSource_play(source);
+    if (source->held.paused) {
+        audio_StreamSource_pause(source);
+    }
+}
+
+static const audio_SourceKind streamKind = {setAside, silence, bringBack};
+
 int audio_loadStream(audio_StreamSource *source, char const * filename) {
     memset(source, 0, sizeof *source);
     source->state = audio_SourceState_stopped;
@@ -174,6 +208,7 @@ int audio_loadStream(audio_StreamSource *source, char const * filename) {
     source->sampleRate = audio_vorbis_getSampleRate(source->decoderData);
     source->stagingFrames = source->sampleRate / 2;
     source->staging = malloc((size_t)source->stagingFrames * source->channels * sizeof(short));
+    audio_registerSource(source, &streamKind);
 
     /* Without sound the source stays silent (name 0): the file is open, so
      * its duration is known and seek() and tell() answer, and play() leaves
@@ -354,6 +389,7 @@ void audio_StreamSource_setPosition(audio_StreamSource *source, float x, float y
 }
 
 void audio_StreamSource_free(audio_StreamSource* source) {
+    audio_forgetSource(source);
     // If this source is still in the playing-streams list (e.g. the script
     // dropped its last reference while the sound was still playing),
     // audio_updateStreams() would dereference it next frame after we free

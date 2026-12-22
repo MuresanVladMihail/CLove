@@ -27,6 +27,9 @@
 #define UNITY_GAIN 0.9999f
 /* Frames per pass through the limiter, from mojoAL's stream to the device's. */
 #define CHUNK_FRAMES 1024
+/* Frames per pass of the mixer for a recording: how much later than asked a
+ * sound can start in it, 1.5 ms at 44.1 kHz. */
+#define SLICE_FRAMES 64
 
 /* Audio thread only. */
 typedef struct {
@@ -48,6 +51,7 @@ static struct {
     SDL_AudioStream *mix;          /* what mojoAL mixes into instead, for the limiter to read */
     SDL_AudioStreamCallback mixer; /* mojoAL's, and its argument */
     void *mixerData;
+    SDL_AudioStream *capture; /* to a recording instead of the device, while there is one */
     SDL_AtomicInt limiterEnabled;
     /* Peaks as the bits of a float: for values from 0 up those sort the way
      * the floats do, so an atomic int can keep the highest. */
@@ -159,36 +163,51 @@ static void limiter_process(Limiter *l, float *samples, int frames, bool enabled
     }
 }
 
-/* The device wants more audio: has mojoAL mix it, and passes it on limited.
- * SDL calls this on the audio thread, with `stream` locked. */
-static void SDLCALL output_callback(void *userdata, SDL_AudioStream *stream, int additional,
-                                    int total) {
-    static float samples[CHUNK_FRAMES * MAX_CHANNELS];
+/* Gets the limiter and mojoAL's stream ready for the format of the device
+ * stream's near end. mojoAL sets that, again when the player switches to other
+ * headphones. With `stream` locked, as for everything down to mix_into(). */
+static bool follow_format(SDL_AudioStream *stream, SDL_AudioSpec *spec) {
     Limiter *l = &moduleData.limiter;
-    SDL_AudioSpec spec;
-    int bytes;
-    (void)userdata;
-
-    /* mojoAL sets the format of its end of `stream`, again when the player
-     * switches to other headphones. */
-    if (!SDL_GetAudioStreamFormat(stream, &spec, NULL)) {
-        return;
+    if (!SDL_GetAudioStreamFormat(stream, spec, NULL)) {
+        return false;
     }
-    if (l->channels != spec.channels || l->rate != spec.freq) {
+    if (l->channels != spec->channels || l->rate != spec->freq) {
         SDL_ClearAudioStream(moduleData.mix);
-        SDL_SetAudioStreamFormat(moduleData.mix, &spec, &spec);
-        limiter_reset(l, spec.channels, spec.freq);
+        SDL_SetAudioStreamFormat(moduleData.mix, spec, spec);
+        limiter_reset(l, spec->channels, spec->freq);
     }
+    return true;
+}
+
+/* Has mojoAL mix `additional` bytes, and passes them on limited to `out`.
+ * Returns how many there were: none while the context is suspended. */
+static int mix_into(SDL_AudioStream *out, int channels, int additional, int total) {
+    static float samples[CHUNK_FRAMES * MAX_CHANNELS];
+    int bytes;
+    int mixed = 0;
 
     moduleData.mixer(moduleData.mixerData, moduleData.mix, additional, total);
 
     while ((bytes = SDL_GetAudioStreamData(moduleData.mix, samples, sizeof samples)) > 0) {
         const int count = bytes / (int)sizeof(float);
         peak_raise(&moduleData.mixedPeak, peak_of(samples, count, 0.0f));
-        limiter_process(l, samples, count / spec.channels,
+        limiter_process(&moduleData.limiter, samples, count / channels,
                         SDL_GetAtomicInt(&moduleData.limiterEnabled) != 0);
         peak_raise(&moduleData.outputPeak, peak_of(samples, count, 0.0f));
-        SDL_PutAudioStreamData(stream, samples, bytes);
+        SDL_PutAudioStreamData(out, samples, bytes);
+        mixed += bytes;
+    }
+    return mixed;
+}
+
+/* The device wants more audio. SDL calls this on the audio thread, with
+ * `stream` locked, and plays silence when it is given nothing. */
+static void SDLCALL output_callback(void *userdata, SDL_AudioStream *stream, int additional,
+                                    int total) {
+    SDL_AudioSpec spec;
+    (void)userdata;
+    if (!moduleData.capture && follow_format(stream, &spec)) {
+        mix_into(stream, spec.channels, additional, total);
     }
 }
 
@@ -223,6 +242,8 @@ void audio_outputInit(void) {
 }
 
 void audio_outputClose(void) {
+    SDL_DestroyAudioStream(moduleData.capture);
+    moduleData.capture = NULL;
     SDL_DestroyAudioStream(moduleData.mix);
     moduleData.mix = NULL;
     moduleData.stream = NULL; /* mojoAL closes that one */
@@ -257,4 +278,52 @@ void audio_unlockMixer(void) {
     if (moduleData.stream) {
         SDL_UnlockAudioStream(moduleData.stream);
     }
+}
+
+void audio_outputDivert(bool diverted) {
+    static const SDL_AudioSpec recorded = {SDL_AUDIO_F32, AUDIO_RECORD_CHANNELS, AUDIO_RECORD_RATE};
+    if (!moduleData.stream) {
+        return;
+    }
+    audio_lockMixer();
+    SDL_DestroyAudioStream(moduleData.capture);
+    moduleData.capture = diverted ? SDL_CreateAudioStream(&recorded, &recorded) : NULL;
+    moduleData.limiter.channels = 0; /* follow_format() starts it, and the mix, afresh */
+    audio_unlockMixer();
+}
+
+/* One pass of the mixer into the recording, silence if it gives nothing. */
+static bool mix_slice(void) {
+    static const float silence[SLICE_FRAMES * MAX_CHANNELS];
+    SDL_AudioSpec spec;
+    if (!follow_format(moduleData.stream, &spec) ||
+        !SDL_SetAudioStreamFormat(moduleData.capture, &spec, NULL)) {
+        return false;
+    }
+    const int bytes = SLICE_FRAMES * spec.channels * (int)sizeof(float);
+    return mix_into(moduleData.capture, spec.channels, bytes, bytes) > 0 ||
+           SDL_PutAudioStreamData(moduleData.capture, silence, bytes);
+}
+
+void audio_outputPull(float *samples, int frames) {
+    const int bytes = frames * AUDIO_RECORD_CHANNELS * (int)sizeof(float);
+    if (!moduleData.capture) {
+        return;
+    }
+    audio_lockMixer();
+    while (SDL_GetAudioStreamAvailable(moduleData.capture) < bytes && mix_slice()) {
+    }
+    SDL_GetAudioStreamData(moduleData.capture, samples, bytes);
+    audio_unlockMixer();
+}
+
+void audio_outputFlush(void) {
+    if (!moduleData.capture) {
+        return;
+    }
+    audio_lockMixer();
+    mix_slice();
+    SDL_ClearAudioStream(moduleData.capture);
+    moduleData.limiter.channels = 0;
+    audio_unlockMixer();
 }
