@@ -1,5 +1,8 @@
 version 0.8.0 not yet released
 ========================
+* changed: the GitHub checks (check.yml, ios.yml, metal.yml) are started by
+	hand, for a release, and no longer by every push and pull request. In
+	between, run tools/check.sh and the Docker recipes locally.
 * added: a game may stand upright on iOS. config.fh's c.orientation is
 	"landscape" (default, as before), "portrait" or "any"; build_ios.sh reads
 	it for the app's Info.plist, or takes --orientation. When the picture

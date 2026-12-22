@@ -1,10 +1,13 @@
 name: CLove iOS
-on: [push, pull_request, workflow_dispatch]
+# Started by hand only, for a release (Actions > CLove iOS > Run workflow, or
+# `gh workflow run ios.yml --ref <branch>`): a push or a pull request starts
+# nothing. Between releases the checks run on a developer's own computer.
+on: workflow_dispatch
 permissions:
   contents: read
 
-# Same grouping as check.yml: a newer push cancels the run it supersedes,
-# master keeps one run per commit.
+# Same grouping as check.yml: a newer run of a branch cancels the one it
+# supersedes, master keeps one run per commit.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/master' && github.sha || github.ref }}
   cancel-in-progress: true

@@ -114,7 +114,7 @@ On Windows:
 - Or cross-compile `clove.exe` from Linux with MinGW-w64 (`apt install mingw-w64`
   on Ubuntu):
   `cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=mingw-w64.toolchain.cmake -DCMAKE_BUILD_TYPE=Release`,
-  then `cmake --build build-win --target clove`. CI runs this build on every push.
+  then `cmake --build build-win --target clove`. CI runs this build before a release.
 
 For Web:
 - Install emscripten (1.38.15, commit 7a0e27441eda6cb0e3f1210e6837cae4b080ab4c) and add it to your path.
