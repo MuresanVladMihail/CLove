@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "include/graphics.h"
+#include "platform/haptics.h"
 
 #ifdef USE_FH
 #include "fhapi/touch.h"
@@ -25,6 +26,7 @@ typedef struct {
     SDL_FingerID finger;
     double x, y;
     float pressure;
+    bool pen; /* the tip of a pen (an Apple Pencil), not a finger */
 } Slot;
 
 static struct {
@@ -88,22 +90,32 @@ static int take_slot(SDL_TouchID device, SDL_FingerID finger) {
     return -1;
 }
 
+/* The finger in a slot, as the script hears of it. */
+static touch_Touch touch_at(int slot) {
+    const Slot *s = &moduleData.slots[slot];
+    touch_Touch t = {slot + 1, s->x, s->y, s->pressure, s->pen};
+    return t;
+}
+
 /* One finger event in the script's units. */
 typedef struct {
     double x, y, dx, dy;
     float pressure;
+    bool pen;
 } Finger;
 
 /* SDL gives 0..1 of the window; the script draws in the pixels
  * love.graphics.getWidth()/getHeight() report. */
 static Finger to_script(const SDL_TouchFingerEvent *f) {
+    bool pen = f->touchID == SDL_PEN_TOUCHID;
     double w = (double)graphics_getWidth();
     double h = (double)graphics_getHeight();
     Finger p = {to_pixels(f->x, w), to_pixels(f->y, h), to_pixels(f->dx, w), to_pixels(f->dy, h),
                 /* Most touch screens (and the Simulator) cannot measure
                  * pressure and report 0 for a finger that is plainly down;
-                 * LOVE's rule is 1 then. */
-                f->pressure > 0.0f ? f->pressure : 1.0f};
+                 * LOVE's rule is 1 then. A pen does measure it, and its 0 is
+                 * the lightest touch. */
+                pen || f->pressure > 0.0f ? f->pressure : 1.0f, pen};
     return p;
 }
 
@@ -121,8 +133,9 @@ static void finger_down(const SDL_TouchFingerEvent *f, int slot, const Finger *p
     s->x = p->x;
     s->y = p->y;
     s->pressure = p->pressure;
+    s->pen = p->pen;
 #ifdef USE_FH
-    fh_touch_pressed(slot + 1, p->x, p->y, p->dx, p->dy, p->pressure);
+    fh_touch_pressed(touch_at(slot), p->dx, p->dy);
 #endif
 }
 
@@ -137,12 +150,12 @@ static void finger_update(Uint32 type, int slot, const Finger *p) {
     if (type == SDL_EVENT_FINGER_MOTION) {
         s->pressure = p->pressure;
 #ifdef USE_FH
-        fh_touch_moved(slot + 1, p->x, p->y, p->dx, p->dy, p->pressure);
+        fh_touch_moved(touch_at(slot), p->dx, p->dy);
 #endif
         return;
     }
 #ifdef USE_FH
-    fh_touch_released(slot + 1, p->x, p->y, p->dx, p->dy, s->pressure);
+    fh_touch_released(touch_at(slot), p->dx, p->dy);
 #endif
     s->down = false;
 }
@@ -166,6 +179,7 @@ void touch_handleEvent(const SDL_Event *event) {
     int slot = find_slot(f->touchID, f->fingerID);
     if (event->type == SDL_EVENT_FINGER_DOWN ||
         (slot < 0 && event->type == SDL_EVENT_FINGER_MOTION)) {
+        haptics_prepare();
         finger_down(f, slot, &p);
     } else if (slot >= 0) {
         finger_update(event->type, slot, &p);
@@ -180,7 +194,7 @@ void touch_releaseAll(void) {
             continue;
         }
 #ifdef USE_FH
-        fh_touch_released(i + 1, s->x, s->y, 0.0, 0.0, s->pressure);
+        fh_touch_released(touch_at(i), 0.0, 0.0);
 #endif
         s->down = false;
     }
@@ -193,11 +207,7 @@ int touch_getTouches(touch_Touch *out, int max) {
         if (!s->down) {
             continue;
         }
-        out[n].id = i + 1;
-        out[n].x = s->x;
-        out[n].y = s->y;
-        out[n].pressure = s->pressure;
-        n++;
+        out[n++] = touch_at(i);
     }
     return n;
 }

@@ -48,6 +48,14 @@ if(IOS)
     set(CLOVE_IOS_CODE_SIGN_IDENTITY "Apple Development" CACHE STRING
         "Code signing identity, used only with CLOVE_IOS_TEAM_ID")
     option(CLOVE_IOS_FILES "Show the app's Documents folder in the Files app (UIFileSharingEnabled)" OFF)
+    set(CLOVE_IOS_PHOTOS_TEXT "" CACHE STRING
+        "Why the app adds to the player's photos (NSPhotoLibraryAddUsageDescription), for \"Save Image\" in the share sheet; empty: no such entry")
+
+    set(CLOVE_IOS_ORIENTATION "landscape" CACHE STRING
+        "The ways the app's picture may stand: landscape, portrait or any")
+    if(NOT CLOVE_IOS_ORIENTATION MATCHES "^(landscape|portrait|any)$")
+        message(FATAL_ERROR "CLOVE_IOS_ORIENTATION '${CLOVE_IOS_ORIENTATION}' must be landscape, portrait or any")
+    endif()
 
     if(NOT CLOVE_IOS_APP_NAME MATCHES "^[A-Za-z0-9._-]+$")
         message(FATAL_ERROR "CLOVE_IOS_APP_NAME '${CLOVE_IOS_APP_NAME}' must be letters, digits, '.', '_' or '-' "

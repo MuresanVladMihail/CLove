@@ -9,11 +9,12 @@
 #pragma once
 
 #include "../3rdparty/FH/src/fh.h"
+#include "../include/touch.h"
 
 void fh_touch_register(struct fh_program *prog);
 
 /* The optional callbacks, each with one argument t = [id, x, y, dx, dy,
- * pressure]; called from src/touch.c. */
-void fh_touch_pressed(int id, double x, double y, double dx, double dy, float pressure);
-void fh_touch_moved(int id, double x, double y, double dx, double dy, float pressure);
-void fh_touch_released(int id, double x, double y, double dx, double dy, float pressure);
+ * pressure, pen]; dx, dy: how far it moved. Called from src/touch.c. */
+void fh_touch_pressed(touch_Touch touch, double dx, double dy);
+void fh_touch_moved(touch_Touch touch, double dx, double dy);
+void fh_touch_released(touch_Touch touch, double dx, double dy);

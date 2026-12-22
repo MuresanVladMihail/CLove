@@ -1,0 +1,95 @@
+# tests/ios_mobile/run.sh: the picture stands the way config.fh asked, with the
+# size, the safe area and love_resize to match; then the share sheet comes up
+# over it. MOBILE_EXPECT is "tall" or "wide"; MOBILE_TURNS is 1 when the
+# picture has to turn after the start.
+
+let S = {
+    "time": 0, "shared": false, "start_w": 0, "start_h": 0,
+    "resizes": 0, "last_w": 0, "last_h": 0, "font": null, "said": false
+};
+let SETTLE_SECONDS = 3;       # a turn is animated: well after it
+let SHEET_SECONDS = 4;        # and the sheet slides in
+let BUTTON = [200, 60];
+
+fn check(cond, msg) { if (!cond) { error("ios_mobile: " + msg); } }
+
+fn love_resize(w, h) {
+    S.resizes = S.resizes + 1;
+    S.last_w = w;
+    S.last_h = h;
+    println("MOBILE resize " + w + "x" + h);
+}
+
+fn check_picture() {
+    let w = love.graphics.getWidth();
+    let h = love.graphics.getHeight();
+    let safe = love.window.getSafeArea();
+    println("MOBILE size " + w + "x" + h + " safe " + safe[0] + "," + safe[1] + " " + safe[2]
+        + "x" + safe[3] + " resizes " + S.resizes);
+    let tall = os_getenv("MOBILE_EXPECT") == "tall";
+    check((h > w) == tall, "the picture stands the wrong way");
+    check(safe[0] >= 0 && safe[1] >= 0 && safe[0] + safe[2] <= w && safe[1] + safe[3] <= h,
+          "the safe area is outside the picture");
+    # The camera's cutout: above an upright picture, beside a lying one. An
+    # iPad has none.
+    if (os_getenv("MOBILE_PAD") == "1") { }
+    else if (tall) { check(safe[1] > 0 && safe[0] == 0, "the cutout is above"); }
+    else { check(safe[0] > 0 && safe[1] == 0, "the cutout is beside"); }
+    if (os_getenv("MOBILE_TURNS") == "1") {
+        check(S.resizes > 0 && S.last_w == w && S.last_h == h, "love_resize did not say so");
+        check((S.start_h > S.start_w) != tall, "nothing turned");
+    }
+}
+
+fn button() {
+    return [love.graphics.getWidth() - BUTTON[0] * 2, love.graphics.getHeight() / 2,
+            BUTTON[0], BUTTON[1]];
+}
+
+fn share_picture() {
+    check(love.graphics.captureScreenshot("mobile.png"), "no screenshot");
+    let b = button();
+    check(love.system.share("mobile.png", b[0], b[1], b[2], b[3]), "the sheet did not come");
+    check(love.system.share("mobile.png") == false, "a second sheet over the first");
+}
+
+fn love_load() {
+    S.start_w = love.graphics.getWidth();
+    S.start_h = love.graphics.getHeight();
+    println("MOBILE start " + S.start_w + "x" + S.start_h);
+    love.graphics.setBackgroundColor(40, 60, 90);
+    S.font = love.graphics.newFont(40);
+}
+
+fn love_update(dt) {
+    S.time = S.time + dt;
+    if (S.time > SETTLE_SECONDS && !S.said) {
+        S.said = true;
+        check_picture();
+        println("MOBILE_PICTURE_READY");
+    }
+    if (S.time > SETTLE_SECONDS * 2 && !S.shared) {
+        S.shared = true;
+        share_picture();
+    }
+    if (S.shared && S.time > SETTLE_SECONDS * 2 + SHEET_SECONDS) {
+        S.time = 0 - 1000;
+        println("MOBILE_SHEET_READY");
+        println("CLOVE_TEST_OK");
+    }
+}
+
+fn love_draw() {
+    let safe = love.window.getSafeArea();
+    let w = love.graphics.getWidth();
+    let h = love.graphics.getHeight();
+    love.graphics.clear();
+    love.graphics.setColor(230, 190, 90, 255);
+    love.geometry.rectangle("line", safe[0], safe[1], safe[2], safe[3]);
+    love.geometry.circle("fill", w / 2, h / 2, 100);   # round, not an ellipse
+    let b = button();
+    love.geometry.rectangle("fill", b[0], b[1], b[2], b[3]);
+    love.graphics.setFont(S.font);
+    love.graphics.print(w + "x" + h, safe[0] + 40, safe[1] + 40);
+}
+fn main() {}

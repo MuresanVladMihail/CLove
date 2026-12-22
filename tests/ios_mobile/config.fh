@@ -1,0 +1,6 @@
+# run.sh says which case this launch is. Not a plain string, so build_ios.sh
+# does not read it: run.sh passes --orientation.
+fn love_config(c) {
+    let orientation = os_getenv("MOBILE_ORIENTATION");
+    if (orientation != null && orientation != "") { c.orientation = orientation; }
+}

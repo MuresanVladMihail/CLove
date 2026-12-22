@@ -35,6 +35,7 @@ typedef struct {
     int id;         /* 1, 2, ...: stable while the finger is down */
     double x, y;    /* pixels, to 1/100 */
     float pressure; /* 0..1; 1 where the hardware cannot tell (LOVE's rule) */
+    bool pen;       /* a pen's tip (an Apple Pencil on an iPad), not a finger */
 } touch_Touch;
 
 /* Before the window opens. CLOVE_MOUSE_TOUCH=1 in the environment makes SDL

@@ -1,0 +1,63 @@
+# love.haptics where there is nothing to feel: a desktop, an iPad and the
+# Simulator. Every call is harmless and answers false, so a game never has to
+# ask first; a wrong name or argument is an error everywhere, so a typo shows
+# up on desktop and not only on a phone.
+#
+# In the Simulator, SIMCTL_CHILD_CLOVE_IOS_HAPTICS=1 makes isSupported() true
+# and runs the UIKit and Core Haptics code: single taps are accepted (and felt
+# by nobody), and the texture answers a bool whether or not Core Haptics has an
+# engine there. What it feels like only an iPhone can say.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn check_taps(on) {
+    let styles = ["light", "medium", "heavy", "soft", "rigid"];
+    for (let i = 0; i < len(styles); i = i + 1) {
+        check(love.haptics.impact(styles[i]) == on, "impact " + styles[i]);
+        check(love.haptics.impact(styles[i], 0.5) == on, "impact with an intensity");
+    }
+    check(love.haptics.impact("light", 7) == on, "an intensity out of range is clamped");
+    check(love.haptics.impact("light", 0 - 1) == on, "below 0 too");
+    check(love.haptics.selection() == on, "selection");
+    let kinds = ["success", "warning", "error"];
+    for (let i = 0; i < len(kinds); i = i + 1) {
+        check(love.haptics.notify(kinds[i]) == on, "notify " + kinds[i]);
+    }
+}
+
+fn check_texture(on) {
+    check(love.haptics.updateTexture(0.5, 0.5) == false, "no texture is playing yet");
+    let started = love.haptics.startTexture(0.4, 0.2);
+    if (!on) { check(started == false, "no texture without a motor"); }
+    check(love.haptics.updateTexture(0.8, 1) == started, "an update follows the start");
+    check(love.haptics.startTexture(0.1, 0) == started, "a second start changes the first");
+    love.haptics.stopTexture();
+    love.haptics.stopTexture();
+    check(love.haptics.updateTexture(0.5, 0.5) == false, "a stopped texture takes no update");
+}
+
+fn check_errors() {
+    check(!pcall(love.haptics.impact).ok, "impact needs a style");
+    check(!pcall(love.haptics.impact, "hard").ok, "an unknown style");
+    check(!pcall(love.haptics.impact, 1).ok, "a style is a string");
+    check(!pcall(love.haptics.impact, "light", "x").ok, "an intensity is a number");
+    check(!pcall(love.haptics.impact, "light", 1, 1).ok, "too many arguments");
+    check(!pcall(love.haptics.notify, "done").ok, "an unknown kind");
+    check(!pcall(love.haptics.notify).ok, "notify needs a kind");
+    check(!pcall(love.haptics.startTexture, 1).ok, "a texture is two numbers");
+    check(!pcall(love.haptics.updateTexture, 1, "x").ok, "both of them numbers");
+    check(!pcall(love.haptics.isSupported, 1).ok, "isSupported takes nothing");
+    check(!pcall(love.haptics.selection, 1).ok, "nor does selection");
+    check(!pcall(love.haptics.stopTexture, 1).ok, "nor stopTexture");
+}
+
+fn love_load() {
+    let on = love.haptics.isSupported();
+    if (love.system.getOS() != "iOS") { check(on == false, "no haptics on a desktop"); }
+    check_taps(on);
+    check_texture(on);
+    check_errors();
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}

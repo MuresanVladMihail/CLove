@@ -1,0 +1,19 @@
+# love.system.share(path[, x, y, w, h]) where there is no share sheet: it does
+# nothing and answers false, and a wrong argument is an error everywhere. On
+# iOS, a file that is not there is false too; a real sheet is
+# tests/ios_mobile/run.sh.
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_load() {
+    check(love.system.share("no-such-picture.png") == false, "nothing to share");
+    check(love.system.share("no-such-picture.png", 10, 20, 100, 40) == false, "with an anchor");
+    check(!pcall(love.system.share).ok, "share needs a path");
+    check(!pcall(love.system.share, 1).ok, "a path is a string");
+    check(!pcall(love.system.share, "").ok, "and not an empty one");
+    check(!pcall(love.system.share, "a.png", 1, 2).ok, "an anchor is four numbers");
+    check(!pcall(love.system.share, "a.png", 1, 2, 3, "x").ok, "all of them numbers");
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}

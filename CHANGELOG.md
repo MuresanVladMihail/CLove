@@ -1,5 +1,36 @@
 version 0.8.0 not yet released
 ========================
+* added: a game may stand upright on iOS. config.fh's c.orientation is
+	"landscape" (default, as before), "portrait" or "any"; build_ios.sh reads
+	it for the app's Info.plist, or takes --orientation. When the picture
+	turns, love_resize gets the new size and love.window.getSafeArea() the
+	new edges. No effect on desktop, where a wrong name is an error too.
+* added: love.system.share(path[, x, y, w, h]), the iOS share sheet for a
+	picture or a video the game wrote. The rectangle is the button it belongs
+	to, where an iPad's popover points. build_ios.sh --photos-text gives the
+	reason iOS wants before "Save Image" may be in the sheet; without it the
+	entry is left out. Answers false on desktop.
+* added: a touch says whether it is a pen: t[6] of the love_touch* callbacks
+	and [4] of love.touch.getTouches() are true for an Apple Pencil's tip.
+	A pen's pressure is what it measured (its lightest touch read 1, the
+	value for a screen that cannot tell), and the mouse press SDL makes up
+	from a pen has istouch set, so a game that handles touches does not
+	take it for a mouse.
+* added: love.motion, how far the phone is tilted from its resting pose, for
+	light that moves over a surface. start(), stop(), recenter() and
+	getTilt() -> [x, y], smoothed, in the picture's own axes whichever way
+	it is turned. From Core Motion's gravity, which needs no permission; the
+	sensor runs only between start and stop and rests in the background.
+	[0, 0] on desktop and in the Simulator, where CLOVE_TILT=x,y stands in
+	for the sensor.
+* added: love.haptics, what the player's hand feels on an iPhone.
+	impact(style[, intensity]) with light, medium, heavy, soft or rigid,
+	selection() and notify("success" | "warning" | "error") are UIKit's
+	feedback generators, kept ready as a finger lands;
+	startTexture(intensity, sharpness), updateTexture() and stopTexture()
+	are one continuous Core Haptics vibration for rubbing and dragging.
+	Everything stops when the app leaves the front. isSupported() and every
+	call answer false on desktop, iPad and the Simulator, and do nothing.
 * changed: sound on iOS plays in Silent mode by default; config.fh's
 	audio_category chooses. The audio session is now Playback mixed
 	with other audio: the game is heard with Silent mode on, and the

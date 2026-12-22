@@ -24,6 +24,8 @@
 #include "fhapi/keyboard.h"
 #include "fhapi/mouse.h"
 #include "fhapi/touch.h"
+#include "fhapi/haptics.h"
+#include "fhapi/motion.h"
 #include "fhapi/joystick.h"
 #include "fhapi/timer.h"
 #include "fhapi/graphics_geometry.h"
@@ -62,6 +64,8 @@
 #include "include/asyncload.h"
 #include "platform/platform.h"
 #include "platform/lifecycle.h"
+#include "platform/haptics.h"
+#include "platform/motion.h"
 
 #include "../native/game.h"
 
@@ -185,6 +189,22 @@ static void lowmemory_callback(void) {
     fh_collect_garbage(loopData.prog);
 }
 
+/* Off the screen: everything that runs by itself rests until the return. */
+static void enter_background(void) {
+#ifdef CLOVE_ES
+    /* Drain what the last frame sent before iOS takes the GPU
+     * away: a device kills an app that has GL work in flight, or
+     * issues any, in the background. */
+    if (graphics_getWindow()) {
+        graphics_finish();
+    }
+#endif
+    audio_suspend();
+    motion_suspend();
+    touch_releaseAll();
+    visible_callback(false);
+}
+
 /* The app's lifecycle as the OS reports it (src/platform/lifecycle.c). On
  * iOS this runs inside the UIKit callback that announced the change, so the
  * game reacts in the time iOS allows for it. The order a script sees:
@@ -197,23 +217,15 @@ static void lowmemory_callback(void) {
 static void lifecycle_callback(lifecycle_Event event) {
     switch (event) {
     case LIFECYCLE_WILL_ENTER_BACKGROUND:
+        haptics_suspend();
         set_focus(false);
         break;
     case LIFECYCLE_DID_ENTER_BACKGROUND:
-#ifdef CLOVE_ES
-        /* Drain what the last frame sent before iOS takes the GPU
-         * away: a device kills an app that has GL work in flight, or
-         * issues any, in the background. */
-        if (graphics_getWindow()) {
-            graphics_finish();
-        }
-#endif
-        audio_suspend();
-        touch_releaseAll();
-        visible_callback(false);
+        enter_background();
         break;
     case LIFECYCLE_WILL_ENTER_FOREGROUND:
         audio_resume();
+        motion_resume();
         visible_callback(true);
         break;
     case LIFECYCLE_DID_ENTER_FOREGROUND:
@@ -263,6 +275,7 @@ static int clove_finish(int exit_code) {
 #endif
 
     fh_deinit(loopData.prog);
+    motion_stop();
     joystick_close();
     ui_deinit();
     graphics_geometry_free();
@@ -471,7 +484,8 @@ static void handle_mouse_button(const SDL_MouseButtonEvent *button, bool down) {
     int y = (int)(button->y * pointer_scale());
     int btn = button->button;
     int ui_btn = ui_button_map[btn & UI_MAP_MASK];
-    bool istouch = button->which == SDL_TOUCH_MOUSEID;
+    /* A pen is reported three times: as a pen, as a finger and as the mouse. */
+    bool istouch = button->which == SDL_TOUCH_MOUSEID || button->which == SDL_PEN_MOUSEID;
     mouse_updateButton(btn, down);
     if (down) {
         if (ui_btn) {
@@ -806,6 +820,8 @@ int fh_main_activity_load(int argc, char *argv[]) {
     fh_keyboard_register(loopData.prog);
     fh_mouse_register(loopData.prog);
     fh_touch_register(loopData.prog);
+    fh_haptics_register(loopData.prog);
+    fh_motion_register(loopData.prog);
     fh_joystick_register(loopData.prog);
     fh_timer_register(loopData.prog);
     fh_graphics_geometry_register(loopData.prog);

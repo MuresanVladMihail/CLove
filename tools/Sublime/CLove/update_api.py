@@ -35,7 +35,8 @@ END = '  # >>> END GENERATED <<<'
 # Areas in the order they appear in the generated `clove_api` variable.
 AREA_ORDER = ['graphics', 'geometry', 'image', 'quad', 'font', 'mesh', 'shader',
               'particleSystem', 'canvas', 'window', 'audio', 'keyboard', 'mouse', 'joystick',
-              'touch', 'timer', 'math', 'tween', 'filesystem', 'system', 'asset', 'ui', 'event',
+              'touch', 'haptics', 'motion', 'timer', 'math', 'tween', 'filesystem', 'system', 'asset', 'ui',
+              'event',
               # love.physics: the world, the objects in it, and every joint kind
               'physics', 'world', 'body', 'shape', 'fixture', 'contact', 'joint',
               'distancejoint', 'frictionjoint', 'motorjoint', 'mousejoint',
@@ -97,13 +98,13 @@ CALLBACKS = [
      'fn love_mousereleased(m) {\n\t# m = [x, y, button, istouch]\n\t$0\n}',
      'm is the array [x, y, button, istouch]'),
     ('love_touchpressed',
-     'fn love_touchpressed(t) {\n\t# t = [id, x, y, dx, dy, pressure]\n\t$0\n}',
+     'fn love_touchpressed(t) {\n\t# t = [id, x, y, dx, dy, pressure, pen]\n\t$0\n}',
      't is the array [id, x, y, dx, dy, pressure]; id stays the same while the finger is down'),
     ('love_touchmoved',
-     'fn love_touchmoved(t) {\n\t# t = [id, x, y, dx, dy, pressure]\n\t$0\n}',
+     'fn love_touchmoved(t) {\n\t# t = [id, x, y, dx, dy, pressure, pen]\n\t$0\n}',
      't is the array [id, x, y, dx, dy, pressure]'),
     ('love_touchreleased',
-     'fn love_touchreleased(t) {\n\t# t = [id, x, y, dx, dy, pressure]\n\t$0\n}',
+     'fn love_touchreleased(t) {\n\t# t = [id, x, y, dx, dy, pressure, pen]\n\t$0\n}',
      't is the array [id, x, y, dx, dy, pressure]'),
     ('love_wheelmoved',
      'fn love_wheelmoved(y) {\n\t$0\n}',
@@ -137,6 +138,7 @@ CONFIG_KEYS = [
     ('version', '"${1:0.0.0}"', 'string -- expected CLove version'),
     ('identity', '"${1:mygame}"', 'string -- save directory folder name'),
     ('organization', '"${1:MyStudio}"', 'string -- save directory parent folder'),
+    ('orientation', '"${1:landscape}"', 'string -- iOS: landscape, portrait or any'),
     ('audio_category', '"${1:mix}"', 'string -- iOS audio session: mix, solo, ambient or soloambient'),
 ]
 

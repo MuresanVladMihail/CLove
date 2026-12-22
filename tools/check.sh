@@ -23,6 +23,8 @@ if [ "$mode" = ON ]; then
     mkdir -p "$build"
     cc -std=c17 -Isrc/3rdparty/box3d/include tests/aurelia/frustum.c -lm -o "$build/test_frustum"
     "$build/test_frustum"
+    cc -std=c17 src/platform/tilt.c tests/motion/test_tilt.c -lm -o "$build/test_tilt"
+    "$build/test_tilt"
     python3 -B tests/aurelia/test_gates.py
     python3 -B tools/check_game.py
     python3 -B tests/aurelia/test_art.py
@@ -110,6 +112,12 @@ for scenario in touch:test_touch_events lifecycle:test_lifecycle_background \
     (cd "$dir" && CLOVE_TEST_INPUT="$name" "$bin") > "$dir.log"
     grep CLOVE_TEST_OK "$dir.log"
 done
+# love.motion with the sensor CLOVE_TILT stands in for.
+dir="$build/motion"
+rm -rf "$dir" && mkdir -p "$dir"
+cp tests/fh/test_motion.fh "$dir/main.fh"
+(cd "$dir" && CLOVE_TILT=0.25,-0.5 "$bin") > "$dir.log"
+grep CLOVE_TEST_OK "$dir.log"
 # One failing callback, among a burst of input, stops the game with its own
 # message reported once, and nothing runs after it.
 sh tests/callback_error/run.sh "$bin"

@@ -164,6 +164,16 @@ int fh_config(struct fh_program *prog) {
         }
     }
 
+    /* Which ways the picture may stand on a phone (platform_setOrientation).
+     * As with audio_category, a wrong name is an error everywhere. */
+    key = fh_new_string(prog, "orientation");
+    if (fh_get_map_object_value(map, &key, &ret) == 0) {
+        if (!fh_is_string(&ret) || !platform_setOrientation(GET_VAL_STRING_DATA(&ret))) {
+            return fh_set_error(prog, "love_config: c.orientation must be \"landscape\", "
+                                      "\"portrait\" or \"any\"");
+        }
+    }
+
     /* How the game's sound gets along with Silent mode and the player's own
      * music on iOS (platform_setAudioCategory). There the audio device
      * opens after config.fh, so this decides the session it opens with. A

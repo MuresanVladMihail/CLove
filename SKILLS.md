@@ -185,7 +185,7 @@ still does, to clean up.
 The two mouse-button callbacks take **one** argument, an array
 `[x, y, button, istouch]` — not separate arguments — with `button` one of
 `"l"`, `"r"`, `"m"`, `"wu"`, `"wd"`. `istouch` is `true` when SDL made the
-event up from a finger on a touch screen (it turns the first finger into the
+event up from a finger or a pen on a touch screen (it turns the first finger into the
 left button, which is how a mouse-driven game works on a phone unchanged); a
 game that handles `love_touch*` itself can skip those. `love_resize` takes
 two, the way LÖVE's does.
@@ -233,11 +233,11 @@ menu (`love.system.getOS() == "iOS"`).
 ### Touch — `src/fhapi/touch.c`
 
 ```php
-fn love_touchpressed(t)  { }   # t = [id, x, y, dx, dy, pressure]
+fn love_touchpressed(t)  { }   # t = [id, x, y, dx, dy, pressure, pen]
 fn love_touchmoved(t)    { }
 fn love_touchreleased(t) { }
 
-let all = love.touch.getTouches();   # [[id, x, y, pressure], ...], lowest id first
+let all = love.touch.getTouches();   # [[id, x, y, pressure, pen], ...], lowest id first
 let p = love.touch.getPosition(1);   # [x, y], or null if finger 1 is not down
 ```
 
@@ -248,17 +248,79 @@ let p = love.touch.getPosition(1);   # [x, y], or null if finger 1 is not down
   `getHeight()` use — the same space as drawing and the mouse callbacks (on
   iOS every one of those is in pixels, 2622 x 1206 on an iPhone 17).
 - `pressure` is 0..1, and 1 on screens that cannot measure it (most of them,
-  and the Simulator), LÖVE's rule. A released finger reports the pressure it
-  last had.
+  and the Simulator; every current iPhone), LÖVE's rule. A released finger
+  reports the pressure it last had.
+- `pen` is `true` for a pen's tip — an Apple Pencil on an iPad — and `false`
+  for a finger. A pen measures its pressure: 0 is the lightest touch, not
+  "unknown", and pressing harder without moving arrives as `love_touchmoved`.
 - A finger the OS takes away (a system gesture, an alert, the app leaving
   the screen) arrives as `love_touchreleased`.
 - Only touch screens count: a Mac trackpad's fingers are in trackpad space,
   not the window's, and are left out.
 - SDL keeps turning the first finger into the mouse as well, so both
   `love_mousepressed` (with `istouch` true) and `love_touchpressed` fire for
-  it. Handle one or the other.
+  it (a pen too). Handle one or the other.
 - Desktop, no touch screen: `CLOVE_MOUSE_TOUCH=1` in the environment makes
   the mouse act as a finger too, to try touch code with a mouse.
+
+### Haptics — `src/fhapi/haptics.c`
+
+```php
+love.haptics.impact("light");          # light, medium, heavy, soft or rigid
+love.haptics.impact("soft", 0.4);      # and how strong, 0..1 (1 if left out)
+love.haptics.selection();              # one step of a list or a dial
+love.haptics.notify("success");        # success, warning or error
+
+# a vibration that lasts as long as the finger rubs
+love.haptics.startTexture(0.3, 0.1);   # intensity, sharpness, both 0..1
+love.haptics.updateTexture(0.6, 0.1);  # as often as every frame
+love.haptics.stopTexture();
+```
+
+- An iPhone plays them. Everywhere else (desktop, iPad, the Simulator) each
+  call does nothing and returns `false`, so no `if` is needed around them.
+  `love.haptics.isSupported()` is for the options menu: hide the line that
+  would do nothing.
+- They return `true` when the system took the tap, not when it was felt: iOS
+  does not tell an app that the player has haptics off in the settings.
+- Offer a vibration option all the same. The single taps follow the system's
+  *System Haptics* switch by themselves; whether the texture does is not
+  documented by Apple.
+- One texture plays at a time; starting again changes the one that plays. It
+  ends when the app leaves the front (a call, the control centre, the home
+  screen) and does not come back by itself: `updateTexture` then returns
+  `false`, so call `startTexture` while the finger rubs and it restarts. Stop
+  it in `love_touchreleased`.
+- A name or a type that is wrong is an error on every platform; numbers
+  outside 0..1 are brought inside.
+- The motor's start-up delay is taken care of: a finger that lands wakes the
+  taps the game has used before.
+
+### Tilt — `src/fhapi/motion.c`
+
+```php
+love.motion.start();                   # false where there is no sensor
+let t = love.motion.getTilt();         # [x, y], once a frame
+love.motion.recenter();                # from now on, this pose is [0, 0]
+love.motion.stop();
+```
+
+- For light that moves over gold, nacre or varnish as the phone turns in the
+  hand: `x` is above 0 with the right edge of the picture down, `y` with the
+  top edge leaned away. Each is the sine of the angle from the resting pose:
+  10 degrees read 0.17, 30 read 0.5; never beyond -1..1.
+- The resting pose is the one at `start()` or `recenter()`. Call `recenter()`
+  when a screen opens; the tilt eases to 0, nothing jumps. A turned screen
+  and the return from the background recenter by themselves.
+- Already smoothed (about an eighth of a second). It comes from gravity
+  alone, so turning on the spot with the phone upright changes nothing, and
+  iOS shows no permission prompt.
+- The sensor runs from `start()` to `stop()`, and not in the background. Stop
+  it on screens that do not use it: it costs battery.
+- Desktop and the Simulator have no sensor: `start()` and `isSupported()` are
+  `false`, the tilt stays `[0, 0]`. `CLOVE_TILT=0.3,-0.2` in the environment
+  stands in for one on any platform and always reads that tilt, for looking at
+  an effect or a screenshot.
 
 ### App lifecycle — iOS (`src/platform/lifecycle.c`)
 
@@ -1325,6 +1387,16 @@ SDL's name), `love.system.getProcessorCount()`,
 `love.system.getPowerInfo()` → `[state, seconds, percent]` (SDL's words;
 `seconds` and `percent` are `-1` when the platform will not say).
 
+`love.system.share(path[, x, y, w, h])` brings up the iOS share sheet for a
+file the game wrote, a PNG or an MP4, and is `true` when the sheet is coming.
+Desktop answers `false`: offer something else there, such as naming the folder.
+The path is one in the save directory, one `love.graphics.captureScreenshot()`
+wrote, or an absolute one. `x, y, w, h` is the button that was pressed, in
+window pixels: an iPad's popover points at it. The game goes on running behind
+the sheet, and what the player chose is not reported. `build_ios.sh
+--photos-text "Saves your finished work to your photos."` is needed for "Save
+Image" to be in the sheet.
+
 `src/system.c` was compiled behind `#ifdef USE_LUA`, so this module existed
 on the Lua side and simply was not built for FH.
 
@@ -1362,6 +1434,7 @@ the window exists, and CLove reads whichever of the following keys are set on
 | `version` | string | Expected CLove version; if it doesn't match the running version, a warning is logged (the game still runs). |
 | `identity` | string | The save directory's folder name (one plain name, no `/`); see "The save directory". Also makes it the write directory. |
 | `organization` | string | Optional parent folder of `identity`, default `"CLove"`. |
+| `orientation` | string | iOS: the ways the picture may stand. `"landscape"` (default), `"portrait"`, or `"any"` (turns with the phone). `build_ios.sh` reads this line for the app's Info.plist, so write it as a plain string, or pass `--orientation`. With `"any"`, lay the screen out from `love.graphics.getWidth/Height` and `love.window.getSafeArea()` again in `love_resize(w, h)`. Nothing changes on desktop: give the window a tall `window_width`/`window_height` to try a portrait game there; any other value is a script error everywhere. |
 | `audio_category` | string | iOS: how the game's sound gets along with Silent mode and the player's own music. `"mix"` (default): plays in Silent mode, other audio plays on at its own volume. `"solo"`: plays in Silent mode, other audio stops. `"ambient"`: Silent mode mutes the game, other audio plays on. `"soloambient"`: Silent mode mutes the game, other audio stops. Any other value is an error; elsewhere a valid one changes nothing. An `SDL_AUDIO_CATEGORY` environment variable wins. See docs/IOS_PORT.md 2.8. |
 
 There is no separate `config.fh`-level default object — any key you don't set

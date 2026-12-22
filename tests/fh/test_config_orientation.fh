@@ -1,0 +1,16 @@
+# config.fh's c.orientation (tests/fh/configs/test_config_orientation.fh says
+# "portrait"). On desktop a valid name changes nothing: the window keeps the
+# size config.fh gave it. On iOS the test app's Info.plist allows landscape
+# only, so the picture stays in landscape and the console says why.
+# Real portrait and a real turn: tests/ios_mobile/run.sh.
+#
+# ios-console: CLove: c.orientation is "portrait", but the app's Info.plist allows only LandscapeLeft LandscapeRight (build_ios.sh --orientation)
+
+fn love_load() {
+    let w = love.graphics.getWidth();
+    let h = love.graphics.getHeight();
+    if (w <= h) { error("the window is not landscape: " + w + "x" + h); }
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn main() {}
