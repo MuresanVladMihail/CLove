@@ -1,11 +1,13 @@
 name: CLove checks
-on: [push, pull_request, workflow_dispatch]
+# Started by hand only, for a release (Actions > CLove checks > Run workflow, or
+# `gh workflow run check.yml --ref <branch>`): a push or a pull request starts
+# nothing. Between releases the checks run on a developer's own computer.
+on: workflow_dispatch
 permissions:
   contents: read
 
-# A newer push to a branch (or PR) cancels the run it supersedes. master is
-# grouped by commit instead, so every merge keeps its own complete run and a
-# break can be pinned to the commit that made it.
+# A newer run of a branch cancels the one it supersedes. master is grouped by
+# commit instead, so each commit keeps its own complete run.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/master' && github.sha || github.ref }}
   cancel-in-progress: true

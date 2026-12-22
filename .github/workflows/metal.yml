@@ -1,5 +1,8 @@
 name: Metal
-on: [push, pull_request, workflow_dispatch]
+# Started by hand only, for a release (Actions > Metal > Run workflow, or
+# `gh workflow run metal.yml --ref <branch>`): a push or a pull request starts
+# nothing. Between releases the checks run on a developer's own computer.
+on: workflow_dispatch
 permissions:
   contents: read
 
