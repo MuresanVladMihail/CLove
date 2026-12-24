@@ -1,5 +1,8 @@
 version 0.8.0 24.12.2026:
 ========================
+* fixed: love.filesystem.saveDocument(), which the 2D editor saves levels
+	with, always failed in a clove.exe cross-built with MinGW-w64: its C
+	library refuses fopen()'s "x" mode. A native MSYS2 build was right.
 * added: ready-made programs for each release. release.yml, started by hand,
 	builds and tests clove for Linux and macOS (both arm64 and amd64) and
 	Windows, and tools/package_release.sh packs each with the licences.
