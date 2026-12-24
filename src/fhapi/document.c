@@ -9,7 +9,10 @@
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
 #include <windows.h>
+#include <sys/stat.h>
 #else
 #include <sys/stat.h>
 #endif
@@ -72,8 +75,25 @@ static bool source_matches(const char *path, const char *expected) {
     return match;
 }
 
+// A new file, never one that is already there. fopen()'s "x" says the same, but
+// msvcrt.dll, the C library of a MinGW-w64 cross-build, refuses that mode.
+static FILE *create_file(const char *path) {
+#ifdef _WIN32
+    int descriptor =
+        _open(path, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE);
+    if (descriptor < 0)
+        return NULL;
+    FILE *file = _fdopen(descriptor, "wb");
+    if (!file)
+        _close(descriptor);
+    return file;
+#else
+    return fopen(path, "wbx");
+#endif
+}
+
 static bool stage_text(const char *temporary, const char *text) {
-    FILE *file = fopen(temporary, "wbx");
+    FILE *file = create_file(temporary);
     if (!file)
         return false;
     size_t size = strlen(text);

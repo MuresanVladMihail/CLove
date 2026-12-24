@@ -34,6 +34,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libegl1 libegl-mesa0 libasound2-dev xvfb xauth
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build --target clove -j 4
+      # Half of the file is debugging information, which a player never uses.
+      - run: strip --strip-debug build/clove
       - run: sh tests/linux_libs/check.sh build/clove
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" tests/run_tests.sh "$PWD/build/clove"
       - run: sh tools/package_release.sh build/clove clove-linux-${{ matrix.arch }}
