@@ -79,8 +79,7 @@ static bool source_matches(const char *path, const char *expected) {
 // msvcrt.dll, the C library of a MinGW-w64 cross-build, refuses that mode.
 static FILE *create_file(const char *path) {
 #ifdef _WIN32
-    int descriptor =
-        _open(path, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE);
+    int descriptor = _open(path, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE);
     if (descriptor < 0)
         return NULL;
     FILE *file = _fdopen(descriptor, "wb");
