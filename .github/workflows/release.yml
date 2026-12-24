@@ -1,0 +1,121 @@
+name: CLove release builds
+# Started by hand only, for a release (Actions > CLove release builds > Run
+# workflow, or `gh workflow run release.yml --ref master`). It builds and tests
+# the programs a release carries and keeps them as artifacts; it publishes
+# nothing. check.yml, ios.yml and metal.yml check the rest of the engine.
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  # Ubuntu 22.04, so the program also runs on distributions with an older C
+  # library than the newest Ubuntu's.
+  linux:
+    name: linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            os: ubuntu-22.04
+          - arch: arm64
+            os: ubuntu-22.04-arm
+    env:
+      SDL_AUDIODRIVER: dummy
+      SDL_VIDEODRIVER: x11
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install desktop and software OpenGL dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri libegl1 libegl-mesa0 libasound2-dev xvfb xauth
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --target clove -j 4
+      - run: sh tests/linux_libs/check.sh build/clove
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" tests/run_tests.sh "$PWD/build/clove"
+      - run: sh tools/package_release.sh build/clove clove-linux-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clove-linux-${{ matrix.arch }}
+          path: build/release/clove-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  macos:
+    name: macos (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            os: macos-15
+          - arch: amd64
+            os: macos-15-intel
+    env:
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v6
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --target clove -j 4
+      - name: Only the system's own libraries
+        run: |
+          otool -L build/clove
+          ! otool -L build/clove | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/)'
+      - run: tests/run_tests.sh "$PWD/build/clove"
+      - run: sh tools/package_release.sh build/clove clove-macos-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clove-macos-${{ matrix.arch }}
+          path: build/release/clove-macos-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  windows-build:
+    name: windows (cross-build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mingw-w64
+      - run: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=mingw-w64.toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DSTATIC_LIB=OFF
+      - run: cmake --build build --target clove -j 4
+      - run: sh tools/package_release.sh build/clove.exe clove-windows-amd64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clove-windows-amd64
+          path: build/release/clove-windows-amd64.zip
+          if-no-files-found: error
+
+  # The packed clove.exe itself, run on Windows. A runner has no GPU, so
+  # Mesa's software opengl32.dll goes next to it, here only.
+  windows-test:
+    name: windows (test the package)
+    needs: windows-build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      SDL_AUDIODRIVER: dummy
+      GALLIUM_DRIVER: llvmpipe
+    steps:
+      - uses: actions/checkout@v6
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: unzip mingw-w64-ucrt-x86_64-mesa
+      - uses: actions/download-artifact@v4
+        with:
+          name: clove-windows-amd64
+      - run: |
+          unzip -q clove-windows-amd64.zip
+          cp "$MINGW_PREFIX/bin/opengl32.dll" clove-windows-amd64/
+          tests/run_tests.sh "$PWD/clove-windows-amd64/clove.exe"

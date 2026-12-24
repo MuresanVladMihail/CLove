@@ -75,6 +75,16 @@ pairs each runnable example with a screenshot and a short code sample.
 The [scripting guide](SKILLS.md) covers the `love.*` API and native methods.
 Run `tools/check.sh` for the interpreter, rendering and game integration tests.
 
+Download
+========
+The [Releases page](https://github.com/MuresanVladMihail/CLove/releases) has
+ready-made programs for Windows, macOS (Apple Silicon and Intel) and Linux
+(amd64 and arm64). They need OpenGL 3.3. Unpack one and run `clove` from the
+folder of your game, as [below](#running-a-game). They have the 2D engine; for
+3D scenes, build with `-DCLOVE_3D=ON`. They are not signed: on macOS run
+`xattr -d com.apple.quarantine clove` first, and on Windows choose
+"More info", then "Run anyway".
+
 How to build
 ============
 
