@@ -1,5 +1,10 @@
-version 0.8.0 not yet released
+version 0.8.0 24.12.2026:
 ========================
+* added: ready-made programs for each release. release.yml, started by hand,
+	builds and tests clove for Linux and macOS (both arm64 and amd64) and
+	Windows, and tools/package_release.sh packs each with the licences.
+* changed: re-synced the vendored FH (src/3rdparty/FH) with upstream, its
+	release 1.0.rc7. Only the version and the manual changed.
 * changed: the GitHub checks (check.yml, ios.yml, metal.yml) are started by
 	hand, for a release, and no longer by every push and pull request. In
 	between, run tools/check.sh and the Docker recipes locally.
