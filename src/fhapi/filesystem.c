@@ -88,6 +88,9 @@ static int fn_love_filesystem_getSaveDirectory(struct fh_program *prog, struct f
     }
 
     const char *path = filesystem_getSaveDirectory(company, projName);
+    if (path == NULL) {
+        return fh_set_error(prog, "love.filesystem.getSaveDirectory(): unavailable");
+    }
     *ret = fh_new_string(prog, path);
     SDL_free((char*)path);
     return 0;
