@@ -21,7 +21,22 @@ fn ends_with_separator(path) {
     return string_ends_with(path, "/") || string_ends_with(path, "\\");
 }
 
+# SDL rejects a single oversized path component on Linux and Windows.
+# Cocoa can return a path even when mkdir fails. Exercise the NULL path
+# only where the platform actually reports it to the caller.
+fn check_unavailable_directory() {
+    let os = love.system.getOS();
+    if (os != "Linux" && os != "Windows") { return 0; }
+    let too_long = "x";
+    while (len(too_long) < 512) { too_long = too_long + too_long; }
+    let result = pcall(love.filesystem.getSaveDirectory, "CLoveTest", too_long);
+    check(!result.ok && string_find(result.error, "getSaveDirectory(): unavailable") >= 0,
+          "an unavailable save directory raises a recoverable error");
+    return 0;
+}
+
 fn run() {
+    check_unavailable_directory();
     let save = love.filesystem.getSaveDirectory();
     check(save != null && len(save) > 0, "there is a save directory");
     check(ends_with_separator(save), "and it ends in a separator: " + save);
