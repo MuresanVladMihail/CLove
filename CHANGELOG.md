@@ -1,3 +1,13 @@
+unreleased:
+========================
+* added: love.store, one-time purchases on iOS through StoreKit 2: names and
+	prices from the App Store, buy, restore, and what is owned, also without
+	a network. love_store(e) hears of purchases, approvals that come later
+	and refunds. Elsewhere there is no store and every call answers false;
+	CLOVE_STORE=<mode> pretends one, to build a shop without Apple.
+* added: build_ios.sh --cmake passes an argument on to CMake, and JOBS sets
+	how many files it compiles at once.
+
 version 0.8.0 24.12.2026:
 ========================
 * fixed: love.filesystem.saveDocument(), which the 2D editor saves levels
