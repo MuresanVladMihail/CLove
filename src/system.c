@@ -15,6 +15,7 @@
 
 #include "3rdparty/SDL3/include/SDL3/SDL.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -80,4 +81,39 @@ system_PowerState system_getPowerInfo() {
     percent
   };
   return powerState;
+}
+
+bool system_isWebURL(const char *url) {
+    static const char scheme[] = "https://";
+    const size_t schemeLength = sizeof(scheme) - 1;
+    if (!url || strncmp(url, scheme, schemeLength) != 0) {
+        return false;
+    }
+    const char *host = url + schemeLength;
+    if (*host == '\0' || *host == '/') {
+        return false;
+    }
+    for (const unsigned char *c = (const unsigned char *)host; *c; c++) {
+        if (*c <= ' ' || *c == '"' || *c == '\\' || *c == '\x7f') {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* CLOVE_HIDDEN set to anything but "" and "0", as src/main.c reads it. */
+static bool runIsHidden(void) {
+    const char *value = SDL_getenv("CLOVE_HIDDEN");
+    return value && *value && strcmp(value, "0") != 0;
+}
+
+bool system_openURL(const char *url) {
+    if (!system_isWebURL(url)) {
+        return false;
+    }
+    if (runIsHidden()) {
+        printf("Hidden run (CLOVE_HIDDEN): not opened: %s\n", url);
+        return true;
+    }
+    return SDL_OpenURL(url);
 }
