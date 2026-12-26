@@ -19,6 +19,7 @@ private let unlock = "org.clove.test.unlock"
 private var session: SKTestSession?
 private let later: TimeInterval = 2
 
+@available(iOS 17.0, *)
 private func prepare(_ mode: String, _ session: SKTestSession) async throws {
     session.disableDialogs = true
     if mode == "again" { return }
@@ -71,6 +72,7 @@ private func answerLater(_ mode: String, _ session: SKTestSession) {
 func store_test_begin() {
     setvbuf(stdout, nil, _IOLBF, 0)
     guard let mode = ProcessInfo.processInfo.environment["CLOVE_STORE_SESSION"] else { return }
+    guard #available(iOS 17.0, *) else { return print("SESSION needs a simulator with iOS 17") }
     let file = Bundle.main.bundleURL.appendingPathComponent("game/Unlock.storekit")
     do {
         let made = try SKTestSession(contentsOf: file)

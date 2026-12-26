@@ -361,7 +361,10 @@ fn love_store(e) {                        # optional; e.kind, e.id, e.reason
 
 `e.reason` says why for `"noproducts"` and `"failed"`: `"network"`,
 `"notallowed"` (purchases are off on this phone), `"noproduct"` (the App Store
-does not sell that id), `"unverified"` or `"other"`; else `null`.
+listed nothing for that id), `"unverified"` or `"other"`; else `null`. After
+`load()`, `"noproduct"` does not rule out a missing connection: StoreKit may
+answer with an empty list instead of an error. So tell the player for both that
+the App Store cannot be reached right now, and offer to try again.
 
 - **`isOwned()` decides, events only say when to look.** It is right from
   `load()` on, at once and without a network, for anything this device has seen

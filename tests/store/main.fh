@@ -15,6 +15,13 @@ let S = {"log": [], "quiet": 0, "step": 0};
 
 fn check(cond, msg) { if (!cond) { error(msg); } }
 
+# StoreKit swallows the simulated network error and answers with an empty list
+# (iOS 26.2), which the engine cannot tell from an unknown id.
+fn offline_load() {
+    if (session()) { return "noproducts:noproduct"; }
+    return "noproducts:network";
+}
+
 # what each mode must say: [after load, after buy, after restore, owned at the end]
 # buy is null where the product is owned already or was never loaded
 fn promised() {
@@ -28,7 +35,7 @@ fn promised() {
         "pending": ["products", "pending:id purchased:id", "restored", true],
         "refund":  ["products", "purchased:id revoked:id", "restored", false],
         "fail":    ["products", "failed:id:other", "failed:other", false],
-        "offline": ["noproducts:network", null, "failed:network", false]
+        "offline": [offline_load(), null, "failed:network", false]
     };
 }
 

@@ -100,6 +100,8 @@ private actor AppleStore {
             if !missing.isEmpty {
                 print("CLove store: no non-consumable product \(missing.sorted()) in the App Store")
             }
+            // Not proof of a wrong id: StoreKit was seen to swallow a network
+            // error here and answer with an empty list (iOS 26.2).
             if found.isEmpty {
                 store_deliver(STORE_NO_PRODUCTS, nil, STORE_REASON_NO_PRODUCT)
             } else {

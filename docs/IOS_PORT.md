@@ -403,7 +403,10 @@ before `love_update`.
 **Tests.** `tests/store/run.sh` runs a small shop against the pretend store,
 once for every way a purchase can end. `tests/ios_store/run.sh` runs the same
 shop in the Simulator against StoreKit with Apple's local test store
-(`StoreKitTest`) built into the app: no account, no network.
+(`StoreKitTest`) built into the app: no account, no network. With a simulated
+network error, `Product.products(for:)` there returns an empty list instead of
+throwing (iOS 26.2, Xcode 27.3), so the game hears `"noproduct"`, not
+`"network"`. Whether an iPhone without a connection does the same is not known.
 
 **Only the App Store can say:** what Apple's window looks like over the game, a
 paid purchase, Restore on a second device, a refund by Apple. That needs the
