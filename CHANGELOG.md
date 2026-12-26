@@ -1,5 +1,8 @@
 unreleased:
 ========================
+* added: love.system.openURL(url) opens a web page in the player's browser, or
+	a page of the App Store in the App Store. https only; a hidden run
+	prints the address and opens nothing.
 * added: love.store, one-time purchases on iOS through StoreKit 2: names and
 	prices from the App Store, buy, restore, and what is owned, also without
 	a network. love_store(e) hears of purchases, approvals that come later

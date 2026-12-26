@@ -706,6 +706,7 @@
      "getOS": "src/fhapi/system.c",
      "getPowerInfo": "src/fhapi/system.c",
      "getProcessorCount": "src/fhapi/system.c",
+     "openURL": "src/fhapi/system.c",
      "setClipboardText": "src/fhapi/system.c",
      "share": "src/fhapi/system.c"
     }

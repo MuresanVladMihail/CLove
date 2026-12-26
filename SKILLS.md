@@ -1465,6 +1465,12 @@ the sheet, and what the player chose is not reported. `build_ios.sh
 --photos-text "Saves your finished work to your photos."` is needed for "Save
 Image" to be in the sheet.
 
+`love.system.openURL(url)` hands a web page to the player's browser, or an
+`https://apps.apple.com/...` page to the App Store, and is `true` when the
+system took it. Only `https://` addresses: anything else is an error. The game
+loses the focus, so it pauses. A hidden run (`CLOVE_HIDDEN=1`) opens nothing,
+prints the address and answers `true`, so a test can press the button.
+
 `src/system.c` was compiled behind `#ifdef USE_LUA`, so this module existed
 on the Lua side and simply was not built for FH.
 

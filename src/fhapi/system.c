@@ -127,6 +127,23 @@ static int fn_love_system_share(struct fh_program *prog, struct fh_value *ret,
     return 0;
 }
 
+/* love.system.openURL(url) -> bool, whether the system took it. Only https: a
+ * game has no business starting other programs, and what it opens may come
+ * from a file. Anything else is the game's mistake, so an error. */
+static int fn_love_system_openURL(struct fh_program *prog, struct fh_value *ret,
+                                  struct fh_value *args, int n_args) {
+    if (n_args != 1 || !fh_is_string(&args[0])) {
+        return fh_set_error(prog, "love.system.openURL(): expected one string, the address");
+    }
+    const char *url = fh_get_string(&args[0]);
+    if (!system_isWebURL(url)) {
+        return fh_set_error(prog, "love.system.openURL(): the address must begin with https:// and "
+                                  "hold no spaces");
+    }
+    *ret = fh_new_bool(system_openURL(url));
+    return 0;
+}
+
 #define DEF_FN(name) { #name, fn_##name }
 static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_system_getOS),
@@ -135,6 +152,7 @@ static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_system_setClipboardText),
     DEF_FN(love_system_getPowerInfo),
     DEF_FN(love_system_share),
+    DEF_FN(love_system_openURL),
 };
 
 void fh_system_register(struct fh_program *prog) {

@@ -28,6 +28,20 @@ fn test_system() {
     check(len(p[0]) > 0, "and the state has a name");
 }
 
+fn test_open_url() {
+    # The runner hides every run, so nothing opens; without that, do not try.
+    let hidden = os_getenv("CLOVE_HIDDEN");
+    if (hidden != null && hidden != "" && hidden != "0") {
+        check(love.system.openURL("https://example.com/a?b=c") == true, "a web page is taken");
+    }
+    let bad = ["", "example.com", "http://example.com", "file:///etc/hosts", "https://",
+        "https:///a", "https://example.com/a b", "javascript:alert(1)"];
+    for (let i = 0; i < len(bad); i++) {
+        check(!pcall(fn(u) { love.system.openURL(u); }, bad[i]).ok, "refused: " + bad[i]);
+    }
+    check(!pcall(fn() { love.system.openURL(12); }).ok, "a number is no address");
+}
+
 fn test_canvas() {
     let c = love.graphics.newCanvas(320, 240);
     check(love.canvas.getWidth(c) == 320, "a canvas knows its width");
@@ -59,6 +73,7 @@ fn test_save() {
 
 fn run() {
     test_system();
+    test_open_url();
     test_canvas();
     test_save();
 }
