@@ -36,6 +36,8 @@
 #  --build-dir DIR     CMake build directory   default build-ios-sim / build-ios-device
 #  --config CFG        Release | Debug         default Release
 #
+#  --cmake -DVAR=VAL   one more argument for CMake's configure; may be repeated
+#
 #  Where it runs (simulator only)
 #  --device UDID       simulator to install on; default: the booted one if
 #                      exactly one is booted (only when launching)
@@ -82,6 +84,7 @@ device=""
 run=1
 console=0
 envs=()
+cmake_args=()
 
 abspath() { (cd "$(dirname "$1")" && printf '%s/%s\n' "$(pwd)" "$(basename "$1")"); }
 
@@ -108,8 +111,9 @@ while [ $# -gt 0 ]; do
 		--device)          device=$2; shift 2 ;;
 		--no-run)          run=0; shift ;;
 		--console)         console=1; shift ;;
+		--cmake)           cmake_args+=("$2"); shift 2 ;;
 		*=*)               envs+=("SIMCTL_CHILD_$1"); shift ;;
-		-h|--help)         sed -n '3,57p' "$0" | sed 's/^#//'; exit 0 ;;
+		-h|--help)         sed -n '3,59p' "$0" | sed 's/^#//'; exit 0 ;;
 		*)                 echo "build_ios.sh: unknown argument '$1'" >&2; exit 2 ;;
 	esac
 done
@@ -156,12 +160,13 @@ cmake -S "$root" -B "$build_dir" -G Xcode \
 	-DCLOVE_IOS_LAUNCH_COLOR="$launch_color" \
 	-DCLOVE_IOS_VERSION="$version" \
 	-DCLOVE_IOS_BUILD="$build_number" \
-	-DCLOVE_IOS_TEAM_ID="$team" > "$build_dir/configure.log" 2>&1 \
+	-DCLOVE_IOS_TEAM_ID="$team" \
+	"${cmake_args[@]+"${cmake_args[@]}"}" > "$build_dir/configure.log" 2>&1 \
 	|| { tail -30 "$build_dir/configure.log"; exit 1; }
 
 # Unsigned unless a team is given. CODE_SIGNING_ALLOWED=NO on the command line
 # as well as in the project, so nothing ever asks for an identity.
-xcode_args=(-quiet -jobs "$(sysctl -n hw.ncpu)")
+xcode_args=(-quiet -jobs "${JOBS:-$(sysctl -n hw.ncpu)}")
 if [ -z "$team" ]; then
 	xcode_args+=(CODE_SIGNING_ALLOWED=NO)
 else

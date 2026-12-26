@@ -118,6 +118,8 @@ rm -rf "$dir" && mkdir -p "$dir"
 cp tests/fh/test_motion.fh "$dir/main.fh"
 (cd "$dir" && CLOVE_TILT=0.25,-0.5 "$bin") > "$dir.log"
 grep CLOVE_TEST_OK "$dir.log"
+# love.store against the pretend store, every way a purchase can end.
+sh tests/store/run.sh "$bin"
 # One failing callback, among a burst of input, stops the game with its own
 # message reported once, and nothing runs after it.
 sh tests/callback_error/run.sh "$bin"

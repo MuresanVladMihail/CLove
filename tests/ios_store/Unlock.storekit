@@ -1,0 +1,20 @@
+{
+  "identifier" : "C10E57A1",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "internalID" : "6400000001",
+      "localizations" : [
+        { "description" : "Everything after the first chapter", "displayName" : "The Whole Game", "locale" : "en_US" }
+      ],
+      "productID" : "org.clove.test.unlock",
+      "referenceName" : "Unlock",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : { "_locale" : "en_US", "_storefront" : "USA" },
+  "subscriptionGroups" : [],
+  "version" : { "major" : 4, "minor" : 0 }
+}

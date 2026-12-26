@@ -200,6 +200,17 @@
       "details": "t is the array [id, x, y, dx, dy, pressure]"
     },
     {
+      "trigger": "love_store",
+      "contents": "fn love_store(e) {\n\t# e.kind, e.id, e.reason\n\t$0\n}",
+      "annotation": "callback",
+      "kind": [
+        "snippet",
+        "c",
+        "CLove callback"
+      ],
+      "details": "the App Store answered; e.kind is \"products\", \"purchased\", \"cancelled\", ..."
+    },
+    {
       "trigger": "love_wheelmoved",
       "contents": "fn love_wheelmoved(y) {\n\t$0\n}",
       "annotation": "callback",

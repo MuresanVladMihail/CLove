@@ -1,0 +1,56 @@
+# love.store where there is no store: a desktop. Every call is harmless and
+# answers false, so a game asks isAvailable() once and is otherwise the same;
+# a wrong argument is an error everywhere, so a typo shows up on desktop too.
+#
+# The rest, against the pretend store (CLOVE_STORE=<mode>), is tests/store;
+# against StoreKit itself, in the Simulator, tests/ios_store. On iOS this test
+# asks for nothing, so that no run of the suite calls the App Store.
+
+let ID = "org.clove.test.unlock";
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_store(e) { error("an event without a store: " + e.kind); }
+
+fn check_nothing() {
+    check(love.store.isAvailable() == false, "no store on a desktop");
+    check(love.store.load([ID]) == false, "nothing to load from");
+    check(love.store.getProduct(ID) == null, "no product, so no price");
+    check(love.store.buy(ID) == false, "nothing to buy");
+    check(love.store.restore() == false, "nothing to restore");
+    check(love.store.isBusy() == false, "nothing is running");
+    check(love.store.isOwned(ID) == false, "nothing is owned");
+}
+
+fn check_errors() {
+    check(!pcall(love.store.load).ok, "load needs ids");
+    check(!pcall(love.store.load, ID).ok, "in an array");
+    check(!pcall(love.store.load, []).ok, "at least one");
+    check(!pcall(love.store.load, [ID, 1]).ok, "all of them strings");
+    check(!pcall(love.store.load, [""]).ok, "none of them empty");
+    check(!pcall(love.store.buy).ok, "buy needs an id");
+    check(!pcall(love.store.buy, 1).ok, "a string");
+    check(!pcall(love.store.buy, ID, 1).ok, "and only that");
+    check(!pcall(love.store.isOwned, "").ok, "an empty id");
+    check(!pcall(love.store.getProduct, null).ok, "no id");
+    check(!pcall(love.store.restore, ID).ok, "restore takes nothing");
+    check(!pcall(love.store.isBusy, 1).ok, "nor does isBusy");
+    check(!pcall(love.store.isAvailable, 1).ok, "nor isAvailable");
+}
+
+let frames = [0];
+
+fn love_load() {
+    if (love.system.getOS() != "iOS") { check_nothing(); }
+    check_errors();
+}
+
+# a few frames, in which no event may come
+fn love_update(dt) {
+    frames[0] = frames[0] + 1;
+    if (frames[0] == 5) {
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+fn main() {}

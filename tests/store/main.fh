@@ -1,0 +1,112 @@
+# love.store against a store that behaves as told. run.sh starts it once for
+# each CLOVE_STORE mode of the pretend store (src/platform/store_pretend.h);
+# tests/ios_store/run.sh does the same in the Simulator with Apple's own local
+# test store behind StoreKit (CLOVE_STORE_SESSION). It buys, waits, restores,
+# and compares the events that came, in order, with what the mode promises.
+
+let ID = "org.clove.test.unlock";
+
+fn session() { return os.getenv("CLOVE_STORE_SESSION") || ""; }
+fn mode_name() { return session() || os.getenv("CLOVE_STORE"); }
+# longer than the store's latest answer
+fn quiet_seconds() { if (session()) { return 6; } return 2; }
+
+let S = {"log": [], "quiet": 0, "step": 0};
+
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+# what each mode must say: [after load, after buy, after restore, owned at the end]
+# buy is null where the product is owned already or was never loaded
+fn promised() {
+    return {
+        "ok":      ["products", "purchased:id", "restored", true],
+        "owned":   ["restored:id products", null, "restored", true],
+        # the launch after "ok": the engine remembers before Apple answers
+        "again":   ["products", null, "restored", true],
+        "restore": ["products", "purchased:id", "restored", true],
+        "cancel":  ["products", "cancelled:id", "restored", false],
+        "pending": ["products", "pending:id purchased:id", "restored", true],
+        "refund":  ["products", "purchased:id revoked:id", "restored", false],
+        "fail":    ["products", "failed:id:other", "failed:other", false],
+        "offline": ["noproducts:network", null, "failed:network", false]
+    };
+}
+
+fn love_store(e) {
+    let s = e.kind;
+    if (e.id != null) { check(e.id == ID, "the event's id"); s = s + ":id"; }
+    if (e.reason != null) { s = s + ":" + e.reason; }
+    println("STORE " + s);
+    append(S.log, s);
+    S.quiet = 0;
+}
+
+fn said() {
+    let s = "";
+    for (let i = 0; i < len(S.log); i++) {
+        if (i > 0) { s = s + " "; }
+        s = s + S.log[i];
+    }
+    S.log = [];
+    return s;
+}
+
+fn expect(what, want) {
+    let got = said();
+    check(got == want, what + ": wanted '" + want + "', got '" + got + "'");
+}
+
+fn start_buying(mode, want) {
+    let p = love.store.getProduct(ID);
+    if (mode == "offline") { check(p == null, "no price without a connection"); }
+    else {
+        check(p.id == ID && len(p.name) > 0, "the product");
+        if (session()) { check(p.price == "$2.99", "Unlock.storekit's price: " + p.price); }
+        else { check(p.price == "TEST 9.99", "the pretend price"); }
+        check(len(p.description) > 0, "its description");
+    }
+    check(love.store.isOwned(ID) == (mode == "owned" || mode == "again"), "owned before buying");
+    check(love.store.buy("org.clove.unknown") == false, "a product nobody loaded");
+    check(love.store.buy(ID) == (want != null), "whether it can be bought");
+    check(love.store.isBusy() == (want != null), "busy while it is");
+    if (want != null) {
+        check(love.store.buy(ID) == false, "one purchase at a time");
+        check(love.store.restore() == false, "and no restore meanwhile");
+    }
+}
+
+fn next_step() {
+    let mode = mode_name();
+    let want = promised()[mode];
+    S.step = S.step + 1;
+    check(love.store.isBusy() == false, "nothing runs any more");
+    if (S.step == 1) {
+        expect("load", want[0]);
+        start_buying(mode, want[1]);
+    } elif (S.step == 2) {
+        let bought = "";
+        if (want[1] != null) { bought = want[1]; }
+        expect("buy", bought);
+        check(love.store.restore(), "restore can always be asked");
+        check(love.store.isBusy(), "busy while it runs");
+    } else {
+        expect("restore", want[2]);
+        check(love.store.isOwned(ID) == want[3], "owned at the end");
+        println("CLOVE_TEST_OK");
+        love.event.quit();
+    }
+}
+
+fn love_load() {
+    check(love.store.isAvailable(), "the pretend store is a store");
+    check(love.store.isOwned(ID) == false, "nothing is known before load");
+    check(love.store.buy(ID) == false, "nor for sale");
+    check(love.store.load([ID]), "load");
+    check(love.store.isOwned(ID) == (mode_name() == "again"), "what is remembered, at once");
+}
+
+fn love_update(dt) {
+    S.quiet = S.quiet + dt;
+    if (S.quiet > quiet_seconds()) { S.quiet = 0; next_step(); }
+}
+fn main() {}

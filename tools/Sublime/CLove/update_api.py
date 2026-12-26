@@ -35,7 +35,7 @@ END = '  # >>> END GENERATED <<<'
 # Areas in the order they appear in the generated `clove_api` variable.
 AREA_ORDER = ['graphics', 'geometry', 'image', 'quad', 'font', 'mesh', 'shader',
               'particleSystem', 'canvas', 'window', 'audio', 'keyboard', 'mouse', 'joystick',
-              'touch', 'haptics', 'motion', 'timer', 'math', 'tween', 'filesystem', 'system', 'asset', 'ui',
+              'touch', 'haptics', 'motion', 'store', 'timer', 'math', 'tween', 'filesystem', 'system', 'asset', 'ui',
               'event',
               # love.physics: the world, the objects in it, and every joint kind
               'physics', 'world', 'body', 'shape', 'fixture', 'contact', 'joint',
@@ -106,6 +106,9 @@ CALLBACKS = [
     ('love_touchreleased',
      'fn love_touchreleased(t) {\n\t# t = [id, x, y, dx, dy, pressure, pen]\n\t$0\n}',
      't is the array [id, x, y, dx, dy, pressure]'),
+    ('love_store',
+     'fn love_store(e) {\n\t# e.kind, e.id, e.reason\n\t$0\n}',
+     'the App Store answered; e.kind is "products", "purchased", "cancelled", ...'),
     ('love_wheelmoved',
      'fn love_wheelmoved(y) {\n\t$0\n}',
      'y is a number'),

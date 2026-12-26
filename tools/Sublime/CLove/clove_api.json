@@ -687,6 +687,18 @@
      "getType": "src/fhapi/physics.c"
     }
    },
+   "store": {
+    "areas": {},
+    "functions": {
+     "buy": "src/fhapi/store.c",
+     "getProduct": "src/fhapi/store.c",
+     "isAvailable": "src/fhapi/store.c",
+     "isBusy": "src/fhapi/store.c",
+     "isOwned": "src/fhapi/store.c",
+     "load": "src/fhapi/store.c",
+     "restore": "src/fhapi/store.c"
+    }
+   },
    "system": {
     "areas": {},
     "functions": {
