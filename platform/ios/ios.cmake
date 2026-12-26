@@ -249,6 +249,36 @@ foreach(framework AVFoundation CoreHaptics CoreMotion)
     target_link_libraries(clove "${CLOVE_IOS_${framework}_LIB}")
 endforeach()
 
+# love.store: StoreKit 2 has no Objective-C, so this one file is Swift, with
+# src/platform/store.h as the bridging header. The Swift runtime is part of
+# iOS; nothing is added to the bundle.
+set(CMAKE_Swift_LANGUAGE_VERSION 5)
+enable_language(Swift)
+target_sources(clove PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/store_ios.swift")
+find_library(CLOVE_IOS_StoreKit_LIB StoreKit REQUIRED)
+target_link_libraries(clove "${CLOVE_IOS_StoreKit_LIB}")
+set_target_properties(clove PROPERTIES
+    Swift_MODULE_NAME clove_app
+    XCODE_ATTRIBUTE_SWIFT_OBJC_BRIDGING_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/store.h")
+
+# tests/ios_store/run.sh only: Xcode's local store (StoreKitTest) inside the
+# app. The framework belongs to Xcode, so such an app runs in the Simulator
+# alone, and never goes to a player.
+option(CLOVE_IOS_STORE_TEST "Build Xcode's local test store into the app (tests/ios_store)" OFF)
+if(CLOVE_IOS_STORE_TEST)
+    if(NOT CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+        message(FATAL_ERROR "CLOVE_IOS_STORE_TEST is for the Simulator only")
+    endif()
+    target_sources(clove PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/ios_store/session.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/ios_store/session.c")
+    set_target_properties(clove PROPERTIES
+        XCODE_ATTRIBUTE_FRAMEWORK_SEARCH_PATHS "$(PLATFORM_DIR)/Developer/Library/Frameworks"
+        XCODE_ATTRIBUTE_SWIFT_INCLUDE_PATHS "$(PLATFORM_DIR)/Developer/usr/lib"
+        XCODE_ATTRIBUTE_LIBRARY_SEARCH_PATHS "$(PLATFORM_DIR)/Developer/usr/lib")
+    target_link_libraries(clove "-framework StoreKitTest")
+endif()
+
 # ----------------------------------------------------------------------------
 # Bundle properties
 # ----------------------------------------------------------------------------

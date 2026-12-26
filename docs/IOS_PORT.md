@@ -306,6 +306,7 @@ gone. FH's networking (ENet) compiles for iOS too.
 | `love.motion.*` | **done** | section 2.13 |
 | `love.system.share(path[, x, y, w, h])` | **done** | section 2.14 |
 | config.fh `c.orientation` | **done** | section 2.15 |
+| `love.store.*`, `love_store(e)` | **done** | section 2.16 |
 | `love.window.setMode/setFullscreen/setPosition/...` | done | harmless no-ops on iOS |
 | `love.event.quit()` | works | ends the app (tests use it); a shipped game must not offer "quit" on iOS (App Review) |
 
@@ -373,6 +374,44 @@ On an iPad with windowed apps on (iPadOS 26.2, iPad Pro 11-inch Simulator)
 the app is not full screen in spite of `UIRequiresFullScreen`: the system
 shows it scaled in a window, and its window buttons lie over the top left
 corner, which `getSafeArea()` does not leave out. Keep that corner free.
+
+### 2.16 Purchases
+
+`love.store` sells non-consumable products (SKILLS.md has the script's side).
+`src/platform/store.c` holds the state and the events, `store_ios.swift` asks
+Apple, `store_pretend.c` stands in for Apple when `CLOVE_STORE` is set, and
+never on a device.
+
+StoreKit 2 because Apple deprecated the Objective-C API; it exists only in
+Swift, so this is CLove's one Swift file. Its C side is `store.h`, the target's
+bridging header. StoreKit answers on threads of its own: `store.c` keeps
+everything behind a lock, and `fh_main_loop()` hands the events to the script
+before `love_update`.
+
+- **Ownership** is `Transaction.currentEntitlements`, which Apple verifies and
+  keeps on the device. What it last said is also in
+  `Library/Application Support/clove-store-owned.json`, so that a player who
+  paid is let in with the first frame. Only a transaction with a
+  `revocationDate` takes a product away; an empty answer does not. The file is
+  not protected: whoever can edit an app's files can unlock the game.
+- **`Transaction.updates`** is listened to from the first `load()` on: a
+  parent's approval, a purchase on another device, a refund. Call `load()` in
+  `love_load` even when no shop is shown.
+- A transaction is finished only after the product is written down as owned.
+- `restore()` is `AppStore.sync()`, which may ask for the password.
+
+**Tests.** `tests/store/run.sh` runs a small shop against the pretend store,
+once for every way a purchase can end. `tests/ios_store/run.sh` runs the same
+shop in the Simulator against StoreKit with Apple's local test store
+(`StoreKitTest`) built into the app: no account, no network. With a simulated
+network error, `Product.products(for:)` there returns an empty list instead of
+throwing (iOS 26.2, Xcode 27.3), so the game hears `"noproduct"`, not
+`"network"`. Whether an iPhone without a connection does the same is not known.
+
+**Only the App Store can say:** what Apple's window looks like over the game, a
+paid purchase, Restore on a second device, a refund by Apple. That needs the
+paid developer account, the product in App Store Connect and a TestFlight
+build, where purchases are free.
 
 ---
 

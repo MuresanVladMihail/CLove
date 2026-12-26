@@ -322,6 +322,74 @@ love.motion.stop();
   stands in for one on any platform and always reads that tilt, for looking at
   an effect or a screenshot.
 
+### Purchases — `src/fhapi/store.c`
+
+One-time purchases on iOS ("unlock the whole game"), through StoreKit 2.
+
+```php
+let FULL = "com.mystudio.mygame.full";   # the product id from App Store Connect
+
+fn love_load() {
+    love.store.load([FULL]);              # at every start: also finds what is owned
+}
+
+fn full_game() {                          # no store here: nothing is locked
+    return !love.store.isAvailable() || love.store.isOwned(FULL);
+}
+
+let p = love.store.getProduct(FULL);      # null until "products" has come
+if (p != null) { love.graphics.print(p.name + "  " + p.price, 20, 20); }
+
+love.store.buy(FULL);                     # Apple's window comes up
+love.store.restore();                     # the "Restore Purchases" button
+
+fn love_store(e) {                        # optional; e.kind, e.id, e.reason
+    if (e.kind == "purchased") { }        # paid: open the rest
+}
+```
+
+| `e.kind` | What happened | `e.id` |
+|---|---|---|
+| `"products"` | names and prices are here | `null` |
+| `"noproducts"` | they are not; `load()` again when the player opens the shop | `null` |
+| `"purchased"` | paid. Also minutes or days after a `"pending"` | the product |
+| `"cancelled"` | the player closed Apple's window; say nothing | the product; `null` for a restore |
+| `"pending"` | waits for a parent's approval or the bank; nothing is owned yet | the product |
+| `"failed"` | nothing was bought or restored | the product; `null` for a restore |
+| `"restored"` | `restore()` is done: ask `isOwned()`, there may have been nothing. Or, with an id, an earlier purchase was found at the start | `null`, or the product |
+| `"revoked"` | refunded: lock it again, keep the player's progress | the product |
+
+`e.reason` says why for `"noproducts"` and `"failed"`: `"network"`,
+`"notallowed"` (purchases are off on this phone), `"noproduct"` (the App Store
+listed nothing for that id), `"unverified"` or `"other"`; else `null`. After
+`load()`, `"noproduct"` does not rule out a missing connection: StoreKit may
+answer with an empty list instead of an error. So tell the player for both that
+the App Store cannot be reached right now, and offer to try again.
+
+- **`isOwned()` decides, events only say when to look.** It is right from
+  `load()` on, at once and without a network, for anything this device has seen
+  bought. On a new phone it turns true a moment later, with `"restored"`.
+- **`isAvailable()` is about the platform**, not the player: it stays `true` on
+  an iPhone where a parent has switched purchases off, so the test above does
+  not give the game away there. On desktop it is `false`, every other call
+  answers `false` or `null`, and `love_store` is never called.
+- `buy()` and `restore()` answer whether they started, and each that started
+  ends in exactly one event. They do not start while `isBusy()`; `buy()` also
+  not before the product's `"products"`, nor for one that is owned.
+- **Never write a price in the game.** `p.price` has the player's currency and
+  Apple's current price. Without it, show the button without a number, or say
+  that the store cannot be reached.
+- Apple's window takes the focus: `love_focus(false)` comes, and `true` after.
+- Apple wants a Restore Purchases button in every game that sells something.
+  It may ask for the password, so call `restore()` only from that button.
+- Only non-consumable products: bought once, owned for good. No coins, no
+  subscriptions.
+- `CLOVE_STORE=<mode>` in the environment is a pretend store, on desktop and in
+  the Simulator, to build the shop and photograph it: `ok`, `owned`, `restore`
+  (owned, but only `restore()` finds it), `cancel`, `pending` (approved a little
+  later), `refund` (taken back a little later), `fail` and `offline`. A real
+  iPhone ignores it.
+
 ### App lifecycle — iOS (`src/platform/lifecycle.c`)
 
 A phone owns the app's life: the player switches away, the OS suspends the

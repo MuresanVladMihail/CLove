@@ -25,6 +25,7 @@
 #include "fhapi/mouse.h"
 #include "fhapi/touch.h"
 #include "fhapi/haptics.h"
+#include "fhapi/store.h"
 #include "fhapi/motion.h"
 #include "fhapi/joystick.h"
 #include "fhapi/timer.h"
@@ -671,6 +672,12 @@ void fh_main_loop(int argc, char **argv) {
     matrixstack_origin();
     loopData.delta.data.num = (double) timer_getDelta();
 
+    /* What the App Store answered: love_store(e), before the frame it changes. */
+    fh_store_dispatch();
+    if (!fh_running) {
+        return;
+    }
+
     update_args[0] = loopData.delta;
     update_args[1] = loopData.opt;
     /* love_update is optional: a game may only draw. */
@@ -822,6 +829,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     fh_touch_register(loopData.prog);
     fh_haptics_register(loopData.prog);
     fh_motion_register(loopData.prog);
+    fh_store_register(loopData.prog);
     fh_joystick_register(loopData.prog);
     fh_timer_register(loopData.prog);
     fh_graphics_geometry_register(loopData.prog);
