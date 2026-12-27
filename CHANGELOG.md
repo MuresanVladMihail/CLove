@@ -8,6 +8,13 @@ unreleased:
 	a network. love_store(e) hears of purchases, approvals that come later
 	and refunds. Elsewhere there is no store and every call answers false;
 	CLOVE_STORE=<mode> pretends one, to build a shop without Apple.
+* added: love.image.releasePixels(image) frees the pixels an image keeps in
+	memory beside its texture. A game that only draws its pictures held
+	every one twice.
+* added: love.model.unload(file) gives back the memory of a GLB file loaded
+	beside the scene's own. Until now each one stayed until the scene went.
+* fixed: on Apple's OpenGL every texture of a 3D model kept a second copy of
+	its picture in the process's memory.
 * added: iOS apps carry a privacy manifest (PrivacyInfo.xcprivacy), and
 	build_ios.sh ends with a check of the built app for what App Store
 	Connect refuses at upload (platform/ios/check_app.py).

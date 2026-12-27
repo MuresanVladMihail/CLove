@@ -43,7 +43,7 @@ MODEL_FN(model_new) {
 static Instance *instance(struct fh_value *args, int n, int expected) {
     if (n != expected || !fh_is_c_obj_of_type(args, FH_SCENE_MODEL)) return NULL;
     Instance *m = fh_get_c_obj_value(args);
-    if (m->revision != scene_revision()) return NULL;
+    if (m->revision != scene_revision() || !view_mesh_live(m->mesh)) return NULL;
     for (int i = 1; i < n; i++)
         if (!fh_is_number(args + i) || !isfinite((float)fh_get_number(args + i))) return NULL;
     return m;
@@ -80,8 +80,16 @@ MODEL_FN(draw) {
     return 0;
 }
 
+// love.model.unload(file) -> bool. Models made from the file are stale after it.
+MODEL_FN(model_unload) {
+    if (n != 1 || !fh_is_string(args)) return fh_set_error(prog, "model.unload expects a GLB path");
+    *ret = fh_new_bool(view_unload(fh_get_string(args)));
+    return 0;
+}
+
 void model_register(struct fh_program *prog) {
     static const struct fh_named_c_func api[] = {{"love_model_new", model_new},
+                                                 {"love_model_unload", model_unload},
                                                  {"love_model_setPosition", setPosition},
                                                  {"love_model_setRotation", setRotation},
                                                  {"love_model_setScale", setScale},

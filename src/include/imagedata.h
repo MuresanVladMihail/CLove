@@ -96,6 +96,9 @@ unsigned char *image_ImageData_getSurface(image_ImageData *dst);
 
 void image_ImageData_setSurface(image_ImageData *dst, unsigned char *data);
 
+/* Frees the pixels and nothing else: size, path and channels still answer. */
+void image_ImageData_releasePixels(image_ImageData *data);
+
 void image_ImageData_free(image_ImageData *data);
 
 void image_init(void);

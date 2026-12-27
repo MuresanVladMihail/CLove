@@ -279,6 +279,8 @@ static int fn_love_image_setPixel(struct fh_program *prog,
 	} else if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
 		fh_image_t *img = fh_get_c_obj_value(&args[0]);
 		image_ImageData *data = img->data;
+		if (!data->surface)
+			return fh_set_error(prog, "This image has no pixels in memory (love.image.releasePixels())");
 
 		if (x < 0 || x >= data->w || y < 0 || y >= data->h)
 			return fh_set_error(prog, "Index out of bounds %d %d", x, y);
@@ -332,6 +334,8 @@ static int fn_love_image_getPixel(struct fh_program *prog,
 	} else if (fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE)) {
 		fh_image_t *img = fh_get_c_obj_value(&args[0]);
 		image_ImageData *data = img->data;
+		if (!data->surface)
+			return fh_set_error(prog, "This image has no pixels in memory (love.image.releasePixels())");
 
 		if (x < 0 || x >= data->w || y < 0 || y >= data->h)
 			return fh_set_error(prog, "Index out of bounds %d %d", x, y);
@@ -757,6 +761,27 @@ static int fn_love_image_save(struct fh_program *prog,
     return 0;
 }
 
+/* love.image.releasePixels(image) -> bool
+ *
+ * An Image keeps the pixels it was decoded from beside its texture, for
+ * getPixel(), setPixel() and save(). A game that only draws it pays for every
+ * picture twice; this gives that half back. The image draws as before. True
+ * when there was something to free; false when the pixels are gone already, or
+ * belong to an ImageData the game made, which frees them itself. */
+static int fn_love_image_releasePixels(struct fh_program *prog,
+                                       struct fh_value *ret, struct fh_value *args, int n_args) {
+    if (n_args != 1 || !fh_is_c_obj_of_type(&args[0], FH_IMAGE_TYPE))
+        return fh_set_error(prog, "love.image.releasePixels(): expected an image");
+
+    fh_image_t *img = fh_get_c_obj_value(&args[0]);
+    bool had = img->ownsData && img->data && img->data->surface;
+    if (had) {
+        image_ImageData_releasePixels(img->data);
+    }
+    *ret = fh_new_bool(had);
+    return 0;
+}
+
 #define DEF_FN(name) { #name, fn_##name }
 static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_graphics_newImageData),
@@ -774,6 +799,7 @@ static const struct fh_named_c_func c_funcs[] = {
     DEF_FN(love_image_setMipmapFilter),
     DEF_FN(love_image_getMipmapFilter),
     DEF_FN(love_image_getPixel),
+    DEF_FN(love_image_releasePixels),
     DEF_FN(love_image_setPixel),
     DEF_FN(love_image_save),
     DEF_FN(love_image_isVector),

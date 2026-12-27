@@ -11,6 +11,10 @@ void scene_pace_frame(void);
 // A scene owns the primary GLB and any additional model libraries.
 typedef struct SceneMesh SceneMesh;
 const SceneMesh *view_mesh(const char *file, const char *name);
+// Frees the GPU memory of an additional library. Its meshes are not live after
+// that; asking for the file again loads it again.
+bool view_unload(const char *file);
+bool view_mesh_live(const SceneMesh *mesh);
 bool view_draw_mesh(const SceneMesh *mesh, b3Vec3 position, b3Quat rotation, float scale, int layer);
 void model_register(struct fh_program *prog);
 void arena_register(struct fh_program *prog);
