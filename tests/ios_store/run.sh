@@ -41,7 +41,8 @@ if [ $build = 1 ]; then
 	game="$build_dir/store-game"
 	mkdir -p "$game"
 	cp "$root/tests/store/main.fh" "$here/Unlock.storekit" "$game/"
-	"$root/platform/ios/build_ios.sh" --game "$game" --name CLoveStore --bundle-id "$bundle_id" \
+	# The test store must never be uploaded, which is what check_app.py says.
+	CLOVE_IOS_CHECK=0 "$root/platform/ios/build_ios.sh" --game "$game" --name CLoveStore --bundle-id "$bundle_id" \
 		--build-dir "$build_dir" --cmake -DCLOVE_IOS_STORE_TEST=ON --no-run || exit 1
 fi
 mkdir -p "$logs"

@@ -13,6 +13,7 @@
 #   - app icon                          -> an asset catalog generated into the
 #                                          build directory, compiled by actool
 #   - launch-screen colour              -> a generated LaunchScreen.storyboard
+#   - privacy manifest                  -> PrivacyInfo.xcprivacy, as it is
 #   - code signing                      -> off unless CLOVE_IOS_TEAM_ID is set
 #   - the game                          -> copied into <App>.app/game/ after
 #                                          every build (platform/ios/bundle_game.sh)
@@ -220,12 +221,20 @@ message(STATUS "iOS app icon: ${CLOVE_IOS_ICON_SOURCE}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${CLOVE_IOS_ICON_SOURCE}" "${CLOVE_IOS_DIR}/make_icon.swift")
 
-# Listed as resources, both land in Xcode's "Copy Bundle Resources" phase:
+# Listed as resources, all three land in Xcode's "Copy Bundle Resources" phase:
 # actool compiles the catalog into Assets.car + the icon files (and merges
-# CFBundleIcons into the Info.plist), ibtool the storyboard.
-target_sources(clove PRIVATE "${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOARD}")
-set_source_files_properties("${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOARD}"
+# CFBundleIcons into the Info.plist), ibtool the storyboard. The privacy
+# manifest is copied as it is to the root of the app, where Apple looks for it;
+# check_app.py, run by build_ios.sh, compares it with the built program.
+set(CLOVE_IOS_PRIVACY "${CLOVE_IOS_DIR}/PrivacyInfo.xcprivacy")
+set(CLOVE_IOS_RESOURCES
+    "${CLOVE_IOS_ASSETS}" "${CLOVE_IOS_LAUNCH_STORYBOARD}" "${CLOVE_IOS_PRIVACY}")
+target_sources(clove PRIVATE ${CLOVE_IOS_RESOURCES})
+set_source_files_properties(${CLOVE_IOS_RESOURCES}
     PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+# The type Xcode itself gives such a file; CMake does not know the extension.
+set_source_files_properties("${CLOVE_IOS_PRIVACY}"
+    PROPERTIES XCODE_LAST_KNOWN_FILE_TYPE text.xml)
 
 # The engine's Objective-C, the iOS halves of src/platform:
 # - audio_session.m makes the AVAudioSession Playback and reads it back
@@ -284,7 +293,7 @@ endif()
 # ----------------------------------------------------------------------------
 set_target_properties(clove PROPERTIES
     OUTPUT_NAME                        "${CLOVE_IOS_APP_NAME}"
-    RESOURCE                           "${CLOVE_IOS_ASSETS};${CLOVE_IOS_LAUNCH_STORYBOARD}"
+    RESOURCE                           "${CLOVE_IOS_RESOURCES}"
     MACOSX_BUNDLE_INFO_PLIST           "${CLOVE_IOS_DIR}/Info.plist.in"
     MACOSX_BUNDLE_BUNDLE_NAME          "${CLOVE_IOS_APP_NAME}"
     MACOSX_BUNDLE_EXECUTABLE_NAME      "${CLOVE_IOS_APP_NAME}"

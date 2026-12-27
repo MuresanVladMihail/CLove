@@ -413,6 +413,27 @@ paid purchase, Restore on a second device, a refund by Apple. That needs the
 paid developer account, the product in App Store Connect and a TestFlight
 build, where purchases are free.
 
+### 2.17 What an upload is checked for
+
+App Store Connect reads the program, not the game, so these belong to the
+engine:
+
+- **Privacy manifest.** `platform/ios/PrivacyInfo.xcprivacy` goes to the root
+  of every app: no tracking, nothing collected, and Apple's reasons for the two
+  kinds of calls the engine makes, file metadata inside the app's container
+  (`C617.1`) and the time between events in the app (`35F9.1`). A game that
+  does collect something needs its own entries there.
+- **No Bluetooth.** SDL's HIDAPI is off on iOS. There it is only a driver for
+  Steam Controllers over Bluetooth, behind a hint CLove never set, but it links
+  CoreBluetooth, and Apple then wants `NSBluetoothAlwaysUsageDescription`.
+  Other gamepads come through Apple's GameController, as before. A
+  `CLOVE_TEST_INPUT` build keeps HIDAPI, which SDL's virtual joystick needs.
+- **The check.** `build_ios.sh` ends with `platform/ios/check_app.py <App>.app`:
+  what the built program imports against the manifest and against the purpose
+  texts in Info.plist, and no test store. It fails the build
+  (`CLOVE_IOS_CHECK=0` skips it). `tests/ios_app/test_check_app.py` tests its
+  rules on any OS.
+
 ---
 
 ## 3. Open risks
@@ -433,10 +454,10 @@ build, where purchases are free.
    (`graphics_resolveWindow()`).
 6. **App exit codes are not observable** through `simctl launch`; tests on
    the simulator read the console (`CLOVE_TEST_OK`, `ERROR:`).
-7. **App Store items for later**: privacy manifest (PrivacyInfo.xcprivacy,
-   required-reason APIs such as file timestamps), app icon set, signing
-   team, `ITSAppUsesNonExemptEncryption`, no programmatic quit, FH's
-   `dlopen` path (unused, but present).
+7. **App Store**: no upload has been made yet. The privacy manifest and the
+   purpose texts are checked at every build (2.17). Left: no programmatic
+   quit, FH's `dlopen` path (unused, but present), dSYMs (Release is built
+   without `-g`).
 8. **Lua** is not ported to iOS (`lua_mainactivity.c` does not call
    `platform_init`); only the FH backend is.
 9. FH's network sessions are served from the main loop, which does not run
@@ -841,7 +862,7 @@ platform/ios/**, .github/workflows/ios.yml, .gitignore.
   configure + full build: 20 s on this Mac.
 - SDL3 subsystems CLove does not use are off on iOS (camera, GPU, render,
   vulkan, dialog, tray); video/GL ES, audio, events, joystick, gamepad,
-  haptic, sensor, power and HIDAPI stay.
+  haptic, sensor and power stay (HIDAPI too at first; off since 2.17).
 - Test runner: `platform/ios/run_tests_sim.sh` (below). **80/80 pass** on
   the iPhone Air simulator (iOS 26.2), two full runs in a row; skip list
   (`platform/ios/tests_skip.txt`) is empty. Failure detection checked with
@@ -989,10 +1010,9 @@ and no marker. A run stops 0.5 s after its first marker, at the timeout
 - The preseed was recorded with Xcode 27.3; CI runs another Xcode. If an
   answer differs there, SDL would use or miss a libc function (a compile
   error at worst). `CLOVE_IOS_SDL_PRESEED=OFF` brings back the real checks.
-- App Store items still open: PrivacyInfo.xcprivacy; SDL's HIDAPI links
-  CoreBluetooth, which App Store Connect may answer with a missing
-  `NSBluetoothAlwaysUsageDescription` warning; dark/tinted icon variants
-  (optional); dSYMs (Release is built without `-g`).
+- App Store items still open: dark/tinted icon variants (optional); dSYMs
+  (Release is built without `-g`). The privacy manifest and HIDAPI's
+  Bluetooth, open here at first, are settled in 2.17.
 
 #### ios-render
 

@@ -8,6 +8,12 @@ unreleased:
 	a network. love_store(e) hears of purchases, approvals that come later
 	and refunds. Elsewhere there is no store and every call answers false;
 	CLOVE_STORE=<mode> pretends one, to build a shop without Apple.
+* added: iOS apps carry a privacy manifest (PrivacyInfo.xcprivacy), and
+	build_ios.sh ends with a check of the built app for what App Store
+	Connect refuses at upload (platform/ios/check_app.py).
+* changed: SDL's HIDAPI is off on iOS, so an app no longer links
+	CoreBluetooth. It only drove Steam Controllers there, and CLove never
+	switched that on; other gamepads work through Apple's GameController.
 * added: build_ios.sh --cmake passes an argument on to CMake, and JOBS sets
 	how many files it compiles at once.
 
