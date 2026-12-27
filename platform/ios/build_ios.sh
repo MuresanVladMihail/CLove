@@ -184,6 +184,11 @@ app="$build_dir/$config-$sdk/$name.app"
 [ -d "$app" ] || { echo "build_ios.sh: no app at $app" >&2; exit 1; }
 echo "   $app (game: $(find "$app/game" -type f | wc -l | tr -d ' ') files, $(du -sh "$app/game" | cut -f1))"
 
+# What App Store Connect would refuse: a missing privacy reason or purpose text.
+# CLOVE_IOS_CHECK=0 skips it, for a test build that is never uploaded
+# (CLOVE_TEST_INPUT, CLOVE_IOS_STORE_TEST).
+[ "${CLOVE_IOS_CHECK:-1}" = 0 ] || python3 -B "$here/check_app.py" "$app"
+
 # A device build stops here: installing on a phone needs signing (--team)
 # and is done from Xcode or `xcrun devicectl`, not by this script.
 [ "$sdk" = "iphonesimulator" ] || exit 0

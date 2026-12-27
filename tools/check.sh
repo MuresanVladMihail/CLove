@@ -26,6 +26,7 @@ if [ "$mode" = ON ]; then
     cc -std=c17 src/platform/tilt.c tests/motion/test_tilt.c -lm -o "$build/test_tilt"
     "$build/test_tilt"
     python3 -B tests/aurelia/test_gates.py
+    python3 -B tests/ios_app/test_check_app.py
     python3 -B tools/check_game.py
     python3 -B tests/aurelia/test_art.py
     python3 -B tools/check_art.py

@@ -88,13 +88,23 @@ if(IOS)
 
     # SDL3 subsystems CLove never uses on iOS. Fewer sources to build and less
     # linked in; the engine needs video (OpenGL ES), audio, events, joystick/
-    # gamepad, haptic, sensor, power and HIDAPI, which all stay on.
+    # gamepad, haptic, sensor and power, which all stay on.
     set(SDL_CAMERA        OFF CACHE BOOL "" FORCE)
     set(SDL_GPU           OFF CACHE BOOL "" FORCE)
     set(SDL_RENDER        OFF CACHE BOOL "" FORCE)
     set(SDL_VULKAN        OFF CACHE BOOL "" FORCE)
     set(SDL_DIALOG        OFF CACHE BOOL "" FORCE)
     set(SDL_TRAY          OFF CACHE BOOL "" FORCE)
+    # HIDAPI on iOS is SDL's own Bluetooth driver for Steam Controllers, behind
+    # a hint CLove never sets; every other gamepad comes through Apple's
+    # GameController. Linked in, it makes App Store Connect ask why the app
+    # wants Bluetooth (ITMS-90683). The input fixture keeps it, because SDL's
+    # virtual joystick depends on it.
+    if(CLOVE_TEST_INPUT)
+        set(SDL_HIDAPI    ON  CACHE BOOL "" FORCE)
+    else()
+        set(SDL_HIDAPI    OFF CACHE BOOL "" FORCE)
+    endif()
 endif()
 
 if(USE_FH)
