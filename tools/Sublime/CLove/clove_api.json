@@ -336,6 +336,7 @@
      "getWrap": "src/fhapi/image.c",
      "isVector": "src/fhapi/image.c",
      "refresh": "src/fhapi/image.c",
+     "releasePixels": "src/fhapi/image.c",
      "save": "src/fhapi/image.c",
      "setFilter": "src/fhapi/image.c",
      "setMipmapFilter": "src/fhapi/image.c",
@@ -412,7 +413,8 @@
      "new": "src/fhapi/../scene3d/model.c",
      "setPosition": "src/fhapi/../scene3d/model.c",
      "setRotation": "src/fhapi/../scene3d/model.c",
-     "setScale": "src/fhapi/../scene3d/model.c"
+     "setScale": "src/fhapi/../scene3d/model.c",
+     "unload": "src/fhapi/../scene3d/model.c"
     }
    },
    "motion": {

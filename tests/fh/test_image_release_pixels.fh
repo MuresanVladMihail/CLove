@@ -1,0 +1,37 @@
+# love.image.releasePixels() frees the pixels an image keeps beside its texture:
+# it still answers its size and draws, and asking for a pixel is an error.
+fn check(cond, msg) { if (!cond) { error(msg); } }
+
+fn love_load() {
+    let path = "release_pixels_tmp.png";
+    let d = love.graphics.newImageData(4, 3);
+    for (let y = 0; y < 3; y++) { for (let x = 0; x < 4; x++) { love.image.setPixel(d, x, y, 10, 20, 30, 255); } }
+    check(love.image.save(d, path), "a picture to load");
+
+    let img = love.graphics.newImage(path);
+    check(love.image.getPixel(img, 1, 1)[1] == 20, "the pixels are there after loading");
+    check(love.image.releasePixels(img) == true, "the first release frees them");
+    check(love.image.releasePixels(img) == false, "the second has nothing to free");
+    check(img:getWidth() == 4 && img:getHeight() == 3, "the size stays");
+    check(!pcall(love.image.getPixel, img, 1, 1).ok, "getPixel is an error");
+    check(!pcall(love.image.setPixel, img, 1, 1, 1, 2, 3, 4).ok, "setPixel is an error");
+    check(!pcall(love.image.save, img, path).ok, "save is an error");
+    love.graphics.draw(img, 0, 0);
+
+    # Pixels shared with the game's own image data stay with it.
+    let shared = love.graphics.newImage(d);
+    check(love.image.releasePixels(shared) == false, "borrowed pixels are not the image's to free");
+    check(love.image.getPixel(d, 1, 1)[2] == 30, "and are still there");
+    check(!pcall(love.image.releasePixels, d).ok, "an image is asked for");
+
+    # New pixels can still be put on it.
+    love.image.refresh(img, d);
+    check(img:getWidth() == 4, "refreshed after a release");
+
+    love.filesystem.remove(path);
+    println("CLOVE_TEST_OK");
+    love.event.quit();
+}
+fn love_update(dt) { }
+fn love_draw() { }
+fn main() { }

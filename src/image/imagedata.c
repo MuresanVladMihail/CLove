@@ -264,6 +264,12 @@ const char *image_error(void) {
   return stbi_failure_reason();
 }
 
+void image_ImageData_releasePixels(image_ImageData *data) {
+  stbi_image_free(data->surface);
+  data->surface = NULL;
+  data->pixels = NULL;
+}
+
 void image_ImageData_free(image_ImageData *data) {
   if (data->ownsPath) {
     free((char *) data->path);
@@ -271,9 +277,7 @@ void image_ImageData_free(image_ImageData *data) {
   }
   data->path = NULL;
 
-  stbi_image_free(data->surface);
-  data->surface = NULL;
-  data->pixels = NULL;
+  image_ImageData_releasePixels(data);
 
   /* NULL once a graphics_Image adopted the document (see
    * image_ImageData_releaseVector), so this frees it at most once. */

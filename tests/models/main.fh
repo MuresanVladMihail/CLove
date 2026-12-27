@@ -10,6 +10,16 @@ fn love_load() {
     assert(!pcall(love.model.draw, island).ok);
     assert(!pcall(love.model.setScale, rover, 0).ok);
     rover:setPosition(0, 0.84, 0):setScale(1):setRotation(0, 0.3, 0);
+    # A file given back: its models are stale, and it can be loaded again.
+    let old = love.model.new("harbor.glb", "sky");
+    assert(!love.model.unload("aurelia.glb"));
+    assert(love.model.unload("harbor.glb"));
+    assert(!love.model.unload("harbor.glb"));
+    assert(!pcall(love.model.setScale, rover, 1).ok);
+    assert(!pcall(love.model.unload).ok);
+    old = null;
+    rover = love.model.new("harbor.glb", "rover");
+    rover:setPosition(0, 0.84, 0):setScale(1):setRotation(0, 0.3, 0);
     love.model.setPosition(beacon, 2, 1, 0);
     gc();
     return {"body":body, "island":island, "rover":rover, "beacon":beacon};

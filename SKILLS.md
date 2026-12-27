@@ -491,6 +491,9 @@ anyone writes with `pcall` — evaluated to garbage and blamed a later line.
 - **Images** (`image.c`): `love.graphics.newImage(path | imagedata [, scale])`,
   `love.graphics.newImageData(w, h)`, `love.image.setPixel(d,x,y,r,g,b,a)`,
   `love.image.getPixel(d,x,y) -> [r,g,b,a]`, width/height/filter/wrap getters.
+  An image keeps the pixels it was decoded from in memory beside its texture;
+  `love.image.releasePixels(img)` frees them when the game only draws it
+  (`getPixel`, `setPixel` and `save` on that image are an error afterwards).
   An image made from image data shares its pixels: edit the data, then
   `love.image.refresh(img, d)` puts them on the GPU (LÖVE's `replacePixels`).
   Unlike `replacePixels`, `refresh` resets the image's filter and wrap

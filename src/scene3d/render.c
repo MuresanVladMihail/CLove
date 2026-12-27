@@ -26,7 +26,7 @@ struct SceneMesh {
     int count;
     Part *parts;
     float radius;
-    GLuint vao;
+    GLuint vao; // 0 once view_unload() has given the mesh back
 };
 typedef struct Library {
     char *path;
@@ -39,6 +39,9 @@ typedef struct Library {
 
 static struct {
     Library *primary;
+    // Given back already. Instances still point at their meshes, so the names
+    // and counts (some hundred bytes a file) stay until the scene goes.
+    Library *unloaded;
     GLuint shader, bound;
     GLint program, buffer, array, active, tex, depthFunc;
     GLboolean depth, mask;
@@ -211,10 +214,27 @@ static bool setup(void) {
 
 static void upload_texture(GLuint id, int w, int h, const unsigned char *pixels) {
     glBindTexture(GL_TEXTURE_2D, id);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    // Every level is asked for before level 0 has its pixels: Apple's driver
+    // otherwise makes the texture without them, and to add them later keeps a
+    // copy of the picture in the process for as long as the texture lives.
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    int levels = 1;
+    for (int side = w > h ? w : h; side > 1; side >>= 1, levels++)
+        glTexImage2D(GL_TEXTURE_2D, levels, GL_RGBA8, w >> levels ? w >> levels : 1,
+                     h >> levels ? h >> levels : 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     glGenerateMipmap(GL_TEXTURE_2D);
+}
+
+// The pictures and the vertices: nearly all of what a library weighs.
+static void library_release(Library *lib) {
+    if (lib->textures) glDeleteTextures(lib->ntex, lib->textures);
+    free(lib->textures);
+    lib->textures = NULL;
+    if (lib->vbo) glDeleteBuffers(1, &lib->vbo);
+    if (lib->vao) glDeleteVertexArrays(1, &lib->vao);
+    lib->vbo = lib->vao = 0;
 }
 
 static void library_free(Library *lib) {
@@ -222,10 +242,7 @@ static void library_free(Library *lib) {
         SDL_free(lib->models[i].name);
     free(lib->models);
     free(lib->parts);
-    if (lib->textures) glDeleteTextures(lib->ntex, lib->textures);
-    free(lib->textures);
-    if (lib->vbo) glDeleteBuffers(1, &lib->vbo);
-    if (lib->vao) glDeleteVertexArrays(1, &lib->vao);
+    library_release(lib);
     SDL_free(lib->path);
     free(lib);
 }
@@ -398,6 +415,25 @@ const SceneMesh *view_mesh(const char *file, const char *name) {
     return NULL;
 }
 
+bool view_mesh_live(const SceneMesh *mesh) { return mesh->vao != 0; }
+
+bool view_unload(const char *file) {
+    // The primary library is the scene's own: it goes with the scene.
+    if (!v.primary || v.drawing) return false;
+    for (Library **at = &v.primary->next; *at; at = &(*at)->next) {
+        Library *lib = *at;
+        if (strcmp(lib->path, file)) continue;
+        *at = lib->next;
+        library_release(lib);
+        for (int i = 0; i < lib->nmodels; i++)
+            lib->models[i].vao = 0;
+        lib->next = v.unloaded;
+        v.unloaded = lib;
+        return true;
+    }
+    return false;
+}
+
 void view_begin(b3Vec3 eye, float yaw, float pitch, float time) {
     glGetIntegerv(GL_CURRENT_PROGRAM, &v.program);
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &v.buffer);
@@ -443,7 +479,7 @@ bool view_draw(const char *name, b3Vec3 pos, b3Quat q, float scale, int layer) {
 }
 
 bool view_draw_mesh(const SceneMesh *m, b3Vec3 pos, b3Quat q, float scale, int layer) {
-    if (!m || !v.drawing)
+    if (!m || !m->vao || !v.drawing)
         return false;
     if (layer == LAYER_WORLD && scene_outside(&v.view, pos, m->radius * scale))
         return true;
@@ -483,10 +519,12 @@ void view_end(void) {
 
 void view_free(void) {
     view_end();
-    while (v.primary) {
-        Library *next = v.primary->next;
-        library_free(v.primary);
-        v.primary = next;
+    Library *lists[] = {v.primary, v.unloaded};
+    for (int i = 0; i < 2; i++) {
+        for (Library *next, *lib = lists[i]; lib; lib = next) {
+            next = lib->next;
+            library_free(lib);
+        }
     }
     if (v.shader) glDeleteProgram(v.shader);
     memset(&v, 0, sizeof v);
