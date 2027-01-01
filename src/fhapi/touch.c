@@ -14,7 +14,7 @@
  *
  *     love_touchpressed(t)     t = [id, x, y, dx, dy, pressure, pen]
  *     love_touchmoved(t)
- *     love_touchreleased(t)
+ *     love_touchreleased(t)    t = [id, x, y, dx, dy, pressure, pen, canceled]
  *
  * Polling:
  *
@@ -37,19 +37,23 @@ static struct {
 
 /* The callbacks' t = [id, x, y, dx, dy, pressure, pen]. */
 enum { TOUCH_ID, TOUCH_X, TOUCH_Y, TOUCH_DX, TOUCH_DY, TOUCH_PRESSURE, TOUCH_PEN, TOUCH_ARG_COUNT };
+/* Only the release callback carries the extra flag. */
+enum { TOUCH_CANCELED = TOUCH_ARG_COUNT, RELEASE_ARG_COUNT };
 /* One entry of getTouches(): [id, x, y, pressure, pen]. */
 enum { POLL_ID, POLL_X, POLL_Y, POLL_PRESSURE, POLL_PEN, POLL_ARG_COUNT };
 
 /* id is an integer (it is a key, and "${id}" should print 1, not 1.0); the
  * rest are numbers in pixels, like the mouse. */
-static void call_touch(const char *name, touch_Touch touch, double dx, double dy) {
+static void call_touch(const char *name, touch_Touch touch, double dx, double dy,
+                       const bool *canceled) {
     struct fh_program *prog = moduleData.prog;
     if (!fh_callback_wanted(prog, name)) {
         return;
     }
 
     struct fh_value t = fh_new_array(prog);
-    struct fh_value *items = fh_grow_array(prog, &t, TOUCH_ARG_COUNT);
+    const int count = canceled ? RELEASE_ARG_COUNT : TOUCH_ARG_COUNT;
+    struct fh_value *items = fh_grow_array(prog, &t, count);
     if (!items) {
         return;
     }
@@ -60,19 +64,22 @@ static void call_touch(const char *name, touch_Touch touch, double dx, double dy
     items[TOUCH_DY] = fh_new_number(dy);
     items[TOUCH_PRESSURE] = fh_new_number(touch.pressure);
     items[TOUCH_PEN] = fh_new_bool(touch.pen);
+    if (canceled) {
+        items[TOUCH_CANCELED] = fh_new_bool(*canceled);
+    }
     fh_callback_call(prog, name, &t, 1);
 }
 
 void fh_touch_pressed(touch_Touch touch, double dx, double dy) {
-    call_touch("love_touchpressed", touch, dx, dy);
+    call_touch("love_touchpressed", touch, dx, dy, NULL);
 }
 
 void fh_touch_moved(touch_Touch touch, double dx, double dy) {
-    call_touch("love_touchmoved", touch, dx, dy);
+    call_touch("love_touchmoved", touch, dx, dy, NULL);
 }
 
-void fh_touch_released(touch_Touch touch, double dx, double dy) {
-    call_touch("love_touchreleased", touch, dx, dy);
+void fh_touch_released(touch_Touch touch, double dx, double dy, bool canceled) {
+    call_touch("love_touchreleased", touch, dx, dy, &canceled);
 }
 
 /* love.touch.getTouches() -> [[id, x, y, pressure, pen], ...], lowest id first;

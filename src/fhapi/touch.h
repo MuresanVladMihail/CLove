@@ -14,7 +14,7 @@
 void fh_touch_register(struct fh_program *prog);
 
 /* The optional callbacks, each with one argument t = [id, x, y, dx, dy,
- * pressure, pen]; dx, dy: how far it moved. Called from src/touch.c. */
+ * pressure, pen]. Release appends a boolean: did the OS cancel it? */
 void fh_touch_pressed(touch_Touch touch, double dx, double dy);
 void fh_touch_moved(touch_Touch touch, double dx, double dy);
-void fh_touch_released(touch_Touch touch, double dx, double dy);
+void fh_touch_released(touch_Touch touch, double dx, double dy, bool canceled);

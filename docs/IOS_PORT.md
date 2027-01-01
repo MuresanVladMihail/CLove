@@ -205,7 +205,11 @@ in dead code):
 
     love_touchpressed(t)    t = [id, x, y, dx, dy, pressure, pen]
     love_touchmoved(t)
-    love_touchreleased(t)
+    love_touchreleased(t)   t = [id, x, y, dx, dy, pressure, pen, canceled]
+
+A normal lift sets `t[7]` to `false`. A system cancellation or a finger
+still down when the app enters the background sets it to `true`. Clear
+the capture in both cases and discard the preview on cancellation.
 
 `id` is a small integer, stable while the finger is down; x/y in pixels.
 Mouse callbacks gain a 4th element `istouch` (true when SDL synthesized the
@@ -1209,7 +1213,7 @@ What is in the engine:
   `id` is an integer, the lowest free one starting at 1, and stays the same
   while the finger is down. x/y/dx/dy are in the pixels of
   `love.graphics.getWidth/Height` (SDL's 0..1 times the window size, rounded
-  to 1/100 px). A cancelled finger is released. Polling:
+  to 1/100 px). Release appends the cancellation flag described in section 2.7. Polling:
   `love.touch.getTouches() -> [[id, x, y, pressure, pen], ...]` and
   `love.touch.getPosition(id) -> [x, y] | null`. Mouse callbacks get
   `m[3] = istouch` (`which == SDL_TOUCH_MOUSEID`), and SDL still turns the

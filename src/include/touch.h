@@ -45,11 +45,11 @@ void touch_init(void);
 
 /* SDL_EVENT_FINGER_DOWN / MOTION / UP / CANCELED -> the table below and the
  * love_touchpressed / love_touchmoved / love_touchreleased callbacks.
- * A cancelled finger is released (iOS cancels touches when, say, a system
- * gesture or an alert takes them over). Other events are ignored. */
+ * A system gesture or alert releases a finger with t[7] set to true.
+ * Other events are ignored. */
 void touch_handleEvent(const SDL_Event *event);
 
-/* Lifts every finger still down, calling love_touchreleased for each: used
+/* Cancels every finger still down, calling love_touchreleased for each: used
  * when the app leaves the screen, so a game is not left with a finger that
  * will never come up. */
 void touch_releaseAll(void);
