@@ -16,6 +16,7 @@
 #include "../include/graphics.h"
 #include "../include/filesystem.h"
 #include "../include/error_screen.h"
+#include "../error/script_log.h"
 #include "../platform/platform.h"
 
 int fh_config(struct fh_program *prog) {
@@ -40,6 +41,12 @@ int fh_config(struct fh_program *prog) {
     key = fh_new_string(prog, "window_title");
     if (fh_get_map_object_value(map, &key, &ret) == 0) {
         graphics_setTitle(GET_VAL_STRING_DATA(&ret));
+        script_log_version(GET_VAL_STRING_DATA(&ret));
+    }
+
+    key = fh_new_string(prog, "game_version");
+    if (fh_get_map_object_value(map, &key, &ret) == 0 && fh_is_string(&ret)) {
+        script_log_version(GET_VAL_STRING_DATA(&ret));
     }
 
     // A window manager may apply SDL resize requests asynchronously. Read

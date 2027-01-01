@@ -1,5 +1,7 @@
 unreleased:
 ========================
+* added: keep the three latest FH script errors in the save directory.
+  Set c.game_version in config.fh to identify the build in each report.
 * added: love.system.openURL(url) opens a web page in the player's browser, or
 	a page of the App Store in the App Store. https only; a hidden run
 	prints the address and opens nothing.

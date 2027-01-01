@@ -20,6 +20,31 @@ endif()
 # ----------------------------------------------------------------------------
 # Options
 # ----------------------------------------------------------------------------
+# Source exports can pass -DCLOVE_ENGINE_COMMIT=<sha>. Do not pick up a
+# parent game's revision when CLove is unpacked inside another repository.
+set(CLOVE_ENGINE_COMMIT "" CACHE STRING "Engine revision for local diagnostics")
+if(NOT CLOVE_ENGINE_COMMIT AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
+    # Reconfigure on checkout and on commits in a linked worktree too.
+    execute_process(COMMAND git symbolic-ref -q HEAD
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        OUTPUT_VARIABLE engine_branch OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    foreach(ref HEAD ${engine_branch})
+        execute_process(COMMAND git rev-parse --git-path ${ref}
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            OUTPUT_VARIABLE head_file OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        if(head_file AND EXISTS "${head_file}")
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${head_file}")
+        endif()
+    endforeach()
+    execute_process(COMMAND git rev-parse --verify HEAD
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        OUTPUT_VARIABLE CLOVE_ENGINE_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
+if(CLOVE_ENGINE_COMMIT MATCHES "^[0-9a-fA-F]+$")
+    set_property(SOURCE src/error/script_log.c APPEND PROPERTY COMPILE_DEFINITIONS
+        CLOVE_ENGINE_COMMIT="${CLOVE_ENGINE_COMMIT}")
+endif()
+
 option(USE_FH      "Build CLove with FH as the scripting language"  ON)
 option(USE_LUA     "Build CLove with Lua as the scripting language" OFF)
 option(STATIC_LIB  "Also build CLove as a static library"           ON)

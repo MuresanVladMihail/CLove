@@ -52,6 +52,7 @@
 #include "fhapi/graphics_canvas.h"
 
 #include "include/error_screen.h"
+#include "error/script_log.h"
 #ifdef CLOVE_3D
 #include "scene3d/scene.h"
 #endif
@@ -102,7 +103,9 @@ static MainLoopData loopData;
 static void quit_failed(void) {
     fh_running = false;
     if (loopData.loop_over) {
-        clove_error("Error: %s\n", fh_get_error(loopData.prog));
+        const char *message = fh_get_error(loopData.prog);
+        script_log_error(message);
+        clove_error("Error: %s\n", message);
     }
 }
 
@@ -331,6 +334,7 @@ static int clove_fail(void) {
     char message[2048];
     snprintf(message, sizeof(message), "%s", fh_get_error(loopData.prog));
 
+    script_log_error(message);
     clove_error("ERROR: %s\n", message);
     error_screen_show(message);
 
@@ -761,6 +765,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     /* Before anything looks for main.fh or opens the window (iOS: SDL hints,
      * chdir into the bundled game). Nothing on desktop. */
     platform_init(argc, argv);
+    script_log_version(NULL);
     fh_init();
     clove_reload = false;
     clove_running = true;
@@ -953,6 +958,7 @@ int fh_main_activity_load(int argc, char *argv[]) {
     if (!fh_running) {
         char message[2048];
         snprintf(message, sizeof(message), "%s", fh_get_error(loopData.prog));
+        script_log_error(message);
         clove_error("ERROR: %s\n", message);
         error_screen_show(message);
         exit_code = 1;

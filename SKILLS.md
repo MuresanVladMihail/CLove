@@ -1188,6 +1188,7 @@ platform's per-app data directory:
 
 ```php
 fn love_config(c) {
+    c.game_version = "1.0.0";          # optional, for local error reports
     c.identity = "stuckinthebox";      # the folder
     c.organization = "MyStudio";       # optional, groups your games
 }
@@ -1199,6 +1200,16 @@ if (love.filesystem.exists("save.json")) {      # not on the first run
 }
 let dir = love.filesystem.getSaveDirectory();   # where that is, trailing /
 ```
+
+On an unhandled FH error, look in this folder for `clove-error.log`.
+The two previous entries are `clove-error.1.log` and `clove-error.2.log`.
+Each records UTC, the game version (or window title), engine revision,
+platform and the original message with the traceback when FH supplies one.
+A failure before configuration uses the default names and may lack the
+version. Exported engine sources need `-DCLOVE_ENGINE_COMMIT=<git-sha>`
+when configuring CMake. Missing metadata is marked unknown. Nothing is sent.
+An unavailable folder leaves the terminal and error screen working as before.
+Test with `python3 -B tests/script_log/check.py path/to/clove` on macOS or Linux.
 
 `love.filesystem.getSaveDirectory()` with no arguments is
 `SDL_GetPrefPath(organization, identity)` — `"CLove"` and `"myGame"` when
