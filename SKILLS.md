@@ -1209,7 +1209,12 @@ A failure before configuration uses the default names and may lack the
 version. Exported engine sources need `-DCLOVE_ENGINE_COMMIT=<git-sha>`
 when configuring CMake. Missing metadata is marked unknown. Nothing is sent.
 An unavailable folder leaves the terminal and error screen working as before.
-Test with `python3 -B tests/script_log/check.py path/to/clove` on macOS or Linux.
+After configuration, CLove holds a `clove-running` marker until shutdown.
+A leftover marker adds one warning to the same log at the next start.
+Another open instance is ignored. Going into the background removes
+the marker before the OS can terminate a suspended game. Returning starts
+it again. Test on macOS or Linux with a `-DCLOVE_TEST_INPUT=ON` build and
+`python3 -B tests/script_log/check.py path/to/clove`.
 
 `love.filesystem.getSaveDirectory()` with no arguments is
 `SDL_GetPrefPath(organization, identity)` — `"CLove"` and `"myGame"` when

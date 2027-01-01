@@ -1,5 +1,6 @@
 unreleased:
 ========================
+* added: warn on startup if the previous session did not close normally.
 * added: keep the three latest FH script errors in the save directory.
   Set c.game_version in config.fh to identify the build in each report.
 * added: love.system.openURL(url) opens a web page in the player's browser, or

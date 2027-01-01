@@ -53,6 +53,7 @@
 
 #include "include/error_screen.h"
 #include "error/script_log.h"
+#include "error/run_marker.h"
 #ifdef CLOVE_3D
 #include "scene3d/scene.h"
 #endif
@@ -221,6 +222,7 @@ static void enter_background(void) {
 static void lifecycle_callback(lifecycle_Event event) {
     switch (event) {
     case LIFECYCLE_WILL_ENTER_BACKGROUND:
+        run_marker_stop();
         haptics_suspend();
         set_focus(false);
         break;
@@ -228,6 +230,7 @@ static void lifecycle_callback(lifecycle_Event event) {
         enter_background();
         break;
     case LIFECYCLE_WILL_ENTER_FOREGROUND:
+        run_marker_start();
         audio_resume();
         motion_resume();
         visible_callback(true);
@@ -239,6 +242,7 @@ static void lifecycle_callback(lifecycle_Event event) {
         lowmemory_callback();
         break;
     case LIFECYCLE_TERMINATING:
+        run_marker_stop();
         /* iOS ends the process when this returns, so love_quit() is told
          * and not asked: its veto cannot be honoured. */
         if (!loopData.called_quit) {
@@ -286,6 +290,7 @@ static int clove_finish(int exit_code) {
     graphics_Batch_shutdown();
     audio_close();
     graphics_shutdown();
+    run_marker_stop();
     filesystem_free();
     return exit_code;
 }
@@ -741,6 +746,9 @@ void fh_main_loop(int argc, char **argv) {
  * reads of a save in love_load then work too. Desktop leaves it as it always
  * was (unset until setIdentity()). */
 static void prepare_save_directory(void) {
+    if (!lifecycle_inBackground()) {
+        run_marker_start();
+    }
 #ifdef CLOVE_MOBILE
     if (!filesystem_hasWriteDirectory()) {
         filesystem_useSaveDirectory();
