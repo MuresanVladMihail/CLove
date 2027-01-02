@@ -54,30 +54,35 @@ def check_errors(root):
 
 def check_marker(root):
     quit_game = "fn love_update(dt,state) { love.event.quit(); }"
-    process = run(root, "fn love_update(dt,state) {}", wait=False)
+    ready = root / "ready"
+    process = run(root, f'fn love_load() {{ let f = io_open("{ready}", "w"); io_close(f); }}\n'
+                  "fn love_update(dt,state) {}", wait=False)
     try:
         until = time.monotonic() + 10
-        while not list(root.rglob("clove-running")) and time.monotonic() < until:
+        while not ready.exists() and time.monotonic() < until:
             if process.poll() is not None:
                 raise RuntimeError(process.communicate())
             time.sleep(0.05)
         marker, = root.rglob("clove-running")
         report = marker.with_name("clove-error.log")
         assert run(root, quit_game).returncode == 0
-        assert marker.exists() and not report.exists(), "second instance disturbed the first"
+        assert marker.read_text() == "1" and not report.exists(), "second instance disturbed the first"
     finally:
         if process.poll() is None:
             process.kill()
         process.communicate(timeout=10)
-    assert marker.exists()
+    assert marker.read_text() == "1"
     assert run(root, quit_game).returncode == 0
-    assert not marker.exists() and "last run did not close normally" in report.read_text()
+    assert marker.read_text() == "0" and "last run did not close normally" in report.read_text()
     report.unlink()
     cycle = """
     let seen = { "away": false, "back": false };
     fn love_visible(v) {
         let path = love.filesystem.getSaveDirectory() + "clove-running";
-        if ((io_filetype(path) == "file") != v) { error("wrong marker state"); }
+        let f = io_open(path, "r");
+        let open = io_read(f) == "1";
+        io_close(f);
+        if (open != v) { error("wrong marker state"); }
         if (v) { seen.back = true; } else { seen.away = true; }
     }
     fn love_update(dt,state) {
@@ -86,7 +91,19 @@ def check_marker(root):
     """
     result = run(root, cycle, CLOVE_TEST_INPUT="lifecycle")
     assert result.returncode == 0, result
-    assert not marker.exists() and not report.exists()
+    assert marker.read_text() == "0" and not report.exists()
+    focus_only = """
+    fn love_focus(f) {
+        let file = io_open(love.filesystem.getSaveDirectory() + "clove-running", "r");
+        let open = io_read(file) == "1";
+        io_close(file);
+        if (!open) { error("an interruption closed the marker"); }
+        if (f) { love.event.quit(); }
+    }
+    """
+    result = run(root, focus_only, CLOVE_TEST_INPUT="interrupt")
+    assert result.returncode == 0, result
+    assert marker.read_text() == "0" and not report.exists()
     print("PASS concurrent launch, forced exit, single warning, clean quit, background and return")
 
 

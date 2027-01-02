@@ -235,7 +235,7 @@ menu (`love.system.getOS() == "iOS"`).
 ```php
 fn love_touchpressed(t)  { }   # t = [id, x, y, dx, dy, pressure, pen]
 fn love_touchmoved(t)    { }
-fn love_touchreleased(t) { }
+fn love_touchreleased(t) { }   # t = [id, x, y, dx, dy, pressure, pen, canceled]
 
 let all = love.touch.getTouches();   # [[id, x, y, pressure, pen], ...], lowest id first
 let p = love.touch.getPosition(1);   # [x, y], or null if finger 1 is not down
@@ -253,8 +253,10 @@ let p = love.touch.getPosition(1);   # [x, y], or null if finger 1 is not down
 - `pen` is `true` for a pen's tip — an Apple Pencil on an iPad — and `false`
   for a finger. A pen measures its pressure: 0 is the lightest touch, not
   "unknown", and pressing harder without moving arrives as `love_touchmoved`.
-- A finger the OS takes away (a system gesture, an alert, the app leaving
-  the screen) arrives as `love_touchreleased`.
+- On release, `t[7]` is `false` for a normal lift and `true` if a system
+  gesture, alert or background transition canceled the touch. In both
+  cases clear the capture. Only a normal lift should confirm a tap.
+  For older engines, check `len(t) > 7 && t[7]` before treating it as canceled.
 - Only touch screens count: a Mac trackpad's fingers are in trackpad space,
   not the window's, and are left out.
 - SDL keeps turning the first finger into the mouse as well, so both
@@ -1209,10 +1211,10 @@ A failure before configuration uses the default names and may lack the
 version. Exported engine sources need `-DCLOVE_ENGINE_COMMIT=<git-sha>`
 when configuring CMake. Missing metadata is marked unknown. Nothing is sent.
 An unavailable folder leaves the terminal and error screen working as before.
-After configuration, CLove holds a `clove-running` marker until shutdown.
-A leftover marker adds one warning to the same log at the next start.
-Another open instance is ignored. Going into the background removes
-the marker before the OS can terminate a suspended game. Returning starts
+After configuration, CLove writes `1` in `clove-running` and, at shutdown,
+`0`. The file itself stays. A leftover `1` adds one warning to the same log
+at the next start. Another open instance is ignored. Going into the
+background writes `0` before the OS can terminate a suspended game. Returning starts
 it again. Test on macOS or Linux with a `-DCLOVE_TEST_INPUT=ON` build and
 `python3 -B tests/script_log/check.py path/to/clove`.
 

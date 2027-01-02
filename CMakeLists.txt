@@ -32,7 +32,10 @@ if(NOT CLOVE_ENGINE_COMMIT AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
         execute_process(COMMAND git rev-parse --git-path ${ref}
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
             OUTPUT_VARIABLE head_file OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-        if(head_file AND EXISTS "${head_file}")
+        # Relative to the source folder, while EXISTS would look from the build.
+        get_filename_component(head_file "${head_file}" ABSOLUTE
+            BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        if(EXISTS "${head_file}" AND NOT IS_DIRECTORY "${head_file}")
             set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${head_file}")
         endif()
     endforeach()

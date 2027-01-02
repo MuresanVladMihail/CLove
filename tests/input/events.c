@@ -1,6 +1,8 @@
 #include <SDL3/SDL.h>
 #include <stdlib.h>
 
+#include "../../src/include/touch.h"
+
 // SDL's own entry point for a backend whose device has changed format. Not in
 // SDL's public API; the test executable links SDL statically, so it is there.
 typedef struct SDL_AudioDevice SDL_AudioDevice;
@@ -222,6 +224,10 @@ static Uint32 SDLCALL come_back(void *userdata, SDL_TimerID timer, Uint32 interv
 
 static bool push_lifecycle(void) {
     const Uint32 away_ms = 400; /* tests/fh/test_lifecycle_background.fh measures it */
+    // A queued press would arrive after the lifecycle watch. Start with
+    // a finger already held when the system takes the app off screen.
+    SDL_Event held = {.tfinger = {.type = SDL_EVENT_FINGER_DOWN, .touchID = TEST_TOUCH_DEVICE}};
+    touch_handleEvent(&held);
     return push_twice(SDL_EVENT_WILL_ENTER_BACKGROUND) &&
            push_twice(SDL_EVENT_DID_ENTER_BACKGROUND) &&
            SDL_AddTimer(away_ms, come_back, NULL) != 0;
@@ -243,6 +249,9 @@ bool clove_test_input(void) {
         return push_touch();
     if (SDL_strcmp(test, "lifecycle") == 0)
         return push_lifecycle();
+    if (SDL_strcmp(test, "interrupt") == 0) /* the control centre: focus only */
+        return push_twice(SDL_EVENT_WILL_ENTER_BACKGROUND) &&
+               push_twice(SDL_EVENT_DID_ENTER_FOREGROUND);
     if (SDL_strcmp(test, "terminate") == 0)
         return push_type(SDL_EVENT_TERMINATING);
     if (SDL_strcmp(test, "quit") == 0)

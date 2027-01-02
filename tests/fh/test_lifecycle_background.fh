@@ -49,6 +49,10 @@ fn love_visible(v) {
 }
 
 fn love_focus(f) { append(T.log, ["focus", f]); }
+fn love_touchreleased(t) {
+    check(len(t) == 8 && t[7] == true, "background cancels a held finger");
+    append(T.log, ["cancel", t[0]]);
+}
 fn love_lowmemory() { append(T.log, ["lowmemory", true]); }
 
 fn check_plain() {
@@ -78,7 +82,10 @@ fn check_fixture() {
     let low = index_of("lowmemory", true);
     check(lost >= 0 && hidden >= 0 && shown >= 0 && low >= 0,
           "focus(false), visible(false), visible(true) and lowmemory() should all have been called");
-    check(lost < hidden, "the focus goes before the app leaves the screen");
+    let canceled = index_of("cancel", 1);
+    check(count("cancel", 1) == 1 && lost < canceled && canceled < hidden,
+          "one forced cancellation between focus loss and leaving the screen");
+    check(len(love.touch.getTouches()) == 0, "no held fingers after resume");
     check(hidden < shown && shown < low, "then back on screen, then the memory warning");
 
     # The focus comes back: either from the lifecycle or from the window's

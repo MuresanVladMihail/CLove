@@ -175,7 +175,7 @@
         "c",
         "CLove callback"
       ],
-      "details": "t is the array [id, x, y, dx, dy, pressure]; id stays the same while the finger is down"
+      "details": "t is the array [id, x, y, dx, dy, pressure, pen]; id stays the same while the finger is down"
     },
     {
       "trigger": "love_touchmoved",
@@ -186,18 +186,18 @@
         "c",
         "CLove callback"
       ],
-      "details": "t is the array [id, x, y, dx, dy, pressure]"
+      "details": "t is the array [id, x, y, dx, dy, pressure, pen]"
     },
     {
       "trigger": "love_touchreleased",
-      "contents": "fn love_touchreleased(t) {\n\t# t = [id, x, y, dx, dy, pressure, pen]\n\t$0\n}",
+      "contents": "fn love_touchreleased(t) {\n\t# t = [id, x, y, dx, dy, pressure, pen, canceled]\n\t$0\n}",
       "annotation": "callback",
       "kind": [
         "snippet",
         "c",
         "CLove callback"
       ],
-      "details": "t is the array [id, x, y, dx, dy, pressure]"
+      "details": "t is the array [id, x, y, dx, dy, pressure, pen, canceled]"
     },
     {
       "trigger": "love_store",

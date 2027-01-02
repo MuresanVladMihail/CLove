@@ -11,7 +11,7 @@
 #   - ids are small, stable while a finger is down, and the lowest free one
 #     is reused (finger 300 gets id 1 after finger 100 lifts);
 #   - positions are pixels of love.graphics.getWidth()/getHeight();
-#   - a cancelled finger is released;
+#   - the release reports whether the OS cancelled the finger;
 #   - getTouches()/getPosition() see the finger still down;
 #   - mouse callbacks carry m[3] = istouch: true for the press SDL made up
 #     from a finger or a pen, false for a real mouse;
@@ -47,7 +47,11 @@ fn expect(i, kind, id, x, y) {
     let e = LOG[i];
     check(e[0] == kind, "event " + i + " should be " + kind + ", got " + e[0]);
     let t = e[1];
-    check(len(t) == 7, "a touch is [id, x, y, dx, dy, pressure, pen]");
+    if (kind == "released") {
+        check(len(t) == 8 && type(t[7]) == "bool", "release carries a cancellation flag");
+    } else {
+        check(len(t) == 7, "press and move keep the seven original fields");
+    }
     check(t[0] == id, "event " + i + ": id " + id + " expected, got " + t[0]);
     check(near(t[1], x) && near(t[2], y),
           "event " + i + ": position " + x + "," + y + " expected, got " + t[1] + "," + t[2]);
@@ -65,9 +69,11 @@ fn check_events() {
     expect(1, "pressed", 2, w * 0.75, h * 0.5);
     let m = expect(2, "moved", 2, w * 0.75, h * 0.25);
     check(near(m[4], -0.25 * h), "dy is in pixels too");
-    expect(3, "released", 1, w * 0.25, h * 0.5);
+    let up = expect(3, "released", 1, w * 0.25, h * 0.5);
+    check(up[7] == false, "an ordinary lift can commit a tap");
     expect(4, "pressed", 1, w * 0.5, h * 0.5);      # id 1 is free again
-    expect(5, "released", 2, w * 0.75, h * 0.25);   # cancelled = released
+    let cancel = expect(5, "released", 2, w * 0.75, h * 0.25);
+    check(cancel[7] == true && near(cancel[5], 0.5), "cancel keeps pressure and cannot commit");
     check(a[6] == false && m[6] == false, "a finger is not a pen");
     let tip = expect(6, "pressed", 2, w * 0.25, h * 0.25);
     check(tip[6] == true, "a pen says so");

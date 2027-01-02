@@ -222,11 +222,12 @@ static void enter_background(void) {
 static void lifecycle_callback(lifecycle_Event event) {
     switch (event) {
     case LIFECYCLE_WILL_ENTER_BACKGROUND:
-        run_marker_stop();
         haptics_suspend();
         set_focus(false);
         break;
     case LIFECYCLE_DID_ENTER_BACKGROUND:
+        /* Not on WILL_ENTER: the control centre sends that one alone. */
+        run_marker_stop();
         enter_background();
         break;
     case LIFECYCLE_WILL_ENTER_FOREGROUND:

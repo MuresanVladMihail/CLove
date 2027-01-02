@@ -155,7 +155,7 @@ static void finger_update(Uint32 type, int slot, const Finger *p) {
         return;
     }
 #ifdef USE_FH
-    fh_touch_released(touch_at(slot), p->dx, p->dy);
+    fh_touch_released(touch_at(slot), p->dx, p->dy, type == SDL_EVENT_FINGER_CANCELED);
 #endif
     s->down = false;
 }
@@ -194,7 +194,7 @@ void touch_releaseAll(void) {
             continue;
         }
 #ifdef USE_FH
-        fh_touch_released(touch_at(i), 0.0, 0.0);
+        fh_touch_released(touch_at(i), 0.0, 0.0, true);
 #endif
         s->down = false;
     }
